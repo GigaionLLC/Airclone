@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'quick_connect_dialog.dart';
+import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
-import '../state/bookmarks_controller.dart';
 import '../state/browser_controller.dart';
+import '../state/device_form.dart';
 import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
+import 'layout_kit/service_logo.dart';
 import 'add_remote_dialog.dart';
+import 'layout_kit/places.dart' show orderedBookmarksProvider;
+import 'layout_kit/service_name.dart';
 import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
@@ -24,6 +29,7 @@ IconData localKindIcon(LocalKind kind) => switch (kind) {
   LocalKind.drive => Icons.storage_outlined,
   LocalKind.root => Icons.computer_outlined,
   LocalKind.folder => Icons.folder_outlined,
+  LocalKind.device => Icons.smartphone_outlined,
 };
 
 /// Win11-style coloured "known folder" tints (Explorer/Finder chrome), shared
@@ -39,6 +45,7 @@ Color localKindAccent(LocalKind kind) => switch (kind) {
   LocalKind.drive => const Color(0xFFB0B4BA),
   LocalKind.root => const Color(0xFFB0B4BA),
   LocalKind.folder => const Color(0xFFE8C15A),
+  LocalKind.device => const Color(0xFFB0B4BA),
 };
 
 /// The favorites star tint used when the skin colours its icons.
@@ -87,7 +94,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final chrome = AircloneTheme.chromeOf(context);
-    final bookmarks = ref.watch(bookmarksProvider);
+    final bookmarks = ref.watch(orderedBookmarksProvider);
     final recents = ref.watch(recentLocationsProvider);
     final drives = ref.watch(drivesProvider);
     final locations = ref.watch(userLocationsProvider);
@@ -167,11 +174,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
     ];
     final cloudTiles = <Widget>[
       for (final r in cloud)
-        if (_match(r.name, r.type))
+        if (_match(r.name, '${r.type} ${serviceName(r.type)}'))
           _Tile(
             icon: Icons.cloud_outlined,
+            remote: r,
             title: r.name,
-            subtitle: chrome.tileShowsSubtitle ? r.type : null,
+            subtitle: chrome.tileShowsSubtitle ? serviceName(r.type) : null,
             onTap: () => widget.onOpen(r, ''),
           ),
       // The "Add a remote" affordance is an action, not a searchable item.
@@ -181,6 +189,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
           title: 'Add a remote',
           outlined: true,
           onTap: () => showAddRemoteDialog(context),
+        ),
+      if (!filtering && ref.watch(quickConnectAllowedProvider))
+        _Tile(
+          icon: Icons.bolt,
+          title: 'Quick Connect',
+          outlined: true,
+          onTap: () => showQuickConnect(context),
         ),
     ];
 
@@ -197,10 +212,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       if (favTiles.isNotEmpty) section('Favorites', favTiles),
       if (recentTiles.isNotEmpty) section('Recent', recentTiles),
       if (deviceTiles.isNotEmpty)
-        section(
-          localStorageSectionTitle(isTelevision: false, phoneShell: false),
-          deviceTiles,
-        ),
+        section(ref.watch(deviceFormProvider).thisOneTitle, deviceTiles),
       if (cloudTiles.isNotEmpty) section('Cloud', cloudTiles),
       if (filtering &&
           favTiles.isEmpty &&
@@ -296,9 +308,13 @@ class _Tile extends StatelessWidget {
     this.subtitle,
     this.iconColor,
     this.outlined = false,
+    this.remote,
   });
 
   final IconData icon;
+
+  /// Its logo is in the place of [icon].
+  final Remote? remote;
   final String title;
   final String? subtitle;
   final Color? iconColor;
@@ -324,7 +340,10 @@ class _Tile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: iconColor ?? c.primary),
+            ServiceLogo(
+              remote,
+              child: Icon(icon, size: 22, color: iconColor ?? c.primary),
+            ),
             const SizedBox(width: Space.x3),
             Expanded(
               child: Column(

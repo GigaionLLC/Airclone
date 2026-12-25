@@ -5,13 +5,36 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../state/android_native.dart';
+import '../state/build_flavor.dart';
 import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
+import '../state/device_form.dart';
+import '../state/host_platform.dart';
 import '../state/offline_qr.dart';
 import '../state/remote_summary.dart';
+import '../state/service_id.dart';
+import 'layout_kit/service_logo.dart';
 import 'dialog_body.dart';
+import 'layout_kit/service_name.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
+
+/// "Import QR Config": the scanner, or why there is none here.
+///
+/// For every way in that a computer has. Without this check the scanner opens
+/// also where nothing can drive a camera, and in the Mac App Store app, which
+/// has no permission for one: macOS ends an app that asks without it.
+Future<void> importConfigByQr(BuildContext context) =>
+    qrCameraScanAvailableFor(
+      isAndroid: HostPlatform.isAndroid,
+      isIOS: HostPlatform.isIOS,
+      isMacOS: HostPlatform.isMacOS,
+      isAndroidTv: androidIsTelevision,
+      macAppStore: kMacAppStoreBuild,
+    )
+    ? showScanFromDesktopSheet(context)
+    : showQrCameraUnavailableDialog(context);
 
 /// Opens the phone-side "Import QR Config" flow (reworked 2026-07):
 ///  1. This phone GENERATES a one-time unlock code and shows it.
@@ -216,8 +239,8 @@ class _ScanFromDesktopScreenState
     }
     _toError(
       "That QR isn't an Airclone config QR. On your computer, open Airclone → "
-      'Settings → "Export QR Config", enter the code shown on this phone, then '
-      'scan the QR it makes.',
+      'Settings → "Export QR Config", enter the code shown on '
+      '${ref.read(deviceFormProvider).thisOne}, then scan the QR it makes.',
     );
   }
 
@@ -645,7 +668,7 @@ class _ScanFromDesktopScreenState
             Text(
               denied
                   ? 'Airclone needs the camera to scan the QR code. Turn it on '
-                        'in your phone Settings → Apps → Airclone → Permissions, '
+                        'in the device Settings → Apps → Airclone → Permissions, '
                         'then come back — or use "Import File Config" instead.'
                   : "This device can't scan a QR. Use \"Import File Config\" / "
                         '"Export File Config" to move your config instead.',
@@ -744,10 +767,15 @@ class _ScanFromDesktopScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
-            size: 18,
-            color: d.collision ? c.warning : c.textMuted,
+          ServiceLogoOf(
+            d.collision
+                ? null
+                : serviceIdOf(d.type, _incoming?[d.name] ?? const {}),
+            child: Icon(
+              d.collision ? Icons.sync_problem_outlined : Icons.cloud_outlined,
+              size: 18,
+              color: d.collision ? c.warning : c.textMuted,
+            ),
           ),
           const SizedBox(width: Space.x2),
           Expanded(
@@ -768,7 +796,7 @@ class _ScanFromDesktopScreenState
                     ),
                     const SizedBox(width: Space.x2),
                     Text(
-                      d.type.isEmpty ? 'unknown type' : d.type,
+                      d.type.isEmpty ? 'unknown type' : serviceName(d.type),
                       style: TextStyle(color: c.textFaint, fontSize: 11),
                     ),
                   ],

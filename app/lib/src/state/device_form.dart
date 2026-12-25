@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'android_native.dart' show androidIsTelevision;
 import 'host_platform.dart';
 
+export 'device_words.dart' show DeviceWords;
+
 /// What kind of device the app is on, for settings that differ per device (the
 /// Layout choice, see `app_layout.dart`).
 ///
@@ -17,25 +19,7 @@ import 'host_platform.dart';
 ///
 /// Names are part of stored preference keys, so renaming one loses the choice
 /// saved under it.
-enum DeviceForm {
-  desktop,
-  tablet,
-  phone,
-  tv,
-  web;
-
-  /// What the app calls the device it is on, such as "this phone". In a browser
-  /// the files are those of the computer that serves the page.
-  String get thisOne => switch (this) {
-    tablet => 'this tablet',
-    phone => 'this phone',
-    tv => 'this TV',
-    desktop || web => 'this computer',
-  };
-
-  /// [thisOne] as a heading.
-  String get thisOneTitle => 'T${thisOne.substring(1)}';
-}
+enum DeviceForm { desktop, tablet, phone, tv, web }
 
 /// A touch device whose screen is at least this wide on its SHORT side is a
 /// tablet. The short side, because it does not change when the device turns.
@@ -79,6 +63,20 @@ double screenShortestSide(FlutterView view) {
   return side.isFinite ? side : 0;
 }
 
+/// The [DeviceForm] at this moment, where no provider is at hand.
+DeviceForm deviceFormNow({bool? isMobile}) {
+  final mobile = isMobile ?? HostPlatform.isMobile;
+  final view = mobile
+      ? WidgetsBinding.instance.platformDispatcher.views.firstOrNull
+      : null;
+  return resolveDeviceForm(
+    isWeb: HostPlatform.isWeb,
+    isMobile: mobile,
+    isTelevision: androidIsTelevision,
+    shortestSide: view == null ? 0 : screenShortestSide(view),
+  );
+}
+
 /// Keeps the current [DeviceForm]. On a touch device it listens for screen
 /// changes, because unfolding turns a phone into a tablet while the app runs.
 ///
@@ -106,17 +104,7 @@ class DeviceFormController extends Notifier<DeviceForm>
     return _resolve();
   }
 
-  DeviceForm _resolve() => resolveDeviceForm(
-    isWeb: HostPlatform.isWeb,
-    isMobile: _isMobile,
-    isTelevision: androidIsTelevision,
-    shortestSide: _isMobile ? _shortestSide() : 0,
-  );
-
-  double _shortestSide() {
-    final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
-    return view == null ? 0 : screenShortestSide(view);
-  }
+  DeviceForm _resolve() => deviceFormNow(isMobile: _isMobile);
 
   @override
   void didChangeMetrics() {

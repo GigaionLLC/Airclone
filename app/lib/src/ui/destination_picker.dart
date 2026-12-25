@@ -1,14 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import '../state/closed_folder.dart';
 import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
+import '../state/name_order.dart';
 import '../state/remotes_provider.dart';
+import '../state/windows_disks.dart';
+import 'layout_kit/service_logo.dart';
 import 'home_view.dart' show localKindIcon;
 import 'dialog_body.dart';
+import 'layout_kit/folder_failed.dart' show folderFailureReason;
+import 'layout_kit/service_name.dart';
 import 'overflow_name.dart';
+import 'shell/sidebar_actions.dart' show addFolderViaPicker;
 import 'theme/tokens.dart';
 import 'tv.dart' show TvFirst, TvStep;
 
@@ -23,17 +32,22 @@ import 'tv.dart' show TvFirst, TvStep;
 Future<({Remote remote, String path})?> showDestinationPicker(
   BuildContext context, {
   String title = 'Choose destination',
+  bool toKeep = false,
 }) {
   return showDialog<({Remote remote, String path})?>(
     context: context,
-    builder: (_) => _DestinationPickerDialog(title: title),
+    builder: (_) => _DestinationPickerDialog(title: title, toKeep: toKeep),
   );
 }
 
 class _DestinationPickerDialog extends ConsumerStatefulWidget {
-  const _DestinationPickerDialog({required this.title});
+  const _DestinationPickerDialog({required this.title, required this.toKeep});
 
   final String title;
+
+  /// For something that is still there tomorrow, such as a task: without the
+  /// servers of Quick Connect.
+  final bool toKeep;
 
   @override
   ConsumerState<_DestinationPickerDialog> createState() =>
@@ -53,6 +67,12 @@ class _DestinationPickerDialogState
 
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ref.read(windowsDisksProvider.notifier).look());
+  }
 
   /// Path split into navigable breadcrumb segments.
   List<String> get _segments => _currentPath.isEmpty
@@ -125,11 +145,16 @@ class _DestinationPickerDialogState
       return;
     }
     try {
-      final entries = await RcApi(
-        client,
-      ).operations.list(remote.listFs, path, opt: Remote.listOpt);
-      final dirs = entries.where((f) => f.isDir).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      final entries = await ref
+          .read(closedFolderCheckProvider)
+          .listing(
+            remote,
+            path,
+            RcApi(
+              client,
+            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+          );
+      final dirs = sortedByName(entries.where((f) => f.isDir), (f) => f.name);
       if (gone()) return;
       setState(() {
         _dirs = dirs;
@@ -140,7 +165,15 @@ class _DestinationPickerDialogState
       setState(() {
         _dirs = const [];
         _loading = false;
-        _error = '$e';
+        _error = e is ClosedFolder
+            ? folderFailureReason(
+                '$e',
+                remote: remote.name,
+                isLocal: true,
+                atTop: path.isEmpty,
+                needsGrant: true,
+              )
+            : '$e';
       });
     }
   }
@@ -210,13 +243,10 @@ class _DestinationPickerDialogState
         _header(c, widget.title, subtitle: 'Pick where to browse to.'),
         Expanded(
           child: remotes.when(
-            data: (list) {
+            data: (all) {
+              final list = widget.toKeep ? savedOnly(all) : all;
               final rows = <Widget>[
-                if (locations.isNotEmpty) ...[
-                  _sectionLabel(c, 'LOCATIONS'),
-                  for (final l in locations)
-                    _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
-                ],
+                ..._locationRows(c, locations),
                 if (drives.isNotEmpty) ...[
                   _sectionLabel(c, 'DISKS'),
                   for (final d in drives)
@@ -268,11 +298,7 @@ class _DestinationPickerDialogState
     Widget cloudState,
   ) => ListView(
     children: [
-      if (locations.isNotEmpty) ...[
-        _sectionLabel(c, 'LOCATIONS'),
-        for (final l in locations)
-          _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
-      ],
+      ..._locationRows(c, locations),
       if (drives.isNotEmpty) ...[
         _sectionLabel(c, 'DISKS'),
         for (final d in drives)
@@ -282,6 +308,44 @@ class _DestinationPickerDialogState
       SizedBox(height: 80, child: cloudState),
     ],
   );
+
+  /// The folders of this computer. Where only added ones can be opened, the way
+  /// to add one is here too: without it a new user has nowhere to copy to.
+  List<Widget> _locationRows(AircloneColors c, List<LocalLocation> locations) {
+    final needsGrant = ref.watch(foldersNeedGrantProvider);
+    return [
+      if (locations.isNotEmpty || needsGrant) _sectionLabel(c, 'LOCATIONS'),
+      for (final l in locations)
+        _remoteTile(c, l.remote, icon: localKindIcon(l.kind)),
+      if (needsGrant)
+        InkWell(
+          onTap: () => addFolderViaPicker(ref),
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.x2,
+              vertical: Space.x3,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.create_new_folder_outlined,
+                  size: 20,
+                  color: c.primary,
+                ),
+                const SizedBox(width: Space.x3),
+                Expanded(
+                  child: Text(
+                    'Add a folder\u2026',
+                    style: TextStyle(color: c.text, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
 
   Widget _sectionLabel(AircloneColors c, String label) => Padding(
     padding: const EdgeInsets.only(
@@ -311,13 +375,16 @@ class _DestinationPickerDialogState
           ),
           child: Row(
             children: [
-              Icon(
-                icon ??
-                    (remote.isLocal
-                        ? Icons.computer_outlined
-                        : Icons.cloud_outlined),
-                size: 20,
-                color: c.primary,
+              ServiceLogo(
+                remote,
+                child: Icon(
+                  icon ??
+                      (remote.isLocal
+                          ? Icons.computer_outlined
+                          : Icons.cloud_outlined),
+                  size: 20,
+                  color: c.primary,
+                ),
               ),
               const SizedBox(width: Space.x3),
               Expanded(
@@ -333,7 +400,7 @@ class _DestinationPickerDialogState
                       ),
                     ),
                     Text(
-                      remote.type,
+                      serviceName(remote.type),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: c.textFaint, fontSize: 12),

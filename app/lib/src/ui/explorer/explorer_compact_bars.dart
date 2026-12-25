@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
+import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../commands/app_commands.dart';
+import '../commands/split_commands.dart';
 import '../commands/window_scope.dart';
+import '../icons/app_glyph.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/menu_panel.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/transfers.dart';
 import '../overflow_name.dart';
@@ -22,10 +26,11 @@ import 'explorer_compact_sheet.dart';
 import 'explorer_compact_tabs.dart';
 import 'explorer_form.dart';
 import 'explorer_frame.dart';
+import 'explorer_home.dart';
 import 'explorer_menu_commands.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_row_button.dart';
-import 'explorer_nav_row_path.dart';
+import 'explorer_split_button.dart';
 import 'explorer_style.dart';
 import 'explorer_tabs_button.dart';
 
@@ -48,7 +53,7 @@ class ExplorerCompactTopBar extends ConsumerStatefulWidget {
 
   /// How wide a window has to be for [commands], with some of the name left.
   static double leastWidth(BuildContext context) =>
-      9 * ExplorerSizing.of(context).button + 110;
+      10 * ExplorerSizing.of(context).button + 110;
 
   /// Whether this row is all there is besides the files: in a low window that
   /// is wide enough.
@@ -135,16 +140,20 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
               ),
             KitMenuItem(
               label: remote.name,
-              icon: remote.isLocal
-                  ? FluentIcons.hard_drive_20_regular
-                  : FluentIcons.cloud_20_regular,
+              icon: remote.isLocal ? FluentIcons.hard_drive_20_regular : null,
+              art: remote.isLocal
+                  ? null
+                  : ServiceLogo(
+                      remote,
+                      child: const Icon(FluentIcons.cloud_20_regular, size: 18),
+                    ),
               on: names.isEmpty,
               onSelected: () => ctrl.goToSegment(-1),
             ),
           ],
           KitMenuItem(
-            label: kExplorerHome,
-            icon: FluentIcons.desktop_20_regular,
+            label: ref.read(deviceFormProvider).thisOneTitle,
+            icon: explorerHomeIcon(ref.read(deviceFormProvider)),
             on: remote == null,
             onSelected: ctrl.goHome,
           ),
@@ -189,7 +198,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
     final scope = widget.commands ? _scopeWidth : 0.0;
     final title = st.activeIsConsole
         ? 'Console'
-        : st.segments.lastOrNull ?? remote?.name ?? kExplorerHome;
+        : st.segments.lastOrNull ?? remote?.name ?? explorerHomeName(ref);
     return Container(
       // Higher where the name of a remote takes more lines.
       constraints: BoxConstraints(minHeight: height),
@@ -248,11 +257,23 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                       ),
                     ),
                   if (!searching) ...[
-                    if (widget.commands)
+                    if (widget.commands) ...[
                       ExplorerCompactCommandButtons(
                         pane: widget.pane,
                         words: false,
                       ),
+                      ExplorerSplitButton(
+                        // Beside ten buttons, with room for the title.
+                        word:
+                            box.maxWidth -
+                                9 * sizing.button -
+                                ExplorerSplitButton.widthOf(
+                                  context,
+                                  word: true,
+                                ) >=
+                            200 * textScaleOf(context),
+                      ),
+                    ],
                     ExplorerTabsButton(
                       onPressed: () => showExplorerCompactTabs(context, ref),
                     ),
@@ -414,7 +435,7 @@ class ExplorerCompactBottomBar extends StatelessWidget {
   }
 }
 
-/// New, Sort, View, Settings and Transfers; with a selection Copy, Move, Delete,
+/// New, Sort, View, Split, Settings and Transfers; with a selection Copy, Move, Delete,
 /// Share and Transfers.
 class ExplorerCompactCommandButtons extends ConsumerWidget {
   const ExplorerCompactCommandButtons({
@@ -452,7 +473,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
       String? blocked,
     }) => _CompactButton(
       key: ValueKey('compact ${c.id}'),
-      icon: Icon(explorerCommandIcon(c, scope), size: 22),
+      icon: explorerCommandArt(c, scope, size: 22)!,
       label: word,
       tooltip: c.label(scope),
       words: words,
@@ -474,6 +495,7 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
             send(AppCommands.moveTo, 'Move'),
             button(AppCommands.delete, 'Delete'),
             button(AppCommands.share, 'Share'),
+            if (words) const _SplitButton(),
             _TransfersButton(words: words),
           ]
         : [
@@ -499,12 +521,38 @@ class ExplorerCompactCommandButtons extends ConsumerWidget {
             ),
             // In one row it is in "More", right beside.
             if (words) button(ExplorerCompactCommands.settings, 'Settings'),
-            // Last, as with a selection, so that it stays where it is.
+            // In one row it is beside the tabs.
+            if (words) const _SplitButton(),
+            // These two are last with a selection too: they stay where they are.
             _TransfersButton(words: words),
           ];
     return Row(
       mainAxisSize: words ? MainAxisSize.max : MainAxisSize.min,
       children: [for (final b in buttons) words ? Expanded(child: b) : b],
+    );
+  }
+}
+
+class _SplitButton extends ConsumerWidget {
+  const _SplitButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = SplitButtonLook.watch(context, ref);
+    return _CompactButton(
+      key: const ValueKey('split-button'),
+      icon: const AppGlyph(
+        Glyph.splitView,
+        size: 22,
+        style: kExplorerGlyphStyle,
+      ),
+      label: SplitButtonLook.label,
+      tooltip: look.on ? 'Close the split' : SplitButtonLook.label,
+      words: true,
+      isOn: look.on,
+      color: look.on ? ExplorerStyle.of(context).c.primary : null,
+      blocked: look.why,
+      onPressed: () => toggleSplit(CommandScope(context, ref)),
     );
   }
 }
@@ -628,6 +676,7 @@ class _CompactButton extends StatelessWidget {
     required this.onPressed,
     this.blocked,
     this.color,
+    this.isOn,
   });
 
   final Widget icon;
@@ -637,7 +686,10 @@ class _CompactButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Color? color;
 
-  /// Why it cannot be used now. Pressing it says so.
+  /// For a switch.
+  final bool? isOn;
+
+  /// Why it cannot be used now. Pressing it says so; a switch does that itself.
   final String? blocked;
 
   void _sayWhy(BuildContext context) => ScaffoldMessenger.maybeOf(context)
@@ -648,6 +700,7 @@ class _CompactButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = ExplorerStyle.of(context).c;
     final on = blocked == null;
+    final usable = on || isOn != null;
     final size = ExplorerSizing.of(context).button;
     final color = on ? this.color ?? c.text : c.textFaint;
     final body = IconTheme.merge(
@@ -671,18 +724,23 @@ class _CompactButton extends StatelessWidget {
             ),
     );
     return Tooltip(
-      message: blocked ?? tooltip,
+      // A switch keeps its name beside the reason.
+      message: isOn == null || blocked == null
+          ? blocked ?? tooltip
+          : '$label\n$blocked',
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
-        enabled: on,
-        label: tooltip,
+        enabled: usable,
+        // A switch is called the same on and off.
+        label: isOn == null ? tooltip : label,
+        toggled: isOn,
         hint: blocked,
-        onTap: on ? onPressed : null,
+        onTap: usable ? onPressed : null,
         excludeSemantics: true,
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.sm),
-          onTap: on ? onPressed : () => _sayWhy(context),
+          onTap: usable ? onPressed : () => _sayWhy(context),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: size),
             child: body,

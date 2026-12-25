@@ -13,9 +13,6 @@
 # owns those namespaces, and a floating major is what keeps them off a
 # deprecated Node runtime. Dependabot still proposes the major bumps, which is
 # the warning Core Development Rule 8 in AGENT.md says to treat as work.
-#
-# These pull requests are opened by a bot account, which the CLA check exempts,
-# so they need no signature to merge.
 version: 2
 updates:
   - package-ecosystem: github-actions

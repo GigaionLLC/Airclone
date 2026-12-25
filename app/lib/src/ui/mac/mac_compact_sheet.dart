@@ -13,6 +13,7 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/service_logo.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'mac_button.dart';
@@ -20,7 +21,7 @@ import 'mac_icons.dart';
 import 'mac_info.dart';
 import 'mac_menus.dart';
 import 'mac_style.dart';
-import 'mac_toolbar.dart' show macHome;
+import 'mac_compact_browse.dart' show macBrowse;
 import 'mac_touch_form.dart';
 import 'mac_touch_select.dart' show MacBarWord;
 
@@ -371,8 +372,8 @@ class _TabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
-    final side = tab.sides[tab.side];
-    final label = side.isHome ? macHome : tab.label;
+    final side = tab.front;
+    final label = side.isHome ? macBrowse : tab.label;
     return Row(
       children: [
         Expanded(
@@ -396,14 +397,17 @@ class _TabRow extends StatelessWidget {
                         width: 36,
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: MacIcon(
-                            tab.kind == PaneKind.console
-                                ? Glyph.console
-                                : side.isHome
-                                ? Glyph.computer
-                                : Glyph.folder,
-                            size: 21,
-                            color: front ? s.accent : s.detail,
+                          child: ServiceLogo(
+                            side.remote,
+                            child: MacIcon(
+                              tab.kind == PaneKind.console
+                                  ? Glyph.console
+                                  : side.isHome
+                                  ? Glyph.phone
+                                  : Glyph.folder,
+                              size: 21,
+                              color: front ? s.accent : s.detail,
+                            ),
                           ),
                         ),
                       ),

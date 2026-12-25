@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
       - uses: actions/setup-go@v7
         with: { go-version: 'stable', cache: false }
@@ -256,10 +256,12 @@ jobs:
       # page load: a phone-home this product does not do, and a hard failure on
       # exactly the LAN-only machines this feature exists for.
       #
-      # AIRCLONE_IOS_STORE leaves macOS Style out of these files too, as in every
-      # version from Apple's stores (build_flavor.dart). It does nothing else.
+      # AIRCLONE_MAS_WEB: the same looks as the app, by the same names, and no
+      # mounting or serving, which this app cannot do (build_flavor.dart). Not
+      # AIRCLONE_MAS, which also says where the app keeps its config: in a
+      # browser every new user would then look like an old one.
       - name: Build the Web UI interface files
-        run: flutter build web --release --no-web-resources-cdn --dart-define=AIRCLONE_IOS_STORE=true
+        run: flutter build web --release --no-web-resources-cdn --dart-define=AIRCLONE_MAS_WEB=true
       - name: Keep the web version's fonts between runs
         uses: actions/cache@v6
         with:

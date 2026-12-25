@@ -159,6 +159,7 @@ String registrationExplanation({
   required bool runWhileClosed,
   required int pollMinutes,
   required String taskName,
+  String taskFolder = kTaskFolder,
 }) {
   final shape = registrationShapeFor(
     schedule: schedule,
@@ -178,26 +179,26 @@ String registrationExplanation({
   // Android the wake is WorkManager's and there is nothing for a user to open,
   // so naming a place to look would send them hunting for one that is not there.
   if (operatingSystem == 'ios') {
-    return 'iOS decides when background work runs, usually while the phone is '
+    return 'iOS decides when background work runs, usually while the device is '
         'charging on Wi-Fi, often overnight. A run iOS does not get to starts '
         'the next time you open Airclone.';
   }
   if (operatingSystem == 'android') {
     return 'Android wakes Airclone about every $pollMinutes minutes and runs '
         'this when it is due, so it can start late — and later still if the '
-        'phone is asleep, on battery saver, or off Wi-Fi.';
+        'device is asleep, on battery saver, or off Wi-Fi.';
   }
   return switch (shape) {
     RegistrationShape.exactTrigger =>
       'Windows runs this at the exact time you chose, even with Airclone '
           'closed. It appears in Task Scheduler under '
-          'Airclone \u2192 $taskName, and it is the only place to look if it '
+          '$taskFolder \u2192 $taskName, and it is the only place to look if it '
           'stops firing.',
     RegistrationShape.sharedPoller =>
       'Windows wakes Airclone every $pollMinutes minutes and runs this when it '
           'is due, so it can start up to $pollMinutes minutes late. One shared '
           'job covers every interval schedule: Task Scheduler \u2192 '
-          'Airclone \u2192 $kDueRunnerTaskName.',
+          '$taskFolder \u2192 $kDueRunnerTaskName.',
     // Handled above; listed so a future shape cannot fall through silently.
     RegistrationShape.unsupported => '',
   };
@@ -212,6 +213,13 @@ String registrationExplanation({
 /// Lives here rather than in the Windows scheduler so the platform-neutral
 /// explanation can name it without depending on `dart:io`.
 const String kDueRunnerTaskName = 'Run due tasks';
+
+/// The Task Scheduler folder of the installed and the portable copy. They share
+/// one task list, so whichever was opened last owns the entries.
+const String kTaskFolder = 'Airclone';
+
+/// The folder of the Microsoft Store copy (`WindowsCopy.folder` says why).
+const String kStoreTaskFolder = 'Airclone Store';
 
 /// What the OS scheduler should be changed to, given what it currently holds.
 ///
@@ -257,7 +265,7 @@ const String kDueRunnerTaskName = 'Run due tasks';
 /// Rows for anything outside [folder] are ignored rather than trusted — the
 /// caller may hand us the unfiltered output of a query over every task on the
 /// machine, and deleting one of those would be catastrophic.
-Set<String> parseRegisteredNames(String csv, {String folder = 'Airclone'}) {
+Set<String> parseRegisteredNames(String csv, {String folder = kTaskFolder}) {
   final prefix = '\\$folder\\';
   final names = <String>{};
   for (final line in csv.split('\n')) {

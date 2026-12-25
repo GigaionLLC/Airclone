@@ -98,9 +98,9 @@ class _ExplorerShellState extends ConsumerState<ExplorerShell>
       .arrange(
         floating: {
           if (!fit.docksNav) SidePane.navigation,
-          if (fit.form != ExplorerForm.wide) SidePane.details,
+          if (fit.form == ExplorerForm.compact || fit.form == ExplorerForm.tv)
+            SidePane.details,
         },
-        splits: fit.splits,
         previews: fit.form == ExplorerForm.wide,
       );
 

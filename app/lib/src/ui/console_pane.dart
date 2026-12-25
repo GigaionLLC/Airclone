@@ -1,18 +1,27 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
+import '../state/browser_controller.dart';
 import '../state/console/console_autocomplete.dart';
 import '../state/console/console_command.dart';
 import '../state/console/console_controller.dart';
+import '../state/console/console_folder.dart';
 import '../state/console/console_redaction.dart';
 import '../state/console/rclone_commands.dart';
 import '../state/engine_controller.dart';
 import '../state/jobs_controller.dart';
+import '../state/name_conflict.dart' show remoteEnd;
+import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
+import '../state/server_links.dart';
+import 'commands/console_commands.dart';
+import 'console_folder_name.dart';
 import 'theme/tokens.dart';
 
 /// The rclone command console — a pane that runs an arbitrary rclone command and
@@ -23,9 +32,26 @@ import 'theme/tokens.dart';
 /// rclone.org doc links, a redacted exact-command preview, and secret redaction
 /// applied to output. Streaming + Stop (Phase 3) and the mobile RC-method
 /// console (Phase 4) come later.
+///
+/// With [pane] it is the console below the files of that pane, and knows the
+/// folder that is open there: see `console_folder.dart` for what that means for a
+/// command.
 class ConsolePane extends ConsumerStatefulWidget {
-  const ConsolePane({super.key, required this.consoleId});
+  const ConsolePane({
+    super.key,
+    required this.consoleId,
+    this.pane,
+    this.onClose,
+    this.onOwnTab,
+    this.closeTip = 'Close the console',
+  });
   final String consoleId;
+  final int? pane;
+
+  /// Buttons in the title, for a console that is not a tab.
+  final VoidCallback? onClose;
+  final VoidCallback? onOwnTab;
+  final String closeTip;
 
   @override
   ConsumerState<ConsolePane> createState() => _ConsolePaneState();
@@ -36,6 +62,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _popScroll = ScrollController(); // the suggestion popover's own scroll
+  final _previewScroll = ScrollController();
   int _lastLogLen = 0;
   int _sel = 0; // selected suggestion index
 
@@ -43,6 +70,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   /// keep the highlighted row in view.
   static const double _suggestionExtent = 30;
   bool _popClosed = false; // Escape hides the popover until the next edit
+
+  /// Whether there was room to show the suggestions. Keys never act on a list
+  /// that nobody sees.
+  bool _popFits = true;
 
   /// Command-history cursor: null = editing the live buffer (not recalling);
   /// otherwise an index into the controller's history (oldest → newest).
@@ -52,10 +83,15 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   String _histStash = '';
 
   String get _id => widget.consoleId;
+  bool get _isPanel => widget.pane != null;
 
   @override
   void initState() {
     super.initState();
+    // What was typed is kept while another tab is in front.
+    _input.text = ref.read(consoleControllerProvider(_id)).draft;
+    _input.addListener(_keepDraft);
+    _takeKeyboard(ref.read(consoleFocusProvider));
     // The popover's visibility gates on _inputFocus.hasFocus (in _suggestions),
     // so rebuild when focus changes — hide the suggestions on blur, restore them
     // on refocus — instead of leaving a stale popover until the next keystroke.
@@ -66,6 +102,22 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     if (mounted) setState(() {});
   }
 
+  void _keepDraft() {
+    final p = consoleControllerProvider(_id);
+    if (ref.read(p).draft != _input.text) {
+      ref.read(p.notifier).setDraft(_input.text);
+    }
+  }
+
+  void _takeKeyboard(String? id) {
+    if (id != _id) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(consoleFocusProvider.notifier).state = null;
+      _inputFocus.requestFocus();
+    });
+  }
+
   @override
   void dispose() {
     _inputFocus.removeListener(_onFocusChange);
@@ -73,20 +125,69 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     _inputFocus.dispose();
     _scroll.dispose();
     _popScroll.dispose();
+    _previewScroll.dispose();
     super.dispose();
   }
 
-  List<String> get _remoteNames =>
-      ref.read(remotesProvider).valueOrNull?.map((r) => r.name).toList() ??
-      const [];
+  List<String> get _remoteNames => savedOnly(
+    ref.read(remotesProvider).valueOrNull,
+  ).map((r) => r.name).toList();
+
+  /// What is typed. Read as it is: see [tidyLine] for why it is never trimmed.
+  ConsoleCommand get _typed => ConsoleCommand.parse(_input.text);
 
   List<Suggestion> _suggestions() {
     // No popover on an empty prompt: it would just be the full command menu, and
     // it must stay clear so ↑/↓ recall command history (terminal-style) there.
-    if (_popClosed || !_inputFocus.hasFocus || _input.text.trim().isEmpty) {
+    if (_popClosed || !_inputFocus.hasFocus || _typed.isEmpty) {
       return const [];
     }
-    return suggestFor(_input.text, remotes: _remoteNames);
+    final pane = widget.pane;
+    final files = pane == null ? null : ref.read(paneProvider(pane));
+    return suggestFor(
+      _input.text,
+      remotes: _remoteNames,
+      folder: files == null ? null : ConsoleFolder.of(files),
+      // Only what is listed already.
+      entries: files == null || files.openLoading
+          ? const []
+          : files
+                .shownIn(files.openFolder, files.openEntries)
+                .map((e) => e.name),
+    );
+  }
+
+  /// What the typed line means now, beside the folder that is open now.
+  ConsoleResolution _resolve(ConsoleCommand typed) => resolveConsole(
+    typed,
+    folder: widget.pane == null
+        ? null
+        : ConsoleFolder.of(ref.read(paneProvider(widget.pane!))),
+    remotes: _remoteNames,
+  );
+
+  /// Writes the open folder into the line, for the user to look at. Nothing
+  /// runs.
+  void _insert(ConsoleCommand offer) {
+    _recall(offer.line);
+    _inputFocus.requestFocus();
+  }
+
+  /// What Tab writes into the line in place of a suggestion: the offer to insert
+  /// the open folder, unless the highlighted suggestion would add something else.
+  ConsoleCommand? _tabInserts(
+    ConsoleCommand typed,
+    ConsoleCommand? offer,
+    List<Suggestion> shown,
+  ) {
+    if (offer == null || shown.isEmpty) return offer;
+    if (_sel != 0) return null;
+    final then = ConsoleCommand.parse(
+      applySuggestion(_input.text, shown.first.value),
+    ).tokens;
+    return listEquals(then, typed.tokens) || listEquals(then, offer.tokens)
+        ? offer
+        : null;
   }
 
   void _apply(Suggestion s) {
@@ -101,7 +202,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
-    final sug = _suggestions();
+    final sug = _popFits ? _suggestions() : const <Suggestion>[];
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.escape) {
       if (sug.isNotEmpty) {
@@ -109,6 +210,14 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
+    }
+    if (k == LogicalKeyboardKey.tab &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      final typed = _typed;
+      if (_tabInserts(typed, _resolve(typed).offer, sug) case final offer?) {
+        _insert(offer);
+        return KeyEventResult.handled;
+      }
     }
     // Popover open → arrows drive the suggestion list; Tab accepts.
     if (sug.isNotEmpty) {
@@ -190,21 +299,35 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
 
   Future<void> _submit() async {
     final ctrl = ref.read(consoleControllerProvider(_id).notifier);
-    final cmd = ConsoleCommand.parse(_input.text.trim());
-    if (cmd.isEmpty) return;
+    if (ref.read(consoleControllerProvider(_id)).running) return;
+    final line = _input.text;
+    final typed = ConsoleCommand.parse(line);
+    if (typed.isEmpty) return;
+    // The folder of this moment. From here on the command is what it is,
+    // wherever the files go: the user confirms the one that runs.
+    final resolved = _resolve(typed);
+    _inputFocus.requestFocus();
+    if (resolved.refusal case final why?) {
+      // The line stays, to be completed.
+      ctrl.refuse(why);
+      setState(() => _popClosed = true);
+      return;
+    }
+    final cmd = resolved.command;
     if (cmd.tier == CommandTier.destructive) {
       final ok = await _confirmDestructive(cmd);
-      if (ok != true) return;
+      if (ok != true || !mounted) return;
     }
-    ctrl.setDraft(_input.text);
+    ctrl.setDraft(line);
+    // Takes the draft before anything else, so the line can go right after.
+    final started = ctrl.run(command: cmd);
     _input.clear();
     setState(() {
       _popClosed = false;
       _histIdx = null;
       _histStash = '';
     });
-    await ctrl.run();
-    if (mounted) _inputFocus.requestFocus();
+    await started;
   }
 
   Future<void> _openDoc(String? url) async {
@@ -212,11 +335,31 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
-  Future<bool?> _confirmDestructive(ConsoleCommand cmd) {
+  /// Whether [cmd] names a remote with an SFTP server behind it. Then it follows
+  /// the links there, as the rclone command does everywhere.
+  Future<bool> _followsLinks(ConsoleCommand cmd) async {
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return false;
+    for (final arg in cmd.args) {
+      if (arg.startsWith('-') || remoteEnd(arg) == 0) continue;
+      try {
+        if (await ServerLinks(client).without(arg) != arg) return true;
+      } catch (_) {
+        // The command will say what is wrong with it.
+      }
+    }
+    return false;
+  }
+
+  Future<bool?> _confirmDestructive(ConsoleCommand cmd) async {
+    final followsLinks = await _followsLinks(cmd);
+    if (!mounted) return false;
     final c = AircloneTheme.of(context);
     return showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        // The command is shown whole, however long it is.
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         title: const Text('Run a destructive command?'),
         content: Column(
@@ -228,6 +371,14 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
               'adding --dry-run first.',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
+            if (followsLinks) ...[
+              const SizedBox(height: Space.x2),
+              Text(
+                'On this SFTP server, rclone treats a link to a folder as that '
+                'folder: its files can be deleted too.',
+                style: TextStyle(color: c.error, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: Space.x3),
             Container(
               width: double.infinity,
@@ -262,6 +413,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final st = ref.watch(consoleControllerProvider(_id));
+    ref.listen(consoleFocusProvider, (_, id) => _takeKeyboard(id));
+    final folder = widget.pane == null
+        ? null
+        : ref.watch(paneProvider(widget.pane!).select(ConsoleFolder.of));
 
     if (st.log.length != _lastLogLen) {
       _lastLogLen = st.log.length;
@@ -272,7 +427,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
       });
     }
 
-    final live = ConsoleCommand.parse(_input.text.trim());
+    final live = _resolve(_typed);
     final suggestions = _suggestions();
 
     // Stable keys are load-bearing here, not cosmetic. The popover + preview are
@@ -284,42 +439,123 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     // list (it gates on hasFocus), which removes the popover — a focus thrash
     // that reads as "I typed and suddenly couldn't type anymore". Keys pin each
     // child's identity so the input keeps its element + focus across the change.
-    return Container(
-      color: c.surfaceSunken,
-      child: Column(
-        children: [
-          KeyedSubtree(
-            key: const ValueKey('console-header'),
-            child: _header(c),
+    //
+    // A click on any of it is no click outside the field, which would hand the
+    // keyboard to the files.
+    return TextFieldTapRegion(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: _inputFocus.requestFocus,
+        child: ColoredBox(
+          color: c.surfaceSunken,
+          child: LayoutBuilder(
+            builder: (context, box) =>
+                _parts(context, c, st, folder, live, suggestions, box),
           ),
-          KeyedSubtree(
-            key: const ValueKey('console-banner'),
-            child: _engineBanner(c),
-          ),
-          Expanded(
-            key: const ValueKey('console-output'),
-            child: _output(c, st),
-          ),
-          KeyedSubtree(
-            key: const ValueKey('console-progress'),
-            child: _progressRow(c, st),
-          ),
-          if (suggestions.isNotEmpty)
-            KeyedSubtree(
-              key: const ValueKey('console-popover'),
-              child: _popover(c, suggestions),
-            ),
-          if (!live.isEmpty)
-            KeyedSubtree(
-              key: const ValueKey('console-preview'),
-              child: _previewBar(c, live),
-            ),
-          KeyedSubtree(
-            key: const ValueKey('console-input'),
-            child: _inputRow(c, st),
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _parts(
+    BuildContext context,
+    AircloneColors c,
+    ConsoleState st,
+    ConsoleFolder? folder,
+    ConsoleResolution live,
+    List<Suggestion> suggestions,
+    BoxConstraints box,
+  ) {
+    // As a panel it can be low. The title with its folder and the input are
+    // always there; in a window that has no room even for them, the input is.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final height = max(box.maxHeight, leastConsoleRows(scale));
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minHeight: height,
+        maxHeight: height,
+        child: Column(
+          children: [
+            KeyedSubtree(
+              key: const ValueKey('console-header'),
+              child: _header(c, folder),
+            ),
+            Expanded(
+              key: const ValueKey('console-middle'),
+              child: LayoutBuilder(
+                builder: (context, box) =>
+                    _middle(c, st, live, suggestions, box.maxHeight, scale),
+              ),
+            ),
+            KeyedSubtree(
+              key: const ValueKey('console-input'),
+              child: _inputRow(c, st),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What is between the title and the input, in [room]. The preview has the
+  /// height it needs, because it says what would run; the output has the rest,
+  /// and the suggestions lie over that.
+  Widget _middle(
+    AircloneColors c,
+    ConsoleState st,
+    ConsoleResolution live,
+    List<Suggestion> suggestions,
+    double room,
+    double scale,
+  ) {
+    return Column(
+      children: [
+        Expanded(
+          key: const ValueKey('console-above'),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final left = box.maxHeight;
+              _popFits = left >= _suggestionExtent + 2;
+              return Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (!_isPanel ||
+                          st.log.isEmpty && left >= 60 + 80 * scale)
+                        _engineBanner(c),
+                      Expanded(
+                        key: const ValueKey('console-output'),
+                        // No hint half under the suggestions.
+                        child: st.log.isEmpty && suggestions.isNotEmpty
+                            ? const SizedBox.expand()
+                            : _output(c, st),
+                      ),
+                      if (!_isPanel || left >= 30 + 30 * scale)
+                        _progressRow(c, st),
+                    ],
+                  ),
+                  if (suggestions.isNotEmpty && _popFits)
+                    Positioned(
+                      key: const ValueKey('console-popover'),
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _popover(c, suggestions, min(240, left)),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        if (!live.command.isEmpty)
+          ConstrainedBox(
+            key: const ValueKey('console-preview'),
+            constraints: BoxConstraints(maxHeight: room),
+            child: _previewBar(c, live, suggestions),
+          ),
+      ],
     );
   }
 
@@ -328,9 +564,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   /// available. Absent on the desktop/Android binary engine (full CLI).
   Widget _engineBanner(AircloneColors c) {
     final client = ref.watch(engineControllerProvider).client;
-    if (client == null || client is HttpRcloneClient) {
-      return const SizedBox.shrink();
-    }
+    if (!consoleIsPartial(client)) return const SizedBox.shrink();
     return Container(
       width: double.infinity,
       color: c.info.withValues(alpha: 0.10),
@@ -341,9 +575,8 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
           const SizedBox(width: Space.x2),
           Expanded(
             child: Text(
-              'In-process engine — structured RC-method console. Text-output '
-              'commands (cat, tree, raw streams) run only on the desktop binary '
-              'engine.',
+              'This version of Airclone runs only a part of the commands. cat '
+              'and tree are among those that do not work here.',
               style: TextStyle(color: c.textMuted, fontSize: 11, height: 1.3),
             ),
           ),
@@ -393,8 +626,8 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     );
   }
 
-  Widget _header(AircloneColors c) => Container(
-    height: 30,
+  Widget _header(AircloneColors c, ConsoleFolder? folder) => Container(
+    constraints: const BoxConstraints(minHeight: 30),
     color: c.surface,
     padding: const EdgeInsets.symmetric(horizontal: Space.x3),
     child: Row(
@@ -410,7 +643,16 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
             letterSpacing: 0.8,
           ),
         ),
-        const Spacer(),
+        if (_isPanel) ...[
+          const SizedBox(width: Space.x2),
+          Expanded(
+            child: ConsoleFolderName(
+              folder,
+              style: TextStyle(color: c.textMuted, fontSize: 12),
+            ),
+          ),
+        ] else
+          const Spacer(),
         InkWell(
           onTap: () =>
               ref.read(consoleControllerProvider(_id).notifier).clear(),
@@ -423,19 +665,46 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
             ),
           ),
         ),
+        if (widget.onOwnTab case final open?)
+          _titleButton(c, Icons.open_in_new, 'Move to a tab of its own', open),
+        if (widget.onClose case final close?)
+          _titleButton(c, Icons.close, widget.closeTip, close),
       ],
     ),
+  );
+
+  Widget _titleButton(
+    AircloneColors c,
+    IconData icon,
+    String tip,
+    VoidCallback onPressed,
+  ) => IconButton(
+    onPressed: onPressed,
+    icon: Icon(icon, size: 15),
+    color: c.textMuted,
+    tooltip: tip,
+    padding: EdgeInsets.zero,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints(minWidth: 30, minHeight: 28),
+    style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
   );
 
   Widget _output(AircloneColors c, ConsoleState st) {
     if (st.log.isEmpty) {
       return Center(
-        child: Text(
-          'Type an rclone command below and press Enter.\n'
-          'e.g.  lsjson gdrive:   ·   size s3:backup   ·   about gdrive:\n'
-          '↑ / ↓ recall previous commands · Tab accepts a suggestion',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: c.textFaint, fontSize: 12.5, height: 1.6),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+          child: Text(
+            _isPanel
+                ? 'Type a command and press Enter. ls, lsd and size use the open '
+                      'folder when you type no other.\n'
+                      '↑ / ↓ earlier commands · Tab takes a suggestion'
+                : 'Type an rclone command below and press Enter.\n'
+                      'e.g.  lsjson gdrive:   ·   size s3:backup   ·   about gdrive:\n'
+                      '↑ / ↓ recall previous commands · Tab accepts a suggestion',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.textFaint, fontSize: 12.5, height: 1.6),
+          ),
         ),
       );
     }
@@ -470,10 +739,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     );
   }
 
-  Widget _popover(AircloneColors c, List<Suggestion> sug) {
+  Widget _popover(AircloneColors c, List<Suggestion> sug, double height) {
     final sel = _sel.clamp(0, sug.length - 1);
     return Container(
-      constraints: const BoxConstraints(maxHeight: 240),
+      constraints: BoxConstraints(maxHeight: height),
       margin: const EdgeInsets.fromLTRB(Space.x3, 0, Space.x3, 0),
       decoration: BoxDecoration(
         color: c.surfaceRaised,
@@ -507,18 +776,24 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
                         SuggestionKind.command => Icons.chevron_right,
                         SuggestionKind.flag => Icons.flag_outlined,
                         SuggestionKind.remote => Icons.cloud_outlined,
+                        SuggestionKind.folder => Icons.folder_open_outlined,
                       },
                       size: 13,
                       color: c.textFaint,
                     ),
                     const SizedBox(width: Space.x2),
-                    Text(
-                      s.value,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12.5,
-                        color: vColor,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      flex: 3,
+                      child: Text(
+                        s.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12.5,
+                          color: vColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(width: Space.x3),
@@ -555,8 +830,14 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
     );
   }
 
-  Widget _previewBar(AircloneColors c, ConsoleCommand cmd) {
+  Widget _previewBar(
+    AircloneColors c,
+    ConsoleResolution live,
+    List<Suggestion> suggestions,
+  ) {
+    final cmd = live.command;
     final (label, badge) = switch (cmd.tier) {
+      _ when live.refusal != null => ('needs a path', c.error),
       CommandTier.safe => ('runs', c.textMuted),
       CommandTier.destructive => ('destructive', c.error),
       CommandTier.blocked => ('blocked', c.error),
@@ -569,6 +850,7 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
         vertical: Space.x2,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -587,14 +869,35 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
           ),
           const SizedBox(width: Space.x2),
           Expanded(
-            child: Text(
-              redactedPreview(cmd),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                color: c.textMuted,
+            // Whole, however long: what is read here is what runs. Where the
+            // window has no room for that, its end is in sight, which is where
+            // the command goes to, and a scroll bar says that there is more.
+            child: Scrollbar(
+              controller: _previewScroll,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _previewScroll,
+                reverse: true,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: live.refusal == null
+                      ? Text(
+                          redactedPreview(cmd),
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            color: c.textMuted,
+                          ),
+                        )
+                      : _refused(
+                          c,
+                          live.refusal!,
+                          live.offer,
+                          byTab:
+                              _tabInserts(_typed, live.offer, suggestions) !=
+                              null,
+                        ),
+                ),
               ),
             ),
           ),
@@ -602,6 +905,47 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
       ),
     );
   }
+
+  /// Why the line does not run yet, and the same line with the open folder in it.
+  /// [byTab]: the key does that now, and does not take a suggestion.
+  Widget _refused(
+    AircloneColors c,
+    String why,
+    ConsoleCommand? offer, {
+    required bool byTab,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(why, style: TextStyle(fontSize: 12, color: c.textMuted)),
+      if (offer != null) ...[
+        const SizedBox(height: Space.x1),
+        InkWell(
+          onTap: () => _insert(offer),
+          borderRadius: BorderRadius.circular(Radii.sm),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: byTab
+                      ? 'Insert the open folder (Tab):  '
+                      : 'Insert the open folder:  ',
+                  style: TextStyle(
+                    color: c.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(
+                  text: redactedPreview(offer),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+            style: TextStyle(fontSize: 12, color: c.text),
+          ),
+        ),
+      ],
+    ],
+  );
 
   Widget _inputRow(AircloneColors c, ConsoleState st) => Container(
     color: c.surface,
@@ -625,8 +969,9 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
             child: TextField(
               controller: _input,
               focusNode: _inputFocus,
-              autofocus: true,
-              enabled: !st.running,
+              autofocus: !_isPanel,
+              // Not disabled: that would give the keyboard away.
+              readOnly: st.running,
               // A real edit exits history recall + re-arms the popover, and
               // re-selects the top match (scrolled back into view).
               onChanged: (_) {

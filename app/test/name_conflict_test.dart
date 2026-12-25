@@ -38,8 +38,30 @@ void main() {
       expect(uniqueName('.gitignore', {'.gitignore'}), '.gitignore (2)');
     });
 
-    test('multi-dot names only split on the last dot', () {
-      expect(uniqueName('a.tar.gz', {'a.tar.gz'}), 'a.tar (2).gz');
+    test('a double ending stays whole, other dots belong to the name', () {
+      for (final (name, free) in const [
+        ('a.tar.gz', 'a (2).tar.gz'),
+        ('My.Photos.TAR.zst', 'My.Photos (2).TAR.zst'),
+        ('report.v1.pdf', 'report.v1 (2).pdf'),
+        ('a.tar', 'a (2).tar'),
+        ('.tar.gz', '.tar.gz (2)'),
+      ]) {
+        expect(uniqueName(name, {name}), free);
+      }
+    });
+
+    test('a folder has no ending', () {
+      for (final name in const [
+        'Project v1.2',
+        '2026.12.23 Trip',
+        'a.tar.gz',
+      ]) {
+        expect(uniqueName(name, {name}, isFolder: true), '$name (2)');
+        expect(
+          uniqueName(name, {name, '$name (2)'}, isFolder: true),
+          '$name (3)',
+        );
+      }
     });
   });
 
@@ -86,6 +108,25 @@ void main() {
       expect(dsts.length, 2); // no collision among assigned names
       expect(dsts.contains('a (2).txt'), isTrue);
     });
+  });
+
+  test('the plan numbers folders as folders', () {
+    final names = ['v1.2', 'a.txt'];
+    for (final (choice, ours, unlike) in [
+      (ConflictChoice.keepBoth, <String>{}, <String>{}),
+      (ConflictChoice.overwrite, names.toSet(), <String>{}),
+      (ConflictChoice.overwrite, <String>{}, names.toSet()),
+    ]) {
+      final plan = planPaste(
+        names,
+        names.toSet(),
+        choice,
+        folders: {'v1.2'},
+        ours: ours,
+        unlike: unlike,
+      );
+      expect(plan.map((p) => p.dst), ['v1.2 (2)', 'a (2).txt']);
+    }
   });
 
   test('a free name differs by more than its case', () {

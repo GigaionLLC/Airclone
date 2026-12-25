@@ -23,6 +23,7 @@
 /// branch of their own. Nothing throws.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'build_flavor.dart';
@@ -35,7 +36,13 @@ const _channel = MethodChannel('airclone/native');
 /// Only the sandboxed Mac App Store build does. The DMG runs unsandboxed and can
 /// read a path forever, so asking it to manage grants would be pure overhead —
 /// and would break, since the native handler's panel is only wired for MAS.
-bool get bookmarksRequired => HostPlatform.isMacOS && kMacAppStoreBuild;
+bool get bookmarksRequired => kDebugMode && debugBookmarksRequired != null
+    ? debugBookmarksRequired!
+    : HostPlatform.isMacOS && kMacAppStoreBuild;
+
+/// For tests on another system, which answer the channel themselves.
+@visibleForTesting
+bool? debugBookmarksRequired;
 
 /// A folder the user just granted, plus the token that outlives the process.
 class MacGrant {

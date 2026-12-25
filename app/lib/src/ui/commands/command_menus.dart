@@ -27,7 +27,12 @@ abstract final class CommandMenus {
       AppCommands.selectNone,
       AppCommands.invertSelection,
     ],
-    [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+    [
+      AppCommands.pin,
+      AppCommands.copyPath,
+      AppCommands.openTerminalHere,
+      AppCommands.properties,
+    ],
     [AppCommands.download, AppCommands.extractHere, AppCommands.extractTo],
     [
       AppCommands.folderSize,
@@ -38,6 +43,7 @@ abstract final class CommandMenus {
     [
       AppCommands.networkStream,
       AppCommands.console,
+      AppCommands.consoleTab,
       AppCommands.mount,
       AppCommands.serve,
     ],
@@ -95,6 +101,7 @@ abstract final class CommandMenus {
       AppCommands.showThumbnail,
       AppCommands.properties,
     ],
+    [AppCommands.openTerminal],
   ];
 
   /// Right-click on empty space in a folder.
@@ -109,6 +116,7 @@ abstract final class CommandMenus {
     [AppCommands.newMenu],
     [AppCommands.transfer],
     [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
+    [AppCommands.openTerminal],
   ];
 
   /// Right-click on a drive, a remote, a location or a pin.
@@ -120,6 +128,7 @@ abstract final class CommandMenus {
       AppCommands.pin,
     ],
     [AppCommands.pasteInto, AppCommands.setSyncSource, AppCommands.syncToHere],
+    [AppCommands.saveQuick, AppCommands.disconnectQuick],
     [
       AppCommands.testRemote,
       AppCommands.editRemote,
@@ -129,13 +138,13 @@ abstract final class CommandMenus {
       AppCommands.serve,
     ],
     [AppCommands.thumbnails],
-    [AppCommands.copyPath],
+    [AppCommands.copyPath, AppCommands.openTerminal],
     [AppCommands.removeLocation, AppCommands.deleteRemote],
   ];
 
   /// Right-click on a tab.
   static final tab = [
-    [AppCommands.newTab, AppCommands.duplicateTab],
+    [AppCommands.newTab, AppCommands.splitView, AppCommands.duplicateTab],
     [
       AppCommands.closeTab,
       AppCommands.closeOtherTabs,

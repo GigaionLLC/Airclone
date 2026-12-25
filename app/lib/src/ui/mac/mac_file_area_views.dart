@@ -113,6 +113,7 @@ extension _Drawing on _MacFileAreaState {
   List<Widget> _notices(BrowserState s, bool results) => [
     if (!results && s.hiddenUndecryptable > 0 && s.entries.isNotEmpty)
       hiddenNamesBanner(MacStyle.of(context).app, s.hiddenUndecryptable),
+    if (!results) ?quickConnectBar(context, ref, s.remote),
     if (!results && s.isStale) staleListingBar(context, ref, _pane, s),
     if (results &&
         s.search.status == SearchScanStatus.done &&
@@ -496,7 +497,7 @@ extension _Drawing on _MacFileAreaState {
       parentPath: s.path,
       file: f,
       siblings: s.entries,
-      visibleSiblings: s.visibleEntries,
+      visibleSiblings: s.beside(f),
     );
     CommandScope scope(RcloneFile f) =>
         CommandScope(context, ref, pane: _pane, clicked: loc(f));

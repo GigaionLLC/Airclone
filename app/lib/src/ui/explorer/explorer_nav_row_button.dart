@@ -20,6 +20,8 @@ class ExplorerChromeButton extends StatefulWidget {
     this.iconSize = 16,
     this.muted = false,
     this.toggled = false,
+    this.on,
+    this.label,
     this.skipTab = false,
   }) : assert(icon != null || child != null);
 
@@ -39,6 +41,12 @@ class ExplorerChromeButton extends StatefulWidget {
   final double iconSize;
   final bool muted;
   final bool toggled;
+
+  /// For a switch: whether it is on, for a screen reader.
+  final bool? on;
+
+  /// What a screen reader says first; the [tooltip] otherwise.
+  final String? label;
 
   /// Leaves the button out of the Tab key order.
   final bool skipTab;
@@ -66,6 +74,8 @@ class _ExplorerChromeButtonState extends State<ExplorerChromeButton> {
       child: Semantics(
         button: true,
         enabled: enabled,
+        toggled: widget.on,
+        label: widget.label,
         child: SizedBox(
           width: widget.width ?? ExplorerSizing.of(context).button,
           height: widget.height ?? ExplorerSizing.of(context).button,

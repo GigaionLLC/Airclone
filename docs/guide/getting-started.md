@@ -72,8 +72,8 @@ changes as you try them:
 | **Linux Style** (like Nautilus, the Files app of GNOME) | One slim bar with the path in the middle, and large icons |
 
 Every style works on every system: on a computer, in the browser, on phones and tablets, and on a television
-with its remote control. Only the versions from Apple's stores, and the `.ipa` for iPhone and iPad, are without
-macOS Style, because Apple does not accept apps that look like its own.
+with its remote control. Only the iPhone and iPad version, from the App Store or as the `.ipa`, is without
+macOS Style. The Mac App Store version has it since 1.3.0.
 
 **Windows Style** is already selected. Pick another one if you like it better, and press **Use this look**.
 On a new installation, closing the page without choosing gives you Windows Style.
@@ -101,6 +101,13 @@ is open, until you choose something else there.
 Airclone only asks by itself again when there is a new style for your device. If you start Airclone in the tray,
 it waits until you open the window. In the Web UI, each browser is asked once.
 
+## Two folders beside each other
+
+Press **`Split`** to see two folders at once and copy from one to the other. It is beside the `+` for a new tab in
+Windows Style, in the toolbar in macOS Style, in the header in Linux Style, and in the bar with the main buttons on a
+phone. The new side asks what to show, and the same button puts the window together again.
+[Browsing your files](browsing.md#two-folders-at-once-split) has the details.
+
 ## Large and small windows
 
 **The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
@@ -113,7 +120,7 @@ the operating system:
 
 - **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
   `Transfers` and `Settings`.
-- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, one or two file panes, and
+- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, the files, and
   a status bar.
 
 So an Android tablet and an iPad get the desktop layout, and a desktop window you drag narrow
@@ -224,6 +231,45 @@ A failure shows **Couldn't create the remote** with the engine's own error messa
 a rejected sign-in reads the way rclone would report it on the command line. Nothing is saved when
 this happens.
 
+## Quick Connect: a server without saving it
+
+To look at a server once, you need not add a remote. Press **Quick Connect** below **Add a remote** in the side bar or on
+the start page. In Linux Style it is on **All locations**, and in the Airclone design in the **+** menu of `CLOUD`.
+
+1. Type the **server**, or paste a whole address, such as `sftp://anna@files.example.com:2222/photos` or `\\nas\photos`.
+   Airclone puts the parts of it into their boxes.
+2. Choose the kind: **SFTP**, **FTP**, **WebDAV** (Nextcloud and many others), **Windows share**, or **S3** for storage with
+   access keys.
+3. Type the user name and the password. For SFTP you can choose **Use a key file instead**.
+4. Press **Connect**.
+
+<p align="center">
+  <img src="../screenshots/quick-connect.png" alt="The window of Quick Connect, with the server, the kind, the user name, the port and the password" width="760">
+</p>
+
+The server is then at the top of your clouds with a lightning bolt, and works like any other: open, copy, move, preview. A
+line above its files says that it is temporary. **Save this connection** keeps it as a remote, and asks for a name.
+**Disconnect** takes it away. Closing Airclone does too.
+
+**What Airclone keeps:** nothing on your disk, unless you save the connection. Until you close Airclone, the button
+**Recent** in the window has the servers you opened, without their passwords. A temporary server can't be pinned, mounted as
+a drive, served, used in a saved task or exported. The Web UI and the `Console` don't have it either. Save it first.
+
+One exception is up to you: engine flags in Settings such as `-vv` with `--log-file` make rclone write down much of what it
+does. Leave them out if a server must stay out of every log.
+
+### What it asks before your password is sent
+
+- **Is this the right server?** An SFTP server that you open for the first time since you started Airclone. If you were given
+  a fingerprint, compare it. For the next time Airclone remembers the server until you close it, and warns you if another one
+  answers.
+- **This connection is not private.** An FTP server that can't encrypt, or a web address with `http://`. Others on the same
+  network could read your password. Airclone uses encryption by itself where the FTP server has it.
+- **It could not prove who it is.** The server encrypts with a certificate that it made itself. That is common for a NAS at
+  home. Anywhere else, don't go on.
+
+Quick Connect is not in the [Web UI](web-ui.md).
+
 ## Testing a connection
 
 Once a remote exists, check that it actually works before you trust it with a transfer.
@@ -288,7 +334,7 @@ hears about it.
 
 ## Encrypting a remote
 
-The **+** menu's second item, **Encrypt a remote…**, does something different from adding one. It
+**Encrypt a remote…** in the same **+** menu does something different from adding one. It
 wraps a remote you already have so that *files and names are encrypted before upload*. It asks for a
 **New remote name**, the **Remote to encrypt**, an optional **Subfolder**, an **Encryption
 password** and a **Confirm password**. **Filenames** offers **Encrypt (standard)**, **Obfuscate** or
@@ -310,7 +356,7 @@ them in Settings; now everybody has them, whatever that switch was set to:
 | **Saved tasks** | Desktop top-bar button, and Settings → Automation on every platform. See [scheduling](scheduling.md). |
 | **Serve / Share on LAN** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
 | **Mount as a drive** | Desktop top-bar button, on computers. See [mount and share](mount-and-share.md). |
-| **The command console** | Tab strip, the desktop pane's address row, and the phone's `Airclone` header. See [console](console.md). |
+| **The command console** | The `Console` button beside the details button, `Ctrl + J`, or the menu. On a phone, the `Airclone` header or the menu. See [console](console.md). |
 | **Two-way sync** | The fourth mode in the Copy / Move / Sync dialog. See [transferring](transferring.md#two-way-sync-and-its-baseline). |
 | **Set as sync source** and **Sync … into this folder…** | The file list's right-click menu. |
 | **Transfer concurrency**, **Engine flags**, **Remember recent folders** | Settings. |
@@ -374,6 +420,15 @@ to stable by itself and tells you.
 
 This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
 In-process engine has no betas.
+
+### Using an rclone of your own
+
+On a computer, except in the Mac App Store version, **Settings → Engine** has the field `rclone engine path`.
+Type the whole path of the program and press `Apply path`. Airclone checks that it runs and is new enough,
+restarts the engine, and from then on uses it for everything, archives and the config included. When a restart
+would stop something, it asks first; an archive that is being made or extracted goes on. If the program does not
+work, the one from before stays. To go back, empty the field and press `Apply path`. While a beta is in use, the
+path waits until you go back to stable.
 
 ## Finding your way around
 

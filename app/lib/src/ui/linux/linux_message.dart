@@ -11,6 +11,7 @@ import '../../state/device_form.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/google_sign_in.dart';
 import '../../state/layout_options.dart';
+import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/reconnect.dart';
 import '../commands/window_scope.dart';
 import '../layout_kit/folder_failed.dart';
@@ -114,6 +115,7 @@ class LinuxFolderMessage extends ConsumerWidget {
         atTop: at.isEmpty,
         usesSignIn: usesSignIn,
         sharesGoogle: sharesGoogle,
+        needsGrant: ref.watch(foldersNeedGrantProvider),
       ),
       details: stopped ? null : redactSensitive(error),
       actions: [

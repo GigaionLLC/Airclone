@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/backup_task.dart';
 import '../state/device_name.dart';
+import '../state/host_platform.dart';
 import '../state/poll_cadence.dart';
 import '../state/scheduler_registration.dart';
 import '../state/scheduling_policy.dart';
@@ -109,6 +110,7 @@ class _BackupWizardState extends ConsumerState<_BackupWizard> {
 
   Future<void> _pick({required bool source}) async {
     final picked = await showDestinationPicker(
+      toKeep: true,
       context,
       title: source ? 'Which folder to back up' : 'Where to keep the backup',
     );
@@ -165,6 +167,10 @@ class _BackupWizardState extends ConsumerState<_BackupWizard> {
 
   @override
   Widget build(BuildContext context) {
+    final promise = schedulingPromise(
+      operatingSystem: HostPlatform.operatingSystem,
+      runWhileClosed: canRunWhileClosed && _runWhileClosed,
+    );
     final c = AircloneTheme.of(context);
     final preview = _destinationPreview;
     return AlertDialog(
@@ -254,7 +260,8 @@ class _BackupWizardState extends ConsumerState<_BackupWizard> {
                 // The promise, stated once, in the words the constraints buy.
                 'Backups only ever copy — they never delete anything at the '
                 'destination. A file that gets overwritten is kept as an older '
-                'version you can restore. $schedulingSummary',
+                'version you can restore. '
+                '$promise',
                 style: TextStyle(color: c.textFaint, fontSize: 11),
               ),
             ],

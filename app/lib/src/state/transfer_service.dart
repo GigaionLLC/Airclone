@@ -10,10 +10,12 @@ import 'bucket_folders.dart';
 import 'disk_identity.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
+import 'host_platform.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'same_place.dart';
+import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
 
@@ -49,6 +51,9 @@ class TransferService {
   /// a move would still delete the new one. Where that matters it is told to
   /// send the file whatever it looks like.
   ///
+  /// A link that is copied by itself arrives as what it leads to (see
+  /// [_linkedAt]). A move takes the link and leaves the rest where it is.
+  ///
   /// The source and the target can be one thing under two names (see
   /// [SamePlace]), and another transfer can be busy with the target (see
   /// [_turnComes]).
@@ -76,14 +81,14 @@ class TransferService {
 
     final isMove = type == JobType.move;
     final folderMethod = isMove ? 'sync/move' : 'sync/copy';
-    final where = {
+    var where = {
       'srcFs': srcRemote.fs,
       'srcRemote': srcPath,
       'dstFs': dstRemote.fs,
       'dstRemote': dstPath,
     };
     jobs.update(job.id, rcMethod: folderMethod, rcParams: where);
-    final from = (fs: srcRemote.fs, path: srcPath);
+    var from = (fs: srcRemote.fs, path: srcPath);
     final to = (fs: dstRemote.fs, path: dstPath);
 
     final tag = SetAside.tagFor(job.id);
@@ -99,27 +104,50 @@ class TransferService {
       final write = _begins(job.id, attempt, [(from: from, to: to)]);
       // Learn whether the source is a directory.
       var isDir = false;
+      RcloneFile? item;
       try {
-        final item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
+        item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
         if (item?.isDir ?? false) isDir = true;
       } catch (_) {
         // If stat fails, fall back to the directory-safe sync path.
         isDir = true;
       }
+      final link = isMove || isDir
+          ? null
+          : await _linkedAt(client, srcRemote, srcPath, item);
+      if (link != null) {
+        isDir = link.isDir;
+        // The engine does not follow a link to a file by itself.
+        if (!isDir) {
+          from = (fs: srcRemote.listFs, path: srcPath);
+          where = {...where, 'srcFs': srcRemote.listFs};
+        }
+      }
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
-      final one = await _isItself(
-        client,
-        from,
-        to,
-        isDir: isDir,
-        replaces: replaces,
-      );
+      final one = link == null
+          ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
+          : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
       if (one != null) {
         jobs.markDone(job.id, JobStatus.failed, error: one);
         return;
       }
-      if (isDir && isMove) await _lookAgain(client, srcRemote.fs, to);
+      if (isDir && isMove) {
+        await _lookAgain(client, srcRemote.fs, to);
+        final link = await _linkInTheWay(
+          client,
+          jobs,
+          (id: job.id, attempt: attempt),
+          TransferMode.move,
+          from,
+          to,
+        );
+        if (!jobs.isUnderWay(job.id, attempt)) return;
+        if (link != null) {
+          jobs.markDone(job.id, JobStatus.failed, error: link);
+          return;
+        }
+      }
       final folders = BucketFolders(client);
       final keepsEmpty =
           isDir && (isMove || await folders.holdsEmpty(dstRemote.fs));
@@ -214,27 +242,38 @@ class TransferService {
                   : said;
             }
             // Of a move, others are left as well when nothing is replaced.
-            return isMove && !replaces
+            final ends = isMove && !replaces
                 ? said
                 : await _alikeInSource(client, job.id, from, to) ?? said;
+            if (ends == null && !isMove) await _sayLinks(client, job.id, from);
+            return ends;
           }),
         );
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
         params = {...where, '_config': config, '_async': true};
+        Future<String?> reason(String? error) async => error == null || !isMove
+            ? error
+            : await _orLink(client, srcRemote, srcPath, error);
         if (replaces) {
           jobs.onEnded(
             job.id,
-            (error) => old != null
-                ? _settled(old, error, () => _orBoth(client, job.id, error))
-                : _orGone(client, job.id, from, to, error),
+            (error) async => old != null
+                ? _settled(
+                    old,
+                    error,
+                    () async => _orBoth(client, job.id, await reason(error)),
+                  )
+                : _orGone(client, job.id, from, to, await reason(error)),
           );
         }
         if (!replaces) {
           final sent = _sent;
           final crowded = jobs.runningCount > _crowd;
           jobs.onEnded(job.id, (error) async {
-            if (error != null) return _orBoth(client, job.id, error);
+            if (error != null) {
+              return _orBoth(client, job.id, await reason(error));
+            }
             // The engine forgets the numbers of the oldest of 1000 jobs, and
             // says 0 then.
             final forgotten = crowded || _sent - sent > _crowd;
@@ -302,6 +341,120 @@ class TransferService {
         : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
   }
 
+  /// What [path] on [disk] leads to, when it is a link. Null when it is none, or
+  /// one that leads nowhere or around in a circle: the engine refuses those.
+  /// [itself] is what the engine calls it.
+  ///
+  /// The engine says of a link to a folder that it is a file, and of one that
+  /// OneDrive makes that there is nothing. A listing shows both as what they lead
+  /// to.
+  Future<RcloneFile?> _linkedAt(
+    RcloneClient client,
+    Remote disk,
+    String path,
+    RcloneFile? itself,
+  ) async {
+    if (!disk.isDisk) return null;
+    try {
+      final shown = await RcApi(client).operations.stat(disk.listFs, path);
+      if (shown == null || shown.isDir) return shown;
+      return itself != null && _isAlike(itself, shown) ? null : shown;
+    } catch (_) {
+      return null; // The transfer will say what is wrong with it.
+    }
+  }
+
+  /// What to say when the move of [path] on [disk] ended with [error]: the engine
+  /// has no word for a link, and says that a file is changing or is not there.
+  Future<String> _orLink(
+    RcloneClient client,
+    Remote disk,
+    String path,
+    String error,
+  ) async {
+    final shown = await _linkedAt(client, disk, path, null);
+    if (shown == null) return error;
+    if (!shown.isDir) {
+      final at = await _places(client).diskPath((fs: disk.fs, path: path));
+      if (at.path == null || !await isLinkAt(at.path!)) return error;
+    }
+    final what = [
+      shown.isDir
+          ? 'This is a link, or a folder that OneDrive looks after,'
+          : 'This is a link,',
+      'and it was left where it is. A link can only be moved within one disk. '
+          'Copy it instead: you get what it leads to.',
+    ].join(' ');
+    return error.contains('source file is being updated') ||
+            error.contains('object not found')
+        ? what
+        : '$error${Job.note}$what';
+  }
+
+  /// Why what the link [from] leads to cannot be copied to [to], or null when it
+  /// can.
+  ///
+  /// The engine copies a folder into itself without end, and the name of a link
+  /// does not tell where it leads. So on a disk this has to be known.
+  Future<String?> _leadsTo(
+    RcloneClient client,
+    Place from,
+    Place to, {
+    required bool isDir,
+    required bool replaces,
+  }) async {
+    final places = _places(client);
+    final realPath = _ref.read(realPathProvider);
+    final (source, target) = (
+      await places.diskPath(from),
+      await places.diskPath(to),
+    );
+    final mine = source.path == null ? null : await realPath(source.path!);
+    if (target.onDisk) {
+      final its = target.path == null ? null : await realPath(target.path!);
+      if (mine != null && its != null) {
+        final (a, b) = (placeOf(mine), placeOf(its));
+        final ops = _ref.read(fileOpsProvider);
+        final there = Remote(name: '', type: '', fs: to.fs);
+        if (await isWithin(b, a, () => ops.ignoresCase(there))) {
+          return a.length < b.length
+              ? 'The destination is inside the folder that the link leads to. '
+                    'Nothing was copied.'
+              : 'The link leads to the same ${isDir ? 'folder' : 'file'} as the '
+                    'destination. Nothing was copied.';
+        }
+      } else if (isDir) {
+        return 'This is a link, and Airclone cannot tell whether the '
+            'destination is inside the folder that it leads to. Nothing was '
+            'copied. Copy that folder itself instead.';
+      } else if (replaces) {
+        return 'This is a link, and Airclone cannot tell whether it leads to '
+            'the file that is to be replaced. Nothing was copied. Copy that '
+            'file itself instead.';
+      }
+    }
+    // Another remote can have it under its own name and under that of the link.
+    final (:folder, :name) = splitPlace(mine ?? '');
+    for (final place in [
+      if (mine != null)
+        isDir
+            ? (fs: mine.endsWith('/') ? mine : '$mine/', path: '')
+            : (fs: folder, path: name),
+      from,
+    ]) {
+      final one = await _isItself(
+        client,
+        place,
+        to,
+        isDir: isDir,
+        replaces: replaces,
+        byName: mine != null && place == from,
+      );
+      if (one != null) return one;
+    }
+    return null;
+  }
+
   /// Why [from] cannot go to [to]: they are one thing under two names, or the
   /// target is in the folder itself. Null when it can.
   ///
@@ -315,6 +468,7 @@ class TransferService {
     required bool isDir,
     required bool replaces,
     bool filtered = false,
+    bool byName = true,
   }) async {
     final places = _places(client);
     if (isDir
@@ -323,10 +477,97 @@ class TransferService {
       return 'The source and the destination are the same '
           '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
     }
-    return isDir && !filtered && await places.isInside(to, from)
+    return isDir && !filtered && await places.isInside(to, from, byName: byName)
         ? 'The destination is inside the folder itself, under another name. '
               'Nothing was changed.'
         : null;
+  }
+
+  /// Why a transfer that deletes cannot go on, or null when it can: a link to a
+  /// folder on a server is in a place where it deletes. The engine goes into it
+  /// and would empty the folder that it leads to, which may hold much more than
+  /// what is meant.
+  ///
+  /// A move that is one rename on the server takes the links along as they are.
+  ///
+  /// This can take long in a big tree. The [job] says so meanwhile, and Stop ends
+  /// it.
+  Future<String?> _linkInTheWay(
+    RcloneClient client,
+    JobsController jobs,
+    ({int id, int attempt}) job,
+    TransferMode mode,
+    Place from,
+    Place to, {
+    Object? filter,
+  }) async {
+    if (mode == TransferMode.copy) return null;
+    final links = ServerLinks(client);
+    bool stopped() => !jobs.isUnderWay(job.id, job.attempt);
+    final shown = Stopwatch()..start();
+    Future<String?> linkIn(Place at) => links.linkIn(
+      at,
+      filter: filter,
+      stopped: stopped,
+      looked: (folders) {
+        if (shown.elapsedMilliseconds < 500 || stopped()) return;
+        shown.reset();
+        jobs.update(job.id, looked: folders);
+      },
+    );
+    try {
+      if (mode == TransferMode.move) {
+        if (await links.without(from.fs) == from.fs) return null;
+        if (await links.isLink(from)) {
+          return 'This is a link to another folder on the server, and moving it '
+              'would empty that folder. Nothing was moved. Copy it, and then '
+              'delete the link.';
+        }
+        if (filter == null && await _isOneRename(client, links, from, to)) {
+          return null;
+        }
+        final link = await linkIn(from);
+        if (link == null) return null;
+        return '"$link" is a link to another folder on the server, and moving '
+            'would empty that folder. Nothing was moved. Copy the folder, and '
+            'then delete the old one.';
+      }
+      for (final at in [to, if (mode == TransferMode.bisync) from]) {
+        final link = await linkIn(at);
+        if (link == null) continue;
+        final rule = link.replaceAllMapped(
+          RegExp(r'[*?\[\]{}\\]'),
+          (m) => '\\${m[0]}',
+        );
+        return '"$link" is a link to another folder on the server, and this '
+            'could delete files in that folder. Nothing was changed. The filter '
+            '"- /$rule/**" leaves it out.';
+      }
+      return null;
+    } on RcloneException catch (e) {
+      return e.message;
+    } finally {
+      if (!stopped()) jobs.update(job.id, looked: 0);
+    }
+  }
+
+  /// Whether the engine moves the folder [from] to [to] by one rename on an SFTP
+  /// server. False when that is not certain.
+  Future<bool> _isOneRename(
+    RcloneClient client,
+    ServerLinks links,
+    Place from,
+    Place to,
+  ) async {
+    try {
+      final info = await RcApi(client).operations.fsInfo(from.fs);
+      return '${info['String']}'.startsWith('sftp://') &&
+          await _isOneRemote(client, _whole(from.fs), _whole(to.fs)) &&
+          !await links.isFiltered() &&
+          await _namesAt(client, to) == null;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The transfers at work or waiting for another one, in the order in which
@@ -777,6 +1018,8 @@ class TransferService {
     Object? filter,
   }) async {
     final api = RcApi(client);
+    const why =
+        'The destination takes upper and lower case in names for the same';
     try {
       Future<Object?> ignoresCase(String fs) async {
         final features = (await api.operations.fsInfo(fs))['Features'];
@@ -794,10 +1037,8 @@ class TransferService {
         'remote': from.path,
         'opt': {...Remote.namesOpt, 'recurse': true},
         '_filter': ?filter,
-      });
+      }, stops: () => _isHurried(jobId));
       final there = RcOperations.parseList(out) ?? const [];
-      const why =
-          'The destination takes upper and lower case in names for the same';
       if (_job(jobId)?.type == JobType.move) {
         final left = [
           for (final f in there)
@@ -813,17 +1054,179 @@ class TransferService {
           ? null
           : 'Not everything was copied. $why, so only one of these arrived: '
                 '${_some(lost)}. The source still has the rest.';
+    } on _CutShort {
+      return 'Stopped before Airclone knew whether everything has arrived. '
+          '$why, so some files may still be in the source alone.';
     } catch (_) {
       return null;
     }
   }
 
-  /// The answer of a call that may take longer than one may.
+  bool _isHurried(int jobId) =>
+      _ref.read(jobsControllerProvider.notifier).isHurried(jobId);
+
+  /// Whether nobody waits any more for what is only to explain the end of job
+  /// [jobId].
+  bool _isLeft(int jobId) =>
+      _isHurried(jobId) || !(_job(jobId)?.isRunning ?? false);
+
+  /// The links in the folder [at] that the engine leaves out of a transfer, by
+  /// their paths in it. Empty when there are none, or that cannot be told: a
+  /// browser may not set these options. Throws [_CutShort] when job [jobId] is
+  /// stopped meanwhile. With [own] false, those that Windows itself has made do
+  /// not count.
+  ///
+  /// It says nothing about them but in its log. So it is asked to list the folder
+  /// with each link as a file with a [mark] behind its name. That follows none of
+  /// them, and is over long before the transfer was: it reads names alone.
+  Future<List<String>> _linksIn(
+    RcloneClient client,
+    int jobId,
+    Place at, {
+    bool own = true,
+  }) async {
+    if (HostPlatform.isWeb) return const [];
+    const mark = '.rclonelink';
+    try {
+      final (:onDisk, :path) = await _places(client).diskPath(at);
+      if (!onDisk || path == null) return const [];
+      // The folder can be behind a link itself.
+      final folder = await _ref.read(realPathProvider)(path) ?? path;
+      Future<List<String>> marked(String options) async {
+        final out = await _askLong(client, 'operations/list', {
+          'fs': ':local,$options:$folder',
+          'remote': '',
+          'opt': {...Remote.namesOpt, 'recurse': true, 'filesOnly': true},
+          '_filter': {
+            'FilterRule': ['+ *$mark', '- *'],
+          },
+        }, stops: () => _isLeft(jobId));
+        return [
+          for (final f in RcOperations.parseList(out) ?? const []) f.path,
+        ];
+      }
+
+      final links = await marked('links=true,copy_links=false');
+      if (links.isEmpty) return const [];
+      // A file can have such a name.
+      (await marked('skip_links=true,copy_links=false')).forEach(links.remove);
+      if (links.isEmpty) return const [];
+      final all = [
+        for (final link in links) link.substring(0, link.length - mark.length),
+      ];
+      // An engine can be told to follow links, or to take them along.
+      final first = splitOff(_in(at, all.first));
+      final beside = await _namesAt(client, first.folder) ?? const [];
+      if (beside.contains(first.name) ||
+          beside.contains('${first.name}$mark')) {
+        return const [];
+      }
+      return [
+        for (final link in all)
+          if (own || !await isWindowsOwnLink('$folder/$link')) link,
+      ];
+    } on _CutShort {
+      rethrow;
+    } catch (_) {
+      return const []; // Nothing is wrong with the transfer because of that.
+    }
+  }
+
+  static String _links(List<String> links) =>
+      links.length == 1 ? '1 link' : '${links.length} links';
+
+  static String _linksStayed(List<String> links) =>
+      '${_links(links)} ${links.length == 1 ? 'is' : 'are'} still in the old '
+      'folder: ${_some(links)}. A link is not taken along when files are moved '
+      'one by one, as to another disk or into a cloud.';
+
+  /// Says with job [jobId], which went well, that links in [from] were left out.
+  Future<void> _sayLinks(RcloneClient client, int jobId, Place from) async {
+    String notice;
+    try {
+      final links = await _linksIn(client, jobId, from, own: false);
+      if (links.isEmpty) return;
+      notice = _job(jobId)?.type == JobType.move
+          ? _linksStayed(links)
+          : 'Without the ${_links(links)} in it: ${_some(links)}. A folder '
+                'is copied without its links. One that you copy by itself '
+                'arrives as what it leads to.';
+    } on _CutShort {
+      notice =
+          'Stopped before Airclone had looked for links in the folder. They '
+          'would not have been taken along.';
+    }
+    _ref.read(jobsControllerProvider.notifier).update(jobId, notice: notice);
+  }
+
+  /// Whether there are files in the folder [at] of a disk, or in a folder in it.
+  /// Null when that cannot be told, and elsewhere: only a disk has links that
+  /// could have stayed behind instead. For [jobId] see [_linksIn].
+  Future<bool?> _holdsFilesBelow(
+    RcloneClient client,
+    int jobId,
+    Place at,
+  ) async {
+    try {
+      if (!(await _places(client).diskPath(at)).onDisk) return null;
+      final top = await RcApi(
+        client,
+      ).operations.listOrNull(at.fs, at.path, opt: Remote.namesOpt);
+      if (top?.any((f) => !f.isDir) ?? false) return true;
+      final count = (await _askLong(client, 'operations/size', {
+        'fs': folderFs(_whole(at.fs), at.path),
+      }, stops: () => _isLeft(jobId)))['count'];
+      return count is num ? count > 0 : null;
+    } on _CutShort {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What a move ends with that has left something in the folder [from].
+  Future<String> _leftBehind(
+    RcloneClient client,
+    int jobId,
+    Place from, {
+    required bool replaces,
+  }) async {
+    const start = 'Not everything was moved.';
+    try {
+      final links = await _linksIn(client, jobId, from);
+      final noFiles = await _holdsFilesBelow(client, jobId, from) == false;
+      return [
+        start,
+        if (!noFiles)
+          replaces
+              ? 'The rest is still in the old folder. Move it again to try once '
+                    'more.'
+              : 'What is left in the old folder may have a file with the same '
+                    'name in the new one, which was not replaced. Move the '
+                    'folder again to choose what to do.',
+        if (links.isNotEmpty)
+          _linksStayed(links)
+        else if (noFiles)
+          // It can also be a file whose name the remote cannot read.
+          'Airclone sees no more files in the old folder, but it is not empty. '
+              'It may hold links, which are not taken along when files are '
+              'moved one by one. Look into it before you delete it.',
+      ].join(' ');
+    } on _CutShort {
+      return '$start The rest is still in the old folder. Look into it before '
+          'you delete it.';
+    }
+  }
+
+  /// The answer of a call that may take longer than one may. Once [stops] says
+  /// so, the engine is told to end it, and this throws [_CutShort].
   Future<Map<String, dynamic>> _askLong(
     RcloneClient client,
     String method,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    bool Function()? stops,
+  }) async {
+    if (stops?.call() ?? false) throw _CutShort();
     final started = await client.rpc(method, {...params, '_async': true});
     final jobid = started['jobid'];
     if (jobid is! num) return started;
@@ -835,6 +1238,12 @@ class TransferService {
           return (now['output'] as Map).cast();
         }
         throw RcloneException(method, '${now['error']}');
+      }
+      if (stops?.call() ?? false) {
+        unawaited(
+          RcApi(client).job.stop(jobid.toInt()).then((_) {}, onError: (_) {}),
+        );
+        throw _CutShort();
       }
       await Future<void>.delayed(wait);
       if (wait < const Duration(seconds: 1)) wait *= 2;
@@ -1083,12 +1492,10 @@ class TransferService {
     } catch (_) {
       return null;
     }
-    return replaces
-        ? 'Not everything was moved. The rest is still in the old folder. Move '
-              'it again to try once more.'
-        : 'Not everything was moved. What is left in the old folder may '
-              'have a file with the same name in the new one, which was not '
-              'replaced. Move the folder again to choose what to do.';
+    return _leftBehind(client, jobId, (
+      fs: srcRemote.fs,
+      path: srcPath,
+    ), replaces: replaces);
   }
 
   /// Whether there is anything in the folder [path]. Not every remote words the
@@ -1286,6 +1693,24 @@ class TransferService {
           ...params,
           '_config': {...oneByOne(srcFs, dstFs), ...?params['_config'] as Map?},
         };
+      }
+      if (!options.dryRun) {
+        final link = await _linkInTheWay(
+          client,
+          jobs,
+          (id: job.id, attempt: attempt),
+          options.mode,
+          from,
+          to,
+          filter: params['_filter'],
+        );
+        if (!jobs.isUnderWay(job.id, attempt)) return;
+        if (link != null) {
+          jobs.markDone(job.id, JobStatus.failed, error: link);
+          return;
+        }
+      }
+      if (moves) {
         if (replaces &&
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&
@@ -1311,11 +1736,22 @@ class TransferService {
       if (settles) {
         jobs.onEnded(
           job.id,
-          (error) => _settled(
-            old,
-            error,
-            () => _taskEnded(client, job.id, from, to, options, error, old),
-          ),
+          (error) => _settled(old, error, () async {
+            final ends = await _taskEnded(
+              client,
+              job.id,
+              from,
+              to,
+              options,
+              error,
+              old,
+            );
+            // With a rule it is not known which of them were wanted.
+            if (error == null && ends == null && filterBlock(options) == null) {
+              await _sayLinks(client, job.id, from);
+            }
+            return ends;
+          }),
         );
       }
       final sending = _dispatchResolved(
@@ -1404,11 +1840,14 @@ class TransferService {
       final left = (await _askLong(client, 'operations/size', {
         'fs': from.fs,
         '_filter': ?filter,
-      }))['count'];
+      }, stops: () => _isHurried(jobId)))['count'];
       if (left is! num || left <= 0) return null;
       return 'Files that the destination has already were not replaced and are '
           'still in the source (${left.toInt()}). A move with "Skip newer '
           'files" would delete the older ones.';
+    } on _CutShort {
+      return 'Stopped before Airclone knew whether files are left in the source. '
+          'Those that the destination has already were not replaced.';
     } catch (_) {
       return null;
     }
@@ -1479,6 +1918,9 @@ class TransferService {
     }
   }
 }
+
+/// The user has pressed Stop while something was looked at for a job.
+class _CutShort implements Exception {}
 
 /// How the engine ended a job that it was told to stop.
 enum _Halt {

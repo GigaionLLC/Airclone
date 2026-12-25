@@ -7,6 +7,7 @@ import '../overflow_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'explorer_form.dart';
+import 'explorer_home.dart';
 import 'explorer_icons.dart';
 import 'explorer_nav_pane_label.dart';
 import 'explorer_nav_pane_tree.dart';
@@ -104,8 +105,12 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
     Widget glyph(IconData data, Color color) =>
         Icon(data, size: ExplorerNavPaneRow._iconSize, color: color);
     return switch (item.kind) {
-      ExplorerNavKind.thisPc => glyph(
-        FluentIcons.desktop_16_regular,
+      ExplorerNavKind.thisPc => const ExplorerHomeIcon(
+        size: ExplorerNavPaneRow._iconSize,
+      ),
+      ExplorerNavKind.pins => glyph(FluentIcons.pin_16_regular, s.c.primary),
+      ExplorerNavKind.explorer => glyph(
+        FluentIcons.folder_16_regular,
         s.c.primary,
       ),
       ExplorerNavKind.cloud => glyph(FluentIcons.cloud_16_regular, s.c.primary),
@@ -113,7 +118,15 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
         FluentIcons.add_16_regular,
         widget.onOpen == null ? s.c.textFaint : s.c.textMuted,
       ),
+      ExplorerNavKind.quickConnect => glyph(
+        FluentIcons.flash_16_regular,
+        widget.onOpen == null ? s.c.textFaint : s.c.primary,
+      ),
       ExplorerNavKind.place => explorerIconOf(item.place!, 16),
+      ExplorerNavKind.folder => glyph(
+        FluentIcons.folder_16_regular,
+        s.c.textMuted,
+      ),
       _ => glyph(FluentIcons.warning_16_regular, s.c.textMuted),
     };
   }
@@ -152,6 +165,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
   Widget build(BuildContext context) {
     final s = ExplorerStyle.of(context);
     final item = widget.item;
+    if (item.kind == ExplorerNavKind.hint) return _hint(context, s, item);
     final enabled = widget.onOpen != null;
     final row = Semantics(
       button: true,
@@ -166,7 +180,10 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           onTap: widget.onOpen,
           onTertiaryTapUp: (_) => widget.onNewTab(),
           onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
-          onLongPressStart: item.kind != ExplorerNavKind.place
+          onLongPressStart:
+              item.kind != ExplorerNavKind.place &&
+                  item.kind != ExplorerNavKind.folder &&
+                  !item.isHeading
               ? null
               : (d) => widget.onMenu(d.globalPosition),
           child: AnimatedContainer(
@@ -225,6 +242,25 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           );
   }
 
+  /// Says what can be here, and does nothing.
+  Widget _hint(BuildContext context, ExplorerStyle s, ExplorerNavItem item) =>
+      Padding(
+        padding: EdgeInsets.only(
+          left: Space.x4 + ExplorerNavPaneRow._arrow(context),
+          right: Space.x1,
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OverflowName(
+            item.label,
+            style: TextStyle(
+              fontSize: ExplorerNavPaneRow.nameSize,
+              color: s.c.textMuted,
+            ),
+          ),
+        ),
+      );
+
   Widget _content(ExplorerStyle s, ExplorerNavItem item, bool enabled) {
     final problem = item.kind == ExplorerNavKind.problem;
     final arrow = ExplorerNavPaneRow._arrow(context);
@@ -238,7 +274,9 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
       fontSize: ExplorerNavPaneRow.nameSize,
       color: !enabled
           ? s.c.textFaint
-          : problem || item.kind == ExplorerNavKind.addRemote
+          : problem ||
+                item.kind == ExplorerNavKind.addRemote ||
+                item.kind == ExplorerNavKind.quickConnect
           ? s.c.textMuted
           : s.c.text,
     );

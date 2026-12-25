@@ -3,15 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart' show PaneKind;
+import '../../state/device_form.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
 import '../commands/window_scope.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
 import '../theme/tokens.dart';
 import 'explorer_command_icons.dart';
 import 'explorer_compact_sheet.dart';
+import 'explorer_home.dart';
 import 'explorer_nav_row_button.dart';
 import 'explorer_style.dart';
 
@@ -35,21 +38,27 @@ class ExplorerCompactTabs extends ConsumerWidget {
     final s = ExplorerStyle.of(context);
     final scope = CommandScope(window.context, window.ref);
     void done() => Navigator.of(context).pop();
-    Widget command(AppCommand c, {required bool closes}) => TextButton.icon(
+    Widget command(AppCommand c) => TextButton.icon(
       style: TextButton.styleFrom(
         foregroundColor: s.c.text,
         minimumSize: const Size(48, 48),
         visualDensity: VisualDensity.standard,
         textStyle: barButtonText(context).copyWith(fontSize: 14),
       ),
-      onPressed: c.blocked(scope) != null
+      onPressed: c.blocked(scope) != null && c.byKey == null
           ? null
           : () {
-              if (closes) done();
-              c.call(CommandScope(window.context, window.ref));
+              done();
+              final now = CommandScope(window.context, window.ref);
+              // Split says why it cannot.
+              c.byKey == null ? c.call(now) : c.byKey!(now);
             },
-      icon: Icon(explorerCommandIcon(c, scope), size: 20),
-      label: Text(c.label(scope)),
+      icon: explorerCommandArt(c, scope, size: 20),
+      label: Text(
+        c == AppCommands.splitView && c.isOn!(scope)
+            ? 'Close the split'
+            : c.label(scope),
+      ),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -95,8 +104,9 @@ class ExplorerCompactTabs extends ConsumerWidget {
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             children: [
-              command(AppCommands.newTab, closes: true),
-              command(AppCommands.reopenTab, closes: true),
+              command(AppCommands.newTab),
+              command(AppCommands.splitView),
+              command(AppCommands.reopenTab),
             ],
           ),
         ),
@@ -105,7 +115,7 @@ class ExplorerCompactTabs extends ConsumerWidget {
   }
 }
 
-class _TabRow extends StatelessWidget {
+class _TabRow extends ConsumerWidget {
   const _TabRow({
     super.key,
     required this.tab,
@@ -121,9 +131,9 @@ class _TabRow extends StatelessWidget {
   final VoidCallback onMenu;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = ExplorerStyle.of(context);
-    final side = tab.sides[tab.side];
+    final side = tab.front;
     return Material(
       color: front ? s.toggled : Colors.transparent,
       child: Row(
@@ -146,14 +156,19 @@ class _TabRow extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          tab.kind == PaneKind.console
-                              ? FluentIcons.window_console_20_regular
-                              : side.isHome
-                              ? FluentIcons.desktop_20_regular
-                              : FluentIcons.folder_20_regular,
-                          size: 22,
-                          color: front ? s.c.primary : s.c.textMuted,
+                        ServiceLogo(
+                          side.remote,
+                          child: Icon(
+                            tab.kind == PaneKind.console
+                                ? FluentIcons.window_console_20_regular
+                                : side.isHome
+                                ? explorerHomeIcon(
+                                    ref.watch(deviceFormProvider),
+                                  )
+                                : FluentIcons.folder_20_regular,
+                            size: 22,
+                            color: front ? s.c.primary : s.c.textMuted,
+                          ),
                         ),
                         const SizedBox(width: Space.x4),
                         Expanded(

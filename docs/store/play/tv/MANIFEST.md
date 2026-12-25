@@ -1,29 +1,25 @@
 # Android TV screenshots
 
-Captured from the `airclone_tv` emulator (Android TV 1080p, API 36) by
-`dev/android/tv-store-shots.sh`, at 1920x1080 — Play's TV requirement is 16:9
-and at least 1280x720, so these need no scaling or padding.
+**Airclone 1.2.0**, the release build for Android, on an Android TV emulator at
+1920x1080. Play's TV requirement is 16:9 and at least 1280x720, so these are the plain
+captures: no frame, no caption, no scaling. They were taken by hand over `adb`, not by
+`dev/android/tv-store-shots.sh`, which still writes the names of the set before this one.
 
 | File | Shows |
 | :--- | :--- |
-| `01-locations.png` | the side rail and the device's locations, focus on Files |
-| `02-focus.png` | the focus ring on a list row — the one thing a TV review checks |
-| `03-browsing.png` | a real folder listing with names, sizes and modified times |
+| `01-photos.png` | a folder on "Home server" as pictures, focus on a photo |
+| `02-photo.png` | a photo from that folder, opened full screen |
+| `03-add-cloud.png` | "Add a cloud", focus on Google Drive |
+| `04-styles.png` | the choice of Windows Style, macOS Style and Linux Style |
 
-Upload them from Actions → **Play Store listing images**
-([`play-images.yml`](../../../../.github/workflows/play-images.yml)) with
-`type: tvScreenshots`, `dir: docs/store/play/tv`, `replace: true`, and `mode: report`
-before `apply`. That route needs no local credentials. The same thing locally, if you
-have the service-account key:
+"Home server" is a real SFTP server with demo files on the machine that ran the
+emulator. The photos are CC0, see
+[`../DEMO-MEDIA-PROVENANCE.md`](../DEMO-MEDIA-PROVENANCE.md).
 
-```bash
-python tool/play_images.py --package com.gigaionllc.airclone \
-    --type tvScreenshots --dir docs/store/play/tv --replace --apply
-```
-
-`--replace` matters: Play APPENDS an uploaded image to the set rather than
-overwriting it, so a second run without it leaves duplicates in the listing. Either
-route writes images only, and Play holds the change as a draft until someone sends it.
+Actions → **Play Store page (texts and pictures)**
+([`play-listing.yml`](../../../../.github/workflows/play-listing.yml)) sends them together
+with the text and the other pictures. See
+[`../store-ready/MANIFEST.md`](../store-ready/MANIFEST.md).
 
 ## The banner, which is not in this folder
 
@@ -40,7 +36,7 @@ that `android:banner` points at for the TV home screen. They are different image
 different surfaces and neither one complains about being the wrong one — see
 [`dev/android-tv.md`](../../../../dev/android-tv.md).
 
-Upload it as its own run, same flags as above: `type: tvBanner`,
+Upload it as its own run of `play-images.yml`: `type: tvBanner`,
 `dir: docs/store/play/tv-banner`, `replace: true`, `mode: report` before `apply`.
 
 ```bash
@@ -50,23 +46,27 @@ python tool/play_images.py --package com.gigaionllc.airclone \
 
 ## What is deliberately not here
 
-**Transfers and Settings.** Both were captured and both were dropped. The
-Transfers tab has nothing in it on a fresh device ("No transfers yet"), and the
-Settings page's segmented controls render in Material's default purple, which
-appears nowhere else in the app — neither is worth a listing slot. Play needs a
-minimum of one TV screenshot and allows eight; three that show the product
-working beat four where one is an empty state.
+**The first page.** Its title is "This PC" in 1.2.0, which looks wrong on a TV. Since 1.3.0 it
+is "This TV", so the next set can have it.
 
-## Two traps, both of which produced a wrong set before this one
+**Transfers and Settings.** Transfers is empty on a fresh device, and a page of
+settings says little about the app. Play needs at least one TV screenshot and allows
+eight.
 
-**Walking from screen to screen.** Capturing by pressing keys onward from the
-previous shot means every press is a guess about where focus already was, and
-one wrong guess silently corrupts every frame after it. An early set had three
-byte-identical files, all of them pictures of the wrong screen. The rig now
-relaunches the app before each screen so the starting point is known.
+## Traps
 
-**Trusting size and uniqueness.** One run wrote the Google Play sign-in screen
-as `04-transfers.png` — the app had gone to background. It was 1920x1080, it was
-16:9, and its hash differed from every other file, so every cheap check passed.
-The rig now reads `dumpsys window` and REFUSES to capture unless Airclone is the
-foreground window.
+**Walking from screen to screen.** Every key press is a guess about where the focus
+already was, and one wrong guess spoils every picture after it. An early set had three
+byte-identical files, all of the wrong screen. Look at the screen after each step.
+
+**Trusting size and uniqueness.** One run wrote the Google Play sign-in screen as a
+picture of Airclone, because the app had gone to the background. Size, shape and hash
+were all fine. Read `dumpsys window` before each capture and look at each picture.
+
+**Touch.** Scrolling with a touch swipe can leave the focus ring drawn over the page
+title. Move with the D-pad keys only, as a viewer does.
+
+**Setting the app up.** The TV image refuses `adb root` and has no file picker, so the
+clouds are added by hand in the app. The on-screen keyboard moves the page while you
+type: switch it off first and on again afterwards. Start the emulator with `-gpu host`;
+with software rendering the phone and tablet emulators closed by themselves.

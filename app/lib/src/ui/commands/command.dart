@@ -26,9 +26,12 @@ import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
 import '../../state/thumbnail_rule.dart';
 import '../../state/window_tabs.dart';
+import '../icons/glyphs.dart' show Glyph;
 import '../inspector_panel.dart' show inspectorVisibleProvider;
+import '../layout_kit/sides_fit.dart';
 import '../layouts/layout_spec.dart';
 import '../pane_drag.dart' show joinPath;
+import 'console_commands.dart' show watchConsoles;
 import 'entry_target.dart';
 import 'side_panes.dart';
 import 'window_scope.dart';
@@ -103,7 +106,16 @@ class CommandScope {
   BrowserController get controller => ref.read(paneProvider(pane).notifier);
 
   int get otherPane => pane == 0 ? 1 : 0;
-  bool get otherIsLeft => pane == 1;
+
+  /// Where the other side is on the screen.
+  AxisDirection get otherIs {
+    if (ref.read(sidePanesProvider).sides == SidesFit.stacked) {
+      return pane == 1 ? AxisDirection.up : AxisDirection.down;
+    }
+    final mirrored = Directionality.maybeOf(context) == TextDirection.rtl;
+    return (pane == 1) != mirrored ? AxisDirection.left : AxisDirection.right;
+  }
+
   late final bool split = !ref.read(singlePaneProvider);
 
   /// The layout the window is arranged for, and what it has. A command that is
@@ -153,7 +165,7 @@ class CommandScope {
       siblings: siblings,
       visibleSiblings: state.viewMode.byPath
           ? state.shownIn(folder, siblings)
-          : state.visibleEntries,
+          : state.beside(files.single),
     );
   }();
 
@@ -216,6 +228,7 @@ const _mostBinFolders = 8;
 
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {
+  watchConsoles(ref);
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
@@ -269,11 +282,12 @@ class AppCommand {
     required this.id,
     required this.label,
     this.icon,
+    this.glyph,
     this.part,
     this.applies = _always,
     this.blocked = _never,
     this.children,
-    this.pointsLeft,
+    this.points,
     this.mark,
     this.isOn,
     this.whileTyping = false,
@@ -294,6 +308,9 @@ class AppCommand {
   /// More to say in the tooltip, such as a full path.
   final String? Function(CommandScope s)? detail;
   final IconData Function(CommandScope s)? icon;
+
+  /// Our own sign, in every layout, where no font has one that says it.
+  final Glyph? glyph;
 
   /// Only layouts with this part have the command.
   final LayoutPart? part;
@@ -319,8 +336,8 @@ class AppCommand {
   /// A command with children opens a menu of these groups instead of running.
   final List<List<AppCommand>> Function(CommandScope s)? children;
 
-  /// For a command that sends across: whether that is to the left.
-  final bool Function(CommandScope s)? pointsLeft;
+  /// For a command that sends across: which way that is on the screen.
+  final AxisDirection Function(CommandScope s)? points;
   final CommandMark? mark;
   final bool Function(CommandScope s)? isOn;
 

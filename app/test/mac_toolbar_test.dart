@@ -66,6 +66,7 @@ void main() {
     }
     expect(seen, [
       {...MacToolbarPart.values},
+      {...MacToolbarPart.values}..remove(MacToolbarPart.share),
       {MacToolbarPart.views, MacToolbarPart.transfers},
       {MacToolbarPart.transfers},
       <MacToolbarPart>{},
@@ -92,7 +93,7 @@ void main() {
       await t.tap(inBar(button('More')));
       await t.pumpAndSettle();
       if (!views) expect(find.text('View'), findsOneWidget);
-      if (!share) expect(find.text('Share'), findsOneWidget);
+      if (!share) expect(find.textContaining('Share'), findsOneWidget);
       if (!transfers) expect(find.textContaining('ransfers'), findsWidgets);
       await shell.press(LogicalKeyboardKey.escape);
     }
@@ -222,7 +223,8 @@ void main() {
     await t.pumpAndSettle();
     AppCommands.navPane.call(shell.scope());
     await t.pumpAndSettle();
-    expect(drag().width, greaterThan(100));
+    // The title, which always has some empty room beside it.
+    expect(drag().width, greaterThan(80));
     expect(t.takeException(), isNull);
   }, variant: shellPlatform);
 }

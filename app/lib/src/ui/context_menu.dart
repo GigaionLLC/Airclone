@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/android_native.dart';
 import '../state/host_platform.dart';
 import '../state/open_external.dart';
+import 'icons/app_glyph.dart';
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import '../state/build_flavor.dart';
@@ -17,6 +18,7 @@ enum FileMenuAction {
   share,
   openWith,
   revealInFolder,
+  openTerminal,
   copyPath,
   checksums,
   showThumbnail,
@@ -46,6 +48,7 @@ enum EmptyMenuAction {
   newFolder,
   refresh,
   selectAll,
+  openTerminal,
 }
 
 /// A source label short enough for a menu row. The tail is the part that
@@ -55,17 +58,26 @@ String _shortLabel(String label) =>
 
 /// One row (or a separator) in a context menu.
 class _Entry<T> {
-  const _Entry.item(this.value, this.icon, this.label, {this.danger = false})
-    : isDivider = false;
+  const _Entry.item(
+    this.value,
+    this.icon,
+    this.label, {
+    this.glyph,
+    this.danger = false,
+  }) : isDivider = false;
   const _Entry.divider()
     : value = null,
       icon = null,
+      glyph = null,
       label = null,
       danger = false,
       isDivider = true;
 
   final T? value;
   final IconData? icon;
+
+  /// Instead of [icon], for what no icon font has a sign for.
+  final Glyph? glyph;
   final String? label;
   final bool danger;
   final bool isDivider;
@@ -73,10 +85,11 @@ class _Entry<T> {
 
 _Entry<T> _item<T>(
   T value,
-  IconData icon,
+  IconData? icon,
   String label, {
+  Glyph? glyph,
   bool danger = false,
-}) => _Entry<T>.item(value, icon, label, danger: danger);
+}) => _Entry<T>.item(value, icon, label, glyph: glyph, danger: danger);
 
 /// Shows the rich right-click menu for a file/folder row and resolves to the
 /// chosen [FileMenuAction], or `null` if dismissed. Appears instantly (no fetch,
@@ -86,10 +99,10 @@ Future<FileMenuAction?> showFileContextMenu(
   Offset globalPosition, {
   required bool isDir,
   required bool canPaste,
-  required bool hasOtherPane,
   bool canPublicLink = false,
   bool isLocal = false,
   bool isArchive = false,
+  bool canOpenTerminal = false,
   String? showThumbnailLabel,
   bool canSelect = false,
   bool showInFolder = false,
@@ -158,6 +171,8 @@ Future<FileMenuAction?> showFileContextMenu(
       // local backend can't write to — phones download via Copy → Paste into
       // a local folder instead.
       _item(FileMenuAction.download, Icons.download_outlined, 'Download'),
+    if (canOpenTerminal)
+      _item(FileMenuAction.openTerminal, Icons.terminal, 'Open in Terminal'),
     _item(FileMenuAction.copyPath, Icons.content_copy_outlined, 'Copy path'),
     if (!isDir)
       _item(FileMenuAction.checksums, Icons.tag_outlined, 'Checksums…'),
@@ -182,11 +197,12 @@ Future<FileMenuAction?> showFileContextMenu(
       Icons.drive_file_move_rtl_outlined,
       'Move to…',
     ),
-    if (hasOtherPane)
+    if (isDir)
       _item(
         FileMenuAction.openInOtherPane,
-        Icons.splitscreen_outlined,
-        'Open in other pane',
+        null,
+        'Open on the other side',
+        glyph: Glyph.openInOtherPane,
       ),
     // Folders only. A sync's endpoints are directories, and offering it on a
     // file would mark something that cannot be synced from.
@@ -252,6 +268,7 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   BuildContext context,
   Offset globalPosition, {
   required bool canPaste,
+  bool canOpenTerminal = false,
   bool advanced = false,
   String syncSourceLabel = '',
 }) {
@@ -284,6 +301,10 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
     ),
     _item(EmptyMenuAction.refresh, Icons.refresh_outlined, 'Refresh'),
     _item(EmptyMenuAction.selectAll, Icons.select_all_outlined, 'Select all'),
+    if (canOpenTerminal) ...[
+      const _Entry.divider(),
+      _item(EmptyMenuAction.openTerminal, Icons.terminal, 'Open in Terminal'),
+    ],
   ];
   return _show<EmptyMenuAction>(context, globalPosition, entries);
 }
@@ -477,11 +498,19 @@ class _MenuRow<T> extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              entry.icon,
-              size: 18,
-              color: entry.danger ? colors.error : colors.textMuted,
-            ),
+            if (entry.glyph case final glyph?)
+              AppGlyph(
+                glyph,
+                size: 18,
+                color: colors.textMuted,
+                style: GlyphStyle.soft,
+              )
+            else
+              Icon(
+                entry.icon,
+                size: 18,
+                color: entry.danger ? colors.error : colors.textMuted,
+              ),
             const SizedBox(width: Space.x3),
             Text(
               entry.label ?? '',

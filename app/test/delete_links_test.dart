@@ -94,9 +94,13 @@ void main() {
     await ops.deleteEntry(named, _entry('a'), '');
     expect(client.asked, ['operations/rmdir usb,copy_links=false:']);
     client.asked.clear();
+    // What it is made of is looked up first, for links on a server behind it.
     const cloud = Remote(name: 'work', type: 'drive', fs: 'work:');
     await ops.deleteEntry(cloud, _entry('a'), '');
-    expect(client.asked.first, 'operations/purge work:');
+    expect(
+      client.asked.where((a) => !a.startsWith('config/')).skip(1).first,
+      'operations/purge work:',
+    );
   });
 
   final exe = Platform.environment['AIRCLONE_RCLONE'] ?? '';

@@ -34,13 +34,33 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
   /// How big a folder is, once somebody has asked, and what was asked for.
   ({Object of, String? size, bool failed})? _asked;
 
+  /// Of [_asked], while it is running.
+  CompareJob? _job;
+
+  @override
+  void dispose() {
+    unawaited(_job?.cancel());
+    super.dispose();
+  }
+
+  void _stop() {
+    unawaited(_job?.cancel());
+    _job = _asked = null;
+  }
+
+  /// Listed again, what is in it may have changed.
+  static Object _sizeOf(CommandScope s, Remote remote, String path) =>
+      (remote.fs, path, identityHashCode(s.state.entries));
+
   Future<void> _measure(Object of, Remote remote, String path) async {
+    _stop();
+    final job = _job = CompareJob();
     setState(() => _asked = (of: of, size: null, failed: false));
     String? size;
     try {
       final (count, bytes, :sizeless) = await ref
           .read(fileOpsProvider)
-          .folderSize('${remote.fs}$path');
+          .folderSize('${remote.fs}$path', job: job);
       final total = SizeTotal.measured(bytes, sizeless: sizeless);
       size = [
         total.label ?? 'Not known',
@@ -50,8 +70,11 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
     } catch (_) {
       // Said below, with another try.
     }
-    if (!mounted || _asked?.of != of) return;
-    setState(() => _asked = (of: of, size: size, failed: size == null));
+    if (!mounted || _job != job) return;
+    setState(() {
+      _job = null;
+      _asked = (of: of, size: size, failed: size == null);
+    });
   }
 
   KitDetails? _details(CommandScope s, KitTvStyle tv) {
@@ -107,6 +130,12 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
     ref.watch(paneProvider(pane));
     final s = CommandScope(context, ref, pane: pane);
     final d = _details(s, tv);
+    // Something else is shown by now, and nobody waits for the answer.
+    if (_job != null &&
+        (d?.measures == null ||
+            _asked?.of != _sizeOf(s, d!.measures!.remote, d.measures!.path))) {
+      _stop();
+    }
     final muted = look.font(look.small, muted: true);
     Widget fact(String label, Widget value) => Padding(
       padding: const EdgeInsets.only(top: Space.x3),
@@ -205,16 +234,17 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
 
   /// On a remote it can take long to work out, so it is a button first.
   Widget _size(KitTvLook look, CommandScope s, Remote remote, String path) {
-    // Listed again, what is in it may have changed.
-    final of = (remote.fs, path, identityHashCode(s.state.entries));
+    final of = _sizeOf(s, remote, path);
     final asked = _asked?.of == of ? _asked : null;
     if (asked?.size case final size?) {
       return Text(size, style: look.font(look.body));
     }
-    if (asked != null && !asked.failed) {
-      return Text('Adding up\u2026', style: look.font(look.body));
-    }
-    final label = asked == null ? 'Work out' : 'Failed. Try again';
+    final busy = asked != null && !asked.failed;
+    final label = busy
+        ? 'Adding up\u2026 Stop'
+        : asked == null
+        ? 'Work out'
+        : 'Failed. Try again';
     return Align(
       alignment: Alignment.centerLeft,
       child: SizedBox(
@@ -222,7 +252,8 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
         child: IntrinsicWidth(
           child: KitTvItem(
             label: label,
-            onOpen: () => unawaited(_measure(of, remote, path)),
+            onOpen: () =>
+                busy ? setState(_stop) : unawaited(_measure(of, remote, path)),
             builder: (s) => Text(
               label,
               maxLines: 1,

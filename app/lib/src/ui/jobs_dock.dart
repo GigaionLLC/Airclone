@@ -23,7 +23,10 @@ class JobsDock extends ConsumerStatefulWidget {
   /// Whether the dock is already as tall as the shell allows — the chevron
   /// flips to "put it back" rather than offering a no-op.
   final bool atMaxHeight;
-  final VoidCallback onToggleHeight;
+
+  /// Null while the dock is folded to its tab strip, because a console below the
+  /// files needs the room.
+  final VoidCallback? onToggleHeight;
 
   /// Null shows no close button.
   final VoidCallback? onClose;
@@ -38,6 +41,8 @@ class _JobsDockState extends ConsumerState<JobsDock> {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    final folded = widget.onToggleHeight == null;
+    const why = 'Close the console to see the list';
     return LayoutBuilder(
       builder: (context, box) => Column(
         children: [
@@ -45,8 +50,9 @@ class _JobsDockState extends ConsumerState<JobsDock> {
             height: 30,
             child: Row(
               children: [
-                // With little room the switch is in Settings only.
-                if (box.maxWidth < 560 * textScaleOf(context))
+                // With little room the switch is in Settings only. The reason why
+                // the list is away can be cut, so it needs less.
+                if (box.maxWidth < (folded ? 400 : 560) * textScaleOf(context))
                   Expanded(
                     child: Row(
                       children: [
@@ -61,14 +67,27 @@ class _JobsDockState extends ConsumerState<JobsDock> {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: SizedBox(
-                        width: 240 * textScaleOf(context),
-                        child: KitOpenTransfersSwitch(
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                          accent: c.primary,
-                          height: 26,
-                        ),
-                      ),
+                      child: folded
+                          ? Text(
+                              why,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            )
+                          : SizedBox(
+                              width: 240 * textScaleOf(context),
+                              child: KitOpenTransfersSwitch(
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: c.textMuted,
+                                ),
+                                accent: c.primary,
+                                height: 26,
+                              ),
+                            ),
                     ),
                   ),
                 ],
@@ -78,7 +97,7 @@ class _JobsDockState extends ConsumerState<JobsDock> {
                 IconButton(
                   onPressed: widget.onToggleHeight,
                   icon: Icon(
-                    widget.atMaxHeight
+                    widget.atMaxHeight && !folded
                         ? Icons.keyboard_double_arrow_down
                         : Icons.keyboard_double_arrow_up,
                     size: 16,
@@ -89,7 +108,9 @@ class _JobsDockState extends ConsumerState<JobsDock> {
                     width: 30,
                     height: 26,
                   ),
-                  tooltip: widget.atMaxHeight
+                  tooltip: folded
+                      ? why
+                      : widget.atMaxHeight
                       ? 'Shrink the transfers dock'
                       : 'Expand the transfers dock',
                 ),
@@ -110,11 +131,12 @@ class _JobsDockState extends ConsumerState<JobsDock> {
             ),
           ),
           Divider(height: 1, color: c.border),
-          Expanded(
-            child: _tab == 0
-                ? const TransfersTabBody()
-                : const RecentActivityPanel(),
-          ),
+          if (!folded)
+            Expanded(
+              child: _tab == 0
+                  ? const TransfersTabBody()
+                  : const RecentActivityPanel(),
+            ),
         ],
       ),
     );

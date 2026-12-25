@@ -8,7 +8,7 @@ extension _Drawing on _ExplorerFileAreaState {
     parentPath: s.path,
     file: f,
     siblings: s.entries,
-    visibleSiblings: s.visibleEntries,
+    visibleSiblings: s.beside(f),
   );
 
   bool _thumbsOn(BrowserState s) =>

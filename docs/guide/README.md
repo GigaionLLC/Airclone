@@ -30,7 +30,7 @@ your first cloud connection.
 | [Your remotes, and moving them between devices](config-and-devices.md) | Where your rclone config lives on each platform, how to lock it with a password, and the three ways to carry your remotes to another device. |
 | [The Web UI](web-ui.md) | Opening Airclone in a browser on another device: starting it from Settings or with `--webui`, who can reach it, the generated password, and why every mount and every transfer still happens on the machine running Airclone. |
 | [Running Airclone in Docker](docker.md) | The GHCR image for x86_64 and ARM64: the compose file, signing in over HTTPS, setting your own password with `AIRCLONE_WEBUI_PASSWORD`, where `/config` and `/data` go, updating, and what not to expose. |
-| [The command console](console.md) | The built-in rclone command console: how to open it, what it runs, what it refuses and why, and how it differs between the two engines. |
+| [The command console](console.md) | The built-in rclone command console, below the files or in a tab: how to open it, how it uses the open folder, what it runs, what it refuses and why, and how it differs between the two engines. |
 | [When something goes wrong](troubleshooting.md) | Symptom-to-cause troubleshooting, and where the local Problem report lives. |
 
 ## Which platform are you on?
@@ -40,13 +40,13 @@ the platforms genuinely differ. These are the differences worth knowing before y
 around them.
 
 **You choose the style, on any system.** Windows Style, macOS Style and Linux Style each have a form for
-computers, phones, tablets and television, and the size of the window decides which form you see. Only the versions
-from Apple's stores and the `.ipa` are without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
+computers, phones, tablets and television, and the size of the window decides which form you see. Only the
+iPhone and iPad version is without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
 shows how to choose.
 
 **The Airclone design from before**, if you kept it, follows the window too. Below 700 logical pixels wide you get
 the phone shell — three tabs along the bottom, `Files`, `Transfers` and `Settings`. At 700 or wider
-you get the desktop shell — a top bar, a sidebar, one or two panes and a status bar. So an Android
+you get the desktop shell — a top bar, a sidebar, the files and a status bar. So an Android
 tablet and an iPad get the desktop layout, a desktop window dragged narrow switches to the phone
 layout, and an Android TV always uses the phone shell with the tabs as a side rail. The layouts are
 compared in [Browsing your files](browsing.md).
@@ -59,7 +59,8 @@ Two more differences that catch people out: the rclone engine ships inside the a
 Android and Linux, is downloaded on first launch on the macOS direct-download build, and runs inside
 the app itself on iPhone, iPad and the Mac App Store build
 ([Getting started](getting-started.md)); and your rclone config sits in an ordinary folder on
-desktop but in private app storage on Android and iOS, where uninstalling the app deletes it
+most computers, but in the app's own storage on Android, on iOS and in the Microsoft Store version, where
+uninstalling the app deletes it
 ([Your remotes, and moving them between devices](config-and-devices.md)).
 
 ## What this guide is not

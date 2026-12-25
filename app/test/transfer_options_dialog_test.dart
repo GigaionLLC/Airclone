@@ -84,6 +84,39 @@ void main() {
     );
   });
 
+  testWidgets('On a low screen the title scrolls away and every option can be '
+      'reached, also with the keyboard open', (tester) async {
+    await _open(tester);
+    tester.view.physicalSize = const Size(700, 320);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final from = find.text('gdrive:Work').hitTestable();
+    expect(from, findsOneWidget);
+    final last = find.text('Parallel checkers').hitTestable();
+    for (var i = 0; i < 20 && last.evaluate().isEmpty; i++) {
+      await tester.dragFrom(const Offset(350, 150), const Offset(0, -60));
+      await tester.pumpAndSettle();
+    }
+    expect(last, findsOneWidget);
+    expect(from, findsNothing);
+    expect(find.text('Run').hitTestable(), findsOneWidget);
+
+    // The keyboard takes room, and the field keeps what is typed in it.
+    tester.view.physicalSize = const Size(400, 640);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField, skipOffstage: false).first;
+    await tester.tap(field);
+    await tester.enterText(field, '*.jpg');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<TextField>(field).controller?.text, '*.jpg');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+  });
+
   testWidgets('Sync mode reveals the --max-delete cap field', (tester) async {
     await _open(tester);
     // Copy is the default mode — the sync-only cap is hidden.

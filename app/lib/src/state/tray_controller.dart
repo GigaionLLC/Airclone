@@ -25,6 +25,7 @@ import 'desktop_window.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
+import 'settings_file.dart' show settingsStartProvider;
 import 'stats_controller.dart';
 import 'tray_status.dart';
 
@@ -257,7 +258,12 @@ class TrayController with TrayListener {
     // macOS cannot start its engine behind a window that never appears, so a
     // tray launch there puts the window up fully transparent; this takes it
     // away for real. Elsewhere the window was never shown and this is a no-op.
-    if (startedHidden) await DesktopWindow.hide();
+    // Not when there is something to say about the settings: their scheduled
+    // tasks may be paused or gone, and nobody would hear of it.
+    if (startedHidden) {
+      final trouble = _ref.read(settingsStartProvider).trouble;
+      await (trouble == null ? DesktopWindow.hide() : DesktopWindow.show());
+    }
 
     void changed(Object? _, Object? _) => _refresh();
     _subs

@@ -28,6 +28,7 @@ import '../state/stats_controller.dart';
 import '../state/tray_controller.dart';
 import '../state/tray_status.dart';
 import '../state/window_backdrop.dart';
+import '../state/windows_disks.dart';
 import '../update/update_controller.dart';
 import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
@@ -79,6 +80,9 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     // *disorderly* exits this hook cannot see.
     _lifecycle = AppLifecycleListener(onExitRequested: _onExitRequested);
     _startTray();
+    if (HostPlatform.isWindows) {
+      ref.read(windowsDisksProvider.notifier).start();
+    }
   }
 
   /// True while a quit chosen on purpose (the tray's Quit, or "Quit" in the

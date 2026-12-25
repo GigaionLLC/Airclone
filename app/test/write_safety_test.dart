@@ -1985,6 +1985,10 @@ class _Settings extends SettingsController {
   @override
   SettingsState build() =>
       SettingsState(rclonePathOverride: _exe, configPathOverride: _config);
+
+  // These are the saved ones.
+  @override
+  Future<void> ensureLoaded() async {}
 }
 
 /// A WebDAV server with no room: it drops the old file with the new one.

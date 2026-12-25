@@ -410,7 +410,9 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
     final s = ref.watch(paneProvider(_pane));
     final style = ExplorerStyle.of(context);
     ref.watch(explorerColumnChoiceProvider);
-    ref.read(explorerColumnsProvider(_pane)).textScale = textScaleOf(context);
+    ref.read(explorerColumnsProvider(_pane))
+      ..textScale = textScaleOf(context)
+      ..touch = ExplorerSizing.of(context).touch;
     if (s.remote == null || s.activeIsConsole) {
       return ColoredBox(color: style.content, child: const SizedBox.expand());
     }
@@ -528,6 +530,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                           s.hiddenUndecryptable > 0 &&
                           s.visibleEntries.isNotEmpty)
                         hiddenNamesBanner(c, s.hiddenUndecryptable),
+                      if (!inResults) ?quickConnectBar(context, ref, s.remote),
                       if (!inResults && s.isStale)
                         staleListingBar(context, ref, _pane, s),
                       Expanded(

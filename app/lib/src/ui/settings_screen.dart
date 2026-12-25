@@ -36,7 +36,6 @@ import '../state/jobs_controller.dart';
 import '../state/local_locations.dart';
 import '../state/open_external.dart';
 import '../state/native_actions_policy.dart';
-import '../state/os_integration.dart';
 import '../state/recent_locations.dart';
 import '../rclone/models/mount_options.dart';
 import '../state/mount_defaults.dart';
@@ -50,7 +49,9 @@ import '../state/look_preview.dart';
 import '../state/tray_controller.dart';
 import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
+import 'about_section.dart';
 import 'beta_engine_section.dart';
+import 'commands/file_actions.dart' show revealInFiles;
 import 'config_encryption_dialog.dart';
 import 'config_export_dialog.dart';
 import 'format.dart';
@@ -62,7 +63,6 @@ import 'dialog_body.dart';
 import 'layouts/layout_spec.dart';
 import 'engine_restart_dialog.dart';
 import 'external_backup_dialogs.dart';
-import 'licenses.dart';
 import 'media_capabilities_dialog.dart';
 import 'mount_options_editor.dart';
 import 'offline_qr_dialog.dart';
@@ -201,8 +201,10 @@ class SettingsContent extends ConsumerWidget {
           if (desktop) ...[
             _EngineModeSection(),
             const SizedBox(height: Space.x4),
-            _RclonePathSection(),
-            const SizedBox(height: Space.x4),
+            if (subprocessAllowedHere) ...[
+              _RclonePathSection(),
+              const SizedBox(height: Space.x4),
+            ],
             _EngineVersionSection(),
           ],
           if (engineFlags) ...[
@@ -265,25 +267,10 @@ class SettingsContent extends ConsumerWidget {
         const _DiagnosticsSection(),
         const SizedBox(height: Space.x5),
         const _GroupHeader('About'),
-        const _AboutSection(),
+        const AboutSection(),
       ],
     );
   }
-}
-
-/// Settings → About: what Airclone is made of, and under which terms.
-class _AboutSection extends ConsumerWidget {
-  const _AboutSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: OutlinedButton.icon(
-      onPressed: () => openLicenses(context, ref),
-      icon: const Icon(Icons.description_outlined, size: 16),
-      label: const Text('Licenses'),
-    ),
-  );
 }
 
 /// A small all-caps label that groups the settings sections below it.
@@ -457,14 +444,7 @@ class _DownloadsSection extends ConsumerWidget {
               ),
             ),
             TextButton(
-              onPressed: () async {
-                final p = await getDirectoryPath(initialDirectory: dir);
-                if (p != null) {
-                  await ref
-                      .read(downloadDirProvider.notifier)
-                      .set(p.replaceAll(r'\', '/'));
-                }
-              },
+              onPressed: () => pickDownloadDir(ref),
               child: const Text('Change'),
             ),
             if (dir != null)
@@ -682,11 +662,9 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
       _error = null;
     });
     try {
-      // Locate the rclone binary exactly as bootstrap does (honouring the
-      // engine-path override), so we validate against the engine we'll spawn.
-      final rclone = await RcloneEngine.findExisting(
-        overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
-      );
+      final rclone = await ref
+          .read(engineControllerProvider.notifier)
+          .program();
       if (rclone == null) {
         _fail('The rclone engine was not found — set its path above first.');
         return;
@@ -759,7 +737,7 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
   Future<void> _openFolder() async {
     final p = _activePath;
     if (p == null) return;
-    await ref.read(osIntegrationProvider).revealInFileManager(p);
+    await revealInFiles(context, ref, p);
   }
 
   @override
@@ -785,7 +763,8 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
     final encrypted = ref.watch(cachePassphraseProvider) != null;
     // Remote count is the remotes list length (includes the synthetic local peer
     // on desktop), or null while the engine hasn't answered config/dump yet.
-    final count = ref.watch(remotesProvider).valueOrNull?.length;
+    final remotes = ref.watch(remotesProvider).valueOrNull;
+    final count = remotes == null ? null : savedOnly(remotes).length;
     final countLabel = count == null
         ? 'counting remotes…'
         : (count == 1 ? '1 remote' : '$count remotes');
@@ -856,8 +835,10 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
         // uninstall + reinstall leaves no `files/` directory at all. Airclone
         // also sets `allowBackup=false` on purpose, so the config never rides
         // along in an ADB or cloud backup where it could be read off-device.
-        // Desktop is unaffected — its config sits outside the app in rclone's
-        // own directory and survives reinstalling.
+        // On desktop the config sits outside the app in rclone's own directory
+        // and survives reinstalling, except one that the Microsoft Store version
+        // made: Windows deletes it with the app. The guide says to export it
+        // first ("Before you uninstall on a computer").
         //
         // [_ExternalBackupSection] is the opt-in way out of that, and owns the
         // copy for BOTH states so the two can never contradict each other.
@@ -966,6 +947,7 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: c.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -1095,16 +1077,7 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
               // keep the file-based flows; so does a television, which has no
               // camera, and offering it a scanner that cannot open is exactly
               // the dead end a TV review fails on. See qrCameraScanAvailableFor.
-              onPressed: () =>
-                  qrCameraScanAvailableFor(
-                    isAndroid: HostPlatform.isAndroid,
-                    isIOS: HostPlatform.isIOS,
-                    isMacOS: HostPlatform.isMacOS,
-                    isAndroidTv: androidIsTelevision,
-                    macAppStore: kMacAppStoreBuild,
-                  )
-                  ? showScanFromDesktopSheet(context)
-                  : showQrCameraUnavailableDialog(context),
+              onPressed: () => importConfigByQr(context),
               icon: const Icon(Icons.qr_code_scanner, size: 16),
               label: const Text('Import QR Config'),
               style: OutlinedButton.styleFrom(
@@ -1773,6 +1746,9 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
   late final TextEditingController _c = TextEditingController(
     text: ref.read(settingsControllerProvider).rclonePathOverride,
   );
+  bool _dirty = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -1780,25 +1756,61 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
     super.dispose();
   }
 
+  Future<void> _apply() async {
+    if (_busy || !_dirty) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    var used = false;
+    try {
+      used = await container
+          .read(engineControllerProvider.notifier)
+          .useProgram(
+            _c.text,
+            mayRestart: () async =>
+                mounted && await confirmEngineRestart(context, container),
+          );
+    } on EngineProgramError catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'That did not work. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      if (used) {
+        _dirty = false;
+        _c.text = container.read(settingsControllerProvider).rclonePathOverride;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Reflect an async-loaded value if the field hasn't been edited yet.
+    final c = AircloneTheme.of(context);
+    // Reflect the async-loaded value until the user starts editing.
     ref.listen(settingsControllerProvider.select((s) => s.rclonePathOverride), (
       prev,
       next,
     ) {
-      if (next != _c.text) _c.text = next;
+      if (!_dirty && next != _c.text) _c.text = next;
     });
-    final ctrl = ref.read(settingsControllerProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel(
           'rclone engine path',
-          help: 'Optional. Leave blank to let Airclone locate rclone for you.',
+          help:
+              'Optional. Leave blank to let Airclone locate rclone for you. '
+              'The engine restarts to use another one.',
         ),
         TextField(
           controller: _c,
+          enabled: !_busy,
           decoration: InputDecoration(
             isDense: true,
             hintText: r'e.g. C:\Tools\rclone.exe',
@@ -1806,7 +1818,32 @@ class _RclonePathSectionState extends ConsumerState<_RclonePathSection> {
               borderRadius: BorderRadius.circular(Radii.md),
             ),
           ),
-          onChanged: ctrl.setRclonePath,
+          onChanged: (_) {
+            if (!_dirty || _error != null) {
+              setState(() {
+                _dirty = true;
+                _error = null;
+              });
+            }
+          },
+          onSubmitted: (_) => _apply(),
+        ),
+        if (_error case final error?) ...[
+          const SizedBox(height: Space.x2),
+          Text(error, style: TextStyle(color: c.error, fontSize: 12)),
+        ],
+        const SizedBox(height: Space.x2),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: _dirty && !_busy ? _apply : null,
+            icon: const Icon(Icons.restart_alt, size: 16),
+            label: const Text('Apply path'),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: c.primary,
+            ),
+          ),
         ),
       ],
     );
@@ -2443,6 +2480,7 @@ class _ExternalBackupSectionState
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            scrollable: true,
             backgroundColor: c.surfaceRaised,
             title: const Text('Turn off and delete the backup?'),
             content: DialogBody(
@@ -2537,7 +2575,7 @@ class _ExternalBackupSectionState
                   ExternalBackupMode.encrypted =>
                     'On, encrypted with your passphrase.',
                   ExternalBackupMode.plaintext =>
-                    'On, NOT encrypted — anything on this phone can read it.',
+                    'On, NOT encrypted — anything on this device can read it.',
                 },
                 style: TextStyle(
                   color: backup.mode == ExternalBackupMode.plaintext
@@ -3163,9 +3201,7 @@ class _InstallUpdateButton extends ConsumerWidget {
                   ),
                   if (ref.watch(revealEnabledProvider))
                     TextButton(
-                      onPressed: () => ref
-                          .read(osIntegrationProvider)
-                          .revealInFileManager(file.path),
+                      onPressed: () => revealInFiles(context, ref, file.path),
                       child: const Text('Show the file'),
                     ),
                 ],
@@ -3303,7 +3339,7 @@ class _IosKeepScreenOnRow extends ConsumerWidget {
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
               Text(
-                'iOS stops apps soon after the phone locks, so a long sync '
+                'iOS stops apps soon after the screen locks, so a long sync '
                 'needs the screen on. Leaving Airclone gives a transfer about '
                 '30 seconds to finish.',
                 style: TextStyle(color: c.textFaint, fontSize: 11),

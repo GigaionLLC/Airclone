@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns="http://www.w3.org/2000/svg"
+   height="240"
+   width="240"
+   viewBox="0 0 240.00002 239.99999"
+   id="svg2"
+   version="1.1">
+  <defs
+     id="defs8" />
+  <g
+     id="layer1"
+     style="display:inline"
+     transform="translate(-5,47.6378)">
+    <circle
+       style="fill:#aa0000;fill-opacity:1"
+       id="path3223"
+       cx="124"
+       cy="-0.13780381"
+       r="47.500004" />
+    <path
+       style="fill:#aa0000;fill-opacity:1;stroke:none"
+       d="M 125,64.830955 A 65.000004,62.531571 0 0 0 60,127.3622 v 65 h 130 v -65 A 65.000004,62.531571 0 0 0 125,64.830955 Z"
+       id="rect3497" />
+    <path
+       style="fill:#ffcc00;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:1.0347985px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       d="m 5,97.3622 110,25 130,-130 c -33.22659,57.785446 -74.46413,116.99648 -120,185 z"
+       id="path3374" />
+  </g>
+</svg>

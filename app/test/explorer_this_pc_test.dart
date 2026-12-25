@@ -338,12 +338,14 @@ void main() {
       ],
     );
     await t.pumpWidget(
-      RepaintBoundary(
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.build(Skin.windows, Brightness.light),
-          home: Scaffold(
-            body: Column(children: [icons(16), icons(24), icons(48)]),
+      ProviderScope(
+        child: RepaintBoundary(
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.build(Skin.windows, Brightness.light),
+            home: Scaffold(
+              body: Column(children: [icons(16), icons(24), icons(48)]),
+            ),
           ),
         ),
       ),
@@ -358,6 +360,6 @@ void main() {
     expect(explorerServiceName('sftp'), 'SFTP');
     // Many services speak S3, so it is not called Amazon's.
     expect(explorerServiceName('s3'), 'S3 storage');
-    expect(explorerServiceName('someday'), 'someday');
+    expect(explorerServiceName('someday'), 'Someday');
   });
 }

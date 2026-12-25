@@ -14,7 +14,6 @@ import '../../state/explorer_view.dart'
     show ExplorerFileAsk, explorerFileAskProvider;
 import '../../state/hidden_files.dart' show emptyFolderText;
 import '../../state/layout_options.dart';
-import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
 import '../../state/sign_in_failure.dart';
 import '../../state/window_tabs.dart';
@@ -36,6 +35,7 @@ import 'kit_tv_look.dart';
 import 'kit_tv_home.dart' show KitTvHint;
 import 'kit_tv_menus.dart';
 import 'kit_tv_parts.dart';
+import 'kit_tv_split.dart';
 import 'kit_tv_views.dart';
 
 /// A row, whether of the folder or of a search in its subfolders.
@@ -470,6 +470,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                     AircloneTheme.of(context),
                     s.hiddenUndecryptable,
                   ),
+                ?quickConnectBar(context, ref, s.remote),
                 if (s.isStale) staleListingBar(context, ref, _pane, s),
               ],
               Expanded(child: _rows.isEmpty ? _nothing(s) : _list(s)),
@@ -516,7 +517,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     }
     final clip = ref.watch(clipboardControllerProvider);
     final tabs = ref.watch(windowTabsProvider);
-    final split = !ref.watch(singlePaneProvider);
+    final side = kitTvSide(ref, _pane);
     final leftOut = s.leftOutIn(s.path);
     final path = [
       s.path.isEmpty
@@ -527,18 +528,13 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     final count = tabs.tabs.length;
     return KitTvHeader(
       title: _nameOf(s),
-      detail: count < 2
-          ? path
-          : 'Tab ${tabs.current + 1} of $count  \u2022  $path',
+      detail: [
+        if (count > 1) 'Tab ${tabs.current + 1} of $count',
+        ?side,
+        path,
+      ].join('  \u2022  '),
+      sides: side == null ? null : KitTvSides(pane: _pane),
       buttons: [
-        if (split)
-          KitTvButton(
-            key: const ValueKey('otherSide'),
-            icon: KitTvIcon.otherSide,
-            label: words.otherSide,
-            onPressed: () =>
-                ref.read(activePaneProvider.notifier).state = 1 - _pane,
-          ),
         KitTvButton(
           key: const ValueKey('search'),
           icon: KitTvIcon.search,
@@ -556,6 +552,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
             label: words.paste,
             onPressed: () => AppCommands.paste.call(CommandScope(context, ref)),
           ),
+        if (side == null) const KitTvSplitButton(key: ValueKey('split')),
         KitTvButton(
           key: const ValueKey('more'),
           icon: KitTvIcon.more,

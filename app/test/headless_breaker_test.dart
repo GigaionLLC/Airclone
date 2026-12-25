@@ -33,6 +33,7 @@ Map<String, dynamic> _taskJson(String id) => {
     kind: ScheduleKind.interval,
     intervalMinutes: 60,
   ).toJson(),
+  'runWhileClosed': true,
 };
 
 void main() {

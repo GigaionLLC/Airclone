@@ -1,0 +1,100 @@
+name: Website (airclone.app)
+
+# Builds website/ and checks it (every link, anchor and picture), and puts it on GitHub Pages.
+#
+# IT GOES ONLINE ONLY when the repository variable WEBSITE_LIVE is "true". Without it this workflow builds and
+# checks, and the deploy job is skipped. Setting the variable is the owner's decision, not a step of a release.
+#
+# The pages come from main, but the texts of the guide, the downloads and the privacy page come from the newest
+# RELEASE: docs/guide on main already describes what the next version will do.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+  pull_request:
+    paths:
+      - 'website/**'
+      - 'docs/guide/**'
+      - 'PRIVACY.md'
+      - 'README.md'
+      - '.github/workflows/website.yml'
+  # After a release became the latest one, so that the guide on the site is that of the released version.
+  workflow_run:
+    workflows: ['Promote release to Latest']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # A pull request that changes the guide has to show that the site still builds from it.
+      - name: Build from this checkout, and check it
+        run: node website/build.mjs --address=https://airclone.app/
+      - name: Find the newest release
+        id: release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected tag: $tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Get the texts of that release
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          path: release-texts
+          persist-credentials: false
+      - name: Build the site that goes online
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The texts are those of the release, the pictures the newest ones: a picture of an older version is replaced
+          # here without waiting for the next release.
+          cp docs/screenshots/*.png release-texts/docs/screenshots/
+          node website/tools/release.mjs
+          node website/build.mjs --address=https://airclone.app/ --texts=release-texts
+      - name: Keep it for the deploy job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/out
+
+  deploy:
+    needs: build
+    if: vars.WEBSITE_LIVE == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # Never two at once, and never one stopped half way.
+    concurrency:
+      group: website
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

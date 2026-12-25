@@ -16,16 +16,23 @@ final _menus = [
   AppCommands.thumbnails,
 ];
 
+/// What two sides are called elsewhere.
+const kSplitAlsoCalled =
+    'dual two panes sides commander split view second pane';
+
 /// Words people also look for. Not "remove" for Delete: it has "move" in it, and
 /// Enter runs the first row.
 const _alsoCalled = {
-  'splitView': 'dual two panes commander',
+  'splitView': kSplitAlsoCalled,
   'details': 'inspector info',
   'navPane': 'sidebar',
   'findDuplicates': 'dedupe redundant',
   'settings': 'preferences options layout look theme',
   'keyboardHelp': 'keys help cheat sheet',
   'console': 'terminal command line shell rclone',
+  'consoleTab': 'terminal command line shell rclone',
+  'openTerminal': 'command prompt powershell shell console',
+  'openTerminalHere': 'command prompt powershell shell console',
   'searchSubfolders': 'find recursive',
   'delete': 'erase trash recycle bin',
   'deleteForGood': 'erase immediately forever',
@@ -48,6 +55,7 @@ List<PaletteAction> paletteCommands(CommandScope s) {
     return PaletteAction(
       label: label,
       icon: c.icon?.call(s) ?? Icons.chevron_right,
+      glyph: c.glyph,
       hint: s.shortcutOf(c),
       keywords: _alsoCalled[c.id] ?? '',
       run: () => c.call(s),
@@ -86,6 +94,8 @@ List<PaletteAction> paletteCommands(CommandScope s) {
       if (pick(to) case final c?) ?row(s, c, name),
     if (open != null)
       for (final c in [
+        AppCommands.saveQuick,
+        AppCommands.disconnectQuick,
         AppCommands.testRemote,
         AppCommands.editRemote,
         AppCommands.signInAgain,

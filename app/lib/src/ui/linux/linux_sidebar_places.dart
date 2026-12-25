@@ -1,28 +1,33 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
-import '../../state/local_locations.dart' show LocalKind;
+import '../../state/local_locations.dart'
+    show LocalKind, foldersNeedGrantProvider;
 import '../../state/recent_locations.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../commands/unmount_action.dart' show mountsAmong;
 import '../layout_kit/address.dart';
 import '../layout_kit/menu.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
+import '../layout_kit/side_list.dart';
+import '../layout_kit/side_order.dart';
 import '../pane_drag.dart';
 import 'linux_header.dart' show linuxPlaces;
 import 'linux_icons.dart';
 import 'linux_menu.dart';
 import 'linux_menus.dart';
 import 'linux_remote_state.dart';
+import 'linux_side.dart';
 import 'linux_sidebar_drop.dart';
 import 'linux_sidebar_row.dart';
 import 'linux_style.dart';
@@ -37,7 +42,13 @@ bool linuxIsMenuKey(KeyEvent e) =>
 bool _isHome(KitPlace p) => p.localKind == LocalKind.home;
 
 /// One line that the arrow keys go to.
-typedef _Line = ({String id, VoidCallback open, _Menu? menu, KitPlace? place});
+typedef _Line = ({
+  String id,
+  VoidCallback open,
+  _Menu? menu,
+  KitPlace? place,
+  CloudRow? row,
+});
 typedef _Menu = void Function(Offset at);
 
 /// The groups of places. A group with nothing in it is not there, nor is the
@@ -65,12 +76,6 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
 
   /// The line it is held over.
   String? _held;
-
-  /// Before which bookmark one would go now.
-  int? _gap;
-
-  /// The bookmark that is being dragged to another place in the list.
-  String? _moving;
 
   @override
   void dispose() {
@@ -123,40 +128,8 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     widget.onOpened?.call();
   }
 
-  void _menu(KitPlace place, Offset at) {
-    final scope = _scope(place);
-    final pins = ref.read(bookmarksProvider);
-    final n = place.kind != KitPlaceKind.favorite
-        ? -1
-        : pins.indexWhere((b) => b.key == _pinKey(place));
-    if (n < 0 || pins.length < 2) {
-      unawaited(showLinuxMenu(context, LinuxMenu.place, scope, at: at));
-      return;
-    }
-    void move(int to) =>
-        ref.read(bookmarksProvider.notifier).move(_pinKey(place), to);
-    unawaited(
-      showLinuxMenuRows(
-        context,
-        [
-          ...linuxMenuRows(scope, linuxMenuGroups(LinuxMenu.place)),
-          const KitMenuSeparator(),
-          KitMenuItem(
-            label: 'Move up',
-            blocked: n == 0 ? 'It is the first one' : null,
-            onSelected: () => move(n - 1),
-          ),
-          KitMenuItem(
-            label: 'Move down',
-            blocked: n == pins.length - 1 ? 'It is the last one' : null,
-            onSelected: () => move(n + 1),
-          ),
-        ],
-        title: place.label,
-        at: at,
-      ),
-    );
-  }
+  void _menu(KitPlace place, Offset at) =>
+      showLinuxPlaceMenu(context, ref, place, at: at);
 
   void _recent(String id) {
     final box = _nodes[id]!.context!.findRenderObject()! as RenderBox;
@@ -192,7 +165,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     );
   }
 
-  static String _pinKey(KitPlace p) => '${p.remote.fs}|${p.path}';
+  static String _idOf(KitPlace p) => '${p.kind.name} ${p.address}';
 
   // -- The keyboard -----------------------------------------------------------
 
@@ -237,6 +210,17 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     if (keys.isControlPressed || keys.isMetaPressed) {
       return KeyEventResult.ignored;
     }
+    // As in a tree: into a folder of remotes, and out of it.
+    final row = line.row;
+    final into = key == LogicalKeyboardKey.arrowRight;
+    if (row != null && (into || key == LogicalKeyboardKey.arrowLeft)) {
+      if (row.isFolder && !row.empty && row.open != into) {
+        foldCloudRow(ref, row, open: into);
+      } else if (!into && row.parent.isNotEmpty) {
+        _go('folder ${row.parent}');
+      }
+      return KeyEventResult.handled;
+    }
     final to = switch (key) {
       LogicalKeyboardKey.arrowDown => at + 1,
       LogicalKeyboardKey.arrowUp => at - 1,
@@ -251,20 +235,17 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
 
   // -- Files over it ----------------------------------------------------------
 
-  void _over(PaneDragData? files, {String? id, int? gap}) {
+  void _over(PaneDragData? files, String id, {required bool beside}) {
     _gone?.cancel();
-    final pins = linuxPinsOf(files).isNotEmpty;
-    final at = pins ? gap : null;
+    final held = beside ? null : id;
     if (_carried != null &&
         identical(_carried!.files, files) &&
-        _held == id &&
-        _gap == at) {
+        _held == held) {
       return;
     }
     setState(() {
       _carried = (files: files);
-      _held = id;
-      _gap = at;
+      _held = held;
     });
   }
 
@@ -275,7 +256,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       if (!mounted) return;
       setState(() {
         _carried = null;
-        _held = _gap = null;
+        _held = null;
       });
     });
   }
@@ -285,133 +266,6 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     if (carried == null) return true;
     final files = carried.files;
     return p != null && (files == null || canDropOn(files, p));
-  }
-
-  Widget _gapArea(int gap, List<KitPlace> pins, Widget child) => LinuxPinGap(
-    onOver: (files) => _over(files, gap: gap),
-    onLeft: _left,
-    onPins: (all) => _pin(all, pins, gap),
-    child: child,
-  );
-
-  // -- The order of the bookmarks ---------------------------------------------
-
-  /// Puts [all] before the bookmark [gap] of [pins], in their order. One that is
-  /// a bookmark already moves there.
-  void _pin(List<Bookmark> all, List<KitPlace> pins, int gap) {
-    setState(() => _gap = null);
-    final control = ref.read(bookmarksProvider.notifier);
-    final next = gap < pins.length ? _pinKey(pins[gap]) : null;
-    for (final pin in all) {
-      if (pin.key == next) continue;
-      control.add(pin);
-      final now = [for (final b in ref.read(bookmarksProvider)) b.key];
-      final from = now.indexOf(pin.key);
-      final to = next == null ? now.length : now.indexOf(next);
-      if (to >= 0) control.move(pin.key, from < to ? to - 1 : to);
-    }
-  }
-
-  /// Before the first one whose middle is below the pointer. They are not all as
-  /// high.
-  void _movePin(Offset global, List<KitPlace> pins) {
-    var gap = 0;
-    for (final p in pins) {
-      final box = _nodes[_idOf(p)]?.context?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) return;
-      if (box.localToGlobal(box.size.center(Offset.zero)).dy > global.dy) break;
-      gap++;
-    }
-    setState(() => _gap = gap);
-  }
-
-  static String _idOf(KitPlace p) => '${p.kind.name} ${p.address}';
-
-  void _endMove(List<KitPlace> pins, {bool drop = false}) {
-    final key = _moving;
-    final gap = _gap;
-    if (key == null) return;
-    setState(() => _moving = _gap = null);
-    final pin = ref
-        .read(bookmarksProvider)
-        .where((b) => b.key == key)
-        .firstOrNull;
-    if (drop && gap != null && pin != null) _pin([pin], pins, gap);
-  }
-
-  /// Where a bookmark would go, across [child] at its top or its bottom.
-  Widget _marked(Widget child, {required bool top, required bool bottom}) {
-    Widget line() => IgnorePointer(
-      child: Container(
-        height: 2,
-        margin: const EdgeInsets.symmetric(horizontal: LinuxSizes.sidebarInset),
-        color: LinuxStyle.of(context).color.accent,
-      ),
-    );
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        child,
-        if (top) Positioned(top: 0, left: 0, right: 0, child: line()),
-        if (bottom) Positioned(bottom: 0, left: 0, right: 0, child: line()),
-      ],
-    );
-  }
-
-  /// The row of bookmark [n], with a gap at its top, and the last one's at its
-  /// bottom, while folders are being dragged over the side bar.
-  Widget _pinRow(List<KitPlace> pins, int n, Widget row) {
-    final key = _pinKey(pins[n]);
-    final last = n == pins.length - 1;
-    final folders = _carried != null && linuxPinsOf(_carried!.files).isNotEmpty;
-    const high = 9.0;
-    return RawGestureDetector(
-      gestures: {
-        // Only for a mouse: a finger scrolls.
-        if (pins.length > 1)
-          VerticalDragGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<
-                VerticalDragGestureRecognizer
-              >(
-                () => VerticalDragGestureRecognizer(
-                  supportedDevices: const {PointerDeviceKind.mouse},
-                ),
-                (r) => r
-                  ..onStart = (d) {
-                    _moving = key;
-                    _movePin(d.globalPosition, pins);
-                  }
-                  ..onUpdate = ((d) => _movePin(d.globalPosition, pins))
-                  ..onEnd = ((_) => _endMove(pins, drop: true))
-                  ..onCancel = () => _endMove(pins),
-              ),
-      },
-      child: _marked(
-        Stack(
-          children: [
-            Opacity(opacity: _moving == key ? .5 : 1, child: row),
-            if (folders)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: high,
-                child: _gapArea(n, pins, const SizedBox.expand()),
-              ),
-            if (folders && last)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: high,
-                child: _gapArea(n + 1, pins, const SizedBox.expand()),
-              ),
-          ],
-        ),
-        top: _gap == n,
-        bottom: last && _gap == pins.length,
-      ),
-    );
   }
 
   // -- What is shown ----------------------------------------------------------
@@ -428,11 +282,13 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
     bool takesDrops = true,
     List<Widget> trailing = const [],
     String? state,
+    CloudRow? row,
   }) {
-    _lines.add((id: id, open: open, menu: menu, place: place));
+    _lines.add((id: id, open: open, menu: menu, place: place, row: row));
+    final folder = row?.isFolder ?? false ? row : null;
     final s = LinuxStyle.of(context);
     final waits = _held == id && !(place?.remote.isLocal ?? true) && !isOpen;
-    final row = LinuxSidebarRow(
+    final shown = LinuxSidebarRow(
       glyph: glyph,
       label: label,
       open: isOpen,
@@ -440,7 +296,18 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
       tooltip: place == null ? null : addressOf(place.remote, place.path),
       state: state,
       icon: !waits
-          ? null
+          ? place == null ||
+                    place.remote.isLocal && place.remote.service == null ||
+                    place.path.isNotEmpty
+                ? null
+                : ServiceLogo(
+                    place.remote,
+                    child: LinuxIcon(
+                      glyph,
+                      size: LinuxSizes.sidebarIcon,
+                      color: s.color.sidebarText,
+                    ),
+                  )
           // How long until it opens.
           : TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
@@ -449,12 +316,14 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
                   LinuxRing(value: v, color: s.color.sidebarText),
             ),
       trailing: trailing,
+      depth: row?.depth ?? 0,
+      expanded: folder == null || folder.empty ? null : folder.open,
       focusNode: _node(id),
       onTap: open,
       onNewTab: newTab,
       onMenu: menu,
     );
-    if (!takesDrops) return KeyedSubtree(key: ValueKey(id), child: row);
+    if (!takesDrops) return KeyedSubtree(key: ValueKey(id), child: shown);
     return LinuxPlaceDrop(
       key: ValueKey(id),
       place: place,
@@ -465,9 +334,9 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
               openPlace(ref, place);
               widget.onOpened?.call();
             },
-      onOver: (files) => _over(files, id: id),
+      onOver: (files, {required beside}) => _over(files, id, beside: beside),
       onLeft: _left,
-      child: row,
+      child: shown,
     );
   }
 
@@ -484,43 +353,51 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
             : (false, placeKey(p.remote!, p.openFolder)),
       ),
     );
-    final pinned = ref.watch(pinnedPlacesProvider);
     final drives = ref.watch(drivePlacesProvider);
     final remotes = ref.watch(remotePlacesProvider);
     final mounts = watchMounts(context, ref);
-    final home = [...drives, ...pinned].where(_isHome).firstOrNull;
-    final pins = [
-      for (final p in pinned)
-        if (p.kind == KitPlaceKind.favorite) p,
+    final home = [
+      ...drives,
+      ...ref.watch(locationPlacesProvider),
+    ].where(_isHome).firstOrNull;
+    // The own folders of this computer, and what was pinned.
+    final pins = linuxSide.watchPins(ref);
+    // What the file manager of this computer has, which is there only once.
+    final own = [
+      for (final p in ref.watch(explorerPlacesOnceProvider))
+        if (!pins.any((q) => q.address == p.address)) p,
     ];
-    final locations = [
-      for (final p in pinned)
-        if (p.kind != KitPlaceKind.favorite && !_isHome(p)) p,
-    ];
-    final cloud = remotes.valueOrNull ?? const <KitPlace>[];
+    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
+    final cloud = [for (final r in clouds) ?r.place];
     final disks = [
       for (final p in drives)
         if (!_isHome(p)) p,
     ];
     // The deepest place that holds the open folder.
     KitPlace? open;
-    for (final p in [?home, ...locations, ...pins, ...cloud, ...disks]) {
+    for (final p in [?home, ...pins, ...own, ...cloud, ...disks]) {
       if (here == null || !placeIsWithin(here, p.address)) continue;
       if (p.address.length > (open?.address.length ?? 0)) open = p;
     }
 
     _lines.clear();
-    Widget row(KitPlace p, {String? label}) {
+    Widget row(
+      KitPlace p, {
+      String? label,
+      SideBarGroup? group,
+      CloudRow? row,
+    }) {
       final mounted = p.kind == KitPlaceKind.remote
           ? mountsAmong(mounts, p.remote)
           : const <Never>[];
       final signIn =
           p.kind == KitPlaceKind.remote && watchNeedsSignIn(ref, p.remote);
-      return _line(
+      final line = _line(
         id: _idOf(p),
         glyph: linuxPlaceGlyph(p),
         label: label ?? p.label,
         place: p,
+        row: row,
         isOpen: identical(p, open),
         open: () => _open(p),
         newTab: () => _openTab(p),
@@ -535,64 +412,140 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
           if (mounted.isNotEmpty) LinuxUnmountButton(place: p, mounts: mounted),
         ],
       );
+      if (group == null) return line;
+      return KitSideRow(
+        key: ValueKey('side ${_idOf(p)}'),
+        place: p,
+        group: group,
+        above: row?.above,
+        below: row?.below,
+        onMenu: (at) => _menu(p, at),
+        child: line,
+      );
     }
 
-    final groups = [
-      [
-        if (home != null) row(home, label: 'Home'),
-        if (ref.watch(recentsEnabledProvider))
-          _line(
-            id: 'recent',
-            glyph: Glyph.history,
-            label: 'Recent folders',
-            takesDrops: false,
-            open: () => _recent('recent'),
-          ),
-        _line(
-          id: 'all',
-          glyph: Glyph.network,
-          label: linuxPlaces,
-          isOpen: atHome,
-          open: () => _open(null),
-          newTab: () => _openTab(null),
+    // A folder of remotes has no page: opening it folds or unfolds it.
+    Widget folder(CloudRow of) {
+      final id = 'folder ${of.folder}';
+      void menu(Offset at) => unawaited(
+        showLinuxMenuRows(
+          context,
+          kitCloudFolderRows(ref, linuxSide, of.folder),
+          title: of.name,
+          at: at,
         ),
-      ],
-      [
-        for (final (i, p) in locations.indexed)
-          if (pins.isEmpty && i == locations.length - 1)
-            _marked(row(p), top: false, bottom: _gap == 0)
-          else
-            row(p),
-        for (final (n, p) in pins.indexed) _pinRow(pins, n, row(p)),
-      ],
-      [
-        for (final p in cloud) row(p),
-        if (remotes.hasError && cloud.isEmpty)
-          _line(
-            id: 'retry',
-            glyph: Glyph.warning,
-            label: 'Remotes not read. Try again',
-            takesDrops: false,
-            open: () => ref.invalidate(remotesProvider),
-          ),
-        for (final p in disks) row(p),
-      ],
+      );
+      return KitSideRow(
+        key: ValueKey('side $id'),
+        folder: of.folder,
+        group: SideBarGroup.clouds,
+        above: of.above,
+        below: of.below,
+        onMenu: menu,
+        child: _line(
+          id: id,
+          glyph: of.open && !of.empty ? Glyph.folderOpen : Glyph.folder,
+          label: of.name,
+          isOpen: open == null && here != null && of.hides(here),
+          takesDrops: false,
+          open: () => foldCloudRow(ref, of),
+          menu: menu,
+          row: of,
+        ),
+      );
+    }
+
+    List<Widget> all(SideBarGroup group, List<CloudRow> of) => [
+      for (final r in of)
+        switch (r.place) {
+          final p? => row(p, group: group, row: r),
+          null => folder(r),
+        },
+    ];
+
+    final first = [
+      if (home != null) row(home, label: 'Home'),
+      if (ref.watch(recentsEnabledProvider))
+        _line(
+          id: 'recent',
+          glyph: Glyph.history,
+          label: 'Recent folders',
+          takesDrops: false,
+          open: () => _recent('recent'),
+        ),
+      _line(
+        id: 'all',
+        glyph: Glyph.network,
+        label: linuxPlaces,
+        isOpen: atHome,
+        open: () => _open(null),
+        newTab: () => _openTab(null),
+      ),
+    ];
+    const lastPin = (list: SideBarList.pins, before: null, into: '');
+    final order = linuxSide.watchGroups(ref);
+    final groups = [
+      (null, first),
+      for (final g in order)
+        (
+          g,
+          switch (g) {
+            SideBarGroup.pins when pins.isEmpty => [
+              KitSideRow(
+                key: const ValueKey('no bookmarks'),
+                group: g,
+                whole: lastPin,
+                below: lastPin,
+                // A folder of this Mac cannot be dropped in the sandbox of the
+                // Mac App Store. It has to be added first.
+                child: LinuxSidebarHint(
+                  ref.watch(foldersNeedGrantProvider)
+                      ? 'Folders you add or pin will be here'
+                      : 'Drag a folder here to pin it',
+                ),
+              ),
+            ],
+            SideBarGroup.pins => all(g, placeRowsOf(SideBarList.pins, pins)),
+            SideBarGroup.explorer => [for (final p in own) row(p, group: g)],
+            SideBarGroup.clouds => [
+              ...all(g, clouds),
+              if (remotes.hasError && clouds.isEmpty)
+                _line(
+                  id: 'retry',
+                  glyph: Glyph.warning,
+                  label: 'Remotes not read. Try again',
+                  takesDrops: false,
+                  open: () => ref.invalidate(remotesProvider),
+                ),
+            ],
+            SideBarGroup.computer => [for (final p in disks) row(p, group: g)],
+          },
+        ),
     ];
     final rows = <Widget>[];
-    for (final (i, group) in groups.indexed) {
-      if (group.isEmpty) continue;
-      if (rows.isNotEmpty) {
-        // Both lines are beside the bookmarks, or where they would be.
-        final gap = i == 1 ? 0 : pins.length;
+    SideBarGroup? before;
+    for (final (group, all) in groups) {
+      if (all.isEmpty) continue;
+      // What is not a bookmark is one group as long as it stands together.
+      final together =
+          before != null &&
+          before != SideBarGroup.pins &&
+          group != SideBarGroup.pins;
+      if (rows.isNotEmpty && !together) {
         rows.add(
-          _marked(
-            _gapArea(gap, pins, const LinuxSidebarLine()),
-            top: false,
-            bottom: pins.isEmpty && locations.isEmpty && _gap == 0,
+          KitSideRow(
+            key: ValueKey('line ${group?.name}'),
+            whole: group == SideBarGroup.pins
+                ? kitGapAt(SideBarList.pins, pins, 0)
+                : before == SideBarGroup.pins
+                ? lastPin
+                : null,
+            child: const LinuxSidebarLine(),
           ),
         );
       }
-      rows.addAll(group);
+      rows.addAll(all);
+      before = group;
     }
 
     final ids = {for (final l in _lines) l.id};
@@ -614,29 +567,37 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _key,
-        child: CustomScrollView(
-          controller: _scroll,
-          primary: false,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.only(top: LinuxSizes.sidebarTop),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: rows,
+        child: KitSideList(
+          side: linuxSide,
+          look: linuxSideLook(context),
+          scroll: _scroll,
+          fingers: !LinuxScope.of(context).sheets,
+          child: CustomScrollView(
+            controller: _scroll,
+            primary: false,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.only(top: LinuxSizes.sidebarTop),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rows,
+                  ),
                 ),
               ),
-            ),
-            // Below the last one, also while there are no bookmarks yet.
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _gapArea(
-                pins.length,
-                pins,
-                SizedBox(width: double.infinity, height: s.size.sidebarRow / 2),
+              // Folders dropped below the last row are bookmarked too.
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: KitSideRow(
+                  whole: lastPin,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: s.size.sidebarRow / 2,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

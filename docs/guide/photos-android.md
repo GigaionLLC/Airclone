@@ -20,7 +20,9 @@ folder you choose, with the same copy-only promise.
 The section's own description, in the app, is:
 
 > Copies your camera roll (and any folders you add) to a remote, on a schedule. Copy only
-> — nothing on the phone is ever moved or deleted.
+> — nothing on this phone is ever moved or deleted.
+
+On a tablet or a TV the app says **this tablet** or **this TV** here and in the places below.
 
 That is the whole promise, and it is enforced in code rather than left to the settings you
 happen to have:
@@ -87,7 +89,7 @@ the `DCIM` folder). Tap the **×** on a chip to drop it, or **Add folder** to ad
 
 Added folders must be on the phone's **internal storage**. Picking anything else — a cloud
 remote, an SD card, a USB volume — is refused with
-`Only folders on this phone's internal storage can be backed up here.` That is a refusal
+`Only folders on the internal storage of this phone can be backed up here.` That is a refusal
 rather than a fallback: a folder that is not under internal storage has no meaningful place
 in a backup rooted there, and silently backing up the wrong thing would be worse than saying
 no.
@@ -158,8 +160,8 @@ files.
 
 To get photos back, open that folder and copy out of it, the same as any other transfer —
 see [Copying, moving and syncing](transferring.md). Inside **Saved tasks** the backup's row
-also has a **Restore from this backup…** button, which opens the destination in the other
-pane so you can copy from it.
+also has a **Restore from this backup…** button, which opens the destination on the other
+side so you can copy from it.
 
 ## Wi-Fi, charging, and how background runs behave
 
@@ -262,7 +264,7 @@ Tap **Remove** on the card. Airclone confirms with:
 
 > **Stop backing up photos?**
 > The schedule is removed. Nothing already copied to the remote is touched, and nothing on
-> the phone is either.
+> this phone is either.
 
 Choose **Keep** to change your mind, or **Remove** to stop. Removing the backup is the only
 thing that happens — your photos stay where they are, on the phone and on the remote.

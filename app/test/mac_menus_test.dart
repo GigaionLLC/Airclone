@@ -3,6 +3,7 @@
 library;
 
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
@@ -61,7 +62,7 @@ void main() {
       '-',
       'Get Info',
       'Rename',
-      'Compress "alpha.txt"\u2026',
+      if (subprocessAllowedHere) 'Compress "alpha.txt"\u2026',
       'Duplicate',
       'Quick Look',
       '-',
@@ -70,9 +71,10 @@ void main() {
       '-',
       'More >',
     ]);
-    expect(_rows(on('Photos'), MacMenu.item).take(4), [
+    expect(_rows(on('Photos'), MacMenu.item).take(5), [
       'Open',
       'Open in New Tab',
+      'Open on the Other Side',
       '-',
       'Delete\u2026',
     ]);
@@ -82,7 +84,7 @@ void main() {
     }
     final several = _rows(on('beta.txt'), MacMenu.item);
     expect(several, contains('Copy 3 Items'));
-    expect(several, contains('Compress 3 Items\u2026'));
+    expect(several.contains('Compress 3 Items\u2026'), subprocessAllowedHere);
     // One that is not selected is on its own, and leaves the selection alone.
     expect(_rows(on('gamma.txt'), MacMenu.item), contains('Copy "gamma.txt"'));
     expect(shell.state(0).selectionCount, 3);

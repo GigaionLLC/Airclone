@@ -30,10 +30,10 @@ builds with different limits:
   difference between the two columns is how the app and its rclone engine are updated.
 - **macOS** is the signed download from GitHub. **macOS (App Store)** is the Mac App Store build,
   which runs inside Apple's App Sandbox and has real limits (see below).
-- **Linux** is the AppImage or the tar.gz. **Linux (Flatpak)** is the Flatpak, from Flathub or from
+- **Linux** is the AppImage or the tar.gz. **Linux (Flatpak)** is the Flatpak from
   the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
   the same app, built natively, and every row below applies to them unchanged.
-- **Android** is the same build whether it comes from **Google Play** or the **APK** on the Releases
+- **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
   page. Only updates differ: Play updates itself, and the APK tells you when a new version is out.
   **Android TV** is that same build on a television.
 - **iPhone / iPad** comes from the App Store, the free TestFlight beta, or (from v0.24.1) the unsigned
@@ -43,8 +43,8 @@ builds with different limits:
 
 **The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
 of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
-layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar, two
-panes and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
+layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar
+and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
 dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
 
 ## Browsing and files
@@ -57,16 +57,18 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Choose your style, when you first start and in Settings | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| macOS Style | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop layout of the Airclone design (sidebar, two panes, top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| macOS Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Two folders at once with `Split` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ one side at a time | ✅ |
+| Desktop layout of the Airclone design (sidebar and top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Drag and drop (between panes and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Drag and drop (between the sides and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Keyboard shortcuts and the Ctrl+K command palette | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Open a file in another app / share sheet | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Quick Look |
 | Choose the audio track and subtitles; subtitle files beside a video | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Image subtitles (Blu-ray PGS, DVD VobSub) | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 | Show in File Explorer / Finder / file manager | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Open in Terminal, in the folder you are in | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ permission | ❌ | ❌ | ❌ |
 | Compress, extract and list archives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Window backdrop (Mica / Acrylic) | ✅ Win 11 | ✅ Win 11 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -87,14 +89,16 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and, with large tiles and rows, for the remote control of a television. What each one has is under
   [Windows Style](browsing.md#windows-style), [macOS Style](browsing.md#macos-style) and
   [Linux Style](browsing.md#linux-style).
-- **macOS Style** (❌) is not in the versions from Apple's stores, nor in the `.ipa`: Apple does not accept apps that
-  could be confused with its own. The macOS download from GitHub has it, and so does the Web UI, except the one
-  inside the Mac App Store version.
+- **macOS Style** (❌) is not in the iPhone and iPad version, from the App Store or as the `.ipa`. The Mac App Store
+  version and its Web UI have it since 1.3.0.
 - **The Airclone design** from before is only there for people who had it.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
   [Mounting and sharing](mount-and-share.md#where-mounting-works).
+- **Open in Terminal** is for folders on this computer, and for a remote while Airclone has it mounted. The
+  Flatpak needs the permission that mounting needs, and the Web UI does not have it. See
+  [Open in Terminal](browsing.md#open-in-terminal).
 - **Audio tracks and subtitles** are chosen in the built-in player, and that player is not in the
   Web UI, where the browser plays the file itself. Subtitle files next to a video (`.srt`, `.ass`,
   `.ssa`, `.vtt`) are picked up on every build above.
@@ -124,8 +128,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   app shortly after you leave it: a transfer gets about 30 seconds to finish, then waits until you
   come back. Settings → Transfers → `Keep the screen on during transfers` (on by default) stops the
   phone locking itself while one runs.
-- **Download on iPhone and iPad** always saves into `Downloads` in **On My Device**, which the Files
-  app shows under On My iPhone → Airclone. iOS has no folder picker to choose another.
+- **Download on iPhone and iPad** always saves into `Downloads` in **On My iPhone** (**On My iPad** on
+  an iPad). In the Files app that is On My iPhone → Airclone. iOS has no folder picker to choose another.
 
 ## Backup and scheduling
 
@@ -190,16 +194,22 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Choose where the config file lives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Export a config as a file or a QR code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Import a QR by scanning it with the camera | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
-| Keep an encrypted config backup that survives uninstalling | — | — | — | — | — | — | ✅ | ✅ | ❌ |
+| Keep an encrypted config backup that survives uninstalling | — | ❌ export first | — | ❌ export first | — | ❌ export first | ✅ | ✅ | ❌ |
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 - **The console on iPhone, iPad and the Mac App Store build** runs a translated subset of commands,
-  not the full rclone command line, because those builds run rclone inside the app. See
-  [The command console](console.md#two-engines-two-consoles).
+  not the full rclone command line, because those builds run rclone inside the app. The `Console` button
+  and the console say so. See [The command console](console.md#two-engines-two-consoles).
+- **The console below the files** is there on computers and on tablets, in windows wide enough for it.
+  Phones and TVs open the console in a tab of its own.
 - **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
   picture file you pick instead.
-- **The uninstall-proof backup** is not needed on a computer (—), because a desktop config already
-  lives outside the app and survives a reinstall. On Android, uninstalling deletes the app's private
+- **The uninstall-proof backup** is not needed where the config lives outside the app and stays when you
+  remove it (—). In the Microsoft Store version, a config that the app made itself lies in the app's own
+  folder, and Windows deletes it when you uninstall; the Mac App Store version and the Flatpak can keep it in
+  a folder of their own as well. Before you uninstall one of these, save it with Settings → Config → Import &
+  export → `Export File Config`; see
+  [Before you uninstall on a computer](config-and-devices.md#before-you-uninstall-on-a-computer). On Android, uninstalling deletes the app's private
   storage and your remotes with it, so this switch keeps an encrypted copy outside the app. See
   [Surviving an uninstall](config-and-devices.md#android-surviving-an-uninstall).
 
@@ -210,8 +220,10 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| The app updates itself | ✅ | ✅ Store | ✅ | ✅ Store | ✅ | ⚠️ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
+| The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
+| Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
 - **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
   a **Download rclone engine** button on first launch.
@@ -221,11 +233,15 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
   macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
   [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
-- **App updates.** The Windows installer, the Windows portable zip, the macOS download, the Linux
-  AppImage and the tar.gz can replace themselves from inside the app. The Flatpak from the Releases
-  page and the Android APK tell you a new version is out, and you install it yourself. Flathub,
-  Google Play and the other store builds make no request to GitHub at all; their store delivers the
-  update.
+- **An rclone program of your own** can be named in Settings on a computer. The Mac App Store version may
+  not start other programs, and a Flatpak only one that runs inside its sandbox. See
+  [Using an rclone of your own](getting-started.md#using-an-rclone-of-your-own).
+- **App updates.** A download tells you that a new version is out when you press `Check for updates`, and
+  you install it yourself. Google Play and the other store builds make no request to GitHub at all; their
+  store delivers the update.
+- **The guide and the website** open in your browser when you press a button in Settings → About. The
+  website also offers downloads, and a store does not allow an app to point there, so the store builds
+  and the iPhone and iPad app do not have these buttons. Neither does the Web UI.
 
 ## Why some features are missing
 
@@ -246,23 +262,27 @@ transfer only runs while Airclone is on screen.
 
 **The Mac App Store build runs in Apple's App Sandbox.** A sandboxed app may only run code that was
 signed with it, may only open the folders you choose for it, and cannot load a filesystem driver.
-So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, work
-with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
-keep Apple's review simple; the sandbox would allow it. **If you need these on a Mac, use the signed
+So that build runs rclone inside the app, like iOS, and cannot mount, show a file in Finder, open a
+terminal, work with archives, take engine flags, or download a newer engine. Serving to your network is turned off in that build to
+keep Apple's review simple; the sandbox would allow it. A folder of your Mac cannot be
+[pinned by dropping it](browsing.md#pinned-folders-and-the-order-of-the-side-bar) there; that page says how to add it instead. **If you need these on a Mac, use the signed
 download from the Releases page.** It is the same app without the sandbox.
 
 **The Microsoft Store build is a packaged (MSIX) app.** Windows checks that a packaged app's files
 match what the Store signed, so it cannot replace its own rclone engine or update itself. Both
-arrive with Store updates instead. Everything else is the same as the installer.
+arrive with Store updates instead. Windows also keeps the config that this version makes in the app's own
+folder and deletes it when you uninstall, so
+[export it first](config-and-devices.md#before-you-uninstall-on-a-computer). Everything else is the same as
+the installer.
 
 **The Flatpak runs in a sandbox too.** It can do almost everything the AppImage can. A drive it
 mounted inside its own sandbox would be visible only to Airclone, so mounting uses a helper outside
-the sandbox, which needs a permission you grant once. The Flathub build also does not download
+the sandbox, which needs a permission you grant once. A terminal is a program outside the sandbox too,
+and needs the same permission. The Flathub build also does not download
 engines, because Flathub reviews and delivers what runs.
 
-**macOS Style is missing in the versions from Apple's stores.** Apple's review rules do not allow an app that
-looks like one of Apple's own. The `.ipa` is made the same way as the App Store version, so it is without it too.
-Everywhere else you can choose it, also on a Mac with the download from GitHub.
+**macOS Style is not in the iPhone and iPad version.** The `.ipa` is made the same way as the App Store version, so
+it is without it too. Everywhere else you can choose it, in the Mac App Store version since 1.3.0.
 
 **Android TV has no camera, and usually no file picker.** QR scanning and the camera-roll backup
 have nothing to work with on a television. A stock Android TV also has no file picker, so

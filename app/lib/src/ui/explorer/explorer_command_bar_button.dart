@@ -19,7 +19,7 @@ class ExplorerCommandButton extends StatefulWidget {
     required this.name,
     this.detail,
     this.label,
-    this.pointsLeft,
+    this.points,
     this.shortcut,
     this.blocked,
     this.on,
@@ -40,8 +40,8 @@ class ExplorerCommandButton extends StatefulWidget {
   final String? detail;
   final String? label;
 
-  /// Adds an arrow towards the pane this sends to.
-  final bool? pointsLeft;
+  /// Adds an arrow towards the side this sends to.
+  final AxisDirection? points;
   final String? shortcut;
 
   /// Why it is off, or null when it works.
@@ -108,10 +108,28 @@ class _ButtonState extends State<ExplorerCommandButton> {
         name,
       ...more,
     ].join('\n');
-    Widget arrow(IconData icon) => SizedBox(
-      width: 22,
-      child: Icon(icon, size: 16, color: enabled ? s.c.primary : s.c.textFaint),
-    );
+    final arrow = switch (widget.points) {
+      null => null,
+      final way => SizedBox(
+        width: 22,
+        child: Icon(
+          switch (way) {
+            AxisDirection.left => FluentIcons.arrow_left_16_regular,
+            AxisDirection.right => FluentIcons.arrow_right_16_regular,
+            AxisDirection.up => FluentIcons.arrow_up_16_regular,
+            AxisDirection.down => FluentIcons.arrow_down_16_regular,
+          },
+          size: 16,
+          color: enabled ? s.c.primary : s.c.textFaint,
+        ),
+      ),
+    };
+    // At the end it points to, and an upright one behind the words.
+    final arrowFirst =
+        widget.points ==
+        (Directionality.of(context) == TextDirection.rtl
+            ? AxisDirection.right
+            : AxisDirection.left);
     Widget button = FocusableActionDetector(
       enabled: enabled,
       focusNode: widget.focusNode,
@@ -169,8 +187,7 @@ class _ButtonState extends State<ExplorerCommandButton> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (widget.pointsLeft ?? false)
-                      arrow(FluentIcons.arrow_left_16_regular),
+                    if (arrowFirst) ?arrow,
                     widget.icon,
                     if (widget.label case final label?) ...[
                       const SizedBox(width: 9),
@@ -199,8 +216,7 @@ class _ButtonState extends State<ExplorerCommandButton> {
                         ),
                       ],
                     ],
-                    if (widget.pointsLeft == false)
-                      arrow(FluentIcons.arrow_right_16_regular),
+                    if (!arrowFirst) ?arrow,
                   ],
                 ),
               ),

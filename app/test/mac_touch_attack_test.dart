@@ -456,8 +456,8 @@ class _Walk {
 
   String? get label => [
     for (final e in find.byType(KitDropLabel).evaluate())
-      '${(e.widget as KitDropLabel).target.remote.fs}'
-          '${(e.widget as KitDropLabel).target.path}',
+      if ((e.widget as KitDropLabel).target case final to?)
+        '${to.remote.fs}${to.path}',
   ].firstOrNull;
 
   Future<void> drag() async {

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../engine_flags.dart';
 import 'rclone_commands.dart';
 
@@ -49,11 +51,31 @@ class ConsoleCommand {
       isDryRun ? this : ConsoleCommand([...tokens, '--dry-run']);
 
   /// The exact command that will run, `rclone`-prefixed, tokens quoted where
-  /// they contain spaces. Secret redaction is layered on in Phase 2.
-  String preview() => 'rclone ${tokens.map(_quote).join(' ')}';
+  /// they contain a space of any kind. Secret redaction is layered on in Phase 2.
+  String preview() => 'rclone $line';
 
-  static String _quote(String t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t;
+  /// The command as it can be typed: parsing it gives the same tokens.
+  String get line => tokens.map(quoteToken).join(' ');
 }
+
+/// [raw] without the blanks around it, for the history. Never with
+/// [String.trim], here or anywhere a command line is read: that also takes away
+/// spaces which are no blanks to the console, such as U+00A0, and a folder whose
+/// name ends in one would become the folder without it.
+String tidyLine(String raw) {
+  final tidy = raw.replaceAll(RegExp(r'^[ \t\r\n]+|[ \t\r\n]+$'), '');
+  // Inside a quote that is still open they are part of the name.
+  return listEquals(parseEngineFlags(tidy), parseEngineFlags(raw)) ? tidy : raw;
+}
+
+/// Every space there is, and two characters that are as good as one: a name that
+/// begins or ends in one has to be seen to.
+final _anySpace = RegExp(r'[\s\u0085\ufeff]');
+
+/// [token] as it is typed and shown: in quotes when it is empty or has a space
+/// of any kind.
+String quoteToken(String token) =>
+    token.isEmpty || token.contains(_anySpace) ? '"$token"' : token;
 
 /// A flag token's name without any `=value` suffix
 /// (`--max-depth=1` → `--max-depth`). Shared with the catalog classifier.

@@ -123,17 +123,21 @@ class KitTvRailState extends ConsumerState<KitTvRail> {
   Widget build(BuildContext context) {
     final s = KitTvLook.of(context);
     final tv = KitTvTheme.of(context);
+    final side = tv.side;
     final groups = [
-      for (final (group, title) in tv.railGroups)
-        (
-          title,
-          switch (group) {
-            KitTvGroup.favorites => ref.watch(pinnedPlacesProvider),
-            KitTvGroup.disks => ref.watch(drivePlacesProvider),
-            KitTvGroup.remotes =>
-              ref.watch(remotePlacesProvider).valueOrNull ?? const <KitPlace>[],
-          },
-        ),
+      for (final g in side.watchGroups(ref))
+        for (final (group, title) in tv.railGroups)
+          if (group.inSide == g)
+            (
+              title,
+              switch (group) {
+                KitTvGroup.favorites => side.watchPins(ref),
+                KitTvGroup.disks => ref.watch(drivePlacesProvider),
+                KitTvGroup.remotes =>
+                  ref.watch(remotePlacesProvider).valueOrNull ??
+                      const <KitPlace>[],
+              },
+            ),
     ];
     final places = [for (final (_, places) in groups) ...places];
     final was = _current;
@@ -165,7 +169,7 @@ class KitTvRailState extends ConsumerState<KitTvRail> {
               of is KitTvPage ? widget.onPage(of) : widget.onPlace(place),
           onMenu: place == null
               ? null
-              : () => showKitTvPlaceMenu(context, ref, place),
+              : () => showKitTvPlaceMenu(context, ref, place, rail: true),
           builder: (s) => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

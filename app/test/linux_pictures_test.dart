@@ -337,12 +337,12 @@ void main() {
       await shell.press(_K.f9);
       await t.tap(find.byTooltip('Main menu'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Split view'));
+      await t.tap(find.text('Split').last);
       await t.pumpAndSettle();
       await shot(t, 'split');
       await t.tap(find.byTooltip('Main menu'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Split view'));
+      await t.tap(find.text('Split').last);
       await t.pumpAndSettle();
       await shell.click('Projects/Notes.txt');
       await t.tap(find.byTooltip('View menu'));

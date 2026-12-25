@@ -240,6 +240,26 @@ void main() {
       expect(report.failed.single.error, 'auth failed');
     });
 
+    test('the notice about the client ID of Google Drive is none', () async {
+      final client = _CapturingClient()
+        ..onRpc = (_, _) => {
+          'State': 'client_id_warning',
+          'Option': {'Name': 'config_shared_client_id'},
+        };
+      final report = await mergeRemotes(
+        client: client,
+        incoming: {
+          'x': {'type': 'drive', 'airclone_folder': 'Work'},
+        },
+        plan: [
+          const ImportDecision(name: 'x', type: 'drive', collision: false),
+        ],
+        backup: () async {},
+      );
+      expect(report.failed, isEmpty);
+      expect(report.created, ['x']);
+    });
+
     test('a pending interactive question counts as a failure', () async {
       final client = _CapturingClient()
         ..onRpc = (_, _) => {'State': 'needs-oauth'};

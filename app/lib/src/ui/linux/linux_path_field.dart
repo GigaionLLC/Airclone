@@ -11,7 +11,6 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/listing_error.dart';
-import '../../state/local_locations.dart';
 import '../commands/app_commands.dart';
 import '../commands/primary_key.dart';
 import '../layout_kit/address.dart';
@@ -19,6 +18,7 @@ import '../layout_kit/known_folders.dart';
 import '../layout_kit/menu.dart';
 import '../layout_kit/place_drop.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
 import '../layout_kit/text_size.dart';
 import '../op_failure.dart';
 import '../overflow_name.dart';
@@ -99,11 +99,6 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
     _at = -1;
   }
 
-  Remote? get _home => MoreCommands.homeFolderOf([
-    ...ref.read(drivesProvider),
-    ...ref.read(userLocationsProvider),
-  ]);
-
   void _edit() {
     final s = _state;
     if (s.activeIsConsole) return;
@@ -142,7 +137,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
               typed,
               current: _state.remote,
               places: allPlaces(ref),
-              home: _home,
+              home: homePlace(ref),
               foldersIn: (remote, path) => known.known(_state, remote, path),
             ),
     );
@@ -181,12 +176,12 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
         typed == addressOf(here.remote!, here.openFolder)) {
       return _leave();
     }
-    final (:remote, :path, :problem) = readAddress(
-      cleanTyped(typed, home: _home),
-      current: here.remote,
-      places: allPlaces(ref),
-    );
-    if (remote == null) return _say(problem!);
+    final (:remote, :path, :problem) = readTyped(ref, typed, from: here);
+    if (problem != null) return _say(problem);
+    if (remote == null) {
+      _leave();
+      return _pane.goHome();
+    }
     final tab = _pane.currentTab;
     final ask = ++_asked;
     setState(() {
@@ -863,6 +858,7 @@ class _TrailState extends ConsumerState<_Trail> {
                   _Here(
                     name: last,
                     glyph: names.isEmpty ? glyph : null,
+                    remote: remote,
                     room: room,
                     onEdit: widget.console ? null : widget.onEdit,
                   ),
@@ -889,37 +885,45 @@ const double _pad = 6;
 /// middle: remotes often differ only at the end.
 ///
 /// Only the first part, which is the remote, has a [glyph].
-Widget _name(LinuxStyle s, String name, Glyph? glyph, double room, Color ink) =>
-    ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: room),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (glyph != null) ...[
-            LinuxIcon(glyph, color: ink),
-            const SizedBox(width: _pad),
-          ],
-          Flexible(
-            child: LinuxName(
-              name,
-              ofRemote: glyph != null,
-              style: s.text(color: ink, bold: true),
-            ),
-          ),
-        ],
+Widget _name(
+  LinuxStyle s,
+  String name,
+  Glyph? glyph,
+  Remote? remote,
+  double room,
+  Color ink,
+) => ConstrainedBox(
+  constraints: BoxConstraints(maxWidth: room),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (glyph != null) ...[
+        ServiceLogo(remote, child: LinuxIcon(glyph, color: ink)),
+        const SizedBox(width: _pad),
+      ],
+      Flexible(
+        child: LinuxName(
+          name,
+          ofRemote: glyph != null,
+          style: s.text(color: ink, bold: true),
+        ),
       ),
-    );
+    ],
+  ),
+);
 
 /// The folder that is open. It has no menu; a press edits the path.
 class _Here extends StatefulWidget {
   const _Here({
     required this.name,
     required this.glyph,
+    required this.remote,
     required this.room,
     required this.onEdit,
   });
   final String name;
   final Glyph? glyph;
+  final Remote? remote;
   final double room;
   final VoidCallback? onEdit;
 
@@ -951,7 +955,14 @@ class _HereState extends State<_Here> {
         child: Container(
           foregroundDecoration: linuxFrame(s, _keys),
           padding: const EdgeInsets.all(_pad),
-          child: _name(s, widget.name, widget.glyph, widget.room, s.color.text),
+          child: _name(
+            s,
+            widget.name,
+            widget.glyph,
+            widget.remote,
+            widget.room,
+            s.color.text,
+          ),
         ),
       ),
     );
@@ -1062,6 +1073,7 @@ class _ParentState extends ConsumerState<_Parent> {
                   s,
                   widget.name,
                   widget.glyph,
+                  widget.remote,
                   widget.room,
                   _hover ? s.color.text : s.color.second,
                 ),

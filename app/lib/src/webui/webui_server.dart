@@ -28,6 +28,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/closed_folder.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
@@ -63,6 +64,7 @@ class WebUiServer {
     required this.tlsDir,
     this.bundle,
     this.bin,
+    this.closedFolders = const ClosedFolderCheck(on: false),
     WebUiSessions? sessions,
     LoginThrottle? throttle,
   }) : _sessions = sessions ?? WebUiSessions(),
@@ -94,6 +96,10 @@ class WebUiServer {
   /// The bin of this computer, when a desktop app serves the page. Null on a
   /// server.
   final RecycleBin? bin;
+
+  /// Tells a folder that this app may not open from an empty one. Asked here
+  /// because a browser cannot look at the disk of this computer.
+  final ClosedFolderCheck closedFolders;
   final WebUiSessions _sessions;
   final LoginThrottle _throttle;
 
@@ -524,12 +530,25 @@ class WebUiServer {
     }
 
     try {
-      final result = await engineClient().rpc(method, params);
+      final answer = engineClient().rpc(method, params);
+      final result = method == 'operations/list'
+          ? await closedFolders.check(
+              '${params['fs']}',
+              '${params['remote'] ?? ''}',
+              answer,
+              (r) => r['list'] is List && (r['list'] as List).isEmpty,
+            )
+          : await answer;
       return await _json(
         request,
         HttpStatus.ok,
         annotatePlaceholders(method, params, result),
       );
+    } on ClosedFolder catch (e) {
+      return _json(request, HttpStatus.forbidden, {
+        'error': e.why,
+        'method': method,
+      });
     } on RcloneException catch (e) {
       // rclone said no. That is frequently NORMAL (a backend without `about`,
       // a missing path) and the client maps it onto its own error handling, so

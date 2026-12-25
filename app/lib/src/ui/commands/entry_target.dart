@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
+import '../../state/name_order.dart';
 import '../pane_drag.dart';
 
 /// Where a clicked entry lives: the folder it was LISTED FROM. In the flat
@@ -52,10 +53,10 @@ EntryLoc searchHitLoc(WidgetRef ref, int index, SearchHit hit) {
   final siblings = ctrl.searchSiblingsOf(hit.parentPath);
   final files = siblings.isEmpty ? <RcloneFile>[hit.entry] : siblings;
   final state = ref.read(paneProvider(index));
-  final visible = [
-    for (final f in state.shownIn(hit.parentPath, files))
-      if (!f.isDir) f,
-  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  final visible = sortedByName(
+    state.shownIn(hit.parentPath, files).where((f) => !f.isDir),
+    (f) => f.name,
+  );
   return EntryLoc(
     parentPath: hit.parentPath,
     // Files only: a folder may share its name with a file beside it.

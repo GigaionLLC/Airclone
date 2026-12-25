@@ -7,8 +7,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
+import 'device_words.dart';
 import 'host_platform.dart';
 import 'mac_bookmarks.dart';
+import 'stored_change.dart';
+import 'windows_disks.dart';
 
 /// What a [LocalLocation] represents — drives the sidebar icon. [folder] is a
 /// user-added custom location.
@@ -23,6 +26,9 @@ enum LocalKind {
   drive,
   root,
   folder,
+
+  /// All that there is of an iPhone or iPad: the app's own folder.
+  device,
 }
 
 /// A local-filesystem shortcut surfaced in the sidebar. Browsing it uses rclone's
@@ -54,7 +60,7 @@ class LocalLocation {
   );
 
   Map<String, dynamic> toJson() => {
-    'name': remote.name,
+    'name': storedFolderName(remote.name),
     'fs': remote.fs,
     'kind': kind.name,
     if (bookmark != null) 'bookmark': bookmark,
@@ -62,15 +68,18 @@ class LocalLocation {
 
   factory LocalLocation.fromJson(Map<String, dynamic> j) => LocalLocation(
     remote: Remote(
-      name: (j['name'] ?? '') as String,
+      name: shownFolderName((j['name'] ?? '') as String),
       type: 'local',
       fs: (j['fs'] ?? '') as String,
       isLocal: true,
     ),
-    kind: LocalKind.values.firstWhere(
-      (k) => k.name == j['kind'],
-      orElse: () => LocalKind.folder,
-    ),
+    // Until 1.2.0 it was stored as the folder for documents.
+    kind: storedFolderName((j['name'] ?? '') as String) == kOnMyDevice
+        ? LocalKind.device
+        : LocalKind.values.firstWhere(
+            (k) => k.name == j['kind'],
+            orElse: () => LocalKind.folder,
+          ),
     // Absent for every pre-bookmark entry and on every non-MAS platform.
     bookmark: j['bookmark'] as String?,
   );
@@ -103,8 +112,8 @@ String _basename(String path) {
 /// media, a locked volume.
 ///
 /// That matters far more than it looks, because these stats run inside
-/// [drivesProvider] and [userLocationsProvider]. A throw in a Riverpod provider
-/// body puts the provider in an error state, and every `ref.watch` of it then
+/// [userLocationsProvider], as those of [drivesProvider] once did. A throw in a
+/// Riverpod provider body puts the provider in an error state, and every `ref.watch` of it then
 /// RETHROWS into the watching widget's build — which takes out the sidebar and
 /// both pane bodies at once, since those are the three things that watch it. In
 /// a release build the result is not an error message: Flutter's default
@@ -190,15 +199,19 @@ List<LocalLocation> buildIosUserFolders(String documentsRoot) {
   return [
     LocalLocation(
       remote: Remote(
-        name: 'On My Device',
+        name: shownFolderName(kOnMyDevice),
         type: 'local',
         fs: fsRoot(documentsRoot),
         isLocal: true,
       ),
-      kind: LocalKind.documents,
+      kind: LocalKind.device,
     ),
   ];
 }
+
+/// Whether folders of this computer are only there once the user has added them,
+/// so that a layout has to say how. Replaced only by tests.
+final foldersNeedGrantProvider = Provider<bool>((_) => bookmarksRequired);
 
 /// The default set of user folders (Home + standard XDG-ish folders) for first run.
 List<LocalLocation> buildDefaultUserFolders() {
@@ -262,57 +275,27 @@ List<LocalLocation> buildDefaultUserFolders() {
   return out;
 }
 
-/// The Windows drive letters that answer, C through Z.
-///
-/// Takes its stat as a parameter so the awkward half is testable without an
-/// awkward machine. A user on Windows 10 reported Airclone opening completely
-/// blank, and their diagnostics report named the cause exactly:
-///
-/// ```
-/// FileSystemException: Exists failed, path = 'E:/'
-///     (OS Error: The device is not ready, errno = 21)
-///   #3  _Sidebar.build      (home_screen.dart)
-///   #3  _HomeViewState.build (home_view.dart)
-/// ```
-///
-/// `errno 21` is `ERROR_NOT_READY` — a card reader or optical drive sitting
-/// empty. Stat'ing it throws rather than answering, the throw escaped this
-/// sweep into [drivesProvider], and because a synchronous provider has no
-/// `AsyncValue` to park an error in, every `ref.watch` rethrew it into the
-/// watching widget's build. Three widgets watch it, so the sidebar and both file
-/// panes became Flutter's release error box — a flat grey rectangle with no
-/// text. An empty card reader blanked the application.
-///
-/// A letter that cannot be stat'ed is simply not offered. One unreadable drive
-/// costs that drive, not the window.
+/// The disks with these [letters], such as `CD`. What makes up a disk here is
+/// also what its saved view and favorites go by, so it must not change.
 @visibleForTesting
-List<LocalLocation> windowsDrives({bool Function(String)? existsSync}) {
-  // Deliberately the RAW stat, guarded here by _statTotal: a seam that took the
-  // already-guarded _dirExists would let a test inject a throw that never
-  // reaches the try/catch, and would prove nothing about the drive sweep.
-  final stat = existsSync ?? _rawExists;
-  final out = <LocalLocation>[];
-  for (var ch = 'C'.codeUnitAt(0); ch <= 'Z'.codeUnitAt(0); ch++) {
-    final letter = String.fromCharCode(ch);
-    final root = '$letter:/';
-    if (_statTotal(stat, root)) {
-      out.add(
-        LocalLocation(
-          remote: Remote(
-            name: 'Disk ($letter:)',
-            type: 'local',
-            fs: root,
-            isLocal: true,
-          ),
-          kind: LocalKind.drive,
-        ),
-      );
-    }
-  }
-  return out;
-}
+List<LocalLocation> windowsDrives(String letters) => [
+  for (final letter in letters.split(''))
+    LocalLocation(
+      remote: Remote(
+        name: 'Disk ($letter:)',
+        type: 'local',
+        fs: '$letter:/',
+        isLocal: true,
+      ),
+      kind: LocalKind.drive,
+    ),
+];
 
 /// Auto-detected disk drives (Windows letters, or `/` on POSIX). Not editable.
+///
+/// On Windows it changes while the app runs, and is empty for the moment until
+/// the first disk has answered: see [WindowsDisks], which never waits for a disk
+/// on the thread that draws the window.
 final drivesProvider = Provider<List<LocalLocation>>((ref) {
   final out = <LocalLocation>[];
   if (HostPlatform.isAndroid) {
@@ -332,7 +315,7 @@ final drivesProvider = Provider<List<LocalLocation>>((ref) {
     return out;
   }
   if (HostPlatform.isWindows) {
-    out.addAll(windowsDrives());
+    out.addAll(windowsDrives(ref.watch(windowsDisksProvider)));
   } else if (!bookmarksRequired && !HostPlatform.isIOS) {
     // "/" is unbrowsable under the sandbox and no grant can ever cover it, so a
     // MAS build must not offer it. On iOS it is not browsable by anyone at any
@@ -353,9 +336,25 @@ final drivesProvider = Provider<List<LocalLocation>>((ref) {
 class UserLocations extends Notifier<List<LocalLocation>> {
   static const _key = 'user_locations';
 
+  /// Completes when the stored folders are in the list and, in the sandbox of the
+  /// Mac App Store, macOS lets the app read them again.
+  Future<void> ready = Future.value();
+
+  /// Something was changed before the stored ones came in.
+  bool _changed = false;
+  Future<void> _changing = Future.value();
+  final _stored = StoredChanges<List<LocalLocation>>(
+    _key,
+    read: _read,
+    write: (all) => jsonEncode([for (final l in all) l.toJson()]),
+  );
+
+  static List<LocalLocation> _read(String raw) =>
+      readStoredList(raw, LocalLocation.fromJson);
+
   @override
   List<LocalLocation> build() {
-    _load();
+    ready = _load();
     return buildDefaultUserFolders();
   }
 
@@ -370,11 +369,12 @@ class UserLocations extends Notifier<List<LocalLocation>> {
   ///
   /// A Location whose bookmark will not resolve is KEPT, not dropped - silently
   /// deleting somebody's folder list because macOS invalidated a token would be
-  /// far worse than showing an entry that needs re-granting. A stale bookmark
-  /// still works and is re-created here so the staleness does not compound.
-  Future<void> _reacquireGrants() async {
+  /// far worse than showing an entry that needs re-granting. One that macOS calls
+  /// stale still works and is used as it is. It is not made anew yet: once it
+  /// stops working, the folder has to be added again.
+  Future<void> _reacquireGrants(List<LocalLocation> all) async {
     if (!bookmarksRequired) return;
-    for (final loc in state) {
+    for (final loc in all) {
       final b = loc.bookmark;
       if (b == null || b.isEmpty) continue;
       final resolved = await resolveBookmark(b);
@@ -388,27 +388,25 @@ class UserLocations extends Notifier<List<LocalLocation>> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw == null) return; // first run — keep the seeded defaults
-      final list = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(LocalLocation.fromJson)
-          .toList();
-      state = list;
-      await _reacquireGrants();
+      final list = _read(raw);
+      if (!_changed) state = list;
+      await _reacquireGrants(list);
+      // A change made meanwhile puts them in the list when it is stored.
+      await _changing;
     } catch (_) {
       // leave the defaults in place on any failure
     }
   }
 
-  Future<void> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _key,
-        jsonEncode(state.map((e) => e.toJson()).toList()),
-      );
-    } catch (_) {
-      // best-effort
-    }
+  void _change(List<LocalLocation> Function(List<LocalLocation> now) how) {
+    _changed = true;
+    final here = state;
+    state = how(here);
+    _changing = _stored
+        .change(how, here: here)
+        .then<void>((next) => next == null ? null : state = next)
+        // Closed meanwhile.
+        .catchError((_) {});
   }
 
   /// Add a folder by absolute path (no-op if it doesn't exist or is already present).
@@ -423,27 +421,40 @@ class UserLocations extends Notifier<List<LocalLocation>> {
     if (bookmark == null && !_dirExists(path)) return;
     if (bookmarksRequired && bookmark == null) return;
     final fs = fsRoot(path);
-    if (state.any((l) => l.remote.fs == fs)) return;
-    state = [
-      ...state,
-      LocalLocation(
-        remote: Remote(
-          name: _basename(path),
-          type: 'local',
-          fs: fs,
-          isLocal: true,
-        ),
-        kind: LocalKind.folder,
-        bookmark: bookmark,
+    bool has(List<LocalLocation> all) => all.any((l) => l.remote.fs == fs);
+    if (bookmark == null && has(state)) return;
+    final added = LocalLocation(
+      remote: Remote(
+        name: _basename(path),
+        type: 'local',
+        fs: fs,
+        isLocal: true,
       ),
-    ];
-    _persist();
+      kind: LocalKind.folder,
+      bookmark: bookmark,
+    );
+    _change(
+      (now) => !has(now)
+          ? [...now, added]
+          : bookmark == null
+          ? now
+          // Adding it again is how a folder comes back that macOS no longer
+          // opens, so the new grant takes the place of the old one.
+          : [
+              for (final l in now)
+                l.remote.fs == fs ? l.copyWith(bookmark: bookmark) : l,
+            ],
+    );
   }
 
   /// Remove the location with this `fs` from the sidebar.
   void remove(String fs) {
-    state = state.where((l) => l.remote.fs != fs).toList();
-    _persist();
+    _change(
+      (now) => [
+        for (final l in now)
+          if (l.remote.fs != fs) l,
+      ],
+    );
   }
 }
 
@@ -493,29 +504,3 @@ class CollapsedSections extends Notifier<Set<String>> {
 
 final collapsedSectionsProvider =
     NotifierProvider<CollapsedSections, Set<String>>(CollapsedSections.new);
-
-/// Heading for the section listing the machine's own disks and folders.
-///
-/// On the Web UI this is the **host's** storage, never the viewer's. A phone
-/// showing the Web UI is a screen: the disks under this heading belong to the
-/// machine running Airclone, and a mount made from here appears there too. The
-/// phone shell used to head that list "This phone", which told the user the
-/// opposite of the truth about where their files were — the one piece of
-/// wording in the app that a remote UI makes actively false.
-///
-/// [phoneShell] is which layout is asking (the width-gated phone shell, or the
-/// desktop one), not which device it is running on; an Android tablet gets the
-/// desktop shell and still wants "This device".
-String localStorageSectionTitle({
-  required bool isTelevision,
-  required bool phoneShell,
-}) {
-  if (HostPlatform.isWeb) return 'Host computer';
-  if (isTelevision) return 'This TV';
-  if (phoneShell) return 'This phone';
-  // iPads get the desktop layout via the 700px width gate, so without the iOS
-  // test here it called an iPad "This computer".
-  return (HostPlatform.isAndroid || HostPlatform.isIOS)
-      ? 'This device'
-      : 'This computer';
-}

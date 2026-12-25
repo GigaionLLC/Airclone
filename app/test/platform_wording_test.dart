@@ -74,6 +74,32 @@ void main() {
       expect(schedulingSupportFor('ios'), SchedulingSupport.background);
     });
 
+    test('with a box for every task, the general sentence names the box', () {
+      for (final s in [
+        schedulingSummaryFor(SchedulingSupport.background),
+        kIosSchedulingSummary,
+      ]) {
+        expect(s, contains('"Also run while Airclone is closed"'));
+      }
+    });
+
+    test('beside the box, the sentence follows it', () {
+      String says(String os, bool on) =>
+          schedulingPromise(operatingSystem: os, runWhileClosed: on);
+      for (final os in ['windows', 'android']) {
+        expect(says(os, true), contains('even with Airclone closed'));
+      }
+      expect(says('ios', true), contains('when it allows'));
+      for (final os in ['windows', 'android', 'ios']) {
+        expect(says(os, false), contains('runs while Airclone is open'));
+        expect(says(os, false), isNot(contains('background')));
+      }
+      // They have no such box.
+      for (final os in ['macos', 'linux']) {
+        expect(says(os, true), isNot(contains('background')));
+      }
+    });
+
     test('iOS says that iOS picks the moment (#52)', () {
       expect(kIosSchedulingSummary, contains('when it allows'));
       expect(backgroundRegistrationBlurb('ios'), contains('when it allows'));

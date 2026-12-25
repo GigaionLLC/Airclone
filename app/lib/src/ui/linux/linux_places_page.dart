@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/quick/quick_connections.dart';
+import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
@@ -19,7 +21,10 @@ import '../format.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/home_pick.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/service_logo.dart';
+import '../layout_kit/side_list.dart';
 import '../layout_kit/service_name.dart';
+import '../layout_kit/sides.dart' show KitSideScope;
 import '../layout_kit/storage.dart';
 import '../layout_kit/text_size.dart';
 import '../overflow_name.dart';
@@ -30,6 +35,7 @@ import 'linux_item.dart';
 import 'linux_menus.dart';
 import 'linux_message.dart';
 import 'linux_remote_state.dart';
+import 'linux_side.dart';
 import 'linux_sidebar_drop.dart';
 import 'linux_sidebar_places.dart' show linuxIsMenuKey;
 import 'linux_style.dart';
@@ -128,7 +134,7 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
 
   void _menu(KitPlace p, Offset at) {
     _pick(p);
-    unawaited(showLinuxMenu(context, LinuxMenu.place, _scope(p), at: at));
+    showLinuxPlaceMenu(context, ref, p, pane: widget.pane, at: at);
   }
 
   // -- The keyboard -----------------------------------------------------------
@@ -256,17 +262,23 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     List<MountInfo> mounts,
     KitPlace? at, {
     required bool tight,
-  }) => _Card(
+  }) => KitSideDraggable(
     key: ValueKey(p),
-    tight: tight,
     place: p,
-    mounts: mounts,
-    keys: _keys && _focus.hasPrimaryFocus && p == at,
-    onOpen: () => _open(p),
-    onNewTab: () => _openTab(p),
-    onMenu: (at) => _menu(p, at),
-    onHold: () => unawaited(
-      ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path),
+    name: p.label,
+    picture: linuxSidePicture,
+    onHold: LinuxScope.of(context).sheets ? null : (at) => _menu(p, at),
+    child: _Card(
+      tight: tight,
+      place: p,
+      mounts: mounts,
+      keys: _keys && _focus.hasPrimaryFocus && p == at,
+      onOpen: () => _open(p),
+      onNewTab: () => _openTab(p),
+      onMenu: (at) => _menu(p, at),
+      onHold: () => unawaited(
+        ref.read(paneProvider(widget.pane).notifier).goTo(p.remote, p.path),
+      ),
     ),
   );
 
@@ -302,12 +314,24 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
       (ref.watch(deviceFormProvider).thisOneTitle, disks),
     ];
     final heading = s.size.listTop;
+    // The sentence over an empty side belongs to what is right below it.
+    final below = KitSideScope.of(context) == null
+        ? null
+        : groups.firstWhere((g) => g.$2.isNotEmpty || g.$1 == 'Remotes').$1;
     // Inside of the page, where the text is as it is drawn.
     List<_Row> rows(BuildContext context, double width, double card) => [
       for (final (title, places) in groups)
         if (places.isNotEmpty || title == 'Remotes' && none) ...[
           (
-            height: heading,
+            height: title == below
+                ? min(
+                    heading,
+                    max(
+                      LinuxSizes.underNote,
+                      16 + linuxTextSize(context, 'Ag', s.title).height,
+                    ),
+                  )
+                : heading,
             place: null,
             build: (context) => _title(context, title),
           ),
@@ -379,7 +403,10 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
           return ListView.builder(
             controller: _scroll,
             primary: false,
-            padding: const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop),
+            // Not below the sentence that is over an empty side.
+            padding: KitSideScope.of(context) == null
+                ? const EdgeInsets.symmetric(vertical: LinuxSizes.gridTop)
+                : const EdgeInsets.only(bottom: LinuxSizes.gridTop),
             itemCount: _rows.length,
             itemExtentBuilder: (i, _) =>
                 i < _rows.length ? _rows[i].height : null,
@@ -416,11 +443,23 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
               padding: const EdgeInsets.all(LinuxSizes.sidebarInset),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: LinuxTextButton(
-                  label: 'Add a remote\u2026',
-                  height: s.size.button,
-                  action: none ? LinuxAction.main : LinuxAction.other,
-                  onPressed: _add,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    LinuxTextButton(
+                      label: 'Add a remote\u2026',
+                      height: s.size.button,
+                      action: none ? LinuxAction.main : LinuxAction.other,
+                      onPressed: _add,
+                    ),
+                    if (ref.watch(quickConnectAllowedProvider))
+                      LinuxTextButton(
+                        label: 'Quick Connect\u2026',
+                        height: s.size.button,
+                        onPressed: () => showQuickConnect(context),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -471,7 +510,6 @@ class _Said extends StatelessWidget {
 /// click opens it.
 class _Card extends ConsumerWidget {
   const _Card({
-    super.key,
     required this.place,
     required this.mounts,
     required this.tight,
@@ -589,7 +627,11 @@ class _Card extends ConsumerWidget {
                           color: s.color.field,
                           shape: BoxShape.circle,
                         ),
-                        child: LinuxIcon(linuxPlaceGlyph(place)),
+                        child: ServiceLogo(
+                          place.remote,
+                          path: place.path,
+                          child: LinuxIcon(linuxPlaceGlyph(place)),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

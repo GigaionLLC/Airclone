@@ -25,6 +25,8 @@ final _elsewhere = {
   AppCommands.preview: null,
   // The button beside the folder's name.
   AppCommands.navPane: 'nav-button',
+  // It has a tab of its own here, under this name.
+  AppCommands.consoleTab: null,
   // Properties opens them.
   AppCommands.details: null,
   // The button in the bar.

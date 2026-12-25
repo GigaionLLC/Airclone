@@ -8,18 +8,24 @@ import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/explorer_places.dart';
 import '../../state/hidden_files.dart';
 import '../../state/jobs_controller.dart';
+import '../../state/layout_options.dart';
 import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
+import '../../state/side_bar_order.dart';
+import '../../state/windows_disks.dart';
+import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
+import '../layout_kit/side_list.dart';
 
 /// What is unfolded in the navigation pane, and the folders known so far.
 @immutable
 class ExplorerNavTree {
   const ExplorerNavTree({
-    this.open = const {pcHead, cloudHead},
+    this.open = const {pinsHead, explorerHead, pcHead, cloudHead},
     this.folders = const {},
     this.hidden = const {},
     this.leavesOut = false,
@@ -27,6 +33,8 @@ class ExplorerNavTree {
     this.failed = const {},
   });
 
+  static const pinsHead = 'head:pins';
+  static const explorerHead = 'head:explorer';
   static const pcHead = 'head:pc';
   static const cloudHead = 'head:cloud';
 
@@ -116,6 +124,9 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     ref.listen(browserAProvider, _paneChanged);
     ref.listen(browserBProvider, _paneChanged);
     ref.listen(jobsControllerProvider, _jobsChanged);
+    ref.listen(windowsDisksProvider, (was, now) {
+      _disksGone(disksLost(was ?? '', now));
+    });
     ref.listen(
       engineControllerProvider.select((e) => e.client),
       (_, _) => _engineChanged(),
@@ -124,6 +135,15 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       if (next.hasValue && !next.isLoading) _remotesChanged(next.requireValue);
     });
     return ExplorerNavTree(
+      open:
+          {
+            ...const ExplorerNavTree().open,
+            // The one group that stays as the user left it.
+          }..removeWhere(
+            (id) =>
+                id == ExplorerNavTree.explorerHead &&
+                ref.read(layoutOptionsProvider).explorerPlacesFolded,
+          ),
       leavesOut: ref.read(hiddenModeProvider) == HiddenMode.leaveOut,
     );
   }
@@ -133,6 +153,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   /// Unfold row [id]. A row for a folder ([place]) is listed when it has to be.
   void expand(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open, id});
+    _keepFold(id, false);
     if (place != null && !state.folders.containsKey(place.address)) {
       _ask(place.remote, place.path);
     }
@@ -140,11 +161,19 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
 
   void collapse(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open}..remove(id));
+    _keepFold(id, true);
     if (place == null) return;
     final address = place.address;
     // Another row may still be waiting for the same folder.
     if (state.open.any((o) => o.endsWith('|$address'))) return;
     _drop((a) => a.address == address);
+  }
+
+  void _keepFold(String id, bool folded) {
+    if (id != ExplorerNavTree.explorerHead) return;
+    ref
+        .read(layoutOptionsProvider.notifier)
+        .change((o) => o.copyWith(explorerPlacesFolded: folded));
   }
 
   /// Try a folder again that could not be listed.
@@ -219,6 +248,29 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       return;
     }
     _keep(remote, now.path, now.entries, flags);
+  }
+
+  /// Another disk can get the letter, so nothing known of the last one stays and
+  /// its rows are folded.
+  void _disksGone(Set<String> letters) {
+    if (letters.isEmpty) return;
+    final roots = {for (final l in letters) '${l.toLowerCase()}:'};
+    bool on(String address) => roots.any((r) => placeIsWithin(address, r));
+    _drop((a) => on(a.address));
+    state = state.copyWith(
+      open: {
+        for (final id in state.open)
+          if (!on(id.split('|').last)) id,
+      },
+      folders: {
+        for (final MapEntry(:key, :value) in state.folders.entries)
+          if (!on(key)) key: value,
+      },
+      failed: {
+        for (final MapEntry(:key, :value) in state.failed.entries)
+          if (!on(key)) key: value,
+      },
+    );
   }
 
   void _engineChanged() {
@@ -373,7 +425,21 @@ final explorerNavTreeProvider =
 
 // ── rows ─────────────────────────────────────────────────────────────────────
 
-enum ExplorerNavKind { thisPc, cloud, place, problem, addRemote, divider }
+enum ExplorerNavKind {
+  pins,
+  explorer,
+  thisPc,
+  cloud,
+  place,
+
+  /// A folder of clouds.
+  folder,
+  problem,
+  addRemote,
+  quickConnect,
+  hint,
+  divider,
+}
 
 /// One line of the navigation pane. The tree is a flat list; [depth] is data.
 @immutable
@@ -389,6 +455,11 @@ class ExplorerNavItem {
     this.expanded = false,
     this.loading = false,
     this.whole = false,
+    this.group,
+    this.above,
+    this.below,
+    this.between,
+    this.folder,
   });
 
   final ExplorerNavKind kind;
@@ -410,19 +481,70 @@ class ExplorerNavItem {
   /// pin, and not the folders in them.
   final bool whole;
 
+  /// The group it belongs to; null for a line between two.
+  final SideBarGroup? group;
+
+  /// The gaps at its edges, and the one that all of it stands for; see
+  /// [KitSideRow].
+  final KitGap? above;
+  final KitGap? below;
+  final KitGap? between;
+
+  /// Of a row for a folder of clouds.
+  final CloudRow? folder;
+
   bool get isDivider => kind == ExplorerNavKind.divider;
+
+  bool get isHeading =>
+      kind == ExplorerNavKind.pins ||
+      kind == ExplorerNavKind.explorer ||
+      kind == ExplorerNavKind.thisPc ||
+      kind == ExplorerNavKind.cloud;
+
+  /// The keyboard goes past the others.
+  bool get isStop => !isDivider && kind != ExplorerNavKind.hint;
+
+  ExplorerNavItem _over(KitGap? below) => ExplorerNavItem(
+    kind: kind,
+    id: id,
+    label: label,
+    depth: depth,
+    place: place,
+    detail: detail,
+    canExpand: canExpand,
+    expanded: expanded,
+    loading: loading,
+    whole: whole,
+    group: group,
+    above: above,
+    below: below,
+    folder: folder,
+  );
 }
 
-/// The rows on screen, top to bottom.
+/// The rows on screen, top to bottom. [clouds] are the [remotes] in their folders. [home] is what the start page is called.
 List<ExplorerNavItem> explorerNavItems({
   required ExplorerNavTree tree,
   required List<KitPlace> pins,
   required List<KitPlace> drives,
   required AsyncValue<List<KitPlace>> remotes,
+  required String home,
+  List<CloudRow>? clouds,
+  bool quick = false,
+  List<KitPlace> explorer = const [],
+  List<SideBarGroup> groups = SideBarGroup.values,
+  String hint = '',
 }) {
   final rows = <ExplorerNavItem>[];
+  late SideBarGroup group;
 
-  void add(String under, KitPlace place, int depth, {bool whole = true}) {
+  void add(
+    String under,
+    KitPlace place,
+    int depth, {
+    bool whole = true,
+    KitGap? above,
+  }) {
     final address = place.address;
     final id = '$under|$address';
     final names = tree.shownIn(address);
@@ -444,6 +566,8 @@ List<ExplorerNavItem> explorerNavItems({
         // Known names stay on screen while they are checked again.
         loading: open && waiting && names == null,
         whole: whole,
+        group: group,
+        above: above,
       ),
     );
     if (!expanded) return;
@@ -456,6 +580,7 @@ List<ExplorerNavItem> explorerNavItems({
           detail: failed,
           depth: depth + 1,
           place: place,
+          group: group,
         ),
       );
       return;
@@ -465,77 +590,203 @@ List<ExplorerNavItem> explorerNavItems({
     }
   }
 
-  void divider(String id) =>
-      rows.add(ExplorerNavItem(kind: ExplorerNavKind.divider, id: id));
-
-  for (final p in pins) {
-    add('pin:${p.address}', p, 0);
-  }
-  if (pins.isNotEmpty) divider('divider:pc');
-
-  final pcOpen = tree.open.contains(ExplorerNavTree.pcHead);
-  rows.add(
-    ExplorerNavItem(
-      kind: ExplorerNavKind.thisPc,
-      id: ExplorerNavTree.pcHead,
-      label: 'This PC',
-      canExpand: drives.isNotEmpty,
-      expanded: pcOpen && drives.isNotEmpty,
-    ),
-  );
-  if (pcOpen) {
-    for (final d in drives) {
-      add('pc', d, 1);
+  /// The rows of a list with an order, and the gaps between them.
+  void addAll(List<CloudRow> all, String Function(KitPlace) under) {
+    for (final row in all) {
+      if (row.place case final place?) {
+        add(under(place), place, 1 + row.depth, above: row.above);
+      } else {
+        rows.add(
+          ExplorerNavItem(
+            kind: ExplorerNavKind.folder,
+            id: 'cloud:${row.key}',
+            label: row.name,
+            depth: 1 + row.depth,
+            canExpand: !row.empty,
+            expanded: row.open && !row.empty,
+            whole: true,
+            group: group,
+            above: row.above,
+            folder: row,
+          ),
+        );
+      }
+      // What is unfolded below it ends where the next one begins.
+      rows.add(rows.removeLast()._over(row.below));
     }
   }
-  divider('divider:cloud');
 
-  final cloudOpen = tree.open.contains(ExplorerNavTree.cloudHead);
-  final known = remotes.valueOrNull;
-  rows.add(
-    ExplorerNavItem(
-      kind: ExplorerNavKind.cloud,
-      id: ExplorerNavTree.cloudHead,
-      label: 'Cloud',
-      canExpand: true,
-      expanded: cloudOpen,
-      loading: known == null && remotes.isLoading,
-    ),
-  );
-  if (!cloudOpen) return rows;
-  if (remotes.hasError && !remotes.isLoading) {
+  final firstPin = kitGapAt(SideBarList.pins, pins, 0);
+  const lastPin = (list: SideBarList.pins, before: null, into: '');
+  final shown = pins.isNotEmpty && tree.open.contains(ExplorerNavTree.pinsHead);
+
+  void addPins() {
     rows.add(
       ExplorerNavItem(
-        kind: ExplorerNavKind.problem,
-        id: 'cloud|!',
-        label: 'Could not load',
-        detail: '${remotes.error}',
-        depth: 1,
+        kind: ExplorerNavKind.pins,
+        id: ExplorerNavTree.pinsHead,
+        label: 'Quick access',
+        canExpand: pins.isNotEmpty,
+        expanded: shown,
+        group: group,
+        between: shown ? firstPin : lastPin,
+        below: shown || pins.isEmpty ? null : lastPin,
       ),
     );
+    if (shown) {
+      addAll(placeRowsOf(SideBarList.pins, pins), (p) => 'pin:${p.address}');
+    }
+    if (pins.isEmpty) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.hint,
+          id: 'pins|hint',
+          label: hint,
+          depth: 1,
+          group: group,
+          between: lastPin,
+          below: lastPin,
+        ),
+      );
+    }
   }
-  for (final r in known ?? const <KitPlace>[]) {
-    add('cloud', r, 1);
+
+  void addExplorer() {
+    final open = tree.open.contains(ExplorerNavTree.explorerHead);
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.explorer,
+        id: ExplorerNavTree.explorerHead,
+        label: explorerPlacesName,
+        canExpand: true,
+        expanded: open,
+        group: group,
+      ),
+    );
+    if (!open) return;
+    for (final (i, p) in explorer.indexed) {
+      // A folder can be there twice: pinned, and kept by a program.
+      add('explorer$i', p, 1);
+    }
   }
-  rows.add(
-    const ExplorerNavItem(
-      kind: ExplorerNavKind.addRemote,
-      id: 'cloud|+',
-      label: 'Add a remote',
-      depth: 1,
-    ),
-  );
+
+  void addComputer() {
+    final pcOpen = tree.open.contains(ExplorerNavTree.pcHead);
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.thisPc,
+        id: ExplorerNavTree.pcHead,
+        label: home,
+        canExpand: drives.isNotEmpty,
+        expanded: pcOpen && drives.isNotEmpty,
+        group: group,
+      ),
+    );
+    if (pcOpen) {
+      for (final d in drives) {
+        add('pc', d, 1);
+      }
+    }
+  }
+
+  void addClouds() {
+    final cloudOpen = tree.open.contains(ExplorerNavTree.cloudHead);
+    final known = remotes.valueOrNull;
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.cloud,
+        id: ExplorerNavTree.cloudHead,
+        label: 'Cloud',
+        canExpand: true,
+        expanded: cloudOpen,
+        loading: known == null && remotes.isLoading,
+        group: group,
+      ),
+    );
+    if (!cloudOpen) return;
+    if (remotes.hasError && !remotes.isLoading) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.problem,
+          id: 'cloud|!',
+          label: 'Could not load',
+          detail: '${remotes.error}',
+          depth: 1,
+          group: group,
+        ),
+      );
+    }
+    addAll(
+      clouds ?? placeRowsOf(SideBarList.clouds, known ?? const []),
+      (_) => 'cloud',
+    );
+    rows.add(
+      ExplorerNavItem(
+        kind: ExplorerNavKind.addRemote,
+        id: 'cloud|+',
+        label: 'Add a remote',
+        depth: 1,
+        group: group,
+      ),
+    );
+    if (quick) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.quickConnect,
+          id: 'cloud|quick',
+          label: 'Quick Connect',
+          depth: 1,
+          group: group,
+        ),
+      );
+    }
+  }
+
+  groups = [
+    for (final g in groups)
+      if (g != SideBarGroup.explorer || explorer.isNotEmpty) g,
+  ];
+  for (final (i, g) in groups.indexed) {
+    if (i > 0) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.divider,
+          id: 'divider:${g.name}',
+          // Next to the pins it is also for them.
+          between: groups[i - 1] == SideBarGroup.pins
+              ? lastPin
+              : g != SideBarGroup.pins
+              ? null
+              : shown
+              ? firstPin
+              : lastPin,
+        ),
+      );
+    }
+    group = g;
+    switch (g) {
+      case SideBarGroup.pins:
+        addPins();
+      case SideBarGroup.explorer:
+        addExplorer();
+      case SideBarGroup.computer:
+        addComputer();
+      case SideBarGroup.clouds:
+        addClouds();
+    }
+  }
   return rows;
 }
 
 /// The row for [path] on [remote] (This PC when null), or the closest folder
 /// above it that is on screen. A folder on two rows is current on the one it was
-/// opened from.
+/// opened from: the row [from], if it is one of them.
 int explorerNavCurrent(
   List<ExplorerNavItem> items,
   Remote? remote,
-  String path,
-) {
+  String path, {
+  String? from,
+}) {
   int row(String id) => items.indexWhere((e) => e.id == id);
   if (remote == null) return row(ExplorerNavTree.pcHead);
   final at = placeKey(remote, path);
@@ -548,11 +799,17 @@ int explorerNavCurrent(
     if (address.length < length || !placeIsWithin(at, address)) continue;
     final better =
         address.length > length ||
-        (place.remote == remote && items[best].place!.remote != remote);
+        items[i].id == from ||
+        items[best].id != from &&
+            place.remote == remote &&
+            items[best].place!.remote != remote;
     if (!better) continue;
     best = i;
     length = address.length;
   }
+  if (best >= 0) return best;
+  // In a folder that is folded.
+  best = items.indexWhere((e) => e.folder?.hides(at) ?? false);
   if (best >= 0) return best;
   return row(
     remote.isLocal ? ExplorerNavTree.pcHead : ExplorerNavTree.cloudHead,

@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,20 +12,29 @@ import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
+import '../state/side_bar_order.dart';
 import '../state/transfers_list.dart';
+import 'layout_kit/service_logo.dart';
 import 'browser_pane.dart';
+import 'commands/split_commands.dart';
 import 'engine_gate.dart';
 import 'jobs_dock.dart';
 import 'layout_kit/kit_tv_parts.dart' show kitTvLine;
+import 'layout_kit/cloud_tree.dart';
+import 'layout_kit/places.dart';
+import 'layout_kit/service_name.dart';
+import 'layout_kit/text_size.dart' show textScaleOf, textWidth;
 import 'layout_kit/transfers_open.dart';
 import 'layout_kit/transfers_strip.dart';
+import 'linux/linux_item.dart' show LinuxName;
 import 'mobile_action_sheets.dart';
 import 'overflow_name.dart';
 import 'pane_search_box.dart';
-import 'pane_split.dart';
 import 'recent_activity_panel.dart';
 import 'selection_actions.dart';
 import 'settings_screen.dart';
+import 'shell/pane_sides.dart';
+import 'shell/sidebar_side.dart';
 import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'tv.dart';
@@ -31,7 +42,7 @@ import 'touch.dart';
 
 /// The phone shell: bottom navigation over Files · Transfers · Settings.
 /// Everything runs off the same providers as the desktop shell — the Files tab
-/// drives pane 0, so rotating a tablet between the two shells keeps state.
+/// drives the side in use, so rotating a tablet between the two shells keeps state.
 class MobileHomeScreen extends ConsumerStatefulWidget {
   const MobileHomeScreen({super.key});
 
@@ -44,58 +55,53 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final split = !ref.watch(singlePaneProvider);
+    final active = ref.watch(activePaneProvider);
     final browsing = ref.watch(
-      paneProvider(0).select((s) => s.remote != null || s.activeIsConsole),
+      paneProvider(active).select((s) => s.remote != null || s.activeIsConsole),
     );
-    final split = ref.watch(mobileSplitProvider);
     // When the engine gate is on screen, pane state is irrelevant — back must
     // not get swallowed navigating a browser the user can't see.
     final gated = ref.watch(
       engineControllerProvider.select((e) => e.phase != EnginePhase.ready),
     );
-    // The + FAB — shown on the Files tab when a real folder is open in the target
-    // pane (not a console), as the primary "add something here" affordance, the
-    // way other mobile file apps do. Opens the create bottom sheet.
-    // In single-pane the visible pane is ALWAYS pane 0; only trust activePane
-    // when a split is actually on screen — it can linger at 1 after an "open in
-    // other pane" with no split, and the FAB must never target a hidden pane.
-    final activePane = ref.watch(activePaneProvider);
-    final fabPane = split ? activePane : 0;
+    // The + FAB — shown on the Files tab when a real folder is open in the side
+    // in use (not a console), as the primary "add something here" affordance,
+    // the way other mobile file apps do. Opens the create bottom sheet.
     final fabVisible =
         _tab == 0 &&
         !gated &&
         ref.watch(
           paneProvider(
-            fabPane,
+            active,
           ).select((s) => s.remote != null && !s.activeIsConsole),
         );
     // A live multi-selection (touch): system-back clears it first, before it
-    // would otherwise navigate up or leave the folder. Checked on BOTH panes —
-    // a selection can live on the non-active pane in split view, and its bar is
-    // rendered per-pane regardless of which pane is active.
+    // would otherwise navigate up or leave the folder. Checked on BOTH sides of
+    // a split — a selection can live on the side that is not in use, and its bar
+    // is there all the same.
     final touching = _tab == 0 && isTouchPrimary;
-    final sel0 =
-        touching &&
-        ref.watch(paneProvider(0).select((s) => s.selected.isNotEmpty));
-    final sel1 =
-        touching &&
-        split &&
-        ref.watch(paneProvider(1).select((s) => s.selected.isNotEmpty));
-    final hasSelection = sel0 || sel1;
+    final marked = [
+      for (final pane in const [0, 1])
+        if (touching &&
+            (split || pane == active) &&
+            ref.watch(paneProvider(pane).select((s) => s.selected.isNotEmpty)))
+          pane,
+    ];
+    final hasSelection = marked.isNotEmpty;
     // An engaged search box (results, text, or just the open box) is the
     // first thing Back undoes, on the pane Back acts on.
-    final backPane = split ? activePane : 0;
     final searching =
         _tab == 0 &&
         ref.watch(
-          paneProvider(backPane).select(
+          paneProvider(active).select(
             (s) =>
                 s.search.inSubfolders || s.filter.isNotEmpty || s.search.open,
           ),
         );
     // System back: leave a folder, then leave the remote, then leave a non-Files
     // tab — only exit the app from the Files tab's locations list (never while a
-    // split is up: back collapses that first).
+    // split is up: back closes the empty side first).
     final canPop =
         _tab == 0 &&
         !hasSelection &&
@@ -120,44 +126,31 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (hasSelection) {
-          if (sel0) ref.read(paneProvider(0).notifier).clearSelection();
-          if (sel1) ref.read(paneProvider(1).notifier).clearSelection();
+          for (final pane in marked) {
+            ref.read(paneProvider(pane).notifier).clearSelection();
+          }
           return;
         }
         if (searching &&
-            ref.read(paneProvider(backPane).notifier).stepOutOfSearch()) {
+            ref.read(paneProvider(active).notifier).stepOutOfSearch()) {
           return;
         }
         if (_tab != 0) {
           setState(() => _tab = 0);
           return;
         }
-        if (split) {
-          // Back walks the *active* pane up; at its root it collapses the split
-          // back to single-pane rather than exiting the app.
-          final active = ref.read(activePaneProvider);
-          final pane = ref.read(paneProvider(active));
-          final actrl = ref.read(paneProvider(active).notifier);
-          if (pane.activeIsConsole) {
-            actrl.closeTab(pane.activeTab);
-          } else if (pane.path.isNotEmpty) {
-            actrl.up();
-          } else {
-            ref.read(mobileSplitProvider.notifier).state = false;
-            ref.read(activePaneProvider.notifier).state = 0;
-          }
-          return;
-        }
-        final pane = ref.read(paneProvider(0));
-        final ctrl = ref.read(paneProvider(0).notifier);
+        final pane = ref.read(paneProvider(active));
+        final ctrl = ref.read(paneProvider(active).notifier);
         if (pane.activeIsConsole) {
           // Back on a console tab closes it (there's always a browser tab
           // beneath — the console is opened on top of one).
           ctrl.closeTab(pane.activeTab);
         } else if (pane.path.isNotEmpty) {
           ctrl.up();
-        } else {
+        } else if (pane.remote != null) {
           ctrl.clear();
+        } else if (split) {
+          closeSplitSide(context, ref, active);
         }
       },
       child: Scaffold(
@@ -191,7 +184,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
         ),
         floatingActionButton: fabVisible
             ? FloatingActionButton(
-                onPressed: () => showMobileCreateSheet(context, ref, fabPane),
+                onPressed: () => showMobileCreateSheet(context, ref, active),
                 tooltip: 'Add',
                 child: const Icon(Icons.add),
               )
@@ -214,7 +207,6 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                       // Tapping Files while already on it goes Home, the list of
                       // locations, from however deep you are (#47).
                       if (i == 0 && _tab == 0) {
-                        final active = ref.read(activePaneProvider);
                         final pane = ref.read(paneProvider(active));
                         if (pane.remote != null && !pane.activeIsConsole) {
                           ref.read(paneProvider(active).notifier).clear();
@@ -258,33 +250,59 @@ class _MobileFiles extends ConsumerWidget {
     if (engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
-    final browsing = ref.watch(
-      paneProvider(0).select((s) => s.remote != null || s.activeIsConsole),
+    return PaneSides(
+      bars: _barHeight,
+      orientation: ref.watch(paneSplitOrientationProvider),
+      side: (index) => _MobileSide(index: index),
     );
-    // Split mode keeps the browser on screen even if pane 0 is cleared, so
-    // clearing one pane doesn't tear down the whole split.
-    final split = ref.watch(mobileSplitProvider);
-    return (browsing || split)
-        ? const _MobileBrowser()
-        : const _MobileLocations();
+  }
+}
+
+/// How high the header of a pane is.
+const double _barHeight = 52;
+
+/// The whole of the Files tab, or one side of it.
+class _MobileSide extends ConsumerWidget {
+  const _MobileSide({required this.index});
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locations =
+        ref.watch(singlePaneProvider) &&
+        ref.watch(
+          paneProvider(
+            index,
+          ).select((s) => s.remote == null && !s.activeIsConsole),
+        );
+    return locations
+        ? _MobileLocations(index: index)
+        : _MobilePaneColumn(index: index);
   }
 }
 
 // ── Locations ────────────────────────────────────────────────────────────────
 
 class _MobileLocations extends ConsumerWidget {
-  const _MobileLocations();
+  const _MobileLocations({required this.index});
+  final int index;
 
-  void _open(WidgetRef ref, Remote r) =>
-      ref.read(paneProvider(0).notifier).open(r);
+  void _open(WidgetRef ref, KitPlace p) =>
+      ref.read(paneProvider(index).notifier).open(p.remote, path: p.path);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
     final remotes = ref.watch(remotesProvider);
-    final locations = ref.watch(userLocationsProvider);
-    final drives = ref.watch(drivesProvider);
+    // In the order of the side bar, which this stands for.
+    final side = aircloneCompactSide(ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
+    final advanced = ref.watch(advancedModeProvider);
+    final title = TextStyle(
+      color: c.text,
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+    );
 
     return ListView(
       padding: const EdgeInsets.symmetric(
@@ -292,87 +310,134 @@ class _MobileLocations extends ConsumerWidget {
         vertical: Space.x2,
       ),
       children: [
-        Row(
-          children: [
-            Icon(Icons.cloud_sync_outlined, size: 22, color: c.primary),
-            const SizedBox(width: Space.x2),
-            Text(
-              'Airclone',
-              style: TextStyle(
-                color: c.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+        LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Icon(Icons.cloud_sync_outlined, size: 22, color: c.primary),
+              const SizedBox(width: Space.x2),
+              Text('Airclone', style: title),
+              const Spacer(),
+              // Advanced: open the rclone command console (parity with desktop).
+              // Reachable here so it doesn't require opening a location first to
+              // reveal the tab strip's console button. Opening it makes the pane's
+              // active tab a console, which flips the Files tab to the browser.
+              if (advanced)
+                IconButton(
+                  onPressed: () =>
+                      ref.read(paneProvider(index).notifier).newConsoleTab(),
+                  icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
+                  tooltip: 'Console',
+                  visualDensity: VisualDensity.compact,
+                ),
+              PaneSplitButton(
+                touch: true,
+                // On a small phone with large text the sign is what fits.
+                word:
+                    box.maxWidth -
+                        22 -
+                        Space.x2 -
+                        textWidth(context, 'Airclone', title) -
+                        (advanced ? kMinInteractiveDimension : 0) >=
+                    PaneSplitButton.widthOf(context, touch: true),
               ),
-            ),
-            const Spacer(),
-            // Advanced: open the rclone command console (parity with desktop).
-            // Reachable here so it doesn't require opening a location first to
-            // reveal the tab strip's console button. Opening it makes pane 0's
-            // active tab a console, which flips the Files tab to the browser.
-            if (ref.watch(advancedModeProvider))
-              IconButton(
-                onPressed: () =>
-                    ref.read(paneProvider(0).notifier).newConsoleTab(),
-                icon: Icon(Icons.terminal, size: 20, color: c.textMuted),
-                tooltip: 'Open console',
-                visualDensity: VisualDensity.compact,
-              ),
-          ],
+            ],
+          ),
         ),
         if (needsAccess) const StorageAccessBanner(),
-        _header(
-          c,
-          localStorageSectionTitle(
-            isTelevision: androidIsTelevision,
-            phoneShell: true,
-          ),
-        ),
-        for (final d in drives) _tile(context, ref, d.remote, d.kind),
-        for (final l in locations) _tile(context, ref, l.remote, l.kind),
-        _header(
-          c,
-          'Cloud',
-          trailing: IconButton(
-            icon: Icon(Icons.add, size: 22, color: c.textMuted),
-            tooltip: 'Add, encrypt, or import a remote',
-            onPressed: () => showMobileAddRemoteSheet(context),
-          ),
-        ),
-        ...remotes.when(
-          data: (list) => [
-            if (list.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(Space.x3),
-                child: Text(
-                  'No cloud remotes yet — tap + to connect one.',
-                  style: TextStyle(color: c.textFaint, fontSize: 13),
-                ),
-              ),
-            for (final r in list)
-              _tile(context, ref, r, null, cloudActions: true),
-          ],
-          loading: () => const [
-            Padding(
-              padding: EdgeInsets.all(Space.x4),
-              child: Center(
-                child: SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
+        for (final g in side.watchGroups(ref))
+          ...switch ((g, side.groups[g]!)) {
+            (SideBarGroup.computer, final title) => _places(
+              context,
+              ref,
+              title,
+              ref.watch(drivePlacesProvider),
             ),
-          ],
-          error: (e, _) => [
-            Padding(
-              padding: const EdgeInsets.all(Space.x4),
-              child: Text('$e', style: TextStyle(color: c.error, fontSize: 12)),
+            (SideBarGroup.explorer, _) => const <Widget>[],
+            (SideBarGroup.pins, final title) => _places(
+              context,
+              ref,
+              title,
+              side.watchPins(ref),
             ),
-          ],
-        ),
+            (SideBarGroup.clouds, final title) => _cloud(
+              context,
+              ref,
+              c,
+              title,
+              remotes,
+            ),
+          },
       ],
     );
   }
+
+  List<Widget> _places(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+    List<KitPlace> places,
+  ) => [
+    if (places.isNotEmpty) _header(AircloneTheme.of(context), title),
+    for (final p in places) _tile(context, ref, p),
+  ];
+
+  List<Widget> _cloud(
+    BuildContext context,
+    WidgetRef ref,
+    AircloneColors c,
+    String title,
+    AsyncValue<List<Remote>> remotes,
+  ) => [
+    _header(
+      c,
+      title,
+      trailing: IconButton(
+        icon: Icon(Icons.add, size: 22, color: c.textMuted),
+        tooltip: 'Add, encrypt, or import a remote',
+        onPressed: () => showMobileAddRemoteSheet(context),
+      ),
+    ),
+    ...remotes.when(
+      data: (list) => [
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Space.x3),
+            child: Text(
+              'No cloud remotes yet — tap + to connect one.',
+              style: TextStyle(color: c.textFaint, fontSize: 13),
+            ),
+          ),
+        for (final row
+            in ref.watch(cloudRowsProvider).valueOrNull ?? const <CloudRow>[])
+          Padding(
+            key: ValueKey(row.key),
+            padding: EdgeInsets.only(left: Space.x4 * min(row.depth, 6)),
+            child: switch (row.place) {
+              final place? => _tile(context, ref, place),
+              null => _folder(context, ref, row),
+            },
+          ),
+      ],
+      loading: () => const [
+        Padding(
+          padding: EdgeInsets.all(Space.x4),
+          child: Center(
+            child: SizedBox(
+              height: 18,
+              width: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+      ],
+      error: (e, _) => [
+        Padding(
+          padding: const EdgeInsets.all(Space.x4),
+          child: Text('$e', style: TextStyle(color: c.error, fontSize: 12)),
+        ),
+      ],
+    ),
+  ];
 
   Widget _header(AircloneColors c, String label, {Widget? trailing}) => Padding(
     padding: const EdgeInsets.only(top: Space.x4, bottom: Space.x1),
@@ -393,36 +458,82 @@ class _MobileLocations extends ConsumerWidget {
     ),
   );
 
-  Widget _tile(
-    BuildContext context,
-    WidgetRef ref,
-    Remote r,
-    LocalKind? kind, {
-    bool cloudActions = false,
-  }) {
+  Widget _folder(BuildContext context, WidgetRef ref, CloudRow row) {
     final c = AircloneTheme.of(context);
+    return Semantics(
+      expanded: row.empty ? null : row.open,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.x2),
+        visualDensity: VisualDensity.compact,
+        leading: Icon(
+          row.open && !row.empty
+              ? Icons.folder_open_outlined
+              : Icons.folder_outlined,
+          color: c.textMuted,
+        ),
+        title: OverflowName(
+          row.name,
+          style: TextStyle(color: c.text, fontWeight: FontWeight.w500),
+        ),
+        subtitle: Text(
+          row.says,
+          style: TextStyle(color: c.textFaint, fontSize: 12),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!row.empty)
+              Icon(
+                row.open ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: c.textFaint,
+              ),
+            IconButton(
+              icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
+              tooltip: 'Folder actions',
+              onPressed: () => showMobileFolderSheet(context, ref, row.folder),
+            ),
+          ],
+        ),
+        onTap: () => foldCloudRow(ref, row),
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, WidgetRef ref, KitPlace p) {
+    final c = AircloneTheme.of(context);
+    final cloud = p.kind == KitPlaceKind.remote;
+    final from = cloud ? serviceName(p.remote.type) : p.remote.name;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.x2),
       visualDensity: VisualDensity.compact,
-      leading: Icon(
-        kind != null ? _kindIcon(kind) : Icons.cloud_outlined,
-        color: c.primary,
+      leading: ServiceLogo(
+        p.remote,
+        path: p.path,
+        child: Icon(switch (p.localKind) {
+          final kind? => _kindIcon(kind),
+          null when cloud => Icons.cloud_outlined,
+          null => Icons.push_pin_outlined,
+        }, color: c.primary),
       ),
       title: OverflowName(
-        r.name,
+        p.label,
         style: TextStyle(color: c.text, fontWeight: FontWeight.w500),
       ),
-      subtitle: r.isLocal
+      subtitle: p.remote.isLocal
           ? null
-          : Text(r.type, style: TextStyle(color: c.textFaint, fontSize: 12)),
-      trailing: cloudActions
-          ? IconButton(
-              icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
-              tooltip: 'Remote actions',
-              onPressed: () => showMobileRemoteSheet(context, ref, r),
-            )
-          : null,
-      onTap: () => _open(ref, r),
+          : OverflowName(
+              from,
+              style: TextStyle(color: c.textFaint, fontSize: 12),
+            ),
+      trailing: IconButton(
+        icon: Icon(Icons.more_vert, size: 20, color: c.textFaint),
+        tooltip: cloud ? 'Remote actions' : 'Actions',
+        onPressed: () => cloud
+            ? showMobileRemoteSheet(context, ref, p.remote)
+            : showMobilePlaceSheet(context, ref, p),
+      ),
+      onTap: () => _open(ref, p),
     );
   }
 
@@ -437,68 +548,31 @@ class _MobileLocations extends ConsumerWidget {
     LocalKind.drive => Icons.smartphone_outlined,
     LocalKind.root => Icons.smartphone_outlined,
     LocalKind.folder => Icons.folder_outlined,
+    LocalKind.device => Icons.smartphone_outlined,
   };
 }
 
 // ── Browser ──────────────────────────────────────────────────────────────────
 
-/// The phone browser. Single-pane by default — pane 0 with its slim header +
-/// tab strip. The primary header's split toggle reveals an opt-in second pane
-/// (paneProvider(1)) shown with a resizable, adaptively-oriented [PaneSplit];
-/// each pane keeps its own slim header so both stay independently navigable.
-class _MobileBrowser extends ConsumerWidget {
-  const _MobileBrowser();
+/// One pane of the phone browser: its slim [_MobilePaneHeader], the
+/// [PaneTabStrip], then the shared [BrowserPane] body with its desktop toolbar
+/// and internal tab strip suppressed — the header + strip above own those. A
+/// side of a split has the strip only when there is something in it.
+class _MobilePaneColumn extends ConsumerWidget {
+  const _MobilePaneColumn({required this.index});
+  final int index;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final split = ref.watch(mobileSplitProvider);
-    if (!split) {
-      return const _MobilePaneColumn(index: 0, primary: true, withTabs: true);
-    }
-    final orientation = ref.watch(paneSplitOrientationProvider);
-    return LayoutBuilder(
-      builder: (context, cons) {
-        // Adaptive: side-by-side on a wide (tablet/landscape) area, stacked on
-        // a narrow (portrait phone) one. A manual choice overrides the width.
-        final axis = resolveSplitAxis(orientation, cons.maxWidth);
-        return PaneSplit(
-          axis: axis,
-          first: const _MobilePaneColumn(
-            index: 0,
-            primary: true,
-            withTabs: true,
-          ),
-          second: const _MobilePaneColumn(
-            index: 1,
-            primary: false,
-            withTabs: false,
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// One pane in the phone browser: its slim [_MobilePaneHeader], the (pane-0)
-/// [PaneTabStrip], then the shared [BrowserPane] body with its desktop toolbar
-/// and internal tab strip suppressed — the header + strip above own those.
-class _MobilePaneColumn extends StatelessWidget {
-  const _MobilePaneColumn({
-    required this.index,
-    required this.primary,
-    required this.withTabs,
-  });
-  final int index;
-  final bool primary;
-  final bool withTabs;
-
-  @override
-  Widget build(BuildContext context) {
+    final tabs =
+        ref.watch(singlePaneProvider) ||
+        ref.watch(paneProvider(index).select((s) => s.tabs.length > 1));
     return Column(
       children: [
-        _MobilePaneHeader(index: index, primary: primary),
-        if (withTabs) PaneTabStrip(index: index, touch: true),
+        _MobilePaneHeader(index: index),
+        if (tabs) PaneTabStrip(index: index, touch: true),
         Expanded(
+          key: const ValueKey('pane'),
           child: BrowserPane(index: index, showToolbar: false, showTabs: false),
         ),
       ],
@@ -506,15 +580,15 @@ class _MobilePaneColumn extends StatelessWidget {
   }
 }
 
-/// The slim per-pane phone header: back/up · the folder title · search · an
-/// overflow menu (refresh · paste · view mode). The [primary] pane also carries
-/// the split toggle (+ orientation cycle when split), the secondary pane a
-/// close-split button. On a narrow (forced side-by-side) pane the trailing
-/// icons fold into the overflow so the row never overflows.
+/// The slim per-pane phone header: back/up · the folder title · search · Split ·
+/// an overflow menu (refresh · paste · view mode). A side of a split has the name
+/// of its folder only, the x that closes it, and what else leaves that name
+/// [_leastName]. What goes is in the overflow as well.
 class _MobilePaneHeader extends ConsumerWidget {
-  const _MobilePaneHeader({required this.index, required this.primary});
+  const _MobilePaneHeader({required this.index});
   final int index;
-  final bool primary;
+
+  static const double _leastName = 110;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -539,22 +613,51 @@ class _MobilePaneHeader extends ConsumerWidget {
     final folder = !hasRemote
         ? 'Home'
         : (state.path.isEmpty ? remote.name : state.path.split('/').last);
-    final subtitle = !hasRemote
-        ? 'Pick a location'
-        : (state.path.isEmpty ? remote.type : '${remote.name}/${state.path}');
+    final inUse = paneInUse(context, ref, index);
+    final beside = inUse != null;
+    final canGoHome = hasRemote && !isConsole && state.path.isNotEmpty;
+    final title = TextStyle(
+      color: inUse == false ? c.textMuted : c.text,
+      fontSize: 15,
+      fontWeight: inUse == false ? FontWeight.w400 : FontWeight.w600,
+    );
 
     return Container(
-      height: 52,
+      height: _barHeight,
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(bottom: BorderSide(color: c.border)),
+        border: Border(bottom: paneHeadLine(context, ref, index)),
       ),
       child: LayoutBuilder(
         builder: (context, cons) {
-          // Fold the trailing icons into the overflow when the pane is too
-          // narrow to lay them out inline (forced side-by-side on a phone).
-          final compact = cons.maxWidth < 300;
+          // Beside the name: Back, Split, the overflow and the x.
+          const button = kMinInteractiveDimension;
+          // Sides made to stand beside each other on a phone have it only in
+          // the overflow.
+          final hasSplit =
+              !searchOpen &&
+              paneHasSplitButton(context, ref, index) &&
+              (!beside || cons.maxWidth >= 5 * button);
+          final spare =
+              cons.maxWidth -
+              (2 + (hasSplit ? 1 : 0) + (beside ? 1 : 0)) * button -
+              _leastName * textScaleOf(context);
+          final hasSearch = beside ? spare >= button : cons.maxWidth >= 300;
+          final hasHome = beside ? spare >= 2 * button : cons.maxWidth >= 300;
+          final hasView = !beside && cons.maxWidth >= 300;
+          // The names of the folders come before the word.
+          final hasWord =
+              !beside &&
+              hasRemote &&
+              cons.maxWidth -
+                      (canGoHome ? 5 : 4) * button -
+                      _Breadcrumb.widthOf(
+                        context,
+                        remote.name,
+                        state.segments,
+                      ) >=
+                  PaneSplitButton.widthOf(context, touch: true);
           return Row(
             children: [
               IconButton(
@@ -578,10 +681,7 @@ class _MobilePaneHeader extends ConsumerWidget {
               ),
               // Home: straight back to the list of locations, from however deep
               // you are (#47). At a remote's top level Back already does this.
-              if (hasRemote &&
-                  !isConsole &&
-                  !searchOpen &&
-                  state.path.isNotEmpty)
+              if (hasHome && canGoHome && !searchOpen)
                 IconButton(
                   onPressed: ctrl.clear,
                   icon: const Icon(Icons.home_outlined, size: 22),
@@ -600,47 +700,29 @@ class _MobilePaneHeader extends ConsumerWidget {
                           children: [
                             Icon(Icons.terminal, size: 18, color: c.textMuted),
                             const SizedBox(width: Space.x2),
-                            Text(
-                              'Console',
-                              style: TextStyle(
-                                color: c.text,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                'Console',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: title,
                               ),
                             ),
                           ],
                         )
-                      : hasRemote
+                      : hasRemote && !beside
                       ? _Breadcrumb(
                           rootLabel: remote.name,
                           segments: state.segments,
                           onTap: ctrl.goToSegment,
                         )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              folder,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: c.text,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              subtitle,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: c.textFaint,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
+                      : LinuxName(
+                          folder,
+                          style: title,
+                          ofRemote: hasRemote && state.path.isEmpty,
                         ),
                 ),
-              if (!compact && hasRemote && !searchOpen)
+              if (hasSearch && hasRemote && !searchOpen)
                 IconButton(
                   onPressed: ctrl.openSearchBox,
                   icon: const Icon(Icons.search, size: 20),
@@ -649,28 +731,29 @@ class _MobilePaneHeader extends ConsumerWidget {
                 ),
               // Inline quick view-mode toggle: tap to cycle List → Grid →
               // Gallery. The explicit chooser also lives in the ⋯ sheet.
-              if (!compact && hasRemote && !searchOpen)
+              if (hasView && hasRemote && !searchOpen)
                 IconButton(
                   onPressed: () => ctrl.setViewMode(_nextView(state.viewMode)),
                   icon: Icon(_viewIcon(state.viewMode), size: 20),
                   color: c.textMuted,
                   tooltip: 'View: ${_viewLabel(state.viewMode)}',
                 ),
-              // Always present: the ⋯ sheet is never empty — a primary pane
-              // always has the Layout (split) section and a secondary always has
-              // "Close second pane", even with no remote/console open. Gating it
-              // on hasRemote previously stranded the split controls.
+              if (hasSplit) PaneSplitButton(word: hasWord, touch: true),
+              // Always present: the ⋯ sheet is never empty, it has Split even
+              // with nothing open.
               IconButton(
                 onPressed: () => showMobileActionsSheet(
                   context,
                   ref,
                   index,
-                  primary: primary,
-                  compact: compact,
+                  search: !hasSearch,
+                  home: canGoHome && !hasHome,
                 ),
                 icon: Icon(Icons.more_vert, size: 20, color: c.textMuted),
                 tooltip: 'More actions',
               ),
+              if (paneHasClose(context))
+                PaneCloseButton(index: index, touch: true),
             ],
           );
         },
@@ -701,11 +784,11 @@ class _MobilePaneHeader extends ConsumerWidget {
     }
 
     return Container(
-      height: 52,
+      height: _barHeight,
       padding: const EdgeInsets.symmetric(horizontal: Space.x1),
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(bottom: BorderSide(color: c.border)),
+        border: Border(bottom: paneHeadLine(context, ref, index)),
       ),
       child: Row(
         children: [
@@ -817,6 +900,20 @@ class _Breadcrumb extends StatefulWidget {
 
   /// -1 = the remote root; 0..n-1 = that path segment.
   final void Function(int index) onTap;
+
+  /// What all the names take.
+  static double widthOf(
+    BuildContext context,
+    String root,
+    List<String> segments,
+  ) {
+    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    var width = 15 + Space.x1 + 12 + textWidth(context, root, style);
+    for (final name in segments) {
+      width += 16 + 12 + textWidth(context, name, style);
+    }
+    return width;
+  }
 
   @override
   State<_Breadcrumb> createState() => _BreadcrumbState();

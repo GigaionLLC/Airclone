@@ -73,6 +73,7 @@ class _FromToDialogState extends State<_FromToDialog> {
 
   Future<void> _pick({required bool source}) async {
     final picked = await showDestinationPicker(
+      toKeep: true,
       context,
       title: source ? 'Choose the source folder' : 'Choose the destination',
     );

@@ -10,14 +10,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/build_flavor.dart' show kMacAppStoreWebUi;
+import '../state/closed_folder.dart' show looksNotPermitted;
 import '../state/diagnostics.dart' show redactSensitive;
 import '../state/google_sign_in.dart';
+import '../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart';
-import 'layout_kit/folder_failed.dart' show folderFailureReason;
+import 'quick_connect_dialog.dart';
+import 'layout_kit/folder_failed.dart'
+    show folderFailureReason, kAddFolderAgain;
+import 'shell/sidebar_actions.dart' show addFolderViaPicker;
 import 'theme/tokens.dart';
 
 /// In place of the rows when the folder could not be listed at all.
@@ -29,7 +36,8 @@ Widget listingFailedMessage(
 ) {
   final c = AircloneTheme.of(context);
   final signInAgain = _signInAgain(context, ref, index, state);
-  final refused = _signInRefused(ref, state);
+  final closed = _closedFolder(ref, state);
+  final refused = closed ?? _signInRefused(ref, state);
   return Padding(
     padding: const EdgeInsets.all(Space.x6),
     child: Column(
@@ -62,6 +70,15 @@ Widget listingFailedMessage(
                 icon: const Icon(Icons.login, size: 18),
                 label: const Text('Sign in again'),
               ),
+            if (closed != null && ref.watch(foldersNeedGrantProvider))
+              FilledButton(
+                onPressed: () async {
+                  final pane = ref.read(paneProvider(index).notifier);
+                  await addFolderViaPicker(ref, startIn: state.remote!.fs);
+                  await pane.refresh();
+                },
+                child: const Text(kAddFolderAgain),
+              ),
             OutlinedButton.icon(
               onPressed: ref.read(paneProvider(index).notifier).refresh,
               icon: const Icon(Icons.refresh, size: 18),
@@ -82,6 +99,23 @@ String? _signInRefused(WidgetRef ref, BrowserState state) {
     state.error!,
     remote: remote.name,
     usesSignIn: ref.watch(remoteUsesSignInProvider(remote.type)),
+  );
+}
+
+/// In plain words, when macOS keeps a folder of this computer closed to the app.
+String? _closedFolder(WidgetRef ref, BrowserState state) {
+  final remote = state.remote;
+  final needsGrant = ref.watch(foldersNeedGrantProvider);
+  if (remote == null || !remote.isLocal || !looksNotPermitted(state.error!)) {
+    return null;
+  }
+  if (!needsGrant && !kMacAppStoreWebUi) return null;
+  return folderFailureReason(
+    state.error!,
+    remote: remote.name,
+    isLocal: true,
+    atTop: state.openFolder.isEmpty,
+    needsGrant: needsGrant,
   );
 }
 
@@ -152,6 +186,7 @@ Widget staleListingBar(
                         sharesGoogle: ref
                             .watch(sharedGoogleRemotesProvider)
                             .contains(state.remote!.name),
+                        needsGrant: ref.watch(foldersNeedGrantProvider),
                       ),
                 style: TextStyle(color: c.textMuted, fontSize: 11),
               ),
@@ -276,6 +311,83 @@ Widget? googleSignInBar(BuildContext context, WidgetRef ref, Remote? remote) {
     ),
   );
 }
+
+/// Above the files of a server opened with Quick Connect, until it is closed for
+/// that one. Null for every other place.
+Widget? quickConnectBar(BuildContext context, WidgetRef ref, Remote? remote) {
+  if (remote == null || !remote.temporary) return null;
+  final all = ref.watch(quickConnectionsProvider);
+  final connection = all.where((q) => q.name == remote.name).firstOrNull;
+  if (connection == null ||
+      ref.watch(_quickBarsClosedProvider).contains(connection)) {
+    return null;
+  }
+  final c = AircloneTheme.of(context);
+  final message = Row(
+    children: [
+      Icon(Icons.bolt, size: 16, color: c.primary),
+      const SizedBox(width: Space.x2),
+      Expanded(
+        child: Text(
+          'Temporary connection. It is gone when you close Airclone.',
+          style: TextStyle(color: c.text, fontSize: 12),
+        ),
+      ),
+    ],
+  );
+  final actions = Wrap(
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      TextButton(
+        onPressed: () => saveQuickConnection(context, ref, connection),
+        child: const Text('Save this connection'),
+      ),
+      TextButton(
+        onPressed: () => askDisconnectQuick(context, ref, connection),
+        child: const Text('Disconnect'),
+      ),
+      IconButton(
+        tooltip: 'Close',
+        iconSize: 16,
+        visualDensity: VisualDensity.compact,
+        color: c.textMuted,
+        onPressed: () => ref
+            .read(_quickBarsClosedProvider.notifier)
+            .update((closed) => {...closed, connection}),
+        icon: const Icon(Icons.close),
+      ),
+    ],
+  );
+  return Container(
+    color: c.primary.withValues(alpha: 0.1),
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.x3,
+      vertical: Space.x1,
+    ),
+    child: LayoutBuilder(
+      builder: (_, box) => box.maxWidth < 560
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                message,
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: message),
+                const SizedBox(width: Space.x2),
+                actions,
+              ],
+            ),
+    ),
+  );
+}
+
+final _quickBarsClosedProvider = StateProvider<Set<QuickConnection>>(
+  (_) => const {},
+);
 
 /// `1 item` / `N items` — used in both hidden-name surfaces below.
 String _items(int n) => n == 1 ? '1 item' : '$n items';

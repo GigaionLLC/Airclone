@@ -170,6 +170,10 @@ class ExplorerColumns {
   /// of them grow with it as far as the pane has room.
   double textScale = 1;
 
+  /// A finger has a button for the menu in Name, and slides the rest into sight.
+  bool touch = false;
+  static const _touchName = 230.0;
+
   static double _scaled(double width, double by) =>
       width == 0 ? 0 : 2 * _pad + (width - 2 * _pad) * by;
 
@@ -189,6 +193,7 @@ class ExplorerColumns {
   /// Widths of the columns that show, in order, for a pane with [room] for them.
   Map<ExplorerColumn, double> fit(double room) {
     final columns = ExplorerColumn.values.where(isShown).toList();
+    final easyName = touch ? _touchName : _easyName;
     final set = _choice.widths;
     if (set.isNotEmpty) {
       return {
@@ -199,14 +204,14 @@ class ExplorerColumns {
     if (textScale > 1) {
       final words = columns.where((c) => c.normal > 0);
       final grows = _sum(words.map((c) => c.normal - 2 * _pad));
-      final spare = room - _easyName - _sum(words.map((c) => c.normal));
+      final spare = room - easyName - _sum(words.map((c) => c.normal));
       final by = grows == 0
           ? textScale
           : (1 + spare / grows).clamp(1.0, textScale);
       if (by > 1) {
         final widths = {for (final c in columns) c: _scaled(c.normal, by)};
         widths[ExplorerColumn.name] = (room - _sum(widths.values)).clamp(
-          _easyName,
+          easyName,
           _mostName * by,
         );
         return _roomyType(widths, room, _mostType * by);
@@ -216,13 +221,16 @@ class ExplorerColumns {
     final spare = normal - _sum(columns.map((c) => c.tight));
     final squeeze = spare == 0
         ? 0.0
-        : ((_easyName + normal - room) / spare).clamp(0.0, 1.0);
+        : ((easyName + normal - room) / spare).clamp(0.0, 1.0);
     final widths = {
       for (final c in columns) c: c.normal - (c.normal - c.tight) * squeeze,
     };
     final rest = _sum(widths.values);
     const name = ExplorerColumn.name;
-    widths[name] = (room - rest).clamp(name.least, _mostName);
+    widths[name] = (room - rest).clamp(
+      touch ? _touchName : name.least,
+      _mostName,
+    );
     return _roomyType(widths, room, _mostType);
   }
 

@@ -1,7 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../rclone/models/remote.dart';
+import 'layout_kit/service_logo.dart';
+import 'layout_kit/text_size.dart';
+import 'linux/linux_item.dart' show LinuxName;
 import 'theme/tokens.dart';
 
 /// An editable, Explorer-style address bar for a browser pane.
@@ -30,6 +35,7 @@ class PathBar extends StatefulWidget {
     required this.onSegment,
     required this.onNavigate,
     this.editRequestTick = 0,
+    this.muted = false,
   });
 
   /// The remote whose name anchors the breadcrumb (`null` -> placeholder root).
@@ -48,6 +54,53 @@ class PathBar extends StatefulWidget {
   /// External "start editing" trigger: whenever this value CHANGES the bar
   /// pops into edit mode (Ctrl+L / Alt+D route through a per-pane counter).
   final int editRequestTick;
+
+  /// Of the side of a split that is not in use.
+  final bool muted;
+
+  /// What the button that edits the path takes.
+  static const double pencilWidth = 30;
+
+  /// The least width that shows the name of [remote] and that of the open folder
+  /// whole, without the pencil.
+  static double leastWidth(BuildContext context, Remote? remote, String path) {
+    final names = path.split('/').where((s) => s.isNotEmpty).toList();
+    return _edge +
+        _crumbWidth(context, remote?.name ?? 'Home', root: true) +
+        (names.isEmpty ? 0 : _chevronWidth + _crumbWidth(context, names.last)) +
+        (names.length < 2 ? 0 : _chevronWidth + _crumbWidth(context, '…'));
+  }
+
+  /// The border, and the space inside of it.
+  static const double _edge = 2 + 2 * Space.x1;
+  static const _segFontSize = 13.0;
+  static const _crumbHPad = Space.x2; // each side
+  static const _iconSlot = 17.0; // icon (13) + gap (4)
+  static const _chevronWidth = 15.0;
+
+  static double _crumbWidth(
+    BuildContext context,
+    String label, {
+    bool root = false,
+  }) =>
+      _wholeTextWidth(context, label, root: root) +
+      2 * _crumbHPad +
+      (root ? _iconSlot : 0);
+
+  static double _wholeTextWidth(
+    BuildContext context,
+    String label, {
+    required bool root,
+  }) => textWidth(
+    context,
+    label,
+    DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        fontSize: _segFontSize,
+        fontWeight: root ? FontWeight.w600 : FontWeight.w400,
+      ),
+    ),
+  ).ceilToDouble();
 
   @override
   State<PathBar> createState() => _PathBarState();
@@ -145,87 +198,117 @@ class _PathBarState extends State<PathBar> {
   Widget _buildBreadcrumb(AircloneColors c) {
     final segs = _segments;
     final disabled = widget.remote == null;
-    final rootLabel = widget.remote?.name ?? '—';
+    final rootLabel = widget.remote?.name ?? 'Home';
     final rootIcon = widget.remote == null
-        ? Icons.cloud_off_outlined
+        ? Icons.home_outlined
         : (widget.remote!.isLocal
               ? Icons.computer_outlined
               : Icons.cloud_outlined);
 
-    return Row(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final plan = _planCrumbs(
-                c,
-                rootLabel: rootLabel,
-                segments: segs,
-                maxWidth: constraints.maxWidth,
-              );
-              // The empty area to the right of the trail enters edit mode. The
-              // trail is left-aligned. Where even the shortest one does not fit
-              // it shows its end, and scrolls: names are not cut off.
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTap: disabled ? null : _startEditing,
-                      child: const SizedBox.expand(),
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final room = constraints.maxWidth - 2 * Space.x1;
+                final plan = _planCrumbs(
+                  rootLabel: rootLabel,
+                  segments: segs,
+                  maxWidth: room,
+                );
+                final (rootWidth, lastWidth) = _share(rootLabel, segs, room);
+                // The empty area to the right of the trail enters edit mode. The
+                // trail is left-aligned.
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: disabled ? null : _startEditing,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
-                  ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: Space.x1),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _crumb(
-                          c,
-                          rootLabel,
-                          disabled ? null : () => widget.onSegment(-1),
-                          icon: rootIcon,
-                          root: true,
-                        ),
-                        if (plan.overflow.isNotEmpty) ...[
-                          _chevron(c),
-                          _overflowCrumb(c, plan.overflow),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: Space.x1),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _crumb(
+                            c,
+                            rootLabel,
+                            disabled ? null : () => widget.onSegment(-1),
+                            icon: rootIcon,
+                            root: true,
+                            most: rootWidth,
+                          ),
+                          if (plan.overflow.isNotEmpty) ...[
+                            _chevron(c),
+                            _overflowCrumb(c, plan.overflow),
+                          ],
+                          for (final i in plan.tail) ...[
+                            _chevron(c),
+                            _crumb(
+                              c,
+                              segs[i],
+                              () => widget.onSegment(i),
+                              most: i == segs.length - 1 ? lastWidth : null,
+                            ),
+                          ],
                         ],
-                        for (final i in plan.tail) ...[
-                          _chevron(c),
-                          _crumb(c, segs[i], () => widget.onSegment(i)),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        // Edit affordance — also enters edit mode.
-        IconButton(
-          onPressed: disabled ? null : _startEditing,
-          icon: const Icon(Icons.edit_outlined, size: 14),
-          tooltip: 'Edit path',
-          color: c.textFaint,
-          splashRadius: 16,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-          padding: EdgeInsets.zero,
-        ),
-      ],
+          // Edit affordance — also enters edit mode. The names go first: a press
+          // beside them, and Ctrl+L, do the same.
+          if (box.maxWidth - PathBar.pencilWidth >=
+              PathBar.leastWidth(context, widget.remote, widget.path) - 2)
+            IconButton(
+              onPressed: disabled ? null : _startEditing,
+              icon: const Icon(Icons.edit_outlined, size: 14),
+              tooltip: 'Edit path',
+              color: c.textFaint,
+              splashRadius: 16,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+            ),
+        ],
+      ),
     );
+  }
+
+  static const double _leastFolder = 40;
+
+  /// What is left in [room] for the words of the first and the last name, or
+  /// null for one that fits whole. The remote gives way last.
+  (double?, double?) _share(String root, List<String> segments, double room) {
+    double words(String label, {bool root = false}) =>
+        PathBar._wholeTextWidth(context, label, root: root);
+    final a = words(root, root: true);
+    var left = room - 2 * PathBar._crumbHPad - PathBar._iconSlot;
+    if (segments.isEmpty) return (a > left ? max(0, left) : null, null);
+    final b = words(segments.last);
+    left -= PathBar._chevronWidth + 2 * PathBar._crumbHPad;
+    if (segments.length > 1) {
+      left -= PathBar._chevronWidth + PathBar._crumbWidth(context, '…');
+    }
+    left = max(0, left);
+    if (a + b <= left) return (null, null);
+    final folder = min(left, max(min(b, _leastFolder), left - a));
+    return (left - folder, folder);
   }
 
   /// Decides which trailing segments stay visible and which collapse into the
   /// overflow menu, given the available [maxWidth]. The remote root is always
   /// shown; the last segment is always shown; earlier ones are kept until the
   /// trail no longer fits, then folded into a `…` affordance.
-  _CrumbPlan _planCrumbs(
-    AircloneColors c, {
+  _CrumbPlan _planCrumbs({
     required String rootLabel,
     required List<String> segments,
     required double maxWidth,
@@ -233,12 +316,14 @@ class _PathBarState extends State<PathBar> {
     if (segments.isEmpty) return const _CrumbPlan([], []);
 
     // Width of the always-present root chip and a chevron separator.
-    final rootW = _crumbWidth(rootLabel, root: true, hasIcon: true);
-    final chevronW = _chevronWidth;
-    final overflowW = _crumbWidth('…');
+    final rootW = PathBar._crumbWidth(context, rootLabel, root: true);
+    const chevronW = PathBar._chevronWidth;
+    final overflowW = PathBar._crumbWidth(context, '…');
 
     // Measure each segment crumb (label + its leading chevron).
-    final segW = [for (final s in segments) _crumbWidth(s) + chevronW];
+    final segW = [
+      for (final s in segments) PathBar._crumbWidth(context, s) + chevronW,
+    ];
 
     // Try to show every segment first.
     var total = rootW;
@@ -269,33 +354,13 @@ class _PathBarState extends State<PathBar> {
     return _CrumbPlan(overflow, tail);
   }
 
-  // ── measurement helpers ─────────────────────────────────────────────────────
-
-  static const _segFontSize = 13.0;
-  static const _crumbHPad = Space.x2; // each side
-  static const _iconSlot = 17.0; // icon (13) + gap (4)
-
-  double _crumbWidth(String label, {bool root = false, bool hasIcon = false}) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontSize: _segFontSize,
-          fontWeight: root ? FontWeight.w600 : FontWeight.w400,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    return painter.width + _crumbHPad * 2 + (hasIcon ? _iconSlot : 0);
-  }
-
-  double get _chevronWidth => 15; // Icon size used for the chevron separator.
-
   // ── breadcrumb pieces ───────────────────────────────────────────────────────
 
-  Widget _chevron(AircloneColors c) =>
-      Icon(Icons.chevron_right, size: 15, color: c.textFaint);
+  Widget _chevron(AircloneColors c) => Icon(
+    Icons.chevron_right,
+    size: PathBar._chevronWidth,
+    color: c.textFaint,
+  );
 
   Widget _crumb(
     AircloneColors c,
@@ -303,7 +368,14 @@ class _PathBarState extends State<PathBar> {
     VoidCallback? onTap, {
     IconData? icon,
     bool root = false,
+    double? most,
   }) {
+    final strong = root && !widget.muted;
+    final style = TextStyle(
+      color: strong ? c.text : c.textMuted,
+      fontSize: PathBar._segFontSize,
+      fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+    );
     return _HoverCrumb(
       colors: c,
       onTap: onTap,
@@ -315,27 +387,36 @@ class _PathBarState extends State<PathBar> {
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
         padding: const EdgeInsets.symmetric(
-          horizontal: _crumbHPad,
+          horizontal: PathBar._crumbHPad,
           vertical: Space.x1,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 13, color: root ? c.primary : c.textMuted),
+              ServiceLogo(
+                root ? widget.remote : null,
+                child: Icon(
+                  icon,
+                  size: 13,
+                  color: strong ? c.primary : c.textMuted,
+                ),
+              ),
               const SizedBox(width: 4),
             ],
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              softWrap: false,
-              style: TextStyle(
-                color: root ? c.text : c.textMuted,
-                fontSize: _segFontSize,
-                fontWeight: root ? FontWeight.w600 : FontWeight.w400,
+            if (most == null)
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                softWrap: false,
+                style: style,
+              )
+            else
+              SizedBox(
+                width: most,
+                child: LinuxName(label, style: style, ofRemote: root),
               ),
-            ),
           ],
         ),
       ),
@@ -368,14 +449,14 @@ class _PathBarState extends State<PathBar> {
             borderRadius: BorderRadius.circular(Radii.sm),
           ),
           padding: const EdgeInsets.symmetric(
-            horizontal: _crumbHPad,
+            horizontal: PathBar._crumbHPad,
             vertical: Space.x1,
           ),
           child: Text(
             '…',
             style: TextStyle(
               color: c.textMuted,
-              fontSize: _segFontSize,
+              fontSize: PathBar._segFontSize,
               fontWeight: FontWeight.w600,
             ),
           ),

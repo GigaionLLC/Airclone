@@ -18,7 +18,8 @@ import 'host_platform.dart';
 /// Android and iOS neither: see [servePossibleFor].
 final serveEnabledProvider = Provider<bool>(
   (ref) => servePossibleFor(
-    macAppStore: kMacAppStoreBuild,
+    // Its Web UI too: the engine behind it is the one of that app.
+    macAppStore: kInMacAppStore,
     mobile: HostPlatform.isMobile,
   ),
 );

@@ -220,7 +220,7 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
         .read(remotesProvider.future)
         .catchError((_) => const <Remote>[]);
     if (!mounted || _remote != null) return;
-    if (!remotes.any((r) => r.name == widget.remote)) return;
+    if (!savedOnly(remotes).any((r) => r.name == widget.remote)) return;
     setState(() => _remote = widget.remote);
     _refreshDefaultFolder();
     _applyPinnedDrive();
@@ -404,7 +404,7 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
   }
 
   List<Widget> _form(AircloneColors c) {
-    final remotes = ref.watch(remotesProvider).valueOrNull ?? const [];
+    final remotes = savedOnly(ref.watch(remotesProvider).valueOrNull);
     final types = ref.watch(mountTypesProvider).valueOrNull;
     final winfspMissing = types != null && types.isEmpty;
     return [

@@ -1,9 +1,12 @@
 import '../engine_flags.dart';
+import '../host_platform.dart';
+import 'console_command.dart';
 import 'console_docs.dart';
+import 'console_folder.dart';
 import 'rclone_commands.dart';
 
 /// What a suggestion inserts, for icon/styling + doc-link routing.
-enum SuggestionKind { command, flag, remote }
+enum SuggestionKind { command, flag, remote, folder }
 
 /// One autocomplete suggestion under the cursor.
 class Suggestion {
@@ -74,21 +77,32 @@ class _Cursor {
 
 _Cursor _cursorOf(String draft) {
   final tokens = parseEngineFlags(draft);
-  // A trailing space (or empty draft) means we're starting a NEW token.
-  final atNew = draft.isEmpty || draft.endsWith(' ');
-  if (atNew) return _Cursor(tokens.length, '');
+  if (_atNew(draft)) return _Cursor(tokens.length, '');
   return _Cursor(tokens.length - 1, tokens.isEmpty ? '' : tokens.last);
 }
+
+/// A trailing space (or empty draft) means we're starting a NEW token, unless the
+/// space is inside a quoted name.
+bool _atNew(String draft) =>
+    draft.isEmpty ||
+    (draft.endsWith(' ') && '"'.allMatches(draft).length.isEven);
 
 /// Rank + return suggestions for the current cursor position in [draft].
 ///
 /// - completing token[0] → subcommands (blocked verbs hidden),
 /// - a `-`-prefixed token → global flags,
-/// - otherwise → configured [remotes] as `name:`.
+/// - otherwise → the open [folder], configured [remotes] as `name:`, and the
+///   [entries] of that folder with their whole path.
+///
+/// [entries] are names that are listed already: a suggestion never asks a remote
+/// for anything.
 /// Prefix matches rank above substring matches; capped at [limit].
 List<Suggestion> suggestFor(
   String draft, {
   List<String> remotes = const [],
+  ConsoleFolder? folder,
+  Iterable<String> entries = const [],
+  bool? windows,
   // Generous cap so the whole remote list is offered (users often have many
   // remotes); the popover is height-bounded and scrolls. Prefix filtering
   // narrows commands/flags well below this anyway.
@@ -127,6 +141,45 @@ List<Suggestion> suggestFor(
     );
   }
 
+  // Not among the others: a folder with thousands of files must not push the
+  // remotes off the list.
+  final here = <Suggestion>[];
+  final inside = <Suggestion>[];
+  if (cur.index > 0 &&
+      !cur.partial.startsWith('-') &&
+      folder != null &&
+      folder.problem(windows: windows ?? HostPlatform.isWindows) == null) {
+    if (folder.address.toLowerCase().contains(q) &&
+        folder.address != cur.partial &&
+        // Nobody needs it twice.
+        !parseEngineFlags(draft).take(cur.index).contains(folder.address)) {
+      here.add(
+        Suggestion(
+          value: folder.address,
+          kind: SuggestionKind.folder,
+          help: 'the open folder',
+        ),
+      );
+    }
+    for (final name in entries) {
+      if (inside.length >= limit) break;
+      final whole = folder.join(name);
+      final starts =
+          name.toLowerCase().startsWith(q) ||
+          (q.length > folder.address.length &&
+              whole.toLowerCase().startsWith(q));
+      if (starts && whole != cur.partial && isTypeable(whole)) {
+        inside.add(
+          Suggestion(
+            value: whole,
+            kind: SuggestionKind.folder,
+            help: 'in the open folder',
+          ),
+        );
+      }
+    }
+  }
+
   final matches = pool.where((s) => s.value.toLowerCase().contains(q)).toList()
     ..sort((a, b) {
       final ap = a.value.toLowerCase().startsWith(q) ? 0 : 1;
@@ -138,7 +191,7 @@ List<Suggestion> suggestFor(
   // De-dupe (the flag list intentionally repeats --dry-run for grouping).
   final seen = <String>{};
   final unique = [
-    for (final s in matches)
+    for (final s in [...here, ...matches, ...inside])
       if (seen.add(s.value)) s,
   ];
   return unique.take(limit).toList();
@@ -149,10 +202,8 @@ List<Suggestion> suggestFor(
 String applySuggestion(String draft, String value) {
   final cur = _cursorOf(draft);
   final tokens = parseEngineFlags(draft);
-  final atNew = draft.isEmpty || draft.endsWith(' ');
-  final kept = atNew ? tokens : tokens.take(cur.index).toList();
-  // Re-quote tokens that contain spaces so a previously-quoted path isn't split
-  // into multiple args when the line is re-tokenized.
-  String q(String t) => (t.contains(' ') || t.isEmpty) ? '"$t"' : t;
-  return '${[...kept, value].map(q).join(' ')} ';
+  final kept = _atNew(draft) ? tokens : tokens.take(cur.index).toList();
+  // Quoted again where needed, so a path with a space in it isn't split into
+  // multiple args when the line is re-tokenized.
+  return '${[...kept, value].map(quoteToken).join(' ')} ';
 }

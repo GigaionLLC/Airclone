@@ -52,9 +52,9 @@ replaces the pane header, then open the destination and use the `+` button →
 **Copy to… / Move to…** In the right-click menu on any file or folder. Both open a
 destination picker rather than using the clipboard.
 
-**Copy to other pane / Move to other pane.** In the pane's command row once you
-have a selection, in the dual-pane (commander) layout. These are the two-pane
-equivalent of the above.
+**Copy to the other side / Move to the other side.** With two folders open beside each
+other ([`Split`](browsing.md#two-folders-at-once-split)), these are among the commands as
+soon as something is selected.
 
 **Drag and drop.** On Windows, macOS and Linux you can drag rows from one pane to
 the other, and drag local files in from — or out to — the operating system. An
@@ -65,6 +65,17 @@ context menu.
 
 A folder takes its empty subfolders along, copied or moved. Object storage such as B2,
 and Google Photos, cannot hold an empty folder: there a copy leaves them out.
+
+A **link** on this computer that you copy by itself, or a folder like `Desktop` when OneDrive
+looks after it, arrives as a copy of what it leads to. It is not copied into the folder that it leads to.
+Moved, the link itself goes, and what it leads to stays where it is. That works only within one disk, and
+not for a folder that OneDrive looks after: Airclone then says so and leaves it where it is. Copy it instead.
+
+**Links inside a folder are not copied with it**, nor moved to another disk or a cloud: the transfers list
+then says how many were left out, and which. Something held together by links, such as a Mac app or a
+`node_modules` folder, can be broken in the copy. The Web UI cannot see those links, and nor can Airclone
+when a filter is set or for a folder that OneDrive looks after: there a copy says nothing about them. Nor
+does it mention the hidden ones that Windows itself keeps in `Documents` for old programs, such as `My Music`.
 
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
@@ -88,8 +99,8 @@ Where to open it:
 | Phone shell (below 700px, and Android TV) | Pane header `⋯` → the collapsed `ADVANCED` group → `Copy / Move / Sync this folder…` |
 
 With nothing selected it transfers the **whole current folder**. With a selection it
-transfers **the selected items**. The destination is the other pane when one has a
-location open; otherwise you are asked to pick one.
+transfers **the selected items**. The destination is the other side of a split when it has a
+folder open; otherwise you are asked to pick one.
 
 ### Settings tab
 
@@ -199,6 +210,33 @@ the moment you save a task, and the `Dry run first` nudge would otherwise be bak
 into the saved task, turning every future scheduled run into a silent no-op. Saved
 and scheduled tasks have their own guards — see [scheduling](scheduling.md).
 
+## Links on an SFTP server
+
+A server can have links: names that lead to a folder somewhere else on it. rclone treats such a link as the folder
+itself. So a transfer that deletes could empty that other folder. Airclone looks for links first, and when there is
+one it does not begin:
+
+| Mode | Does not begin when |
+| --- | --- |
+| `Move` | What you move is a link, or has one in it. If the server can move the whole folder at once, to a new place on the same server, the links go along as they are. |
+| `Sync` | There is a link in the destination. |
+| `Two-way sync` | There is a link on either side. |
+
+The message names the link. Leave it out with a filter, such as `- /photos/**`, or copy instead of moving. `Copy`
+is not affected, and the destination of a `Sync` may be a link itself. This is also true of saved and scheduled
+tasks, and when the server is behind an alias, a crypt, a union or a combine.
+
+**It takes time.** To find links, Airclone lists every folder first, some of them twice. Over a slow line, or with many
+folders, a `Sync` with nothing to do can take two or three times as long as without that. The row of the transfer
+says `Looking for links` meanwhile, and Stop ends it. It uses up to nine connections, or fewer if you have set
+`--checkers` in the engine flags or `connections` on the remote. If the server refuses that many, it goes on with one
+folder at a time.
+
+- **A folder that you may not read**, such as `lost+found`, is passed over. rclone cannot get into it either: it copies
+  what is new, deletes nothing in there, and may end the transfer with an error.
+- **A filter in the engine flags** (Settings), such as `--exclude Thumbs.db`, makes rclone move files one by
+  one, also on the same server. A `Move` of a folder with a link in it then does not begin.
+
 ## Two-way sync and its baseline
 
 The first run of a `Two-way sync` for a given pair of folders is not an ordinary sync. It establishes a
@@ -245,7 +283,7 @@ nothing. Your choices:
 | `Skip these` | The colliding names are dropped; everything else transfers. |
 | `Replace` | The existing files are overwritten. |
 | `Merge` (in place of `Replace` when what exists is a folder) | Both folders are put together: files with the same name are overwritten, and everything else in the folder stays. With files and folders at once the button says `Replace and merge`. |
-| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`. |
+| `Keep both` | The incoming files are renamed — `report.pdf` becomes `report (2).pdf`, `backup.tar.gz` becomes `backup (2).tar.gz`, and the folder `Project v1.2` becomes `Project v1.2 (2)`. |
 
 A file and a folder cannot replace each other. When one has the name of the other
 there is no `Replace` or `Merge`: skip it, or keep both. Pasted together with files that
@@ -328,7 +366,8 @@ Row controls:
 On the desktop the dock is resizable: drag its top edge, or double-click the handle
 (or use the chevron at its right) to expand it and put it back. The second tab,
 `Recent activity`, is a read-only list of recently completed files reported by the
-engine, with a `Refresh` button.
+engine, with a `Refresh` button. In a low window the dock gets smaller, or shows only its tabs, while a
+[console below the files](console.md#below-the-files) is open.
 
 ### What pause actually does
 

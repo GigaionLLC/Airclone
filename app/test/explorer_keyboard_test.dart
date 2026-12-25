@@ -596,6 +596,7 @@ void main() {
     _test('on the other side of a split', (t) async {
       final shell = await _pump(t);
       shell.container.read(windowTabsProvider.notifier).setSplit(true);
+      await shell.pane(1).open(shell.state(0).remote!);
       await shell.settle();
       expect(shell.state(1).entries, hasLength(5));
       shell.container.read(activePaneProvider.notifier).state = 1;

@@ -11,6 +11,10 @@ import 'host_platform.dart';
 int get thumbDiskLimit =>
     HostPlatform.isMobile ? 250 * 1024 * 1024 : 1024 * 1024 * 1024;
 
+/// In place of the secret: this thumbnail is only kept in memory. Of a server of
+/// Quick Connect nothing is written down.
+const kNotOnDisk = '\u0000memory';
+
 /// The stored thumbnails and folder pictures, sealed by [CacheCrypto] and kept
 /// under [limit]. The ones not looked at for the longest go first.
 class ThumbDisk {
@@ -81,7 +85,7 @@ class ThumbDisk {
     String secret, {
     bool Function()? gone,
   }) async {
-    if (_off) return null;
+    if (_off || secret == kNotOnDisk) return null;
     final pending = unsaved(folder, name);
     if (pending != null) return pending;
     _lookups++;
@@ -110,7 +114,7 @@ class ThumbDisk {
     String secret,
     Uint8List bytes,
   ) {
-    if (_off) return Future.value();
+    if (_off || secret == kNotOnDisk) return Future.value();
     final key = '$folder/$name';
     _pending[key] = bytes;
     _writing++;

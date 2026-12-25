@@ -68,7 +68,8 @@ class RcRefusal extends RcTranslation {
 /// path like `C:/foo` (`C:\foo`) — since the console domain is remotes, not local
 /// drive paths (the caller then refuses).
 (String fs, String remote)? splitFsRemote(String token) {
-  if (token.isEmpty) return null;
+  // `/photos/a:b` is a folder of this computer with a colon in its name.
+  if (token.isEmpty || token.startsWith('/')) return null;
   if (token.startsWith(':')) {
     // Connection string `:backend,params:path` — the 2nd colon terminates the fs.
     final second = token.indexOf(':', 1);
@@ -274,6 +275,8 @@ RcTranslation translateToRc(ConsoleCommand cmd) {
   );
 }
 
+final _disk = RegExp(r'^[A-Za-z]:[/\\]');
+
 /// Builds the method + positional-derived params for [verb]. Returns [RcRefusal]
 /// on a missing/unsplittable positional or an unknown verb.
 RcTranslation _buildVerb(String verb, List<String> pos) {
@@ -282,6 +285,14 @@ RcTranslation _buildVerb(String verb, List<String> pos) {
     if (r == null) return null;
     return {'fs': r.$1, 'remote': r.$2};
   }
+
+  // A folder of this computer is an fs of its own. Only for looking: the verbs
+  // that change something keep to remotes.
+  Map<String, dynamic>? splitToList(String token) =>
+      split(token) ??
+      (token.startsWith('/') || _disk.hasMatch(token)
+          ? {'fs': token, 'remote': ''}
+          : null);
 
   String need(int n) => pos.length > n ? pos[n] : '';
   bool has(int n) => pos.length > n && pos[n].isNotEmpty;
@@ -315,7 +326,7 @@ RcTranslation _buildVerb(String verb, List<String> pos) {
     case 'lsl':
     case 'lsjson':
       if (!has(0)) return missing();
-      final s = split(need(0));
+      final s = splitToList(need(0));
       if (s == null) return missing();
       return RcDispatch(
         method: 'operations/list',
@@ -324,7 +335,7 @@ RcTranslation _buildVerb(String verb, List<String> pos) {
       );
     case 'lsd':
       if (!has(0)) return missing();
-      final s = split(need(0));
+      final s = splitToList(need(0));
       if (s == null) return missing();
       return RcDispatch(
         method: 'operations/list',
