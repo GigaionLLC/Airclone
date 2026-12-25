@@ -11,6 +11,11 @@
 #   check [avd] [gpu]             run emulator-check.sh
 #   tv-probe [avd] [gpu]          run tv-dpad-probe.sh --emulator (default airclone_tv host)
 #
+# Any job except setup also accepts --apk FILE --apk-sha256 HEX (both together).
+# The file is hashed here and copied to the VM; the remote script verifies it
+# again before an emulator starts and records its path, hash and installed
+# versionName/versionCode in summary.txt.
+#
 # Environment:
 #   ANDROID_VM_HOST             required; the VM address or name (no default)
 #   ANDROID_VM_USER             required; the ssh user on the VM (no default)
@@ -25,12 +30,30 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <setup|soak <avd> [gpu] <minutes>|check [avd] [gpu]|tv-probe [avd] [gpu]>" >&2
+  echo "usage: $0 <setup|soak <avd> [gpu] <minutes>|check [avd] [gpu]|tv-probe [avd] [gpu]> [--apk FILE --apk-sha256 HEX]" >&2
   exit 2
 }
 [ "$#" -ge 1 ] || usage
 JOB="$1"
 shift
+
+APK_FILE=""
+APK_SHA256=""
+JOB_ARGS=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --apk)
+      [ "$#" -ge 2 ] || { echo "error: --apk needs a file" >&2; exit 2; }
+      APK_FILE="$2"; shift 2 ;;
+    --apk=*) APK_FILE="${1#*=}"; shift ;;
+    --apk-sha256)
+      [ "$#" -ge 2 ] || { echo "error: --apk-sha256 needs a hex value" >&2; exit 2; }
+      APK_SHA256="$2"; shift 2 ;;
+    --apk-sha256=*) APK_SHA256="${1#*=}"; shift ;;
+    *) JOB_ARGS+=("$1"); shift ;;
+  esac
+done
+set -- "${JOB_ARGS[@]}"
 
 case "$JOB" in
   setup)    [ "$#" -eq 0 ] || usage ;;
@@ -39,6 +62,31 @@ case "$JOB" in
   tv-probe) [ "$#" -le 2 ] || usage ;;
   *)        usage ;;
 esac
+
+if [ -n "$APK_FILE" ] || [ -n "$APK_SHA256" ]; then
+  if [ "$JOB" = setup ]; then
+    echo "error: --apk is only for soak, check and tv-probe" >&2
+    exit 2
+  fi
+  if [ -z "$APK_FILE" ] || [ -z "$APK_SHA256" ]; then
+    echo "error: --apk and --apk-sha256 must be given together" >&2
+    exit 2
+  fi
+  [ -f "$APK_FILE" ] || { echo "error: APK not found: $APK_FILE" >&2; exit 2; }
+  case "$APK_SHA256" in
+    ''|*[!0-9a-fA-F]*) echo "error: --apk-sha256 must be 64 hex digits" >&2; exit 2 ;;
+  esac
+  [ "${#APK_SHA256}" -eq 64 ] ||
+    { echo "error: --apk-sha256 must be 64 hex digits" >&2; exit 2; }
+  want_sha=$(printf '%s' "$APK_SHA256" | tr 'A-F' 'a-f')
+  got_sha=$(sha256sum "$APK_FILE" | awk '{print $1}')
+  if [ "$got_sha" != "$want_sha" ]; then
+    echo "error: APK SHA-256 mismatch for $APK_FILE: got $got_sha, expected $want_sha" >&2
+    exit 2
+  fi
+  APK_FILE="$(cd "$(dirname "$APK_FILE")" && pwd)/$(basename "$APK_FILE")"
+  APK_SHA256="$got_sha"
+fi
 
 : "${ANDROID_VM_HOST:?set ANDROID_VM_HOST to the VM address or name}"
 : "${ANDROID_VM_USER:?set ANDROID_VM_USER to the ssh user on the VM}"
@@ -105,6 +153,13 @@ for f in emulator-vm-setup.sh emulator-soak.sh emulator-check.sh tv-dpad-probe.s
   "${SCP[@]}" "$SRC_DIR/$f" "$VM_USER@$VM_HOST:$REMOTE_DIR/$f"
 done
 
+REMOTE_APK_REL=""
+if [ -n "$APK_FILE" ]; then
+  REMOTE_APK_REL="$REMOTE_DIR/apk/$RUN_ID.apk"
+  "${SSH[@]}" "mkdir -p \"\$HOME/$REMOTE_DIR/apk\""
+  "${SCP[@]}" "$APK_FILE" "$VM_USER@$VM_HOST:$REMOTE_APK_REL"
+fi
+
 RUNNER_LOCAL="$OUT_LOCAL/run-job.sh"
 {
   printf '%s\n' '#!/usr/bin/env bash'
@@ -113,6 +168,10 @@ RUNNER_LOCAL="$OUT_LOCAL/run-job.sh"
   printf 'RESULTS="$HOME/%s/results/%s"\n' "$REMOTE_DIR" "$OUT_NAME"
   # shellcheck disable=SC2016
   printf '%s\n' 'mkdir -p "$RESULTS"'
+  if [ -n "$REMOTE_APK_REL" ]; then
+    # shellcheck disable=SC2016
+    printf 'APK="$HOME/%s"\n' "$REMOTE_APK_REL"
+  fi
   case "$JOB" in
     setup)
       # shellcheck disable=SC2016
@@ -121,23 +180,31 @@ RUNNER_LOCAL="$OUT_LOCAL/run-job.sh"
     soak)
       # shellcheck disable=SC2016
       if [ "$#" -eq 2 ]; then
-        printf 'SOAK_OUT="$RESULTS" bash "$HOME/%s/emulator-soak.sh" %q %q %q\n' \
+        printf 'SOAK_OUT="$RESULTS" bash "$HOME/%s/emulator-soak.sh" %q %q %q' \
           "$REMOTE_DIR" "$1" "host" "$2"
       else
-        printf 'SOAK_OUT="$RESULTS" bash "$HOME/%s/emulator-soak.sh" %q %q %q\n' \
+        printf 'SOAK_OUT="$RESULTS" bash "$HOME/%s/emulator-soak.sh" %q %q %q' \
           "$REMOTE_DIR" "$1" "$2" "$3"
       fi
+      # shellcheck disable=SC2016  # $APK is expanded in the generated runner
+      if [ -n "$APK_FILE" ]; then printf ' --apk "$APK" --apk-sha256 %q' "$APK_SHA256"; fi
+      printf '\n'
       ;;
     check)
       # shellcheck disable=SC2016
       printf 'CHECK_OUT="$RESULTS" bash "$HOME/%s/emulator-check.sh"' "$REMOTE_DIR"
       for arg in "$@"; do printf ' %q' "$arg"; done
+      # shellcheck disable=SC2016  # $APK is expanded in the generated runner
+      if [ -n "$APK_FILE" ]; then printf ' --apk "$APK" --apk-sha256 %q' "$APK_SHA256"; fi
       printf '\n'
       ;;
     tv-probe)
       # shellcheck disable=SC2016
-      printf 'bash "$HOME/%s/tv-dpad-probe.sh" --emulator %q %q "$RESULTS"\n' \
+      printf 'bash "$HOME/%s/tv-dpad-probe.sh" --emulator %q %q "$RESULTS"' \
         "$REMOTE_DIR" "${1:-airclone_tv}" "${2:-host}"
+      # shellcheck disable=SC2016  # $APK is expanded in the generated runner
+      if [ -n "$APK_FILE" ]; then printf ' --apk "$APK" --apk-sha256 %q' "$APK_SHA256"; fi
+      printf '\n'
       ;;
   esac
 } > "$RUNNER_LOCAL"
