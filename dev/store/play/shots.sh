@@ -23,7 +23,7 @@ play_caption() {
 }
 
 play_sizes() {
-  printf '%s\n' 'tablet-10in tablet10 2080x1172 240' 'tablet-7in tablet7 1560x880 213'
+  printf '%s\n' 'tablet-10in tablet10 2080x1172 240' 'tablet-7in tablet7 1560x880 180'
 }
 
 play_preferences() {
@@ -44,7 +44,7 @@ gallery = {"a": place(archive, "Best of summer")}
 tabs = [gallery]
 if scene == "02-split":
     tabs = [{"a": place(home, "Photos/Summer trip"),
-             "b": place(archive, "Summer trip"), "side": 0}]
+             "b": place(archive, "Summer trip"), "side": 1}]
 elif scene == "05-transfers":
     tabs += [{"a": place(home)}, {"a": place(archive)}]
 
@@ -100,23 +100,28 @@ play_seed() {
   play_adb shell chmod 700 "$base/files" "$base/shared_prefs"
   play_adb shell chmod 600 "${files[@]}"
   play_adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow
+  # A first copy would otherwise open the notification prompt over the app.
+  play_adb shell pm grant --user 0 "$PKG" android.permission.POST_NOTIFICATIONS
 }
 
 play_status_bar() {
   play_adb shell settings put global sysui_demo_allowed 1
   local prefix=(shell am broadcast -a com.android.systemui.demo -e command)
+  # A density change keeps the old demo icons; leave demo mode before entering.
+  play_adb "${prefix[@]}" exit
+  sleep 1
   play_adb "${prefix[@]}" enter
   play_adb "${prefix[@]}" clock -e hhmm 0930
   play_adb "${prefix[@]}" battery -e level 100 -e plugged false
-  play_adb "${prefix[@]}" network -e wifi show -e level 4 -e mobile hide
+  play_adb "${prefix[@]}" network -e wifi show -e level 4 -e fully true -e mobile hide
   play_adb "${prefix[@]}" notifications -e visible false
 }
 
 play_copy_folder() {
   local name="$1" xy x y
   ui_tap_text "Home server" exact || return
-  ui_wait_text "$name" 20 || return
-  xy=$(ui_xy_text "$name" exact) || return
+  ui_wait_text "File folder, $name" 20 || return
+  xy=$(ui_xy_text "File folder, $name" exact) || return
   read -r x y <<< "$xy"
   play_adb shell input swipe "$x" "$y" "$x" "$y" 850 || return
   ui_tap_text "Copy" exact || ui_tap_text "Copy" contains || return
@@ -139,8 +144,30 @@ play_transfers() {
     ui_tap_text "Transfers" contains || return
   fi
   ui_wait_text "Copying Films" 25 && ui_wait_text "Copied Music" 12 || return
-  sleep 12
-  ui_wait_text "Copying Films" 10
+  # The picture shows a copy well under way, not one that has just started.
+  local percent deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if ui_dump; then
+      percent=$(grep -oE 'Copying Films&#10;[^"]*&#10;[0-9]+%' "$UI_XML" |
+        grep -oE '[0-9]+%$' | tr -d '%' | head -1) || percent=
+      if [ -n "$percent" ] && [ "$percent" -ge 20 ] && [ "$percent" -le 60 ]; then
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+  echo "error: the copy of Films was not between 20% and 60% in time" >&2
+  return 1
+}
+
+play_scroll_side_bar() {
+  # The listing shows the clouds, so scroll the side bar to its end.
+  local w="${1%x*}" h="${1#*x}" x
+  x=$((w * 5 / 100))
+  for _ in 1 2 3; do
+    play_adb shell input swipe "$x" "$((h * 80 / 100))" "$x" "$((h * 30 / 100))" 600
+    sleep 1
+  done
 }
 
 play_scene() {
@@ -151,6 +178,7 @@ play_scene() {
   # If the restored gallery is missing, a home or error page is not a capture.
   ui_wait_text "At the pier.jpg" 45 || return
   if [ "$scene" = 02-split ]; then ui_wait_text "Postcards" 15 || return; fi
+  play_scroll_side_bar "$size"
   if [ "$scene" = 05-transfers ]; then play_transfers || return; else sleep 5; fi
   play_status_bar > "$OUT/status-bar.log"
   sleep 1
@@ -177,8 +205,14 @@ emulator_check_job() (
     echo "error: expected the installed Airclone 1.3.1 x86_64 APK (versionCode 4174)" >&2
     exit 1
   fi
-  play_adb root
-  play_adb wait-for-device
+  # adbd restarts as root and may drop the first request.
+  local try
+  for try in 1 2 3 4 5; do
+    play_adb root || true
+    play_adb wait-for-device || true
+    [ "$(play_adb shell id -u | tr -d '\r')" != 0 ] || break
+    sleep 3
+  done
   if [ "$(play_adb shell id -u | tr -d '\r')" != 0 ] ||
      [ "$(play_adb shell am get-current-user | tr -d '\r')" != 0 ]; then
     echo "error: the disposable AVD must support adb root and run Android user 0" >&2
@@ -239,17 +273,26 @@ PYTHON
   play_adb shell settings put system user_rotation 0
   local device frame size density scene
   while read -r device frame size density; do
-    play_adb shell wm size "$size"
-    play_adb shell wm density "$density"
+    play_adb shell wm size "$size" < /dev/null
+    play_adb shell wm density "$density" < /dev/null
     mkdir -p "$PLAY_OUT/raw/$device" "$PLAY_OUT/store-ready/$device"
     # Use a separate fixture destination for each size's transfer sequence.
     rm -rf -- "$PLAY_RUN/kit/cloud-b/Music" "$PLAY_RUN/kit/cloud-b/Films"
     while read -r scene; do
       say "$device $scene"
-      play_scene "$scene" "$device" "$size"
+      # adb shell reads stdin, which here is the scene list of this loop.
+      play_scene "$scene" "$device" "$size" < /dev/null
       "${PLAY_PYTHON:-python3}" "$PLAY_ROOT/dev/store/frame.py" --device "$frame" \
         --caption "$(play_caption "$scene")" "$PLAY_OUT/raw/$device/$scene.png" \
         "$PLAY_OUT/store-ready/$device/$scene.png"
+    done < <(play_scenes)
+  done < <(play_sizes)
+  while read -r device frame size density; do
+    while read -r scene; do
+      if [ ! -s "$PLAY_OUT/store-ready/$device/$scene.png" ]; then
+        echo "error: no picture for $device $scene" >&2
+        exit 1
+      fi
     done < <(play_scenes)
   done < <(play_sizes)
 )

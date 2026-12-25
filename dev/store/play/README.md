@@ -29,7 +29,8 @@ label. The app's file import can add the connections. The emulator fixtures
 also seed the layout, theme and open tabs so each scene starts independently.
 The folded navigation sections come from the release's own defaults.
 
-Each device has a native capture at its own display size and density. The
+Each device has a native capture at its own display size and density: 2080x1172
+at 240 for 10-inch and 1560x880 at 180 for 7-inch (the same layout in dp). The
 script reproduces 01, 02, 03, 05 and 06 with the
 [existing captions](../../../docs/store/play/store-ready/MANIFEST.md).
 The old Linux Style scene still shows the same sidebar groups in the release

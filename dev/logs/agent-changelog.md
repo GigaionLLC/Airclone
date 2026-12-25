@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 18:35] - Google Play tablet pictures of 1.3.1
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** [Tablet capture script](../store/play/shots.sh) and its notes, tablet pictures 01, 02, 03, 05 and 06 of both sizes, and the Play picture manifest.
+
+**Summary:** Ran the script on the emulator and fixed what the runs showed: adb reading the scene list, a dropped `adb root`, the Wi-Fi and doubled status icons, the side-bar scroll, the active Split pane, the folder labels, the notification prompt and the transfer timing. The 7-inch density is 180, which matches the earlier pictures.
+
 ## [2026-12-25 17:40] - Google Play tablet capture script
 
 **Agent:** Codex
