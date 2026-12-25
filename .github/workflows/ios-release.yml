@@ -113,6 +113,9 @@ jobs:
           chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8"
           echo "key written, $(wc -c < "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8") bytes"
 
+      - name: Apple's certificates for our signature
+        if: ${{ inputs.mode != 'dry-run' }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
       - name: Import the distribution certificate and profile
         # An ephemeral, job-scoped keychain: the runner's login keychain is
         # locked, and a locked keychain makes signing report "0 valid identities

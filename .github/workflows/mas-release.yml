@@ -107,6 +107,8 @@ jobs:
           security default-keychain -s "$KC"
           security list-keychains
 
+      - name: Apple's certificates for our signature
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
       - name: Import the distribution certificates
         # Xcode's CLOUD signing cannot mint a DISTRIBUTION certificate with an
         # App Manager key - that is what "Cloud signing permission error" meant.
