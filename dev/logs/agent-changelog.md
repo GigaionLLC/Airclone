@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/lib/src/state/quick/server_check.dart` and its test.
+
+**Summary:** A server that closed the connection while Airclone was still sending left an error that nobody caught, next to the one that was shown. Found through a check of the pull request that failed now and then. 750 of 3,000 cut connections did it before, none do now, and a test keeps it so.
+
 ## [2026-12-25 18:28] - Google Play tablet pictures of 1.3.1
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
