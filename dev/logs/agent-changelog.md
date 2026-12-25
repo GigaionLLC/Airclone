@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 18:28] - Google Play tablet pictures of 1.3.1
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** [Tablet capture script](../store/play/shots.sh) and its notes, tablet pictures 01, 02, 03, 05 and 06 of both sizes, and the Play picture manifest.
+
+**Summary:** Ran the script on the emulator and fixed what the runs showed: adb reading the scene list, a dropped `adb root`, the Wi-Fi and doubled status icons, the side-bar scroll, the active Split pane, the folder labels, the notification prompt and the transfer timing. The 7-inch density is 180, which matches the earlier pictures.
+
+## [2026-12-25 17:40] - Google Play tablet capture script
+
+**Agent:** Codex
+
+**Files Modified:** [Tablet capture tooling](../store/play/README.md), the emulator check harness, and the Play picture manifest.
+
+**Summary:** Added independently sized tablet captures and the existing Play captions. The capture job reuses the emulator harness and loads invented connections and scene preferences into the installed release APK on a disposable AVD.
+
 ## [2026-12-25 17:25] - 1.3.1 screenshot review fixes
 
 **Agent:** Codex
@@ -28,6 +44,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Files Modified:** Headless lab and browser capture tools, guide PNGs, website WebPs, and [capture notes](../headless-lab.md)
 
 **Summary:** Captured the 1.3.1 layouts with collapsed navigation groups, refreshed the desktop Web UI and browser-and-phone pictures from the demo kit, and scripted the home-page WebP crops. The [1.3.1 plan](../plans/screenshots-1.3.1.md) also tracks the separate Windows capture workflow.
+
+## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
+
+**Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
+**Files Modified:**
+- `dev/android/emulator-check.sh`, `emulator-soak.sh`, `tv-dpad-probe.sh`, `emulator-vm-run.sh`
+- `dev/android-emulator.md`, `dev/logs/agent-changelog.md`
+**Database/API Changes:** None
+**Summary:** The check, soak and TV probe scripts accept a local APK with `--apk FILE --apk-sha256 HEX` (both required; the file is hashed before an emulator starts and a mismatch exits 2) and otherwise keep using the published release checked against `SHA256SUMS`. Local APKs uninstall the existing app first on the test AVD (a hand-started build may use another signing key), the wrapper hashes and copies the APK to the VM and passes the options through, and every summary records the APK path/hash plus the installed `versionName`/`versionCode` from `dumpsys package`. The scripts were checked against the `release/v1.3.1` `app/lib` diff: home detection and Settings/TV focus now tolerate the closed `From Explorer`/`This PC` sections, the renamed restore-tabs row and the new open-folder Settings row, while still working on 1.3.0; `dev/android-emulator.md` lists each dependency.
 
 ## [2026-12-25 06:40] - 1.3.1: the side bar at first start, remembered rows, and the release texts
 
