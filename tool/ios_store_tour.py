@@ -692,6 +692,7 @@ class Tour:
             time.sleep(3)
             self.shot(f"pasted-{folder}")
         self.tap({"tip": "Photo archive:Best of summer"}, "Best of summer", rest=2, still=False)
+        self.tap({"key": "transfers-button"}, rest=1, still=False)
         self.frames("copying", 9, 4)
 
     # Not the transfers first: some minutes after the start the iPad says something
