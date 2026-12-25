@@ -80,6 +80,7 @@ abstract final class ExplorerCompactCommands {
   static final remotes = [
     AppCommands.addRemote,
     AppCommands.quickConnect,
+    AppCommands.importRemotes,
     AppCommands.encryptRemote,
     importQr,
     AppCommands.addLocation,

@@ -50,6 +50,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
         [
           AppCommands.addRemote,
           AppCommands.quickConnect,
+          AppCommands.importRemotes,
           _importQr,
           AppCommands.encryptRemote,
           AppCommands.addLocation,

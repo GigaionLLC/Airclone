@@ -99,7 +99,7 @@ _Read _fileZillaServer(String name, XmlElement e, String folder) {
   );
 }
 
-/// `1 0 4 home 4 anna` is `/home/anna`: a kind, the length of what stands in front
+/// `1 0 5 Music 4 Jazz` is `/Music/Jazz`: a kind, the length of what stands in front
 /// (with that, when there is one), and then each folder after its length.
 String _fileZillaPath(String saved) {
   final parts = <String>[];

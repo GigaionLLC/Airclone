@@ -293,6 +293,7 @@ class _Menus extends KitTvMenus {
       [
         AppCommands.addRemote,
         AppCommands.quickConnect,
+        AppCommands.importRemotes,
         AppCommands.encryptRemote,
         AppCommands.addLocation,
       ],
