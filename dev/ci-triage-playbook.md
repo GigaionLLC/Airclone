@@ -49,7 +49,7 @@ reading their failures.
 
 | Check | Runs | Typical failure | Do |
 | :--- | :--- | :--- | :--- |
-| `analyze-test` | in `app/`: `flutter pub get`, `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test --coverage`, `flutter build web`, `dart tool/web_fonts.dart fetch` | **Format:** the log lists the files `dart format` would change | Apply the change the log shows, by hand, exactly as shown |
+| `analyze-test` (sums up `unit-tests`, parts 0 to 7, and `analyze`: open the red one of those) | in `app/`: `flutter pub get`, `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test`, `flutter build web`, `dart tool/web_fonts.dart fetch` | **Format:** the log lists the files `dart format` would change | Apply the change the log shows, by hand, exactly as shown |
 | | | **Analyze:** `info`, `warning` or `error` with `file:line:col` and a lint name | Fix the line. Don't add `// ignore:` unless the lint is wrong for that line, with a reason in the comment |
 | | | **Test:** `Expected: ... Actual: ...` plus the test name | Find the test in `app/test/`, see whether your change caused it. Fix the code, or fix the test if the behaviour change was intended |
 | | | **Web build:** a `dart:io` or FFI import reached web code | Use the `_io` / `_web` conditional-import pairs that already exist (`*_io.dart`, `*_web.dart`) |

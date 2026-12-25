@@ -26,7 +26,39 @@ defaults:
 permissions:
   contents: read
 jobs:
-  analyze-test:
+  # The app's tests, spread over eight machines: on one they took 25 to 45
+  # minutes. Whole files are dealt out, because the shards of flutter itself
+  # compile every file on every machine.
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Unit tests
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          set -euo pipefail
+          find test -name '*_test.dart' | LC_ALL=C sort > "$RUNNER_TEMP/all.txt"
+          awk -v p="$PART" -v n="$PARTS" 'NR % n == p' "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/part.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/part.txt") of $(wc -l < "$RUNNER_TEMP/all.txt") test files"
+          test -s "$RUNNER_TEMP/part.txt"
+          mapfile -t files < "$RUNNER_TEMP/part.txt"
+          flutter test "${files[@]}"
+
+  analyze:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -42,10 +74,8 @@ jobs:
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
         run: flutter analyze
-      - name: Unit tests
-        run: flutter test --coverage
       # What only the Mac App Store app and its Web UI have, or leave out, is
-      # behind these flags, and the run above never sees it.
+      # behind these flags, and `unit-tests` never sees it.
       - name: Tests of the Mac App Store version
         run: >-
           flutter test --dart-define=AIRCLONE_MAS=true
@@ -74,15 +104,24 @@ jobs:
       # a Flutter update that wants others this fails and says how to renew them.
       - name: Put the fonts into the Web UI files
         run: dart tool/web_fonts.dart fetch
-      - name: Upload coverage
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage
-          path: app/coverage/lcov.info
-          if-no-files-found: ignore
 
-  # The airclone_rc package is NOT covered by the job above: `defaults.run`
+  # The name that the rules of main ask for: green only when the two jobs above
+  # are. always(), because a job that is skipped counts as passed there.
+  analyze-test:
+    needs: [unit-tests, analyze]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analysis and every part of the unit tests passed
+        working-directory: .
+        env:
+          TESTS: ${{ needs.unit-tests.result }}
+          ANALYZE: ${{ needs.analyze.result }}
+        run: |
+          echo "unit tests: $TESTS, analysis: $ANALYZE"
+          test "$TESTS" = success && test "$ANALYZE" = success
+
+  # The airclone_rc package is NOT covered by the jobs above: `defaults.run`
   # points at app/, so its format, lint and test gates would simply never run
   # on the package's code. Nothing would fail; the code would just be
   # ungoverned.
