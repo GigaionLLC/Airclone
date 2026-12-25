@@ -188,7 +188,35 @@ def walk():
     a.palette("Import remotes", "import"); a.click(711, 444); a.do("import-filezilla")
     a.close()
 
-ROUND = (prepare, explorer_forms, walk)
+def third():
+    look = "(New-Object -ComObject Shell.Application).Windows() | % { $_.Document.Folder.Self.Path + ' | ' + (($_.Document.SelectedItems() | % Name) -join '|'); $_.Quit() }"
+    os.makedirs(r"C:\Work\Two words", exist_ok=True); open(r"C:\Work\Two words\letter.txt", "w").write("x")
+    print(ps(r"Add-AppxPackage C:\dl\airclone.msix"))
+    fam = ps("(Get-AppxPackage *irclone*).PackageFamilyName"); appid = ps("(Get-AppxPackage *irclone* | Get-AppxPackageManifest).Package.Applications.Application.Id")
+    seed()
+    a = Any("third", ["explorer.exe", rf"shell:AppsFolder\{fam}!{appid}"])
+    for folder, key in ((r"C:\Work\Letters", "hel"), (r"C:\Work\Two words", "let")):
+        a.go(folder); a.type(key); a.do("sel"); a.command("Show in File Explorer"); time.sleep(6)
+        print("APP reveal", folder, "->", ps(look)); a.place()
+    a.click(304, 24); a.do("split"); a.click(100, 255); a.do("other-side")
+    a.drag(330, 215, 1300, 600); a.do("dragged", 1); a.click(1347, 114); a.do("transfers"); a.key("esc")
+    a.click(304, 24); a.do("one-side")
+    a.wheel(100, 600, 20); a.do("side"); a.click(107, 797); a.do("add-from-side")
+    a.click(800, 270); a.type("local"); a.do("local-typed")
+    a.click(800, 331); a.do("local-form"); a.key("ctrl+a"); a.type("mydisk"); a.do("named"); a.key("enter"); a.do("connected", 4)
+    a.key("esc"); a.do("after-esc")
+    a.go("mydisk:C:/Work"); a.do("mydisk", 2)
+    a.click(1449, 114); time.sleep(1); a.type("lsd mydisk:"); a.key("enter"); a.do("console-lsd", 4)
+    a.type("config show"); a.key("enter"); a.do("console-config", 3); a.click(1449, 114)
+    for n, y in (("filezilla", 444), ("winscp", 484), ("cyberduck", 524)):
+        a.command("Import remotes"); a.do(n + "-1"); a.click(711, y); a.do(n + "-2"); a.key("tab", "tab"); a.do(n + "-tab")
+        a.click(681, 553); a.do(n + "-3", 3); a.key("esc"); time.sleep(1); a.key("esc"); a.do(n + "-4")
+    for r in ("Print shop:", "Weather station:"):
+        a.go(r); a.do("open-" + r[:5], 4)
+    print("conf", ps(r"Get-ChildItem $env:APPDATA\rclone,$env:LOCALAPPDATA\Packages -Recurse -Filter rclone.conf -EA 0 | % { $_.FullName; Get-Content $_.FullName | ? { $_ -notmatch '^pass' } }"))
+    a.close(); print(ps("Get-AppxPackage *irclone* | Remove-AppxPackage")); time.sleep(4); left("removed after a remote was made")
+
+ROUND = (prepare, third)
 for step in ROUND:
     print("=====", step.__name__, flush=True)
     try: step()
