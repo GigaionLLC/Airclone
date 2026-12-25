@@ -159,8 +159,9 @@ jobs:
           # throw-away Mac: a Tuesday some days ago, and the right time again at the end.
           if [ "$DEVICE" = ipad ] && [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
             sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
-            trap 'sudo sntp -sS time.apple.com || true' EXIT
             back=$((($(date +%u) + 5) % 7 + 7))
+            # Not from a time server: when that does not answer, nothing can be uploaded.
+            trap 'sudo date "$(date -v+"$back"d +%m%d%H%M%Y.%S)"; date -u' EXIT
             sudo date "$(date -v-"$back"d +%m%d%H%M%Y)" || true
           fi
           python3 tool/ios_store_tour.py --app "$BUILT/Runner.app" --rclone "$BUILT/rclone" \
