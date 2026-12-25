@@ -53,13 +53,13 @@ folder row**, exactly like dragging into a folder in a native explorer.
   the rows they act on. `Split` is in the address row of a pane, after `+`. Add-remote is on the sidebar's CLOUD header; Copy / Move to the other side,
   "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
   [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
-- **Left sidebar (240px default, collapsible *and* drag-resizable):** three labelled, collapsible
-  sections, in this order until the user drags them to another — **LOCATIONS** (folders the user added and
-  pinned folders, with its own `+` picker; dropped folders are pinned where the line is; no `+` on iOS, which has no filesystem to pick from), **DISKS**
+- **Left sidebar (240px default, collapsible *and* drag-resizable):** four labelled, collapsible
+  groups in this order until the user drags them to another — **LOCATIONS** (folders the user added and
+  pinned folders, with its own `+` picker; dropped folders are pinned where the line is; no `+` on iOS, which has no filesystem to pick from), **FROM EXPLORER** (the file manager places of this computer, named `From Finder` on a Mac and `From the file manager` on Linux; shown only when there are places and `LayoutOptions.explorerPlaces` is on), **DISKS**
   (auto-detected, and the header is rendered only when the list is non-empty — a heading over nothing
   is worse than no heading), then **CLOUD** (the rclone remotes, with a `+` popup offering *Add a
   remote…* / *Encrypt a remote…*). Local locations sit **above** the cloud remotes, under their own
-  header, not below a divider. A row is an icon + the name + (on skins that ask for it) the remote
+  header, not below a divider. A new user finds LOCATIONS and CLOUD open and FROM EXPLORER and DISKS closed; the first choice is kept in `collapsedSectionsProvider` (`collapsed_sidebar_sections`, [local_locations.dart](../../app/lib/src/state/local_locations.dart)). A row is an icon + the name + (on skins that ask for it) the remote
   type, and a `⋮` menu (also on a right click) offering **Test connection · Edit remote… · Duplicate remote… ·
   Remove · Move up · Move down · Move the group** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
   line one stays at full size and the overflow continues on a second line in smaller text
@@ -280,6 +280,14 @@ as `CommandScope.spec`.
 - [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
   Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
   still names the layout before.
+- **Window tabs and "Continue where I left off".** A layout with `windowTabs` (Explorer, macOS, Linux) starts
+  `TabKeeper` when it enters ([layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart),
+  [restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart)). The setting is `restoreTabsProvider`
+  (`restore_tabs`), named "Continue where I left off" (formerly "Restore tabs when Airclone starts"): on by
+  default for phones and tablets, off on a desktop, and its switch is in Windows Style's Settings → Appearance.
+  It restores the places and split sides from `window_tabs_v1` once the engine and remotes are ready (and, on
+  a Mac that needs it, the folder grants), then writes them back; switched off, it keeps no list. A preview
+  look and temporary Quick Connect remotes are not written.
 - Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
   others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
   keyboards and Ctrl elsewhere.
@@ -302,6 +310,7 @@ as `CommandScope.spec`.
   Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
 - What is in the side bar and in which order is shared by all layouts: "Side Bar: Pins and Order" in
   [20-explorer-design.md](20-explorer-design.md).
+- In `mac`, the side bar starts with `From Finder` (where the platform has it; absent in the Mac App Store build) and `Locations` closed, while Favorites and Cloud stay open; the first fold is kept in `mac_folded_sections` ([mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart)), and the compact Browse page (phone form) shows every group open.
 - In `mac` the side bar stands beside the files from 960 px and is a drawer below
   ([mac_drawer.dart](../../app/lib/src/ui/mac/mac_drawer.dart)), through the same `sidePanesProvider` as
   Explorer's. What leaves a narrow toolbar is on top of its (...) menu, the list of transfers included.
@@ -361,6 +370,17 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   (`storedFolderName`). `readAddress` takes the name of every device for the start page (`namesStartPage`).
   macOS Style keeps "Computer" on a computer, Linux Style has "All locations". Tests run as `windows`
   (`test/flutter_test_config.dart`); set `debugDeviceSystem` for another one.
+- **The navigation pane** ([explorer_nav_pane.dart](../../app/lib/src/ui/explorer/explorer_nav_pane.dart),
+  [explorer_nav_pane_tree.dart](../../app/lib/src/ui/explorer/explorer_nav_pane_tree.dart)) starts with
+  `From Explorer`/`From Finder`/`From the file manager` and `This PC` (the device's own name) closed, and
+  Quick access and Cloud open (`ExplorerNavTree.openAtFirst`). Every group, disk, cloud and folder opened or
+  closed is kept in `sideTreeMemoryProvider` (`side_tree_v1`) and put back at the next start; rows remembered
+  open are listed one at a time in the background with a 20 s timeout, and a cloud that cannot be reached folds
+  quietly. **Show the open folder in the side bar** (`LayoutOptions.showOpenFolder`, Settings → Appearance)
+  follows the active pane's folder down the tree without remembering the rows it unfolds (`unfoldQuietly`,
+  `cloudFoldersOpenForNowProvider`); closing a row by hand stops the following for that folder until the pane
+  moves. **Show “…” in the side bar** (`LayoutOptions.explorerPlaces`) hides the file manager group. The old
+  `explorerPlacesFolded` layout option is gone.
 - **The details pane stands beside the files** wherever the window has the room (600 px in Windows Style, 700 px for
   fingers in macOS Style). Over them it hid the files at the edge. Where it has to float it covers the whole
   width or dims the files, and a press beside it closes it.

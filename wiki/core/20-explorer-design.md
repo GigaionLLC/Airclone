@@ -317,6 +317,21 @@ dragging in [`side_list.dart`](../../app/lib/src/ui/layout_kit/side_list.dart) (
 - **A damaged stored list** loses only the entries that cannot be read, and takes new ones (`stored_change.dart`).
 - **One order for all styles.** It is about the user's folders and not about how they are drawn. A style has its own order
   until something is moved; then what was on screen is kept. So nobody's side bar changes by an update.
+- **What starts open (Windows Style, macOS Style, Airclone design).** A new user finds the pins group and the clouds
+  open; the file-manager group (`From Explorer`, `From Finder`, `From the file manager`) and the computer group
+  (`This PC`, `Locations`, `DISKS`) start closed. The first choice is kept: Windows Style remembers every group,
+  disk, cloud and folder in `sideTreeMemoryProvider` (`side_tree_v1`, [side_tree_memory.dart](../../app/lib/src/state/side_tree_memory.dart));
+  macOS Style keeps folded titles in `mac_folded_sections` ([mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart));
+  the Airclone design keeps `collapsed_sidebar_sections` with `explorer` and `disks` closed at first
+  ([local_locations.dart](../../app/lib/src/state/local_locations.dart)). Linux Style has no headings and no fold.
+- **Open rows are restored quietly, and the open folder can be followed.** In Windows Style rows that were open are
+  listed again one at a time in the background (`unfoldQuietly`, 20 s patience); a cloud that cannot be reached folds
+  again without an error and is still remembered as open. What the app opens itself (restored rows, or **Show the open
+  folder in the side bar**) is not written to the memory; a row closed by hand stays closed. `Show the open folder in
+  the side bar` (`LayoutOptions.showOpenFolder`, Settings → Appearance, Windows Style, off) opens the tree down to the
+  active pane's folder and scrolls to it; a folder with no row ends at the nearest row above, and cloud folders it
+  unfolds for now stay folded for the user (`cloudFoldersOpenForNowProvider`). The file-manager group can be hidden
+  with `LayoutOptions.explorerPlaces`; its fold is no longer in `LayoutOptions` (`explorerPlacesFolded` was removed).
 - **A new pin goes last**, unless it was dropped at a spot. "Reset the order" is about groups and clouds: the pins have no
   order to go back to.
 - **Groups without a heading** (Linux Style) are moved by the menu of a place. Home, Recent and All locations stay on top

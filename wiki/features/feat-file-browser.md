@@ -41,7 +41,10 @@ appear as first-class, cancellable jobs.
   connection · Edit · Duplicate · Delete remote — see
   [Remote & Config Management §1](feat-config-management.md#1-where-these-actions-live). Mount and
   Serve are toolbar buttons, Advanced-gated, not tile actions; a sidebar tile is also a **drop
-  target** (§4).
+  target** (§4). In Windows Style the navigation pane starts with `From Explorer` and This PC closed
+  and Quick access and Cloud open, remembers every opened or closed group, disk, cloud and folder
+  (`side_tree_memory.dart`), and can follow the open folder with **Show the open folder in the side
+  bar**; see [Side Bar: Pins and Order](../core/20-explorer-design.md).
 - **Dual pane** (desktop) — two independent browsers side by side; target any remote in either. The
   classic "source on the left, destination on the right, action between them" model.
 - **Tabs per pane** (desktop) — each pane holds multiple tabs, each pinned to a remote + path, so you
