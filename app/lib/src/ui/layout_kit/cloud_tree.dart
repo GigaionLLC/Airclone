@@ -68,12 +68,14 @@ class CloudRow {
 }
 
 /// [clouds] in the [folders] they are in. Until the user moved something the
-/// folders come first, by name. [unfolded]: as if none were folded.
+/// folders come first, by name. [unfolded]: as if none were folded; [forNow]:
+/// as if these were not.
 List<CloudRow> cloudRowsOf(
   List<KitPlace> clouds,
   CloudFolders folders,
   SideBarOrder order, {
   bool unfolded = false,
+  Set<String> forNow = const {},
 }) {
   String of(KitPlace p) => folders.of(p.remote.name, p.remote.folder);
   final all = {
@@ -108,7 +110,10 @@ List<CloudRow> cloudRowsOf(
         continue;
       }
       final folder = key.substring('folder:'.length);
-      final open = unfolded || !folders.folded.contains(folder);
+      final open =
+          unfolded ||
+          forNow.contains(folder) ||
+          !folders.folded.contains(folder);
       final at = rows.length;
       if (open) add(folder, depth + 1);
       rows.insert(
@@ -159,9 +164,14 @@ List<CloudRow> quickRows(List<Remote> remotes) => placeRowsOf(null, [
 ]);
 
 /// Folds [row], or unfolds it.
-void foldCloudRow(WidgetRef ref, CloudRow row, {bool? open}) => ref
-    .read(cloudFoldersProvider.notifier)
-    .fold(row.folder, !(open ?? !row.open));
+void foldCloudRow(WidgetRef ref, CloudRow row, {bool? open}) {
+  ref
+      .read(cloudFoldersOpenForNowProvider.notifier)
+      .update((all) => all.difference({row.folder}));
+  ref
+      .read(cloudFoldersProvider.notifier)
+      .fold(row.folder, !(open ?? !row.open));
+}
 
 /// All rows there are now, also those in folded folders.
 List<CloudRow> cloudRowsRead(WidgetRef ref) => cloudRowsOf(

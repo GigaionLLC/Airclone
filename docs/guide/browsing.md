@@ -793,7 +793,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
   Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
   window, and with a Windows contrast theme, the title bar is always the ordinary one.
-  **Settings → Appearance → Restore tabs when Airclone starts** opens the folders and split tabs of last
+  **Settings → Appearance → Continue where I left off** opens the folders and split tabs of last
   time again. It is on for phones and tablets and off on a computer until you turn it on; switched off,
   Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
@@ -814,6 +814,12 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
 - **The navigation pane** on the left has your pinned folders under `Quick access`, This PC and your
   remotes. A folder is listed only when you open or expand it. Drag its edge to resize it.
+  `From Explorer` and This PC start closed. What you open or close there, down to the last folder, is the
+  same the next time you start Airclone. Remotes that were open are listed again one after the other, and one that
+  cannot be reached is closed until you open it.
+- **Settings → Appearance → Show the open folder in the side bar** opens the navigation pane down to the
+  folder you are in, wherever you go. It is off until you turn it on. What you opened there yourself stays
+  open.
   [What is in it and in which order](#pinned-folders-and-the-order-of-the-side-bar) is up to you.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a

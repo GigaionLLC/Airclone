@@ -212,6 +212,7 @@ final cloudRowsProvider = Provider<AsyncValue<List<CloudRow>>>(
             _clouds(all),
             ref.watch(cloudFoldersProvider),
             ref.watch(sideBarOrderProvider),
+            forNow: ref.watch(cloudFoldersOpenForNowProvider),
           ),
         ],
       ),

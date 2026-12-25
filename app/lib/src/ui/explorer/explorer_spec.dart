@@ -12,6 +12,7 @@ import 'explorer_form.dart';
 import 'explorer_keys.dart';
 import 'explorer_messages.dart';
 import '../layout_kit/explorer_places_row.dart';
+import '../layout_kit/show_open_folder_row.dart';
 import 'explorer_session.dart';
 import 'explorer_shell.dart';
 import 'explorer_style.dart';
@@ -33,6 +34,7 @@ final explorerSpec = LayoutSpec(
   settings: const [
     TitleBarSettingsRow(),
     RestoreTabsSettingsRow(),
+    ShowOpenFolderSettingsRow(),
     ExplorerPlacesSettingsRow(),
   ],
   enter: (ref, {required keepTabs}) =>

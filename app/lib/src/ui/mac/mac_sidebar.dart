@@ -310,7 +310,13 @@ class _PlacesState extends ConsumerState<_Places> {
   );
 
   void _fold(String section, bool folded) {
-    ref.read(macFoldedProvider.notifier).fold(section, folded);
+    ref
+        .read(macFoldedProvider.notifier)
+        .fold(
+          section,
+          folded,
+          shown: ref.read(macFoldedProvider) ?? MacFolded.atFirst,
+        );
     if (folded && _lineAt(_focused)?.section == section) {
       _go('title $section');
     }
@@ -421,7 +427,7 @@ class _PlacesState extends ConsumerState<_Places> {
     );
     final remotes = ref.watch(remotePlacesProvider);
     final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
-    final folded = ref.watch(macFoldedProvider);
+    final folded = ref.watch(macFoldedProvider) ?? MacFolded.atFirst;
     final mounts = macMountsOf(context, ref);
     final needsGrant = ref.watch(foldersNeedGrantProvider);
     final sections = [

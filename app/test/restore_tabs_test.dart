@@ -277,7 +277,7 @@ void main() {
       showSettingsDialog(t.element(find.byType(HomeScreen)));
       await t.pumpAndSettle();
       final row = find.byType(RestoreTabsSettingsRow);
-      expect(find.text('Restore tabs when Airclone starts'), findsOneWidget);
+      expect(find.text('Continue where I left off'), findsOneWidget);
       await t.tap(find.descendant(of: row, matching: find.byType(Switch)));
       await t.pumpAndSettle();
       final p = await SharedPreferences.getInstance();

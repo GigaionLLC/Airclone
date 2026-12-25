@@ -11,11 +11,11 @@ import '../../state/engine_controller.dart';
 import '../../state/explorer_places.dart';
 import '../../state/hidden_files.dart';
 import '../../state/jobs_controller.dart';
-import '../../state/layout_options.dart';
 import '../../state/listing_error.dart';
 import '../../state/name_order.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
+import '../../state/side_tree_memory.dart';
 import '../../state/windows_disks.dart';
 import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/places.dart';
@@ -37,6 +37,12 @@ class ExplorerNavTree {
   static const explorerHead = 'head:explorer';
   static const pcHead = 'head:pc';
   static const cloudHead = 'head:cloud';
+
+  /// What is open when Airclone is new. The other two can be long, and their
+  /// folders are on the start page or in the file manager as well.
+  static const openAtFirst = {pinsHead, cloudHead};
+
+  static bool isHead(String id) => id.startsWith('head:');
 
   /// Ids of unfolded rows. The same folder can be on two rows (a pin, and the
   /// disk it is on), which fold separately.
@@ -96,6 +102,9 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
   /// A listing that never answers must not block its remote for good.
   static const patience = Duration(seconds: 60);
 
+  /// The same for a folder that nobody asked for, which holds up the others.
+  static const quietPatience = Duration(seconds: 20);
+
   final _queues = <String, List<_Ask>>{};
   final _busy = <String, _Ask>{};
 
@@ -131,37 +140,66 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
       engineControllerProvider.select((e) => e.client),
       (_, _) => _engineChanged(),
     );
-    ref.listen(remotesProvider, (_, next) {
-      if (next.hasValue && !next.isLoading) _remotesChanged(next.requireValue);
+    ref.listen(remotesProvider, (was, next) {
+      if (!next.hasValue || next.isLoading) return;
+      _remotesChanged(next.requireValue);
+      _forgetRemoved(was?.valueOrNull, next.requireValue);
+    });
+    // Only when it is read after the tree was built.
+    ref.listen(sideTreeMemoryProvider, (was, now) {
+      if (_remembering || was == null) return;
+      state = state.copyWith(
+        open: {..._asLeft(now), ...state.open.difference(_asLeft(was))},
+      );
     });
     return ExplorerNavTree(
-      open:
-          {
-            ...const ExplorerNavTree().open,
-            // The one group that stays as the user left it.
-          }..removeWhere(
-            (id) =>
-                id == ExplorerNavTree.explorerHead &&
-                ref.read(layoutOptionsProvider).explorerPlacesFolded,
-          ),
+      open: _asLeft(ref.read(sideTreeMemoryProvider)),
       leavesOut: ref.read(hiddenModeProvider) == HiddenMode.leaveOut,
     );
   }
+
+  /// This class is the one that writes to the memory now.
+  bool _remembering = false;
+
+  static Set<String> _asLeft(SideTreeMemory memory) => {
+    for (final id in const ExplorerNavTree().open)
+      if (memory.groups[id] ?? ExplorerNavTree.openAtFirst.contains(id)) id,
+    ...memory.rows,
+  };
 
   // ── folding ────────────────────────────────────────────────────────────────
 
   /// Unfold row [id]. A row for a folder ([place]) is listed when it has to be.
   void expand(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open, id});
-    _keepFold(id, false);
+    _remember(id, true, place);
     if (place != null && !state.folders.containsKey(place.address)) {
       _ask(place.remote, place.path);
     }
   }
 
+  /// Unfold row [id] because the app wants to show something in it: a folder
+  /// that was open last time, or the one that is open now. Nobody asked for
+  /// that, so it is not remembered, and a folder that cannot be listed folds
+  /// again without a word.
+  void unfoldQuietly(String id, [KitPlace? place]) {
+    if (!state.open.contains(id)) {
+      state = state.copyWith(open: {...state.open, id});
+    }
+    if (place != null && !state.folders.containsKey(place.address)) {
+      _ask(place.remote, place.path, quietly: true);
+    }
+  }
+
+  /// Something is being listed that nobody waits for. There is only one at a
+  /// time, so a start with many open folders does not flood the clouds.
+  bool get busyQuietly =>
+      _busy.values.any((a) => a.quiet) ||
+      _queues.values.any((q) => q.any((a) => a.quiet));
+
   void collapse(String id, [KitPlace? place]) {
     state = state.copyWith(open: {...state.open}..remove(id));
-    _keepFold(id, true);
+    _remember(id, false, place);
     if (place == null) return;
     final address = place.address;
     // Another row may still be waiting for the same folder.
@@ -169,11 +207,13 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     _drop((a) => a.address == address);
   }
 
-  void _keepFold(String id, bool folded) {
-    if (id != ExplorerNavTree.explorerHead) return;
-    ref
-        .read(layoutOptionsProvider.notifier)
-        .change((o) => o.copyWith(explorerPlacesFolded: folded));
+  void _remember(String id, bool open, KitPlace? place) {
+    // A server of Quick Connect leaves no trace.
+    if (place?.remote.temporary ?? false) return;
+    _remembering = true;
+    final memory = ref.read(sideTreeMemoryProvider.notifier);
+    ExplorerNavTree.isHead(id) ? memory.group(id, open) : memory.row(id, open);
+    _remembering = false;
   }
 
   /// Try a folder again that could not be listed.
@@ -296,6 +336,29 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     );
   }
 
+  /// Clouds that were there and are not any more. Of an empty list nothing is
+  /// forgotten: that is also how another or a broken config looks.
+  void _forgetRemoved(List<Remote>? was, List<Remote> now) {
+    if (was == null || now.isEmpty) return;
+    final there = {for (final r in now) placeKey(r, '')};
+    final gone = {
+      for (final r in was)
+        if (!r.isLocal && !there.contains(placeKey(r, ''))) placeKey(r, ''),
+    };
+    if (gone.isEmpty) return;
+    bool of(String id) =>
+        gone.any((root) => placeIsWithin(id.split('|').last, root));
+    state = state.copyWith(
+      open: {
+        for (final id in state.open)
+          if (!of(id)) id,
+      },
+    );
+    _remembering = true;
+    ref.read(sideTreeMemoryProvider.notifier).forget(of);
+    _remembering = false;
+  }
+
   void _gone(String address) {
     if (!state.folders.keys.any((k) => placeIsWithin(k, address))) return;
     state = state.copyWith(
@@ -308,9 +371,20 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
 
   // ── listing ────────────────────────────────────────────────────────────────
 
-  void _ask(Remote remote, String path) {
-    final ask = _Ask(remote, path);
-    if (state.loading.contains(ask.address)) return;
+  void _ask(Remote remote, String path, {bool quietly = false}) {
+    final ask = _Ask(remote, path, quiet: quietly);
+    if (state.loading.contains(ask.address)) {
+      // Now somebody does wait for it.
+      if (!quietly) {
+        for (final a in [
+          ..._busy.values,
+          for (final q in _queues.values) ...q,
+        ]) {
+          if (a.address == ask.address) a.quiet = false;
+        }
+      }
+      return;
+    }
     state = state.copyWith(
       loading: {...state.loading, ask.address},
       failed: {...state.failed}..remove(ask.address),
@@ -357,7 +431,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
                 'noMimeType': true,
               },
             )
-            .timeout(patience);
+            .timeout(ask.quiet ? quietPatience : patience);
         flags = (await hidden?.timeout(
           patience,
           onTimeout: () => const {},
@@ -369,9 +443,18 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
     // The engine was replaced meanwhile, or the app is closing.
     if (!identical(_busy[fs], ask)) return;
     _busy.remove(fs);
+    final folds = found == null && ask.quiet;
     state = state.copyWith(
       loading: {...state.loading}..remove(ask.address),
-      failed: found != null ? null : {...state.failed, ask.address: problem},
+      failed: found != null || folds
+          ? null
+          : {...state.failed, ask.address: problem},
+      open: !folds
+          ? null
+          : {
+              for (final id in state.open)
+                if (!id.endsWith('|${ask.address}')) id,
+            },
     );
     if (found != null) _keep(ask.remote, ask.path, found, flags);
     unawaited(_next(fs));
@@ -411,10 +494,14 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
 }
 
 class _Ask {
-  _Ask(this.remote, this.path) : address = placeKey(remote, path);
+  _Ask(this.remote, this.path, {this.quiet = false})
+    : address = placeKey(remote, path);
   final Remote remote;
   final String path;
   final String address;
+
+  /// Nobody asked for it, see [ExplorerNavTreeController.unfoldQuietly].
+  bool quiet;
 }
 
 /// Lives as long as the app, so hiding the pane folds nothing.
@@ -453,6 +540,7 @@ class ExplorerNavItem {
     this.detail,
     this.canExpand = false,
     this.expanded = false,
+    this.unlisted = false,
     this.loading = false,
     this.whole = false,
     this.group,
@@ -475,6 +563,9 @@ class ExplorerNavItem {
   final String? detail;
   final bool canExpand;
   final bool expanded;
+
+  /// Open, and its folders are not known yet: it was open last time.
+  final bool unlisted;
   final bool loading;
 
   /// The name goes on below instead of losing its middle: a remote, a disk or a
@@ -513,6 +604,7 @@ class ExplorerNavItem {
     detail: detail,
     canExpand: canExpand,
     expanded: expanded,
+    unlisted: unlisted,
     loading: loading,
     whole: whole,
     group: group,
@@ -565,6 +657,7 @@ List<ExplorerNavItem> explorerNavItems({
         expanded: expanded,
         // Known names stay on screen while they are checked again.
         loading: open && waiting && names == null,
+        unlisted: open && !waiting && names == null && failed == null,
         whole: whole,
         group: group,
         above: above,
@@ -664,9 +757,10 @@ List<ExplorerNavItem> explorerNavItems({
       ),
     );
     if (!open) return;
-    for (final (i, p) in explorer.indexed) {
+    final seen = <String>{};
+    for (final p in explorer) {
       // A folder can be there twice: pinned, and kept by a program.
-      add('explorer$i', p, 1);
+      add(seen.add(p.address) ? 'explorer' : 'explorer2', p, 1);
     }
   }
 

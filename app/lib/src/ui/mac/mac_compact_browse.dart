@@ -55,7 +55,8 @@ class MacCompactBrowse extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remotes = ref.watch(remotePlacesProvider);
-    final folded = ref.watch(macFoldedProvider);
+    // This page is where a phone shows its places, so here all start open.
+    final folded = ref.watch(macFoldedProvider) ?? const <String>{};
     final mounts = macMountsOf(context, ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
     final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
@@ -170,7 +171,7 @@ class MacCompactBrowse extends ConsumerWidget {
               folded: folded.contains(title),
               onFold: () => ref
                   .read(macFoldedProvider.notifier)
-                  .fold(title, !folded.contains(title)),
+                  .fold(title, !folded.contains(title), shown: folded),
             ),
             if (!folded.contains(title))
               _Card(

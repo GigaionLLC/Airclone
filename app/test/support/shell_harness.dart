@@ -32,6 +32,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'side_open.dart';
 import 'explorer_shot.dart' show leaveDropTargetsUnanswered;
 import 'fake_terminal.dart';
 
@@ -216,7 +217,7 @@ Future<void> pumpApp(
   List<Override> overrides = const [],
 }) async {
   leaveDropTargetsUnanswered();
-  SharedPreferences.setMockInitialValues(prefs);
+  SharedPreferences.setMockInitialValues({...kSideOpen, ...prefs});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -260,7 +261,7 @@ Future<Shell> pumpShell(
   TextDirection direction = TextDirection.ltr,
 }) async {
   leaveDropTargetsUnanswered();
-  SharedPreferences.setMockInitialValues(prefs);
+  SharedPreferences.setMockInitialValues({...kSideOpen, ...prefs});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);

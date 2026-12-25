@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
+import '../../state/cloud_folders.dart';
 import '../../state/engine_controller.dart';
+import '../../state/layout_options.dart';
 import '../../state/local_locations.dart' show foldersNeedGrantProvider;
 import '../../state/remotes_provider.dart';
 import '../../state/side_bar_order.dart';
@@ -291,6 +293,7 @@ class _NavListState extends ConsumerState<_NavList> {
 
   void _setOpen(ExplorerNavItem item, bool open) {
     if (!item.canExpand) return;
+    _wanted = null;
     if (item.folder case final folder?) {
       return foldCloudRow(ref, folder, open: open);
     }
@@ -357,6 +360,10 @@ class _NavListState extends ConsumerState<_NavList> {
       _cursor = _items[i].id;
       _keyboard = true;
     });
+    _scrollTo(i);
+  }
+
+  void _scrollTo(int i) {
     var top = _padding;
     for (var n = 0; n < i; n++) {
       top += _extent(n);
@@ -369,6 +376,55 @@ class _NavListState extends ConsumerState<_NavList> {
       _scroll.jumpTo(
         min(bottom - view.viewportDimension + _padding, view.maxScrollExtent),
       );
+    }
+  }
+
+  // ── what opens by itself ───────────────────────────────────────────────────
+
+  /// The folder the active pane is in, for [LayoutOptions.showOpenFolder].
+  String? _inFolder;
+
+  /// The same until its row is there, and what was unfolded on the way to it.
+  String? _wanted;
+  final _unfolded = <String>{};
+
+  /// After each build: lists the next folder that was open last time, and takes
+  /// the next step to the open folder.
+  void _keepUp() {
+    if (!mounted || !ref.read(engineControllerProvider).isReady) return;
+    if (!_tree.busyQuietly) {
+      final next = _items.where((i) => i.unlisted).firstOrNull;
+      if (next != null) return _tree.unfoldQuietly(next.id, next.place);
+    }
+    final pane = ref.read(paneProvider(ref.read(activePaneProvider)));
+    final remote = pane.remote;
+    if (remote == null ||
+        pane.activeIsConsole ||
+        !ref.read(layoutOptionsProvider).showOpenFolder) {
+      _inFolder = _wanted = null;
+      return;
+    }
+    final here = placeKey(remote, pane.path);
+    if (here != _inFolder) {
+      _inFolder = _wanted = here;
+      _unfolded.clear();
+    }
+    if (_wanted == null || _current < 0 || _current >= _items.length) return;
+    final item = _items[_current];
+    if (item.loading) return;
+    final there =
+        item.kind == ExplorerNavKind.place && item.place?.address == here;
+    // A folder that has no row, such as a hidden one, ends it at the one above.
+    if (there || !item.canExpand || item.expanded || !_unfolded.add(item.id)) {
+      _wanted = null;
+      return _scrollTo(_current);
+    }
+    if (item.folder case final folder?) {
+      ref
+          .read(cloudFoldersOpenForNowProvider.notifier)
+          .update((all) => {...all, folder.folder});
+    } else {
+      _tree.unfoldQuietly(item.id, item.place);
     }
   }
 
@@ -579,6 +635,8 @@ class _NavListState extends ConsumerState<_NavList> {
     _actions = {for (final i in _items) i.id: _action(i)};
     _current = explorerNavCurrent(_items, remote, path, from: _opened);
     _lit = !console;
+    ref.watch(layoutOptionsProvider.select((o) => o.showOpenFolder));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepUp());
     return Semantics(
       container: true,
       label: 'Navigation pane',

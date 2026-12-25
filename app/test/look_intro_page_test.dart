@@ -36,6 +36,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'look_intro_test.dart' show allFinished, finishedOnDesktop, futureRows;
 import 'support/shell_harness.dart';
+import 'support/side_open.dart';
 
 const _new = LookStart(isNew: true, seen: 0);
 const _existing = LookStart(isNew: false, seen: 0);
@@ -94,7 +95,7 @@ ProviderContainer _app(WidgetTester tester) =>
 
 Future<Map<String, Object?>> _stored() async {
   final p = await SharedPreferences.getInstance();
-  return {for (final k in p.getKeys()) k: p.get(k)};
+  return storedIn(p);
 }
 
 Finder _card(String name) =>

@@ -20,7 +20,7 @@ import 'look_preview.dart';
 import 'remotes_provider.dart';
 import 'window_tabs.dart';
 
-/// The setting "Restore tabs when Airclone starts".
+/// The setting "Continue where I left off".
 ///
 /// A phone or a tablet ends an app whenever it likes, and people expect to find
 /// it as they left it. On a computer it is off, as it is in Windows.
