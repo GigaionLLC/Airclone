@@ -1,7 +1,6 @@
 /// The whole app in the macOS Style layout, for the tests of its parts.
 library;
 
-
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
