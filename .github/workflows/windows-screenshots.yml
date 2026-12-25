@@ -1,6 +1,6 @@
 name: Windows screenshots
 
-# Takes the raw pictures for the Microsoft Store from the RELEASED Windows app,
+# Takes the raw pictures for the Microsoft Store from an Airclone Windows build,
 # on a throw-away machine, with invented clouds. It publishes nothing: the
 # pictures are an artifact of the run, and a person frames them (dev/store/frame.py),
 # looks at them and puts them into Partner Center.
@@ -12,6 +12,10 @@ on:
         description: 'Release to take them from'
         required: false
         default: 'v1.3.0-rc1'
+      run:
+        description: 'Successful release/v1.3.1 build run ID (takes precedence over tag)'
+        required: false
+        default: ''
       only:
         description: 'Names of pictures in dev/store/windows/shots.py, with a comma between them (blank = all)'
         required: false
@@ -21,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: windows-screenshots-${{ github.ref }}
@@ -32,25 +37,44 @@ jobs:
     timeout-minutes: 30
     env:
       TAG: ${{ inputs.tag || 'v1.3.0-rc1' }}
+      BUILD_RUN: ${{ inputs.run || (github.event_name == 'push' && '51779400094') || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
         with: { ref: store-demo-kit, path: kit }
 
-      - name: The released app (verified)
+      - name: Download the Windows app (verified source)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $zip = 'airclone-windows-x64.zip'
-          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $zip --pattern SHA256SUMS --dir dl
-          if ($LASTEXITCODE) { throw 'could not download the release' }
-          $line = Get-Content dl/SHA256SUMS | Where-Object { ($_ -split '\s+')[-1].TrimStart('*', '.', '/') -eq $zip } | Select-Object -First 1
-          if (-not $line) { throw "no checksum for $zip" }
-          $want = ($line -split '\s+')[0]
-          $have = (Get-FileHash "dl/$zip" -Algorithm SHA256).Hash
-          if ($have -ne $want) { throw "checksum mismatch: expected $want, got $have" }
+          if ($env:BUILD_RUN) {
+            if ($env:BUILD_RUN -cnotmatch '^[1-9][0-9]*\z') {
+              throw 'run must be a numeric GitHub Actions run ID'
+            }
+            $metadata = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN"
+            if ($LASTEXITCODE) { throw 'could not read build run metadata' }
+            $build = $metadata | ConvertFrom-Json
+            if ($build.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
+                $build.head_branch -cne 'release/v1.3.1' -or
+                $build.path -cne '.github/workflows/release.yml' -or
+                $build.conclusion -cne 'success') {
+              throw 'expected a successful release.yml run from this repository on release/v1.3.1'
+            }
+            gh run download $env:BUILD_RUN --repo $env:GITHUB_REPOSITORY --name airclone-windows-x64 --dir dl
+            if ($LASTEXITCODE) { throw 'could not download the Windows build artifact' }
+            if (-not (Test-Path "dl/$zip" -PathType Leaf)) { throw "artifact did not contain $zip" }
+          } else {
+            gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $zip --pattern SHA256SUMS --dir dl
+            if ($LASTEXITCODE) { throw 'could not download the release' }
+            $line = Get-Content dl/SHA256SUMS | Where-Object { ($_ -split '\s+')[-1].TrimStart('*', '.', '/') -eq $zip } | Select-Object -First 1
+            if (-not $line) { throw "no checksum for $zip" }
+            $want = ($line -split '\s+')[0]
+            $have = (Get-FileHash "dl/$zip" -Algorithm SHA256).Hash
+            if ($have -ne $want) { throw "checksum mismatch: expected $want, got $have" }
+          }
           Expand-Archive "dl/$zip" -DestinationPath C:\Airclone
           Get-ChildItem C:\Airclone | Select-Object Name, Length
 
