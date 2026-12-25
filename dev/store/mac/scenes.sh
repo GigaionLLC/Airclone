@@ -16,17 +16,18 @@ take() { # NAME, after seed
 }
 scene_windows() {
   local i
-  for i in $(seq "$TAKES"); do seed explorer light "$(one "$best")"; take "10-windows-$i"; done
+  for i in $(seq "$TAKES"); do SCALE=1.0 seed explorer light "$(one "$best")"; take "10-windows-$i"; done
 }
 scene_split() { # 0.95: four photos beside each other in each half
   local i
   for i in $(seq "$TAKES"); do SCALE=0.95 seed explorer light "$(two "$trip" "$small")"; take "20-split-$i"; done
 }
-scene_mac() { # folders beside each other, a photo picked
-  local i
-  for i in $(seq "$TAKES"); do
-    COLUMNS_VIEW=1 seed mac light "$(one "$trip")"; take "30-mac-$i"
-    keys t:sun; sleep 1; away; still "31-mac-photo-$i"
+scene_mac() { # folders beside each other, a photo picked. Another size each time: with one size the same letters are spoilt again
+  local s
+  for s in 1.0 1.07 1.12 0.96 1.18 1.04; do
+    SCALE=$s COLUMNS_VIEW=1 seed mac light "$(one "$server")"; pref mac_enter_hint_seen bool true; take "30-mac-$s"
+    palette "Preview pane"; keys t:photos; sleep 2; keys kp:arrow-right; sleep 3
+    keys t:summer; sleep 2; keys kp:arrow-right; sleep 3; keys t:sunrise; sleep 2; away; still "31-mac-photo-$s"
   done
 }
 scene_linux() {
@@ -38,7 +39,7 @@ scene_linux() {
 # photos are in the tab beside them; their thumbnails come first, while it is fast.
 scene_transfers() {
   films
-  seed explorer light "$(tabs 0 "$best" "$server" "$archive")"; open_app; away; still 50-before
+  SCALE=1.0 seed explorer light "$(tabs 0 "$best" "$server" "$archive")"; open_app; away; still 50-before
   next_tab; sleep 2; keys t:music; cmd c; next_tab; sleep 1; cmd v; sleep 5; picture 51-music
   serve 4M; sleep 2
   next_tab; next_tab; sleep 2; keys t:films; picture 52-films; cmd c; next_tab; sleep 1; cmd v; sleep 1; next_tab; away
@@ -50,13 +51,15 @@ scene_sync() {
   for i in $(seq "$TAKES"); do
     seed explorer light "$(tabs 0 "$trip" "$small")"; take "60-before-$i"
     palette "Set as sync source"; picture "61-source-$i"; drag 1100 1098 1100 1240
-    next_tab; sleep 1.5; palette "into here"; away; picture "62-options-$i"; click 1602 1054; sleep 3
+    sleep 1; next_tab; sleep 3
+    cmd k; sleep 2; cliclick "t:into here"; sleep 3; picture "61-into-$i"
+    cliclick "c:$((WIN_X + 599)),$((WIN_Y + 223))"; sleep 3; away; picture "62-options-$i"; click 1602 1054; sleep 6
     away; still "63-preview-$i"; click 760 610; away; sleep 1; still "64-preview-list-$i"
   done
 }
 scene_dark() {
   local i
-  for i in $(seq "$TAKES"); do seed explorer dark "$(one "$best")"; take "70-dark-$i"; done
+  for i in $(seq "$TAKES"); do SCALE=1.0 seed explorer dark "$(one "$best")"; take "70-dark-$i"; done
 }
 
 for s in windows split mac linux transfers sync dark; do scene "$s"; done
