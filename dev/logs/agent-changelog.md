@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 17:25] - 1.3.1 screenshot review fixes
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab Dockerfile, browser composite script, guide and website images, and [capture notes](../headless-lab.md)
+
+**Summary:** Made the fontconfig aliases readable in restrictive checkouts so Windows Style filenames match the original line breaks. Regenerated the guide pictures and their website copies, and refined both browser composites with rounded phone screens, even bezels, and the example LAN address.
+
 ## [2026-12-25 17:14] - 1.3.1 screenshot refresh
 
 **Agent:** Codex

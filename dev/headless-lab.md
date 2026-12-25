@@ -86,6 +86,9 @@ If somebody else is using another version of the lab on this PC, run both comman
 - **To add one,** add a `picture` line to `readme.sh`, and a script in `readme/` if it has to do something.
   The last picture a script takes is the one that is saved, with 256 colors to keep it small. Above
   250 KB `readme.sh` fails.
+- The Linux lab maps the Segoe UI font requests to Open Sans for the Windows Style pictures.
+  The image installs its fontconfig file with mode 644 so the `lab` user can read it on
+  builds from restrictive checkouts. Run `fc-match 'Segoe UI'` as `lab` to verify the alias.
 - The free space shown is that of the Docker disk, so it differs a little each time.
 
 ## Web UI and website pictures
