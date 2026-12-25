@@ -2,7 +2,7 @@
 name: Mac release (test only)
 on:
   push:
-    branches: [test/mac-release-full]
+    branches: [test/mac-release]
 permissions:
   contents: read
   actions: read
@@ -115,6 +115,8 @@ jobs:
             [[ " $(lipo -archs "$lib") " == *" $arch "* ]] \
               || { echo "::error::librclone.dylib is not for both kinds of Mac ($arch)"; exit 1; }
           done
+      - name: Apple's certificates for our signature
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
       - name: Import Developer ID certificate
         if: env.HAS_SIGNING_CERT == 'true'
         env:
@@ -131,16 +133,6 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security import "$CERT" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
           rm -f "$CERT"
-          # Apple's own certificates between ours and its root. GitHub's Macs have
-          # them, a fresh Mac has not, and then ours counts as not valid.
-          while read -r name sha; do
-            curl -fsS --proto '=https' --retry 5 -o "$RUNNER_TEMP/$name.cer" "https://www.apple.com/certificateauthority/$name.cer"
-            echo "$sha  $RUNNER_TEMP/$name.cer" | shasum -a 256 -c -
-            security import "$RUNNER_TEMP/$name.cer" -k "$KEYCHAIN"
-          done <<'CERTS'
-          DeveloperIDG2CA f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
-          DeveloperIDCA 7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f
-          CERTS
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           # Discover the identity from the cert itself — no extra secret to configure.
