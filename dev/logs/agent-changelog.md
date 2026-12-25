@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
+
+**Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
+**Files Modified:**
+- `dev/android/emulator-check.sh`, `emulator-soak.sh`, `tv-dpad-probe.sh`, `emulator-vm-run.sh`
+- `dev/android-emulator.md`, `dev/logs/agent-changelog.md`
+**Database/API Changes:** None
+**Summary:** The check, soak and TV probe scripts accept a local APK with `--apk FILE --apk-sha256 HEX` (both required; the file is hashed before an emulator starts and a mismatch exits 2) and otherwise keep using the published release checked against `SHA256SUMS`. Local APKs uninstall the existing app first on the test AVD (a hand-started build may use another signing key), the wrapper hashes and copies the APK to the VM and passes the options through, and every summary records the APK path/hash plus the installed `versionName`/`versionCode` from `dumpsys package`. The scripts were checked against the `release/v1.3.1` `app/lib` diff: home detection and Settings/TV focus now tolerate the closed `From Explorer`/`This PC` sections, the renamed restore-tabs row and the new open-folder Settings row, while still working on 1.3.0; `dev/android-emulator.md` lists each dependency.
+
 ## [2026-12-25 11:30] - Android emulator scripts and host/Xvfb testing
 
 **Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
