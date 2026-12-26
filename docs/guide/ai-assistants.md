@@ -1,11 +1,16 @@
 # AI assistants on your computer
 
-Airclone can let an AI program on your computer look at and change files in the places you choose.
-This uses **MCP**, a standard way for AI programs to use a tool. The setup button in Settings fills
-in the right values for the common programs.
+AI apps on this computer (Claude Desktop, opencode and others) can use Airclone to look at and
+change files in the places you choose. This uses **MCP**, a standard way for AI apps to use a tool.
+The setup button in Settings fills in the right values for the common programs.
 
-Two things to know first:
+Three things to know first:
 
+- **Airclone limits only Airclone's own tools.** An AI app that has its own command line or file
+  tools can read files on this computer without Airclone, including your rclone config file and the
+  cloud passwords in it. In that app, turn those tools off or make it ask before it uses them, and
+  set a config password in Airclone (**Settings → Config → Encrypt this config…**) so the file on
+  disk cannot be read without it.
 - **What the assistant reads goes to the company behind it, unless the model runs on your
   computer.** Anything the AI program gets through Airclone — place names, file names and details,
   folder paths, and the text of files it reads — is sent to the company that runs that assistant,
@@ -175,38 +180,42 @@ be brought back.
   connection. A program that runs as you can still click the button for you; see
   [Known limits](#known-limits).
 
-## What an assistant can never do or see
+## What Airclone's tools can never do or see
 
-- **It cannot see or use a place you did not tick.** An unticked place is not in its list and calls
-  about it are refused. In an assistant connection, a place that does not exist and a place that is
-  not shared give the same answer, so the assistant cannot find out which places you have.
-- **It cannot leave a ticked place by a path or a link Airclone can see.** `..`, absolute paths and
-  names with forbidden signs are refused, and on a disk of this computer, an SFTP server or a
-  remote built on one of those, a link that leads outside the place is refused too. Links inside a
-  copied folder are left out rather than followed. This is not a complete boundary: a shortcut in
-  Google Drive or a shared folder in OneDrive inside an allowed folder can lead outside it, and on
-  FTP, SMB and WebDAV the server does not say what is a link. See [Known limits](#known-limits).
-- **It cannot see credentials or your config.** It never gets your rclone config, tokens,
-  passwords, access keys, engine flags, other remotes or the location of your home folder. `places`
-  shows only names, kinds and ids; a folder of this computer is shown by its name, not its path.
-- **It cannot read files without Read files.** Without it, it sees names, sizes, dates and the
-  kind of file only. Even with it, it gets text files only, never binary files, and never an
-  online-only placeholder that has not been downloaded.
-- **It cannot change Airclone's settings or its own permissions.** It cannot add or edit a remote,
-  mount a drive, serve files on the network, open the command console, run arbitrary rclone
-  commands, work with archives, get public links, update the app or change the engine. You change
-  these settings in Settings, or with the terminal commands in [The command
+- **Airclone's tools cannot see or use a place you did not tick.** An unticked place is not in the
+  list and calls about it are refused. In an assistant connection, a place that does not exist and
+  a place that is not shared give the same answer, so the assistant cannot find out which places
+  you have.
+- **Airclone's tools cannot leave a ticked place by a path or a link they can see.** `..`, absolute
+  paths and names with forbidden signs are refused, and on a disk of this computer, an SFTP server
+  or a remote built on one of those, a link that leads outside the place is refused too. Links
+  inside a copied folder are left out rather than followed. This is not a complete boundary: a
+  shortcut in Google Drive or a shared folder in OneDrive inside an allowed folder can lead outside
+  it, and on FTP, SMB and WebDAV the server does not say what is a link. See
+  [Known limits](#known-limits).
+- **Airclone's tools cannot see credentials or your config.** They never get your rclone config,
+  tokens, passwords, access keys, engine flags, other remotes or the location of your home folder.
+  `places` shows only names, kinds and ids; a folder of this computer is shown by its name, not its
+  path.
+- **Airclone's tools cannot read files without Read files.** Without it, they see names, sizes,
+  dates and the kind of file only. Even with it, they get text files only, never binary files, and
+  never an online-only placeholder that has not been downloaded.
+- **Airclone's tools cannot change Airclone's settings or their own permissions.** They cannot add
+  or edit a remote, mount a drive, serve files on the network, open the command console, run
+  arbitrary rclone commands, work with archives, get public links, update the app or change the
+  engine. You change these settings in Settings, or with the terminal commands in [The command
   line](command-line.md#settings-commands), which need a real terminal and a typed `yes`.
-- **It cannot see your other tasks or transfers.** An AI assistant sees only saved tasks whose
-  start and destination are both in ticked places with Run saved tasks, and only transfers it
-  started itself. It cannot stop transfers through a connection limited with `--only look` or
-  `--only read`.
-- **It cannot delete, replace or sync without the question**, and it cannot answer the question
-  through its connection. A program that runs as you can click for you; see
+- **Airclone's tools cannot see your other tasks or transfers.** An AI assistant sees only saved
+  tasks whose start and destination are both in ticked places with Run saved tasks, and only
+  transfers it started itself. It cannot stop transfers through a connection limited with `--only
+  look` or `--only read`.
+- **Airclone's tools cannot delete, replace or sync without the question**, and they cannot answer
+  the question through its connection. A program that runs as you can click for you; see
   [Known limits](#known-limits).
 
-A program that controls your whole computer can still change Airclone's settings on disk or use
-the terminal switch. Airclone cannot stop that; the Settings page says so too.
+A program that controls your whole computer can still read files on this computer without Airclone,
+change Airclone's settings on disk or use the terminal switch. Airclone cannot stop that; the
+Settings page says so too.
 
 ## The list of what was done
 

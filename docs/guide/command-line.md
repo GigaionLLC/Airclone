@@ -82,6 +82,9 @@ Write a path inside a place after a colon:
 "Google Drive:Backups/Photos"
 ```
 
+Paths start at the top of the place and have no leading `/` (a leading `/` on anything else is
+refused). A path of exactly `/` means the top of the place, for commands that take a folder.
+
 Quote the whole word when it has spaces or a colon. A place name that itself contains a colon, such
 as `Data (D:)`, cannot be told from a path by its name; use its place id from `places` instead. Put
 `--` before a word that starts with `-`.
