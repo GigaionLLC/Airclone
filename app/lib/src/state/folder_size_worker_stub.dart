@@ -5,4 +5,5 @@ Future<FolderMeasure?> measureLocalFolder(
   String parent,
   List<String> mounts, {
   required Future<void> stopped,
+  String? macHome,
 }) async => null;

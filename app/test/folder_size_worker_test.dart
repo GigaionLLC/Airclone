@@ -84,5 +84,39 @@ void main() {
         incomplete: true,
       ));
     });
+
+    test(
+      'on macOS, never looks by itself where a question would come',
+      () async {
+        // A home of our own; the rules are the same on the machine that tests.
+        Future<Object?> look(String folder) {
+          Directory('${home.path}/$folder').createSync(recursive: true);
+          File('${home.path}/$folder/x').writeAsStringSync('1');
+          final path = '${home.path}/$folder';
+          return measureLocalFolder(
+            path,
+            path.substring(0, path.lastIndexOf('/')),
+            const [],
+            stopped: Completer<void>().future,
+            macHome: home.path,
+          );
+        }
+
+        // With the home folder open.
+        for (final name in ['Desktop', 'Documents', 'Downloads', 'Library']) {
+          expect(await look(name), isNull, reason: name);
+        }
+        expect(await look('Library/Mail/box'), isNull);
+        expect(await look('Pictures/Photos Library.photoslibrary'), isNull);
+        expect(await look('work/Tool.app'), isNull);
+        expect(await look('work/Songs.musiclibrary/inside'), isNull);
+        // A package further down stops the count of what holds it.
+        expect(await look('work/holds'), isNotNull);
+        Directory('${home.path}/work/holds/Some.app').createSync();
+        expect(await look('work/holds'), isNull);
+        // An ordinary folder further in is counted.
+        expect(await look('work/plain'), isNotNull);
+      },
+    );
   });
 }

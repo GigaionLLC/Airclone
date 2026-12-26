@@ -673,6 +673,9 @@ On a computer, Airclone also counts folders on your own disks by itself. To turn
 - clouds, network drives and mounts, including Airclone's own
 - folders with files that are only online
 - the folders at the top of a disk
+- on a Mac: the folders of your home folder (Desktop, Documents, Downloads and the rest), anything in
+  Library, app and media libraries and removable disks, so that macOS does not ask you for permission
+  one folder after another
 - a folder that takes more than about a second, or holds more than 50,000 items
 - phones, tablets, TVs and the Web UI
 

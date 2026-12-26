@@ -200,17 +200,15 @@ class FolderSizes extends Notifier<Map<FolderSizeAddress, FolderMeasure>> {
 
   void stop(FolderSizeAddress at) {
     _dropQueued((work) => work.at == at);
-    if (_work?.at == at) {
-      // A click that stops an automatic count leaves this row for manual use.
-      if (_work!.automatic) _attempted.add(at);
-      _work!.cancel();
-    }
+    if (_work?.at == at) _work!.cancel();
   }
 
   void _notifyWork() {
     if (_disposed) return;
+    // Only what was asked for shows that it runs. A background count is silent:
+    // a sign turning in row after row would keep the whole window drawing.
     ref.read(folderSizeBusyProvider.notifier).state = {
-      if (_work case final work?) work.at,
+      if (_work case final work? when !work.automatic) work.at,
       for (final work in _manual) work.at,
     };
   }

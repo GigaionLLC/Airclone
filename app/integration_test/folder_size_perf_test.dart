@@ -50,7 +50,8 @@ void main() {
       fs: dataset == 'both' ? '${base.path}/' : '${base.path}/$dataset/',
       isLocal: true,
     );
-    final conf = File('${base.path}/benchmark.conf')..writeAsStringSync('');
+    final conf = File('${Directory.systemTemp.path}/benchmark.conf')
+      ..writeAsStringSync('');
     final engine = HttpRcloneClient(
       instanceTag: 'folder-size-perf',
       rclonePath: exe,

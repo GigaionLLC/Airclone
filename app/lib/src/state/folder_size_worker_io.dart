@@ -13,18 +13,23 @@ import 'folder_size_result.dart';
 const _budget = Duration(seconds: 1);
 const _entryLimit = 50000;
 
+/// [macHome] turns on the rules for macOS; it is the home folder there, and a
+/// test can name one of its own.
 Future<FolderMeasure?> measureLocalFolder(
   String path,
   String parent,
   List<String> mounts, {
   required Future<void> stopped,
+  String? macHome,
 }) async {
+  macHome ??= Platform.isMacOS ? Platform.environment['HOME'] ?? '/' : null;
   final answer = ReceivePort();
   final isolate = await Isolate.spawn(_measure, (
     answer.sendPort,
     path,
     parent,
     mounts,
+    macHome,
   ), onError: answer.sendPort);
   try {
     final result = await Future.any([
@@ -38,10 +43,10 @@ Future<FolderMeasure?> measureLocalFolder(
   }
 }
 
-void _measure((SendPort, String, String, List<String>) input) async {
-  final (port, path, parent, mounts) = input;
+void _measure((SendPort, String, String, List<String>, String?) input) async {
+  final (port, path, parent, mounts, macHome) = input;
   try {
-    port.send(await _walk(path, parent, mounts));
+    port.send(await _walk(path, parent, mounts, macHome));
   } catch (_) {
     port.send(null);
   }
@@ -215,10 +220,34 @@ bool _onlineOrReparse(String path) {
 bool _under(String root, String path) =>
     p.equals(root, path) || p.isWithin(root, path);
 
+/// Folders of one program that macOS guards with a question of their own, or
+/// that look like a single file.
+const _macPackages = {
+  '.app',
+  '.photoslibrary',
+  '.photolibrary',
+  '.aplibrary',
+  '.migratedphotolibrary',
+  '.musiclibrary',
+  '.tvlibrary',
+  '.imovielibrary',
+  '.theater',
+};
+
+/// Whether looking into [path] by ourselves could make macOS ask the user for a
+/// permission: other apps' data, a library, or a disk that can be taken out.
+bool _asksOnMac(String path, String home) =>
+    _under(p.join(home, 'Library'), path) ||
+    p.isWithin('/Volumes', path) ||
+    p
+        .split(path)
+        .any((part) => _macPackages.contains(p.extension(part).toLowerCase()));
+
 Future<FolderMeasure?> _walk(
   String input,
   String inputParent,
   List<String> mounts,
+  String? macHome,
 ) async {
   final timer = Stopwatch()..start();
   final start = p.normalize(input);
@@ -230,6 +259,15 @@ Future<FolderMeasure?> _walk(
         (mount) =>
             _under(_asRoot(mount), start) || _under(_asRoot(mount), parent),
       )) {
+    return null;
+  }
+  // The folders of the home folder are Desktop, Documents, Downloads and their
+  // like: merely having it open must not bring up one question after another.
+  if (macHome != null &&
+      (const ['/', '/Users'].contains(parent) ||
+          p.equals(parent, macHome) ||
+          _asksOnMac(parent, macHome) ||
+          _asksOnMac(start, macHome))) {
     return null;
   }
 
@@ -289,7 +327,11 @@ Future<FolderMeasure?> _walk(
       await for (final entry in Directory(folder).list(followLinks: false)) {
         if (++entries > _entryLimit || timer.elapsed >= _budget) return null;
         if (entry is Link) continue;
-        if (boundaries.contains(entry.path) || _onlineOrReparse(entry.path)) {
+        if (boundaries.contains(entry.path) ||
+            macHome != null &&
+                entry is Directory &&
+                _asksOnMac(entry.path, macHome) ||
+            _onlineOrReparse(entry.path)) {
           return null;
         }
         if (entry is Directory) {
