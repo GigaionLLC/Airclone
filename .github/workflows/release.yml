@@ -999,6 +999,8 @@ jobs:
           if kill -0 "$pid" 2>/dev/null; then
             echo "still running after 15s — it started"
             kill "$pid" 2>/dev/null || true
+            # That ends `flatpak run`, not the app in its sandbox.
+            flatpak kill com.gigaionllc.airclone || true
           else
             wait "$pid" && rc=0 || rc=$?
             if [ "${rc:-0}" -ne 124 ]; then

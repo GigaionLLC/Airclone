@@ -114,7 +114,9 @@ jobs:
           set -euo pipefail
           tmp="$RUNNER_TEMP/no-cli-bundle"
           rm -rf "$tmp"; mkdir -p "$tmp"
-          cp build/linux/x64/release/bundle/airclone "$tmp/airclone"
+          # With its libraries: without them it does not even start.
+          cp -a build/linux/x64/release/bundle/. "$tmp/"
+          rm "$tmp/airclone-cli"
           set +e
           out="$(env -u DISPLAY -u WAYLAND_DISPLAY "$tmp/airclone" ls 2>&1)"
           code=$?

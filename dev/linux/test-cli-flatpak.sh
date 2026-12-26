@@ -29,7 +29,13 @@ if [ -e "$assistant" ] || [ -e "$conf" ]; then
   echo "test-cli-flatpak.sh: refusing to overwrite existing $assistant or $conf" >&2
   exit 1
 fi
+# One that has just ended is still in the list for a moment.
+for _ in $(seq 20); do
+  flatpak ps --columns=application 2>/dev/null | grep -Fxq "$APP" || break
+  sleep 1
+done
 if flatpak ps --columns=application 2>/dev/null | grep -Fxq "$APP"; then
+  flatpak ps >&2 || true
   echo "test-cli-flatpak.sh: $APP is already running; refusing to touch it" >&2
   exit 1
 fi
