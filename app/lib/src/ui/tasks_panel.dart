@@ -20,9 +20,9 @@ import '../state/scheduler_pause.dart';
 import '../state/scheduler_registration.dart';
 import '../state/scheduling_policy.dart';
 import '../state/task_schedule.dart';
+import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
-import '../state/transfer_service.dart';
 import '../state/windows_task_scheduler.dart';
 import '../state/backup_restore.dart';
 import '../state/task_kind.dart';
@@ -861,7 +861,6 @@ class _TaskRow extends ConsumerWidget {
     WidgetRef ref, {
     bool reestablish = false,
   }) async {
-    final svc = ref.read(transferServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
     // Grab the container up front so supervising the run to a history record
     // outlives this dialog: a WidgetRef would tear the watcher down when the
@@ -887,17 +886,9 @@ class _TaskRow extends ConsumerWidget {
       return;
     }
 
-    // The SAME re-application the scheduler tick and the headless runner do
-    // (scheduler_controller.dart, headless_runner.dart). A backup is copy-only
-    // with versions kept whatever its stored options say, and a repeating Sync
-    // never runs uncapped — and "whatever its stored options say" has to hold
-    // here too, because the raw task editor can set a backup's mode to sync and
-    // this button dispatched those options untouched. That is the one outcome
-    // the constraint exists to prevent: a task called "Back up Documents"
-    // deleting at its destination to match the source.
-    final effectiveOptions = task.kind == TaskKind.transfer
-        ? withScheduledDeleteCap(task.options)
-        : backupOptions(task.options);
+    // Not what is stored: the raw task editor can set a backup's mode to sync,
+    // and a task called "Back up Documents" must not delete anything.
+    final effectiveOptions = optionsToRun(task);
 
     // Read from the EFFECTIVE options, not the stored ones: a backup forced back
     // to copy has no baseline to establish, so it must not take the bisync path
@@ -906,34 +897,9 @@ class _TaskRow extends ConsumerWidget {
         effectiveOptions.mode == TransferMode.bisync &&
         !effectiveOptions.baselineEstablished;
 
-    // Stamp lastRun on a scheduled task the instant before we actually dispatch
-    // (mirrors the scheduler tick + headless runOne) so manually running a slot
-    // that is "due now" advances the anchor — otherwise the next tick (<=30s)
-    // sees it still due and fires a second, scheduled run right behind this
-    // manual one. Read the LIVE task first so the stamp doesn't clobber history
-    // added since build. Called dispatch-adjacent (not at the top) so a cancel
-    // of the baseline dialog below doesn't advance the anchor for a run that
-    // never happened.
-    void stampScheduledRun() {
-      if (task.schedule == null) return;
-      final notifier = ref.read(tasksProvider.notifier);
-      final cur =
-          ref.read(tasksProvider).where((t) => t.id == task.id).firstOrNull ??
-          task;
-      notifier.update(cur.copyWith(lastRun: DateTime.now()));
-    }
-
-    final int jobId;
     try {
       if (!needsBaseline && !reestablish) {
-        stampScheduledRun();
-        jobId = await svc.transferAdvancedRaw(
-          srcFs: task.srcFs,
-          dstFs: task.dstFs,
-          srcLabel: task.srcLabel,
-          dstLabel: task.dstLabel,
-          options: effectiveOptions,
-        );
+        await startClaimedTask(container.read, task, effectiveOptions);
         messenger.showSnackBar(
           SnackBar(content: Text('Started "${displayName(task.name)}"')),
         );
@@ -943,13 +909,10 @@ class _TaskRow extends ConsumerWidget {
           gate.release(task.id);
           return;
         }
-        stampScheduledRun();
-        jobId = await svc.transferAdvancedRaw(
-          srcFs: task.srcFs,
-          dstFs: task.dstFs,
-          srcLabel: task.srcLabel,
-          dstLabel: task.dstLabel,
-          options: task.options.copyWith(
+        final jobId = await startClaimedTask(
+          container.read,
+          task,
+          task.options.copyWith(
             resyncMode: choice.resyncMode,
             dryRun: choice.dryRun,
           ),
@@ -971,22 +934,6 @@ class _TaskRow extends ConsumerWidget {
       gate.release(task.id);
       rethrow;
     }
-    // From here the claim follows the job, and ends when it does.
-    gate.attach(task.id, jobId);
-
-    // Supervise the dispatched job to a terminal state and append the outcome to
-    // this task's per-run history — the same path the scheduler uses.
-    unawaited(
-      recordRunOutcome(
-        readClient: () => container.read(engineControllerProvider).client,
-        tasks: container.read(tasksProvider.notifier),
-        readJobs: () => container.read(jobsControllerProvider),
-        taskId: task.id,
-        jobId: jobId,
-        stopJob: (id) =>
-            container.read(jobsControllerProvider.notifier).stop(id),
-      ),
-    );
   }
 
   /// Watches [jobId] to a terminal state; on success, records that this task's
