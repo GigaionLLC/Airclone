@@ -142,6 +142,17 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "show") {
           ShowAndFocus();
           result->Success();
+        } else if (method == "showQuestion") {
+          if (ShowQuestion()) {
+            result->Success(flutter::EncodableValue(small_));
+          } else {
+            result->Error("no-window", "the window cannot be shown");
+          }
+        } else if (method == "endQuestion") {
+          // Not one that was opened meanwhile.
+          const bool up = small_ && ::IsWindowVisible(GetHandle());
+          if (up) ::ShowWindow(GetHandle(), SW_HIDE);
+          result->Success(flutter::EncodableValue(up));
         } else if (method == "startedHidden") {
           result->Success(
               flutter::EncodableValue(start_hidden_ && !assistant_host_));
@@ -203,13 +214,55 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::ShowAndFocus() {
   HWND hwnd = GetHandle();
   if (hwnd == nullptr) return;
-  ::ShowWindow(hwnd, ::IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+  if (small_) {
+    small_ = false;
+    ::SetWindowPlacement(hwnd, &placement_);
+  } else {
+    ::ShowWindow(hwnd, ::IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+  }
   ::SetForegroundWindow(hwnd);
   shown_ = true;
   if (until_shown_) {
     until_shown_->Success();
     until_shown_ = nullptr;
   }
+}
+
+bool FlutterWindow::ShowQuestion() {
+  HWND hwnd = GetHandle();
+  if (hwnd == nullptr) return false;
+  if (::IsWindowVisible(hwnd)) {
+    if (::IsIconic(hwnd)) ::ShowWindow(hwnd, SW_RESTORE);
+  } else {
+    if (!small_) {
+      if (!::GetWindowPlacement(hwnd, &placement_)) return false;
+      const bool maximized =
+          placement_.showCmd == SW_SHOWMAXIMIZED ||
+          (placement_.showCmd == SW_SHOWMINIMIZED &&
+           (placement_.flags & WPF_RESTORETOMAXIMIZED) != 0);
+      placement_.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+      small_ = true;
+    }
+    HMONITOR monitor = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = {sizeof(MONITORINFO)};
+    if (!::GetMonitorInfo(monitor, &info)) return false;
+    const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+    const LONG width = ::MulDiv(480, static_cast<int>(dpi), 96);
+    const LONG height = ::MulDiv(440, static_cast<int>(dpi), 96);
+    // A placement does not count the taskbar, so the middle of the work area is
+    // told from the corner of the monitor.
+    const LONG left =
+        info.rcMonitor.left +
+        (info.rcWork.right - info.rcWork.left - width) / 2;
+    const LONG top = info.rcMonitor.top +
+                     (info.rcWork.bottom - info.rcWork.top - height) / 2;
+    WINDOWPLACEMENT place = {sizeof(WINDOWPLACEMENT)};
+    place.showCmd = SW_SHOWNORMAL;
+    place.rcNormalPosition = {left, top, left + width, top + height};
+    ::SetWindowPlacement(hwnd, &place);
+  }
+  ::SetForegroundWindow(hwnd);
+  return ::IsWindowVisible(hwnd) != FALSE;
 }
 
 void FlutterWindow::OnDestroy() {

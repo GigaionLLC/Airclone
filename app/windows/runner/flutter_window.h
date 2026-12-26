@@ -41,6 +41,10 @@ class FlutterWindow : public Win32Window {
   // second launch asked this one to.
   void ShowAndFocus();
 
+  // Shows a hidden window small, for a question. This is not opening Airclone,
+  // so nobody who waits for that hears of it. False when it cannot be shown.
+  bool ShowQuestion();
+
  protected:
   // Win32Window:
   bool OnCreate() override;
@@ -70,6 +74,11 @@ class FlutterWindow : public Win32Window {
   // Whether the hidden window was ever shown, and who waits to hear of it.
   bool shown_ = false;
   std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> until_shown_;
+  // The window has the small size of a question, until it is really opened, and
+  // then it is again as in |placement_|.
+  bool small_ = false;
+  WINDOWPLACEMENT placement_ = {sizeof(WINDOWPLACEMENT)};
+
   bool minimize_to_tray_ = false;
   // Windows is logging off, or an installer is closing apps.
   bool session_ending_ = false;
