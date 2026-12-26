@@ -1,5 +1,18 @@
 import Cocoa
+import Darwin
 import FlutterMacOS
+import Security
+
+/// Terminal command words that hand over to `airclone-cli` beside the app. Same
+/// list as kCommandNames in packages/airclone_wire/lib/src/cli/parse.dart; the
+/// parity test holds them together.
+private let cliCommands: Set<String> = [
+  "places", "ls", "find", "stat", "size", "cat", "mkdir", "copy",
+  "move", "rename", "delete", "task", "transfers", "stop", "cli", "mcp",
+]
+
+private let macOSCommandsLine =
+  "\n  airclone <command> ...  Run a terminal command; see airclone-cli --help.\n"
 
 /// What `--help` prints. Written a third time here - Dart has `usageText` for
 /// the flags it answers, Linux has `PrintHelp` in C++ - because these three
@@ -42,6 +55,53 @@ private func airCloneVersion() -> String {
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Earliest point: before AppKit, the nib or any engine exists.
+  ///
+  /// `airclone <command>` and `airclone --mcp` belong to `airclone-cli` beside
+  /// the app (D3). A macOS App Store build is sandboxed and carries no console
+  /// program, so it starts ordinarily; a direct build without the program says
+  /// so on stderr and exits 1 with no window.
+  static func main() {
+    let args = CommandLine.arguments
+    if args.count > 1, cliCommands.contains(args[1]) || args[1] == "--mcp" {
+      if !appIsSandboxed() { handOverToCli() }
+    }
+    exit(NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv))
+  }
+
+  private static func appIsSandboxed() -> Bool {
+    guard let task = SecTaskCreateFromSelf(nil) else { return false }
+    guard
+      let value = SecTaskCopyValueForEntitlement(
+        task, "com.apple.security.app-sandbox" as CFString, nil
+      )
+    else { return false }
+    return (value as? NSNumber)?.boolValue ?? false
+  }
+
+  private static func cliPath() -> String? {
+    Bundle.main.executableURL?
+      .resolvingSymlinksInPath()
+      .deletingLastPathComponent()
+      .appendingPathComponent("airclone-cli").path
+  }
+
+  private static func handOverToCli() {
+    let path = cliPath()
+    guard let cli = path, FileManager.default.isExecutableFile(atPath: cli) else {
+      let expected = path ?? "airclone-cli"
+      let message =
+        "airclone: airclone-cli is missing beside this program (expected at \(expected)).\n"
+      FileHandle.standardError.write(Data(message.utf8))
+      exit(1)
+    }
+    _ = cli.withCString { execv($0, CommandLine.unsafeArgv) }
+    let reason = String(cString: strerror(errno))
+    let message = "airclone: could not run \(cli): \(reason)\n"
+    FileHandle.standardError.write(Data(message.utf8))
+    exit(1)
+  }
+
   /// `--version` and `--help`, answered HERE, before the engine exists.
   ///
   /// THE BUG THIS FIXES: `Airclone.app/Contents/MacOS/Airclone --version` never
@@ -61,7 +121,13 @@ class AppDelegate: FlutterAppDelegate {
     }
     if args.contains("--help") || args.contains("-h") {
       print(airCloneVersion())
-      print(macOSUsageText)
+      var help = macOSUsageText
+      if let cli = AppDelegate.cliPath(),
+        FileManager.default.isExecutableFile(atPath: cli)
+      {
+        help += macOSCommandsLine
+      }
+      print(help)
       exit(0)
     }
     // macOS keeps to one Airclone only when it is opened, not when a program

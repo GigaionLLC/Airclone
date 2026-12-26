@@ -3,6 +3,28 @@ import '../help.dart';
 import '../json_safe.dart';
 import '../wire_error.dart';
 
+/// Top-level command words, in the order the help lists them. The Linux and
+/// macOS runners hand over on these as the FIRST argument, plus `--mcp`; their
+/// lists are held to this one by a test.
+const List<String> kCommandNames = [
+  'places',
+  'ls',
+  'find',
+  'stat',
+  'size',
+  'cat',
+  'mkdir',
+  'copy',
+  'move',
+  'rename',
+  'delete',
+  'task',
+  'transfers',
+  'stop',
+  'cli',
+  'mcp',
+];
+
 class GlobalOptions {
   final bool json;
   final bool dryRun;
@@ -768,25 +790,7 @@ String _helpFor(List<String> argv) {
   if (bare.first == '--mcp') return helpTextFor('--mcp');
   final command = bare.first;
   final second = bare.length > 1 ? bare[1] : null;
-  const known = {
-    'places',
-    'ls',
-    'find',
-    'stat',
-    'size',
-    'cat',
-    'mkdir',
-    'copy',
-    'move',
-    'rename',
-    'delete',
-    'task',
-    'transfers',
-    'stop',
-    'cli',
-    'mcp',
-  };
-  if (!known.contains(command)) {
+  if (!kCommandNames.contains(command)) {
     throw _bad(
       'Unknown command: $command. Run airclone --help for the list of commands.',
     );

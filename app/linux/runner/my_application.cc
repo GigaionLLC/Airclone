@@ -110,6 +110,7 @@ static void PrintHelp() {
       "\n"
       "  --version               Print the version and exit.\n"
       "  --help, -h              Print this and exit.\n"
+      "  airclone <command> ...  Run a terminal command; see airclone-cli --help.\n"
       "\n"
       "On Linux these open no window, but the app's engine still starts\n"
       "against a display and OpenGL ES. On a machine with neither, install\n"
