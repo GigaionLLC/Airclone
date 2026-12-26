@@ -353,6 +353,7 @@ void main() {
       'copy',
       'Google Drive:Photos',
       'NAS:Backup/Photos',
+      '--no-wait',
     ]);
     expect(copy.exitCode, 0);
     expect(
@@ -387,6 +388,7 @@ void main() {
       'move',
       'Google Drive:Photos',
       'NAS:Backup/Photos',
+      '--no-wait',
     ]);
     expect(moveQueued.exitCode, 0);
     expect(
@@ -438,7 +440,7 @@ void main() {
       taskList.stdout,
       contains('t_ab12  Nightly backup  copy  daily  last 2026-12-25 03:00'),
     );
-    final taskRun = await run(['task', 'run', 't_ab12', '--wait', '--json']);
+    final taskRun = await run(['task', 'run', 't_ab12', '--no-wait', '--json']);
     expect(taskRun.exitCode, 0);
     expect((jsonDecode(taskRun.stdout) as Map)['data'], {
       'jobId': 16,
@@ -575,6 +577,7 @@ void main() {
         'copy',
         'Google Drive:Photos',
         'NAS:Backup/Photos',
+        '--no-wait',
       ]);
       expect(copy.exitCode, 0);
       expect(
@@ -587,6 +590,7 @@ void main() {
         'move',
         'Google Drive:Photos',
         'NAS:Backup/Photos',
+        '--no-wait',
       ]);
       expect(move.exitCode, 0);
       expect(
@@ -599,6 +603,7 @@ void main() {
         'copy',
         'Google Drive:Photos',
         'NAS:Backup/Photos',
+        '--no-wait',
         '--json',
       ]);
       expect(copyJson.exitCode, 0);
@@ -611,6 +616,7 @@ void main() {
         'move',
         'Google Drive:Photos',
         'NAS:Backup/Photos',
+        '--no-wait',
         '--json',
       ]);
       expect(moveJson.exitCode, 0);
@@ -619,12 +625,18 @@ void main() {
         'data': {'jobId': 13, 'status': 'queued'},
       });
 
-      final task = await cli(['task', 'run', 't_ab12']);
+      final task = await cli(['task', 'run', 't_ab12', '--no-wait']);
       expect(task.exitCode, 0);
       expect(task.stdout, 'Started task t_ab12 (job 16): queued\n');
       expect(task.stdout, isNot(contains('Finished')));
 
-      final taskJson = await cli(['task', 'run', 't_ab12', '--json']);
+      final taskJson = await cli([
+        'task',
+        'run',
+        't_ab12',
+        '--no-wait',
+        '--json',
+      ]);
       expect(taskJson.exitCode, 0);
       expect(jsonDecode(taskJson.stdout), {
         'ok': true,
@@ -1107,6 +1119,435 @@ void main() {
       },
     });
   });
+
+  test(
+    'copy, move and task run wait by default and report how they ended',
+    () async {
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final command = frame['command'] as String;
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        Map<String, Object?> row(
+          int jobId,
+          String type,
+          String state, {
+          String? error,
+        }) => {
+          'jobId': jobId,
+          'type': type,
+          'state': state,
+          'bytes': 10,
+          'total': 10,
+          'speed': 0,
+          'error': error,
+        };
+        switch (command) {
+          case 'copy':
+            await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+          case 'move':
+            await session.sendResult(id, {'jobId': 13, 'status': 'queued'});
+          case 'tasks':
+            await session.sendResult(id, {
+              'jobId': args['taskId'] == 't_bad' ? 17 : 16,
+              'status': 'queued',
+            });
+          case 'transfers':
+            expect(args['action'], 'list');
+            await session.sendResult(id, {
+              'transfers': [
+                row(12, 'copy', 'success'),
+                row(13, 'move', 'failed', error: 'the engine stopped'),
+                row(16, 'sync', 'success'),
+                row(17, 'sync', 'failed', error: 'task failed'),
+              ],
+            });
+        }
+      });
+      Future<ProcessResult> cli(List<String> args) =>
+          runCliBinary(binary, args, environment: ctx.env);
+
+      final copy = await cli([
+        'copy',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+      ]);
+      expect(copy.exitCode, 0);
+      expect(copy.stdout, 'Copied Photos → Backup/Photos (job 12): success\n');
+
+      final copyJson = await cli([
+        'copy',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+        '--json',
+      ]);
+      expect(copyJson.exitCode, 0);
+      expect(jsonDecode(copyJson.stdout), {
+        'ok': true,
+        'data': {'jobId': 12, 'status': 'success'},
+      });
+
+      // --wait is the default, not a different mode.
+      final wait = await cli([
+        'copy',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+        '--wait',
+      ]);
+      expect(wait.exitCode, 0);
+      expect(wait.stdout, copy.stdout);
+
+      final move = await cli([
+        'move',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+      ]);
+      expect(move.exitCode, 1);
+      expect(
+        move.stdout,
+        'Move failed: Photos → Backup/Photos (job 13): failed: '
+        'the engine stopped\n',
+      );
+
+      final task = await cli(['task', 'run', 't_ok']);
+      expect(task.exitCode, 0);
+      expect(task.stdout, 'Finished task t_ok (job 16): success\n');
+      final taskJson = await cli(['task', 'run', 't_ok', '--json']);
+      expect(taskJson.exitCode, 0);
+      expect(jsonDecode(taskJson.stdout), {
+        'ok': true,
+        'data': {'jobId': 16, 'status': 'success'},
+      });
+
+      final taskFailed = await cli(['task', 'run', 't_bad']);
+      expect(taskFailed.exitCode, 1);
+      expect(
+        taskFailed.stdout,
+        'Task t_bad failed (job 17): failed: task failed\n',
+      );
+    },
+  );
+
+  test('waiting polls transfers at most once a second', () async {
+    var polls = 0;
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      if (frame['command'] == 'copy') {
+        await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+        return;
+      }
+      if (frame['command'] == 'transfers') {
+        polls++;
+        await session.sendResult(id, {
+          'transfers': [
+            {
+              'jobId': 12,
+              'type': 'copy',
+              'state': polls < 2 ? 'running' : 'success',
+              'bytes': polls < 2 ? 1 : 10,
+              'total': 10,
+              'speed': 0,
+              'error': null,
+            },
+          ],
+        });
+        return;
+      }
+      fail('unexpected ${frame['command']}');
+    });
+    final clock = Stopwatch()..start();
+    final result = await runCliBinary(binary, [
+      'copy',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+    ], environment: ctx.env);
+    clock.stop();
+    expect(result.exitCode, 0);
+    expect(polls, 2);
+    expect(clock.elapsedMilliseconds, greaterThanOrEqualTo(900));
+    expect(result.stdout, 'Copied Photos → Backup/Photos (job 12): success\n');
+  });
+
+  test(
+    'Ctrl-C while waiting leaves the job running and says how to stop it',
+    () async {
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final command = frame['command'] as String;
+        if (command == 'copy') {
+          await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+        } else if (command == 'transfers') {
+          await session.sendResult(id, {
+            'transfers': [
+              {
+                'jobId': 12,
+                'type': 'copy',
+                'state': 'running',
+                'bytes': 1,
+                'total': 10,
+                'speed': 0,
+                'error': null,
+              },
+            ],
+          });
+        }
+      });
+      final process = await Process.start(
+        binary,
+        ['copy', 'Google Drive:Photos', 'NAS:Backup/Photos'],
+        environment: ctx.env,
+        includeParentEnvironment: false,
+      );
+      final stdoutFuture = process.stdout.transform(utf8.decoder).join();
+      final stderrFuture = process.stderr.transform(utf8.decoder).join();
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (DateTime.now().isBefore(deadline)) {
+        final polled = ctx.app.sessions.any(
+          (s) => s.received.any(
+            (f) => f['op'] == 'call' && f['command'] == 'transfers',
+          ),
+        );
+        if (polled) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      process.kill(ProcessSignal.sigint);
+      final code = await process.exitCode.timeout(const Duration(seconds: 5));
+      expect(code, 130);
+      expect(
+        await stderrFuture,
+        contains('job 12 is still running. Stop it with: airclone stop 12'),
+      );
+      expect(await stdoutFuture, isEmpty);
+      final stops = [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'call' &&
+                frame['command'] == 'transfers' &&
+                (frame['args'] as Map)['action'] == 'stop')
+              frame,
+      ];
+      expect(stops, isEmpty);
+    },
+    skip: Platform.isWindows ? 'SIGINT on POSIX' : false,
+  );
+
+  test(
+    'ls and find fetch every page; --limit stops early; JSON combines pages',
+    () async {
+      const items = ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt'];
+      const hits = ['2026/a.txt', '2026/b.txt', '2026/c.txt'];
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final command = frame['command'] as String;
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        final cursor =
+            int.tryParse(
+              args['cursor'] is String ? args['cursor'] as String : '',
+            ) ??
+            0;
+        final asked = args['limit'];
+        switch (command) {
+          case 'list':
+            final pageSize = asked is int ? asked : 2;
+            final slice = items.skip(cursor).take(pageSize).toList();
+            final next = cursor + slice.length;
+            final more = next < items.length;
+            await session.sendResult(
+              id,
+              {
+                'place': 'p_1',
+                'path': '',
+                'entries': [
+                  for (final name in slice)
+                    {
+                      'name': name,
+                      'isDir': false,
+                      'size': 1,
+                      'modTime': '2026-12-20T12:00:00Z',
+                      'mime': 'text/plain',
+                    },
+                ],
+              },
+              cursor: more ? '$next' : null,
+              truncated: more,
+            );
+          case 'search':
+            final pageSize = asked is int ? asked : 2;
+            final slice = hits.skip(cursor).take(pageSize).toList();
+            final next = cursor + slice.length;
+            final more = next < hits.length;
+            await session.sendResult(
+              id,
+              {
+                'hits': [
+                  for (final path in slice)
+                    {
+                      'name': path.split('/').last,
+                      'path': path,
+                      'isDir': false,
+                    },
+                ],
+                'scanned': 3,
+              },
+              cursor: more ? '$next' : null,
+              truncated: more,
+            );
+        }
+      });
+      Future<ProcessResult> cli(List<String> args) =>
+          runCliBinary(binary, args, environment: ctx.env);
+      List<Map<String, Object?>> callsFor(String command) => [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'call' && frame['command'] == command)
+              (frame['args'] as Map).cast<String, Object?>(),
+      ];
+
+      final text = await cli(['ls', 'p:']);
+      expect(text.exitCode, 0);
+      expect(
+        text.stdout,
+        [for (final n in items) '-  2026-12-20 12:00  1  $n\n'].join(),
+      );
+      expect(callsFor('list'), hasLength(3));
+      expect(callsFor('list')[0].containsKey('cursor'), isFalse);
+      expect(callsFor('list')[0].containsKey('limit'), isFalse);
+      expect(callsFor('list')[1]['cursor'], '2');
+      expect(callsFor('list')[2]['cursor'], '4');
+
+      final json = await cli(['ls', 'p:', '--json']);
+      expect(json.exitCode, 0);
+      final data =
+          (jsonDecode(json.stdout) as Map)['data'] as Map<String, Object?>;
+      expect(data['place'], 'p_1');
+      expect(data['path'], '');
+      expect(data['truncated'], false);
+      expect(data.containsKey('nextCursor'), isFalse);
+      expect((data['entries'] as List).map((e) => (e as Map)['name']), items);
+      expect(callsFor('list'), hasLength(6));
+
+      final limited = await cli(['ls', 'p:', '--limit', '3']);
+      expect(limited.exitCode, 0);
+      expect(
+        limited.stdout,
+        [for (final n in items.take(3)) '-  2026-12-20 12:00  1  $n\n'].join(),
+      );
+      expect(callsFor('list'), hasLength(7));
+      expect(callsFor('list').last['limit'], 3);
+      expect(callsFor('list').last.containsKey('cursor'), isFalse);
+
+      final limitedJson = await cli(['ls', 'p:', '--limit', '3', '--json']);
+      expect(limitedJson.exitCode, 0);
+      final limitedData =
+          (jsonDecode(limitedJson.stdout) as Map)['data']
+              as Map<String, Object?>;
+      expect((limitedData['entries'] as List), hasLength(3));
+      expect(limitedData['truncated'], true);
+
+      final find = await cli(['find', 'p:', 'a']);
+      expect(find.exitCode, 0);
+      expect(find.stdout, '${hits.join('\n')}\n');
+      expect(callsFor('search'), hasLength(2));
+      expect(callsFor('search')[0].containsKey('cursor'), isFalse);
+      expect(callsFor('search')[1]['cursor'], '2');
+
+      final findLimited = await cli([
+        'find',
+        'p:',
+        'a',
+        '--limit',
+        '1',
+        '--json',
+      ]);
+      expect(findLimited.exitCode, 0);
+      final findData =
+          (jsonDecode(findLimited.stdout) as Map)['data']
+              as Map<String, Object?>;
+      expect(findData['hits'], hasLength(1));
+      expect(findData['truncated'], true);
+      expect(findData['scanned'], 3);
+    },
+  );
+
+  test(
+    'Ctrl-C while listing stops fetching more pages after what was printed',
+    () async {
+      var held = Completer<void>();
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        if (args['cursor'] == '2') {
+          await held.future;
+          return;
+        }
+        await session.sendResult(
+          id,
+          {
+            'place': 'p_1',
+            'path': '',
+            'entries': [
+              for (final name in ['a.txt', 'b.txt'])
+                {
+                  'name': name,
+                  'isDir': false,
+                  'size': 1,
+                  'modTime': '2026-12-20T12:00:00Z',
+                  'mime': 'text/plain',
+                },
+            ],
+          },
+          cursor: '2',
+          truncated: true,
+        );
+      });
+      final process = await Process.start(
+        binary,
+        ['ls', 'p:'],
+        environment: ctx.env,
+        includeParentEnvironment: false,
+      );
+      final lines = StreamIterator(
+        process.stdout
+            .cast<List<int>>()
+            .transform(utf8.decoder)
+            .transform(const LineSplitter()),
+      );
+      final stderrFuture = process.stderr.transform(utf8.decoder).join();
+      expect(await lines.moveNext().timeout(const Duration(seconds: 5)), true);
+      expect(lines.current, contains('a.txt'));
+      expect(await lines.moveNext().timeout(const Duration(seconds: 5)), true);
+      expect(lines.current, contains('b.txt'));
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (DateTime.now().isBefore(deadline)) {
+        final second = ctx.app.sessions.any(
+          (s) => s.received.any(
+            (f) =>
+                f['op'] == 'call' &&
+                f['command'] == 'list' &&
+                (f['args'] as Map)['cursor'] == '2',
+          ),
+        );
+        if (second) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      process.kill(ProcessSignal.sigint);
+      final code = await process.exitCode.timeout(const Duration(seconds: 5));
+      expect(code, 130);
+      expect(await lines.moveNext().timeout(const Duration(seconds: 2)), false);
+      await lines.cancel();
+      expect(await stderrFuture, isEmpty);
+      final later = [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'call' &&
+                frame['command'] == 'list' &&
+                (frame['args'] as Map)['cursor'] == '4')
+              frame,
+      ];
+      expect(later, isEmpty);
+      if (!held.isCompleted) held.complete();
+    },
+    skip: Platform.isWindows ? 'SIGINT on POSIX' : false,
+  );
 
   test('exit codes follow the plan table for every error family', () async {
     const expectations = {

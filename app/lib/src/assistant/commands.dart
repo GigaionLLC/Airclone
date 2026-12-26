@@ -39,7 +39,7 @@ final _commands = <String, _Takes>{
   ),
   'search': (
     must: const {'place': _text, 'path': _path, 'query': _text},
-    may: {'limit': _upTo(100)},
+    may: {'cursor': _cursor, 'limit': _upTo(100)},
   ),
   'details': (must: const {'place': _text, 'path': _path}, may: const {}),
   'folder_size': (

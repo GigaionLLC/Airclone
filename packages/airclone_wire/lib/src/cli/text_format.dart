@@ -259,7 +259,15 @@ String _renderCopyMove(
           status == 'cancelled' ||
           status == 'canceled' ||
           status == 'timeout')) {
-    return move ? 'Move failed: $arrow' : 'Copy failed: $arrow';
+    final cancelled = status == 'cancelled' || status == 'canceled';
+    final verb = move ? 'Move' : 'Copy';
+    final job = jobId == null ? '' : ' (job $jobId)';
+    final state = jobId == null ? '' : ': ${displayName(status)}';
+    final error = data['error'];
+    final why = error is String && error.isNotEmpty
+        ? ': ${displayName(error)}'
+        : '';
+    return '$verb ${cancelled ? 'cancelled' : 'failed'}: $arrow$job$state$why';
   }
   final done = status == 'done' || status == 'success';
   if (!done && ((status is String && status.isNotEmpty) || jobId != null)) {
@@ -271,11 +279,18 @@ String _renderCopyMove(
   }
   final files = data['files'];
   final bytes = data['bytes'];
-  final details = <String>[];
-  if (files is num) details.add(plural(files.toInt(), 'file'));
-  if (!move && bytes is num) details.add(humanBytes(bytes));
+  final details = <String>[
+    if (jobId != null) 'job $jobId',
+    if (files is num) plural(files.toInt(), 'file'),
+    if (!move && bytes is num) humanBytes(bytes),
+  ];
   final suffix = details.isEmpty ? '' : ' (${details.join(', ')})';
-  return move ? 'Moved $arrow$suffix' : 'Copied $arrow$suffix';
+  final outcome = status is String && status.isNotEmpty && status != 'done'
+      ? ': ${displayName(status)}'
+      : '';
+  return (move
+      ? 'Moved $arrow$suffix$outcome'
+      : 'Copied $arrow$suffix$outcome');
 }
 
 /// What a dry run (`planned`) of copy, move, rename or delete says, in words.
@@ -435,6 +450,7 @@ String _renderTaskList(Map<String, Object?> data) {
 String _renderTaskRun(CallAction action, Map<String, Object?> data) {
   final id = displayName(action.context.taskId ?? '');
   final status = data['status'];
+  final jobId = data['jobId'];
   if (status is String &&
       (status == 'failed' ||
           status == 'partial' ||
@@ -442,10 +458,21 @@ String _renderTaskRun(CallAction action, Map<String, Object?> data) {
           status == 'cancelled' ||
           status == 'canceled' ||
           status == 'timeout')) {
-    return 'Task $id failed';
+    final job = jobId == null ? '' : ' (job $jobId)';
+    final state = jobId == null ? '' : ': ${displayName(status)}';
+    final error = data['error'];
+    final why = error is String && error.isNotEmpty
+        ? ': ${displayName(error)}'
+        : '';
+    return 'Task $id failed$job$state$why';
   }
-  if (status == 'done' || status == 'success') return 'Finished task $id';
-  final jobId = data['jobId'];
+  if (status == 'done' || status == 'success') {
+    final job = jobId == null ? '' : ' (job $jobId)';
+    final state = jobId == null || status == 'done'
+        ? ''
+        : ': ${displayName('$status')}';
+    return 'Finished task $id$job$state';
+  }
   final job = jobId == null ? '' : ' (job $jobId)';
   final state = status is String && status.isNotEmpty
       ? ': ${displayName(status)}'

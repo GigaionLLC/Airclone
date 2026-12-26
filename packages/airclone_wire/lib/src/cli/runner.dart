@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:airclone_ipc/airclone_ipc.dart';
 
@@ -24,6 +25,10 @@ class CliEnvironment {
   final Duration retryDelay;
   final Duration askingProgressInterval;
 
+  /// How often `copy`, `move` and `task run` ask `transfers` while waiting.
+  /// At most once a second; shorter only for tests.
+  final Duration waitPollInterval;
+
   const CliEnvironment({
     this.endpoint,
     this.launcher,
@@ -33,6 +38,7 @@ class CliEnvironment {
     this.retryWindow = const Duration(seconds: 15),
     this.retryDelay = const Duration(milliseconds: 100),
     this.askingProgressInterval = const Duration(seconds: 5),
+    this.waitPollInterval = const Duration(seconds: 1),
   });
 }
 
@@ -138,6 +144,9 @@ Future<int> _runCall(
   final bridge = _bridgeFor(env, mode: 'cli');
   var toldAsking = false;
   try {
+    if (action.renderKind == 'ls' || action.renderKind == 'find') {
+      return await _runPagedCall(action, env, terminal, bridge);
+    }
     final result = await bridge.call(
       action.command,
       action.args,
@@ -151,7 +160,17 @@ Future<int> _runCall(
         unawaited(terminal.flush());
       },
     );
-    final data = normalizedCallData(action, result);
+    var data = normalizedCallData(action, result);
+    if (_mayWait(action) &&
+        !action.options.dryRun &&
+        !action.options.noWait &&
+        data['planned'] is! Map &&
+        _isWaitingStatus(data['status']) &&
+        data['jobId'] is num) {
+      final waited = await _waitForJob(action, env, terminal, bridge, data);
+      data = waited.data;
+      if (waited.interrupted) return CliExit.interrupted;
+    }
     final code = exitCodeForCallData(action, data);
     if (action.options.json) {
       terminal.writeOut('${jsonSuccess(data)}\n');
@@ -167,6 +186,278 @@ Future<int> _runCall(
     return code;
   } finally {
     await bridge.close();
+  }
+}
+
+bool _mayWait(CallAction action) =>
+    action.renderKind == 'copy' ||
+    action.renderKind == 'move' ||
+    action.renderKind == 'taskRun';
+
+bool _isWaitingStatus(Object? status) =>
+    status == 'queued' || status == 'running';
+
+bool _isTerminalStatus(String status) => const {
+  'success',
+  'done',
+  'failed',
+  'error',
+  'partial',
+  'canceled',
+  'cancelled',
+  'stopped',
+  'timeout',
+}.contains(status);
+
+class _SigintWatcher {
+  final Completer<void> _done = Completer<void>();
+  StreamSubscription<ProcessSignal>? _sub;
+
+  bool get isInterrupted => _done.isCompleted;
+  Future<void> get future => _done.future;
+
+  void start() {
+    try {
+      _sub = ProcessSignal.sigint.watch().listen((_) {
+        if (!_done.isCompleted) _done.complete();
+      }, onError: (_) {});
+    } catch (_) {
+      // A platform without signal watching simply cannot be interrupted.
+    }
+  }
+
+  Future<void> cancel() async {
+    await _sub?.cancel();
+    _sub = null;
+  }
+}
+
+Future<void> _sleepOrInterrupt(Duration wait, _SigintWatcher interrupt) async {
+  if (wait <= Duration.zero || interrupt.isInterrupted) return;
+  await Future.any([Future<void>.delayed(wait), interrupt.future]);
+}
+
+Future<BridgeCallResult?> _callOrInterrupt(
+  BridgeClient bridge,
+  String command,
+  Map<String, Object?> args,
+  _SigintWatcher interrupt, {
+  Duration? timeout,
+}) async {
+  if (interrupt.isInterrupted) return null;
+  final call = await bridge.startCall(command, args);
+  final subject = Completer<BridgeCallResult?>();
+  Timer? timer;
+  call.result.then(
+    (value) {
+      if (!subject.isCompleted) subject.complete(value);
+    },
+    onError: (Object error, StackTrace stack) {
+      if (!subject.isCompleted) subject.completeError(error, stack);
+    },
+  );
+  unawaited(
+    interrupt.future.then((_) {
+      if (!subject.isCompleted) {
+        call.cancel('Interrupted.');
+        subject.complete(null);
+      }
+    }),
+  );
+  if (timeout != null) {
+    void expire() {
+      if (subject.isCompleted) return;
+      call.cancel('Timed out.');
+      subject.completeError(
+        WireError('cancelled', 'Timed out.', exitCodeOverride: CliExit.failed),
+      );
+    }
+
+    if (timeout <= Duration.zero) {
+      expire();
+    } else {
+      timer = Timer(timeout, expire);
+    }
+  }
+  try {
+    return await subject.future;
+  } finally {
+    timer?.cancel();
+  }
+}
+
+Future<({Map<String, Object?> data, bool interrupted})> _waitForJob(
+  CallAction action,
+  CliEnvironment env,
+  CliTerminal terminal,
+  BridgeClient bridge,
+  Map<String, Object?> initial,
+) async {
+  final jobId = (initial['jobId'] as num).toInt();
+  final interrupt = _SigintWatcher()..start();
+  final deadline = action.options.timeoutSeconds == null
+      ? null
+      : DateTime.now().add(Duration(seconds: action.options.timeoutSeconds!));
+  var nextPoll = DateTime.now();
+  try {
+    while (true) {
+      if (interrupt.isInterrupted) {
+        await _sayStillRunning(terminal, jobId);
+        return (data: initial, interrupted: true);
+      }
+      final now = DateTime.now();
+      if (deadline != null && !now.isBefore(deadline)) {
+        throw WireError(
+          'cancelled',
+          'Timed out waiting for job $jobId.',
+          exitCodeOverride: CliExit.failed,
+        );
+      }
+      if (now.isBefore(nextPoll)) {
+        await _sleepOrInterrupt(nextPoll.difference(now), interrupt);
+        continue;
+      }
+      final remaining = deadline?.difference(DateTime.now());
+      if (remaining != null && remaining <= Duration.zero) continue;
+      final poll = await _callOrInterrupt(
+        bridge,
+        'transfers',
+        const {'action': 'list'},
+        interrupt,
+        timeout: remaining,
+      );
+      if (poll == null) {
+        await _sayStillRunning(terminal, jobId);
+        return (data: initial, interrupted: true);
+      }
+      final rows = poll.data['transfers'];
+      if (rows is List) {
+        for (final raw in rows) {
+          if (raw is! Map) continue;
+          final row = raw.cast<String, Object?>();
+          final id = row['jobId'];
+          if (id is! num || id.toInt() != jobId) continue;
+          final state = row['state'] is String ? row['state'] as String : '';
+          if (!_isTerminalStatus(state)) continue;
+          final out = Map<String, Object?>.from(initial)..['status'] = state;
+          final error = row['error'];
+          if (error is String && error.isNotEmpty) out['error'] = error;
+          return (data: out, interrupted: false);
+        }
+      }
+      nextPoll = DateTime.now().add(env.waitPollInterval);
+    }
+  } finally {
+    await interrupt.cancel();
+  }
+}
+
+Future<void> _sayStillRunning(CliTerminal terminal, int jobId) async {
+  terminal.writeErr(
+    'airclone: job $jobId is still running. Stop it with: airclone stop $jobId\n',
+  );
+  await terminal.flush();
+}
+
+Future<int> _runPagedCall(
+  CallAction action,
+  CliEnvironment env,
+  CliTerminal terminal,
+  BridgeClient bridge,
+) async {
+  final isList = action.renderKind == 'ls';
+  final key = isList ? 'entries' : 'hits';
+  final maxPage = isList ? 500 : 100;
+  var remaining = action.options.limit;
+  final args = Map<String, Object?>.from(action.args);
+  final interrupt = _SigintWatcher()..start();
+  final collected = <Object?>[];
+  Map<String, Object?>? combined;
+  var truncated = false;
+  var interrupted = false;
+  String? lastCursor;
+  try {
+    while (true) {
+      if (interrupt.isInterrupted) {
+        interrupted = true;
+        break;
+      }
+      if (remaining != null) {
+        if (remaining <= 0) break;
+        args['limit'] = remaining < maxPage ? remaining : maxPage;
+      } else {
+        args.remove('limit');
+      }
+      final result = await _callOrInterrupt(
+        bridge,
+        action.command,
+        args,
+        interrupt,
+      );
+      if (result == null) {
+        interrupted = true;
+        break;
+      }
+      final pageData = Map<String, Object?>.from(result.data);
+      final rawItems = pageData[key];
+      var items = rawItems is List ? List<Object?>.from(rawItems) : <Object?>[];
+      if (remaining != null && items.length > remaining) {
+        items = items.sublist(0, remaining);
+      }
+      pageData[key] = items;
+      if (remaining != null) remaining -= items.length;
+      final pageTruncated = result.truncated || pageData['truncated'] == true;
+      final nextRaw = result.cursor ?? pageData['nextCursor'];
+      final next = nextRaw is String && nextRaw.isNotEmpty ? nextRaw : null;
+      if (combined == null) {
+        combined = Map<String, Object?>.from(pageData)
+          ..remove(key)
+          ..remove('truncated')
+          ..remove('nextCursor')
+          ..remove('cursor');
+      } else if (!isList && pageData['scanned'] != null) {
+        combined['scanned'] = pageData['scanned'];
+      }
+      if (action.options.json) {
+        collected.addAll(items);
+      } else {
+        final text = renderCallText(action, pageData);
+        if (text.isNotEmpty) {
+          terminal.writeOut('$text\n');
+          await terminal.flush();
+        }
+      }
+      if (interrupt.isInterrupted) {
+        interrupted = true;
+        break;
+      }
+      if (remaining != null && remaining <= 0) {
+        truncated = pageTruncated || next != null;
+        break;
+      }
+      if (next == null || next == lastCursor) {
+        truncated = pageTruncated;
+        break;
+      }
+      lastCursor = next;
+      args['cursor'] = next;
+    }
+    if (action.options.json) {
+      if (interrupted) {
+        terminal.writeOut('${jsonError('cancelled', 'Interrupted.')}\n');
+        await terminal.flush();
+        return CliExit.interrupted;
+      }
+      final out = Map<String, Object?>.from(combined ?? {});
+      out[key] = collected;
+      out['truncated'] = truncated;
+      terminal.writeOut('${jsonSuccess(out)}\n');
+      await terminal.flush();
+      return CliExit.ok;
+    }
+    return interrupted ? CliExit.interrupted : CliExit.ok;
+  } finally {
+    await interrupt.cancel();
   }
 }
 

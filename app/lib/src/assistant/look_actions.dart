@@ -170,18 +170,22 @@ Future<Answer> _search(AllowedCall call, CallStop stop, Progress _) async {
     job: job,
   );
   if (found == null) throw AssistantError(stop.why ?? AssistantCode.cancelled);
+  final from = int.parse(call.args['cursor'] as String? ?? '0');
   final limit = call.args['limit'] as int? ?? 100;
   final rows = fittingRows([
-    for (final h in found.hits.take(limit))
+    for (final h in found.hits.skip(from).take(limit))
       {
         'name': h.entry.name,
         'path': pathBelow(at.place.root, h.absPath),
         'isDir': h.entry.isDir,
       },
   ]);
+  final next = from + rows.length;
+  final more = next < found.hits.length;
   return Answer(
     {'hits': rows, 'scanned': found.scanned},
-    truncated: found.truncated || rows.length < found.hits.length,
+    truncated: found.truncated || more,
+    cursor: more ? '$next' : null,
     count: rows.length,
   );
 }

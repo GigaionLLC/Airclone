@@ -14,11 +14,11 @@ Commands:
   copy|move <src> <dst>                    Copy or move between places (never replaces unasked)
   rename <place>:<path> <newName>          Rename one entry
   delete <place>:<path>...                 Always asks in an Airclone window
-  task list | task run <id>                Saved tasks
+  task list | task run <id> [--no-wait]    Saved tasks
   transfers | stop <jobId>                 Running transfers
   cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
   mcp status|allow|deny|off                Assistant access for MCP (typed yes)
-Global: --json  --dry-run  --limit N  --timeout SEC
+Global: --json  --dry-run  --limit N  --timeout SEC  --wait  --no-wait
 Exit: 0 ok, 1 failed, 2 bad args/could not start, 3 asked and not approved, 4 refused by settings/permission
 
 A place can be given by name or id; use the id when its name contains ':'.

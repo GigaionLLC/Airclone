@@ -29,6 +29,7 @@ class GlobalOptions {
   final bool json;
   final bool dryRun;
   final bool wait;
+  final bool noWait;
   final int? limit;
   final int? timeoutSeconds;
 
@@ -36,6 +37,7 @@ class GlobalOptions {
     this.json = false,
     this.dryRun = false,
     this.wait = false,
+    this.noWait = false,
     this.limit,
     this.timeoutSeconds,
   });
@@ -683,6 +685,7 @@ ParsedArgs _parseTokens(List<String> argv) {
   var json = false;
   var dryRun = false;
   var wait = false;
+  var noWait = false;
   int? limit;
   int? timeoutSeconds;
   String? only;
@@ -706,6 +709,10 @@ ParsedArgs _parseTokens(List<String> argv) {
       }
       if (token == '--wait') {
         wait = true;
+        continue;
+      }
+      if (token == '--no-wait') {
+        noWait = true;
         continue;
       }
       if (token == '--mcp') {
@@ -741,12 +748,16 @@ ParsedArgs _parseTokens(List<String> argv) {
     positional.add(token);
   }
 
+  if (wait && noWait) {
+    throw _bad('Use either --wait or --no-wait, not both.');
+  }
   return ParsedArgs(
     positional: positional,
     options: GlobalOptions(
       json: json,
       dryRun: dryRun,
       wait: wait,
+      noWait: noWait,
       limit: limit,
       timeoutSeconds: timeoutSeconds,
     ),
