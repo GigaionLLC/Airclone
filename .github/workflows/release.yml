@@ -322,6 +322,8 @@ jobs:
           }
           & $nuget sources list
       - run: flutter build windows --release
+      - name: Build airclone-cli beside the app
+        run: dart ../tool/build_cli.dart --out build/windows/x64/runner/Release
       # The Web UI's interface files, for `airclone --webui` and
       # Settings -> Remote access. Built here rather than shipped as a Flutter
       # asset on purpose: ~40 MB of CanvasKit inside the APK and the IPA would
@@ -431,10 +433,11 @@ jobs:
         run: python ../tool/beta_pin.py bundle --platform windows-amd64 --dest build/windows/x64/runner/Release
       # Code signing (Azure Trusted Signing) — PRE-WIRED, OFF until you set repo
       # var WINDOWS_SIGNING_ENABLED=true + the AZURE_* secrets/vars (see
-      # dev/windows-signing-and-store.md). Signs airclone.exe AND the bundled
-      # rclone.exe (both .exe in the Release dir) HERE, before the zip and installer
-      # package them, so the installed app is trusted too. `uses:` steps ignore the
-      # job's working-directory, so paths are workspace-relative.
+      # dev/windows-signing-and-store.md). Signs airclone.exe, airclone-cli.exe
+      # AND the bundled rclone.exe (every .exe in the Release dir) HERE, before
+      # the zip and installer package them, so the installed app is trusted too.
+      # `uses:` steps ignore the job's working-directory, so paths are
+      # workspace-relative.
       - name: Sign app binary (Azure Trusted Signing)
         if: ${{ vars.WINDOWS_SIGNING_ENABLED == 'true' }}
         uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82  # v2.0.0
@@ -455,6 +458,24 @@ jobs:
       - name: Both engines are in the package
         shell: bash
         run: python ../tool/release_engine.py airclone-windows-x64.zip
+      - name: airclone-cli is in the zip and answers --help
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python ../tool/release_cli.py airclone-windows-x64.zip
+          if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe is missing from airclone-windows-x64.zip" }
+          $dir = Join-Path $env:RUNNER_TEMP 'airclone-zip-check'
+          if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          Expand-Archive -Path airclone-windows-x64.zip -DestinationPath $dir
+          foreach ($exe in @('airclone.exe', 'airclone-cli.exe')) {
+            if (-not (Test-Path (Join-Path $dir $exe))) { throw "$exe is missing from the portable zip" }
+          }
+          $help = & (Join-Path $dir 'airclone-cli.exe') --help
+          if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe --help exited $LASTEXITCODE" }
+          if (-not (($help | Out-String) -match 'Airclone command line\.')) {
+            throw "airclone-cli.exe --help did not print the command help"
+          }
+          Write-Output "airclone-cli.exe lies beside airclone.exe in the zip and prints help"
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |
@@ -483,6 +504,35 @@ jobs:
           files-folder: app/windows/installer
           files-folder-filter: exe
           files-folder-recurse: false
+      - name: The installer puts airclone-cli.exe beside airclone.exe and it answers --help
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'airclone-installer-check'
+          if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          $setup = Join-Path (Get-Location) 'windows/installer/airclone-setup-x64.exe'
+          $p = Start-Process -FilePath $setup `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$dir" `
+            -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+          try {
+            foreach ($exe in @('airclone.exe', 'airclone-cli.exe')) {
+              if (-not (Test-Path (Join-Path $dir $exe))) { throw "$exe was not installed in $dir" }
+            }
+            $help = & (Join-Path $dir 'airclone-cli.exe') --help
+            if ($LASTEXITCODE -ne 0) { throw "installed airclone-cli.exe --help exited $LASTEXITCODE" }
+            if (-not (($help | Out-String) -match 'Airclone command line\.')) {
+              throw "installed airclone-cli.exe --help did not print the command help"
+            }
+            Write-Output "installer placed airclone-cli.exe beside airclone.exe and --help works"
+          } finally {
+            $un = Join-Path $dir 'unins000.exe'
+            if (Test-Path $un) {
+              Start-Process -FilePath $un `
+                -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait | Out-Null
+            }
+            Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-windows-x64
@@ -532,6 +582,13 @@ jobs:
           if (-not (Test-Path "$rel/rclone.exe")) {
             throw "rclone.exe was not bundled into $rel (bundle step failed) — refusing to build an engine-less Store MSIX."
           }
+          # The helper lies beside the app in the package too. The msix tool
+          # cannot yet declare its second app execution alias with a console
+          # subsystem (see the MSIX note on this step), but the file itself must
+          # be in the payload.
+          if (-not (Test-Path "$rel/airclone-cli.exe")) {
+            throw "airclone-cli.exe was not built into $rel — refusing to build a Store MSIX without the console program."
+          }
           $ver = ((Select-String -Path pubspec.yaml -Pattern '^version:' | Select-Object -First 1).Line -split ':')[1].Trim().Split('+')[0]
           # Override the pubspec placeholders with the real Partner Center identity.
           # A missing variable is loud: the package still builds (useful for testing
@@ -554,10 +611,41 @@ jobs:
           }
           dart run msix:create --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
           python ../tool/release_engine.py airclone.msix
-          if ($LASTEXITCODE -ne 0) {
+          $engineOk = $LASTEXITCODE -eq 0
+          python ../tool/release_cli.py airclone.msix
+          $cliOk = $LASTEXITCODE -eq 0
+          if (-not ($engineOk -and $cliOk)) {
             Remove-Item airclone.msix -ErrorAction SilentlyContinue
-            throw "The MSIX was not made, or has no engine, so there is none."
+            throw "The MSIX was not made, or lacks the engine or airclone-cli.exe, so there is none."
           }
+      # The msix tool (3.18.0) builds ONE Application with one uap3 app execution
+      # alias (airclone.exe). It has no option for a second Application or for a
+      # uap5:AppExecutionAlias with desktop4:Subsystem="console" for
+      # airclone-cli.exe. The file is in the package; the Store trial needs the
+      # alias added by the tool (or a post-generation manifest step) when that
+      # is taken up. Do not replace the packing tool just for this.
+      - name: The MSIX holds airclone-cli.exe beside airclone.exe and it answers --help
+        if: hashFiles('app/airclone.msix') != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python ../tool/release_cli.py airclone.msix
+          if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe is missing from airclone.msix" }
+          $dir = Join-Path $env:RUNNER_TEMP 'airclone-msix-check'
+          $zip = Join-Path $env:RUNNER_TEMP 'airclone-msix-check.zip'
+          if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          Remove-Item $zip -ErrorAction SilentlyContinue
+          Copy-Item airclone.msix $zip
+          Expand-Archive -Path $zip -DestinationPath $dir
+          foreach ($exe in @('airclone.exe', 'airclone-cli.exe')) {
+            if (-not (Test-Path (Join-Path $dir $exe))) { throw "$exe is not inside airclone.msix" }
+          }
+          $help = & (Join-Path $dir 'airclone-cli.exe') --help
+          if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe from the MSIX --help exited $LASTEXITCODE" }
+          if (-not (($help | Out-String) -match 'Airclone command line\.')) {
+            throw "airclone-cli.exe from the MSIX did not print the command help"
+          }
+          Write-Output "airclone-cli.exe is inside the MSIX beside airclone.exe and prints help"
       # Also publish the MSIX as a run artifact, so a workflow_dispatch run can
       # produce a corrected Store package (e.g. after an identity fix) WITHOUT
       # minting a new tag/release. The release upload below is tag-only.
@@ -665,6 +753,8 @@ jobs:
         if: failure() && steps.library.outcome == 'failure'
         run: echo "::error::The rclone library for Linux ${{ matrix.arch }} was not built (see the job librclone, ${{ matrix.librclone }}), so nothing is made for Linux ${{ matrix.arch }}. Re-run the failed jobs."
       - run: flutter build linux --release
+      - name: Build airclone-cli beside the app
+        run: dart ../tool/build_cli.dart --out "$BUNDLE"
       # Bundle the rclone BINARY, the way the Windows and Android jobs do.
       #
       # Until now the Linux packages carried only librclone.so, the in-process
@@ -758,6 +848,20 @@ jobs:
       # The AppImage, the Flatpak and the Docker image are made from the same folder.
       - name: Both engines are in the package
         run: python3 ../tool/release_engine.py ${{ matrix.tarball }}
+      - name: airclone-cli is in the tarball and answers --help
+        run: |
+          set -euo pipefail
+          python3 ../tool/release_cli.py ${{ matrix.tarball }}
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          tar -xzf ${{ matrix.tarball }} -C "$tmp"
+          test -x "$tmp/airclone-cli" || { echo "::error::airclone-cli is not executable in the tarball"; exit 1; }
+          out="$("$tmp/airclone-cli" --help)"
+          case "$out" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli in the tarball did not print its help"; exit 1 ;;
+          esac
+          echo "tarball has airclone-cli beside airclone and --help works"
       # The tarball is the raw bundle and links against libraries a desktop may
       # not have — on a stock Ubuntu 24.04 it fails to start, missing
       # libsecret-1, libmpv and libasound. The AppImage carries those with it and
@@ -784,6 +888,22 @@ jobs:
           test -x squashfs-root/AppRun || { echo "no AppRun in the AppImage"; exit 1; }
           test -f squashfs-root/usr/bin/data/flutter_assets/AssetManifest.bin \
             || { echo "Flutter assets are not beside the executable"; exit 1; }
+          # The console program lies beside the app and AppRun can choose it by
+          # name or by airclone-cli as the first argument.
+          test -x squashfs-root/usr/bin/airclone-cli \
+            || { echo "::error::the AppImage has no airclone-cli beside airclone"; exit 1; }
+          help="$(squashfs-root/AppRun airclone-cli --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::AppRun airclone-cli --help did not print the console help"; exit 1 ;;
+          esac
+          ln -s AppRun squashfs-root/airclone-cli
+          help="$(squashfs-root/airclone-cli --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::the AppRun named airclone-cli did not print the console help"; exit 1 ;;
+          esac
+          echo "airclone-cli is in the AppImage and answers --help through AppRun"
           # Assert the libraries a user's distro may not have are actually INSIDE
           # the artifact. Running it here proves nothing about this: the runner
           # installed all of them to build, so the app would start either way.
@@ -852,6 +972,15 @@ jobs:
         run: |
           flatpak install --user --noninteractive ./${{ matrix.flatpak }}
           flatpak info --user com.gigaionllc.airclone
+          flatpak run --command=sh com.gigaionllc.airclone -c \
+            'test -x /app/airclone/airclone-cli && test -x /app/bin/airclone-cli' \
+            || { echo "::error::the Flatpak has no airclone-cli beside the app"; exit 1; }
+          help="$(flatpak run --command=airclone-cli com.gigaionllc.airclone --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli in the Flatpak did not print its help"; exit 1 ;;
+          esac
+          echo "airclone-cli is in the Flatpak and answers --help"
           xvfb-run -a timeout 20 flatpak run com.gigaionllc.airclone > flatpak-run.log 2>&1 &
           pid=$!
           sleep 15
@@ -1066,9 +1195,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The console program is a universal executable in the direct-download app
+  # (Airclone.app/Contents/MacOS/airclone-cli). `dart compile exe` builds only
+  # the runner's processor kind, so one slice per Mac here, then the macos job
+  # joins them with lipo before signing. Both runners are stock GitHub images:
+  # our own Mac (MAC_RUNNER) may be either kind and is not used for this.
+  macos-cli:
+    name: macOS airclone-cli (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, arch: arm64, lipo_arch: arm64 }
+          - { os: macos-15-intel, arch: x64, lipo_arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    needs: [release]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+      - name: Build airclone-cli for macOS ${{ matrix.arch }}
+        run: dart tool/build_cli.dart --out build/airclone-cli-macos-${{ matrix.arch }}
+      - name: The slice is one Mac kind
+        run: |
+          set -euo pipefail
+          bin="build/airclone-cli-macos-${{ matrix.arch }}/airclone-cli"
+          test -s "$bin"
+          archs="$(lipo -archs "$bin")"
+          echo "lipo -archs: $archs"
+          if [ "$archs" != "${{ matrix.lipo_arch }}" ]; then
+            echo "::error::expected one ${{ matrix.lipo_arch }} slice, lipo says: $archs"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: airclone-cli-macos-${{ matrix.arch }}
+          path: build/airclone-cli-macos-${{ matrix.arch }}/airclone-cli
+          if-no-files-found: error
+
   macos:
     runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
-    needs: [release, librclone]
+    needs: [release, librclone, macos-cli]
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
     timeout-minutes: 90
     env:
@@ -1169,6 +1343,41 @@ jobs:
             [[ " $(lipo -archs "$lib") " == *" $arch "* ]] \
               || { echo "::error::librclone.dylib is not for both kinds of Mac ($arch)"; exit 1; }
           done
+      - name: Download arm64 airclone-cli slice
+        uses: actions/download-artifact@v8
+        with:
+          name: airclone-cli-macos-arm64
+          path: app/airclone-cli-slices/arm64
+      - name: Download x64 airclone-cli slice
+        uses: actions/download-artifact@v8
+        with:
+          name: airclone-cli-macos-x64
+          path: app/airclone-cli-slices/x64
+      - name: Bundle airclone-cli into the app (universal, before codesign)
+        # The app is universal; the two Mac slices are joined here, beside the
+        # app executable, BEFORE the inside-out codesign pass seals them.
+        run: |
+          set -euo pipefail
+          APP="build/macos/Build/Products/Release/Airclone.app"
+          ARM="airclone-cli-slices/arm64/airclone-cli"
+          X64="airclone-cli-slices/x64/airclone-cli"
+          test -s "$ARM" || { echo "::error::the arm64 airclone-cli slice was not downloaded"; exit 1; }
+          test -s "$X64" || { echo "::error::the x86_64 airclone-cli slice was not downloaded"; exit 1; }
+          dest="$APP/Contents/MacOS/airclone-cli"
+          mkdir -p "$APP/Contents/MacOS"
+          lipo -create "$ARM" "$X64" -output "$dest"
+          chmod 755 "$dest"
+          lipo -info "$dest"
+          for arch in arm64 x86_64; do
+            [[ " $(lipo -archs "$dest") " == *" $arch "* ]] \
+              || { echo "::error::airclone-cli is not for both kinds of Mac ($arch)"; exit 1; }
+          done
+          help="$("$dest" --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli inside Airclone.app did not print its help"; exit 1 ;;
+          esac
+          echo "airclone-cli bundled universal beside Airclone and --help works"
       - name: Apple's certificates for our signature
         if: env.HAS_SIGNING_CERT == 'true'
         run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
@@ -1218,15 +1427,68 @@ jobs:
           while IFS= read -r -d '' fw; do
             codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$fw"
           done < <(find "$APP/Contents/Frameworks" -mindepth 1 -maxdepth 1 -name '*.framework' -print0)
+          # The console program is nested code in Contents/MacOS. Sign it with
+          # the hardened runtime BEFORE the outer app is sealed. Dart's AOT
+          # runtime maps its snapshot as executable memory, so it needs the
+          # least entitlement that allows that: allow-unsigned-executable-memory
+          # (allow-jit alone was tested and the runtime was killed; see
+          # dev/macos/airclone-cli.entitlements). No sandbox.
+          codesign --force --timestamp --options runtime \
+            --entitlements "$GITHUB_WORKSPACE/dev/macos/airclone-cli.entitlements" \
+            --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/airclone-cli"
           codesign --force --timestamp --options runtime \
             --entitlements macos/Runner/Release.entitlements \
             --sign "$CODESIGN_IDENTITY" "$APP"
           codesign --verify --strict --verbose=2 "$APP"
+      - name: Verify airclone-cli in the app
+        run: |
+          set -euo pipefail
+          APP="build/macos/Build/Products/Release/Airclone.app"
+          helper="$APP/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::Airclone.app has no airclone-cli in Contents/MacOS"; exit 1; }
+          lipo -info "$helper"
+          for arch in arm64 x86_64; do
+            [[ " $(lipo -archs "$helper") " == *" $arch "* ]] \
+              || { echo "::error::airclone-cli inside Airclone.app lacks $arch"; exit 1; }
+          done
+          help="$("$helper" --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli inside Airclone.app did not print its help"; exit 1 ;;
+          esac
+          if [ "$HAS_SIGNING_CERT" = "true" ]; then
+            codesign --verify --strict --verbose=2 "$helper"
+            codesign --verify --strict --verbose=2 "$APP"
+            details="$(codesign -d --verbose=4 "$helper" 2>&1)"
+            grep -q 'flags=0x10000(runtime)' <<<"$details" \
+              || { echo "::error::airclone-cli is not signed with the hardened runtime"; exit 1; }
+            ent="$(codesign -d --entitlements :- "$helper" 2>/dev/null)"
+            grep -q 'com.apple.security.cs.allow-unsigned-executable-memory' <<<"$ent" \
+              || { echo "::error::airclone-cli is missing its hardened-runtime entitlement"; exit 1; }
+            echo "airclone-cli is Developer ID signed, hardened runtime, least entitlement"
+          else
+            echo "no signing certificate; airclone-cli is present for both kinds and answers --help"
+          fi
       - name: Package (zip)
         # ditto (not zip) preserves symlinks/metadata the way notarization expects.
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/Airclone.app airclone-macos.zip
       - name: The engine is in the package
         run: python3 ../tool/release_engine.py airclone-macos.zip
+      - name: airclone-cli is in the zip and answers --help
+        run: |
+          set -euo pipefail
+          python3 ../tool/release_cli.py airclone-macos.zip
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          ditto -x -k airclone-macos.zip "$tmp"
+          helper="$tmp/Airclone.app/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::the zip has no Airclone.app/Contents/MacOS/airclone-cli"; exit 1; }
+          out="$("$helper" --help)"
+          case "$out" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli extracted from the zip did not print its help"; exit 1 ;;
+          esac
+          echo "the zip holds Airclone.app/Contents/MacOS/airclone-cli and --help works"
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-macos
@@ -1281,9 +1543,26 @@ jobs:
           mkdir -p "$STAGING"
           # ditto (not cp) faithfully preserves the signed bundle + stapled ticket.
           ditto "$APP" "$STAGING/Airclone.app"
+          test -x "$STAGING/Airclone.app/Contents/MacOS/airclone-cli" \
+            || { echo "::error::airclone-cli is not in the app staged for the DMG"; exit 1; }
           ln -s /Applications "$STAGING/Applications"
           hdiutil create -volname "Airclone" -srcfolder "$STAGING" -ov -format UDZO airclone-macos.dmg
           codesign --force --timestamp --sign "$CODESIGN_IDENTITY" airclone-macos.dmg
+      - name: airclone-cli is in the DMG and answers --help
+        if: steps.dmg.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mnt="$(mktemp -d)"
+          trap 'hdiutil detach "$mnt" >/dev/null 2>&1 || true; rmdir "$mnt" 2>/dev/null || true' EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" airclone-macos.dmg >/dev/null
+          helper="$mnt/Airclone.app/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::the DMG has no Airclone.app/Contents/MacOS/airclone-cli"; exit 1; }
+          out="$("$helper" --help)"
+          case "$out" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli from the DMG did not print its help"; exit 1 ;;
+          esac
+          echo "the DMG holds Airclone.app/Contents/MacOS/airclone-cli and --help works"
       - name: Notarize + staple DMG
         # Also best-effort: the app inside is already stapled, so even an
         # un-notarized DMG container passes Gatekeeper once the app is copied out.

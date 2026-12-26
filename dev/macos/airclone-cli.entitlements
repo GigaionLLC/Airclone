@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Dart's AOT runtime maps its snapshot as executable memory. Under the
+	     Hardened Runtime macOS kills the process at launch without this; it is
+	     the least entitlement that works. allow-jit alone was tested by the
+	     Dart team and the runtime was still killed (dart-lang/sdk#40562).
+	     No other entitlement: the helper loads no third-party dylibs, so
+	     library validation stays on, and it is not sandboxed (direct download
+	     only, not the Mac App Store build). -->
+	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+	<true/>
+</dict>
+</plist>
