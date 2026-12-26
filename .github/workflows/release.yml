@@ -1363,10 +1363,20 @@ jobs:
           X64="airclone-cli-slices/x64/airclone-cli"
           test -s "$ARM" || { echo "::error::the arm64 airclone-cli slice was not downloaded"; exit 1; }
           test -s "$X64" || { echo "::error::the x86_64 airclone-cli slice was not downloaded"; exit 1; }
+          app_archs="$(lipo -archs "$APP/Contents/MacOS/Airclone")"
+          echo "Airclone app archs: $app_archs"
+          for arch in arm64 x86_64; do
+            [[ " $app_archs " == *" $arch "* ]] \
+              || { echo "::error::Airclone.app is not universal ($arch missing)"; exit 1; }
+          done
           dest="$APP/Contents/MacOS/airclone-cli"
           mkdir -p "$APP/Contents/MacOS"
           lipo -create "$ARM" "$X64" -output "$dest"
           chmod 755 "$dest"
+          # lipo can leave the slices' linker signatures stale; ad-hoc sign so
+          # the --help check below can run. The Developer ID signature replaces
+          # this below, before the app is signed.
+          codesign --force --sign - "$dest"
           lipo -info "$dest"
           for arch in arm64 x86_64; do
             [[ " $(lipo -archs "$dest") " == *" $arch "* ]] \
