@@ -632,6 +632,8 @@ class _PlaceTile extends StatelessWidget {
               p == Permission.delete ||
               p == Permission.tasks,
         );
+    // Expanded rows show the tick below; a collapsed row says it here.
+    final showDryLabel = dryRunOnly && (!ticked || !canChange);
     final custom = ui.settings.set == AssistantSet.custom;
     final risky =
         ticked &&
@@ -684,7 +686,7 @@ class _PlaceTile extends StatelessWidget {
                         style: TextStyle(color: c.textFaint, fontSize: 11),
                       ),
                     ),
-                    if (dryRunOnly) ...[
+                    if (showDryLabel) ...[
                       const SizedBox(width: Space.x2),
                       Flexible(
                         child: Text(

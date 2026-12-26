@@ -41,9 +41,10 @@ void main() {
       await tester.pumpAndSettle();
       expect((await rig.settings.load()).places.single.dryRunOnly, true);
       expect(tester.widget<CheckboxListTile>(box).value, true);
+      expect(find.text('Dry run only'), findsOneWidget);
       expect(
         find.byKey(ValueKey('assistant.dryRunOnlyLabel.$id')),
-        findsOneWidget,
+        findsNothing,
       );
 
       // It survives choosing another set of rights.
@@ -112,11 +113,30 @@ void main() {
     );
     expect(find.text(dryText), findsOneWidget);
     expect(find.byKey(ValueKey('assistant.dryRunOnly.$id')), findsOneWidget);
+    expect(find.byKey(ValueKey('assistant.dryRunOnlyLabel.$id')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a paused place says Dry run only in its row', (tester) async {
+    final rig = AssistantPageRig();
+    final id = await rig.allow('gd', {
+      Permission.look,
+      Permission.add,
+    }, dryRunOnly: true);
+    await pumpAssistant(tester, rig, size: const Size(620, 1200));
+    expect(find.byKey(ValueKey('assistant.dryRunOnly.$id')), findsOneWidget);
+    expect(find.byKey(ValueKey('assistant.dryRunOnlyLabel.$id')), findsNothing);
+    rig.engine.config['gd'] = {
+      'type': 'drive',
+      'token': '{"refresh_token":"two","expiry":"a"}',
+    };
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('assistant.dryRunOnly.$id')), findsNothing);
     expect(
       find.byKey(ValueKey('assistant.dryRunOnlyLabel.$id')),
       findsOneWidget,
     );
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('keyboard and screen reader reach the tick', (tester) async {
