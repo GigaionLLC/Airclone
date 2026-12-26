@@ -153,9 +153,17 @@ jobs:
           rm -rf "$home"
           support="$home/Library/Application Support/com.gigaionllc.airclone"
           mkdir -p "$support"
-          cat > "$support/assistant.json" <<'JSON'
-          {"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}
-          JSON
+          assistant='{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
+          printf '%s\n' "$assistant" > "$support/assistant.json"
+          # path_provider_foundation's NSSearchPathForDirectoriesInDomains can
+          # resolve the real user home even when HOME is overridden; the app and
+          # CLI still share the bridge under the test HOME, and the engine reads
+          # this explicit RCLONE_CONFIG.
+          real_support="$HOME/Library/Application Support/com.gigaionllc.airclone"
+          if [ "$real_support" != "$support" ]; then
+            mkdir -p "$real_support"
+            printf '%s\n' "$assistant" > "$real_support/assistant.json"
+          fi
           cat > "$home/rclone.conf" <<'CONF'
           [TestPlace]
           type = local
