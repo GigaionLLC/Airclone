@@ -18,7 +18,7 @@ name: macOS runner (window behaviour)
 
 on:
   push:
-    branches: [main, lane/airclone-14-wire]
+    branches: [main]
     paths:
       - 'app/macos/**'
       - 'app/test/write_safety_test.dart'
@@ -62,27 +62,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      # TEMP_CLEANUP: remove after one run on the lane branch.
-      - name: TEMP - remove the test assistant.json left in the real home
-        run: |
-          set -u
-          f="$HOME/Library/Application Support/com.gigaionllc.airclone/assistant.json"
-          if [ ! -e "$f" ]; then
-            echo "real assistant.json: not found"
-            exit 0
-          fi
-          echo "real assistant.json: found at $f"
-          echo "real assistant.json content:"
-          cat "$f"
-          echo
-          expected='{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
-          content="$(cat "$f")"
-          if [ "$content" = "$expected" ]; then
-            rm -f "$f"
-            echo "real assistant.json: content was exactly the test's line; removed"
-          else
-            echo "real assistant.json: content differs; left untouched"
-          fi
       # Pinned to the release pin. A floating channel would test a different
       # embedder than the one that ships.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
