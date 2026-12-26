@@ -175,7 +175,10 @@ class ActivityLog {
 
   Future<void> _load() async {
     try {
-      final lines = await file.readAsLines();
+      // One that was cut off in the middle of a letter must not lose the others.
+      final lines = const LineSplitter().convert(
+        utf8.decode(await file.readAsBytes(), allowMalformed: true),
+      );
       for (final line in lines) {
         try {
           _put(ActivityEntry.fromJson(jsonDecode(line)));
@@ -197,11 +200,12 @@ class ActivityLog {
     final same = list.remove(entry._key);
     list[entry._key] = _joined(same, entry);
     if (list.length <= kept) return;
-    // A refusal goes before a change does, or many refusals would hide it.
-    final refused = list.entries.where(
-      (e) => e.value.outcome == Outcome.refused,
+    // What came to nothing goes before a change does, or many of those would
+    // hide it.
+    final idle = list.entries.where(
+      (e) => e.value.outcome != Outcome.done && !e.value.allowed,
     );
-    list.remove((refused.firstOrNull ?? list.entries.first).key);
+    list.remove((idle.firstOrNull ?? list.entries.first).key);
   }
 
   Future<void> add(ActivityEntry entry) async {

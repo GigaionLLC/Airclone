@@ -267,6 +267,40 @@ class Win32 {
         )
       >('ConvertStringSecurityDescriptorToSecurityDescriptorW');
 
+  late final int Function(
+    int,
+    int,
+    int,
+    Pointer<Pointer<Void>>,
+    Pointer<Void>,
+    Pointer<Void>,
+    Pointer<Void>,
+    Pointer<Pointer<Void>>,
+  )
+  getSecurityInfo = _advapi32
+      .lookupFunction<
+        Uint32 Function(
+          IntPtr,
+          Int32,
+          Uint32,
+          Pointer<Pointer<Void>>,
+          Pointer<Void>,
+          Pointer<Void>,
+          Pointer<Void>,
+          Pointer<Pointer<Void>>,
+        ),
+        int Function(
+          int,
+          int,
+          int,
+          Pointer<Pointer<Void>>,
+          Pointer<Void>,
+          Pointer<Void>,
+          Pointer<Void>,
+          Pointer<Pointer<Void>>,
+        )
+      >('GetSecurityInfo');
+
   int lastError() => getLastError();
 }
 
@@ -279,9 +313,15 @@ class UserSecurityDescriptor {
   final Pointer<WinSecurityAttributes> _sa;
   bool _disposed = false;
 
+  /// The owner is named too: otherwise it is a group when the program runs as
+  /// an administrator, and a client could not tell whose it is.
   static UserSecurityDescriptor forCurrentUser() {
+    final sid = currentUserSid();
+    return UserSecurityDescriptor.fromText('O:${sid}D:P(A;;GA;;;$sid)');
+  }
+
+  static UserSecurityDescriptor fromText(String sddl) {
     final w = Win32.instance;
-    final sddl = 'D:P(A;;GA;;;${_currentUserSid()})';
     final sddlPtr = sddl.toNativeUtf16();
     final sdOut = calloc<Pointer<Void>>();
     try {
@@ -318,7 +358,7 @@ class UserSecurityDescriptor {
     calloc.free(_sa);
   }
 
-  static String _currentUserSid() {
+  static String currentUserSid() {
     final w = Win32.instance;
     final token = calloc<IntPtr>();
     final size = calloc<Uint32>();
@@ -366,6 +406,42 @@ class UserSecurityDescriptor {
       calloc.free(size);
       calloc.free(token);
     }
+  }
+}
+
+/// The SID of the user that the pipe behind [handle] belongs to. Nobody can make
+/// one that belongs to somebody else.
+String pipeOwnerSid(int handle) {
+  final w = Win32.instance;
+  final owner = calloc<Pointer<Void>>();
+  final descriptor = calloc<Pointer<Void>>();
+  final text = calloc<Pointer<Utf16>>();
+  try {
+    final error = w.getSecurityInfo(
+      handle,
+      6, // SE_KERNEL_OBJECT
+      1, // OWNER_SECURITY_INFORMATION
+      owner,
+      nullptr,
+      nullptr,
+      nullptr,
+      descriptor,
+    );
+    if (error != 0) {
+      throw BridgeException('cannot read who owns the pipe: error $error');
+    }
+    if (w.convertSidToStringSidW(owner.value, text) == 0) {
+      throw BridgeException(
+        'cannot format the owner of the pipe: error ${w.lastError()}',
+      );
+    }
+    return text.value.toDartString();
+  } finally {
+    if (text.value != nullptr) w.localFree(text.value.address);
+    if (descriptor.value != nullptr) w.localFree(descriptor.value.address);
+    calloc.free(text);
+    calloc.free(descriptor);
+    calloc.free(owner);
   }
 }
 

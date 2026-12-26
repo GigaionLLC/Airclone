@@ -40,6 +40,9 @@ String redactEngineLine(
 
 const String _placeholder = '<redacted>';
 
+// Every one of these has to be done quickly with any text: some of it comes from
+// other programs, and the window stands still meanwhile. So a word is looked at
+// once, from its start, and not again from each sign in it.
 final List<(RegExp, String Function(Match))> _shapes = [
   // `Authorization: Basic dXNlcjpwYXNz` — how this package's own credentials
   // reach rclone's log, and how a backend's reach it too. The scheme is kept
@@ -56,14 +59,14 @@ final List<(RegExp, String Function(Match))> _shapes = [
   // anything through `extraArgs` — including the flags this matches.
   (
     RegExp(
-      r'(--[\w-]*(?:pass|token|secret|key|auth|credential|cookie)[\w-]*)(\s+|=)(?!-)(\S+)',
+      r'(?<!-)(--(?=[\w-]*(?:pass|token|secret|key|auth|credential|cookie))[\w-]*)(\s+|=)(?!-)(\S+)',
       caseSensitive: false,
     ),
     (m) => '${m[1]}${m[2]}$_placeholder',
   ),
   // `scheme://user:secret@host`, which is a whole credential in one token.
   (
-    RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@'),
+    RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]{0,30}://)[^/\s:@]+:[^/\s@]+@'),
     (m) => '${m[1]}<credentials>@',
   ),
 ];

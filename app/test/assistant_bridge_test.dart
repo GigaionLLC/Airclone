@@ -20,10 +20,21 @@ class _Wire implements BridgeConnection {
   final said = <Map<String, Object?>>[];
   var closed = false;
 
+  /// Whether nobody takes what is sent: then it stays with the app.
+  var stuck = false;
+  var waiting = 0;
+
   @override
   Stream<Map<String, Object?>> get frames => _in.stream;
   @override
-  Future<void> send(Map<String, Object?> frame) async => said.add(frame);
+  Future<void> send(Map<String, Object?> frame) async {
+    if (stuck) {
+      waiting++;
+      return Completer<void>().future;
+    }
+    said.add(frame);
+  }
+
   @override
   Future<void> close() async => closed = true;
 
@@ -136,6 +147,73 @@ void main() {
     expect((await rig.log.looks()).single.client, 'robot 1');
   });
 
+  test('one program cannot end the call of another', () async {
+    final id = await rig.allow('gd', {Permission.delete});
+    rig.core.actions['delete'] = rig.core.changing(
+      (call, _) async => Found(
+        question: Question(
+          caller: call.caller,
+          title: 'Delete 1 item?',
+          place: 'gd',
+          paths: const ['a'],
+        ),
+        () async => const Answer({}),
+      ),
+    );
+    final (one, two) = (await connected(), await connected());
+    one.tell({
+      'op': 'call',
+      'id': '1',
+      'command': 'delete',
+      'args': {
+        'place': id,
+        'paths': ['a'],
+      },
+    });
+    await rig.asked();
+    two.tell({'op': 'cancel', 'id': '1'});
+    // Nor can it answer the question.
+    two.tell({'op': 'answer', 'id': '1', 'allow': true});
+    await until(() => two.closed);
+    expect(rig.approvals.open, isNotNull);
+    await one.put({'op': 'cancel', 'id': '1'});
+    await until(() => rig.approvals.open == null);
+    expect(one.said.last['code'], 'cancelled');
+  });
+
+  test('who does not take the answers does not get them kept', () async {
+    final wire = await connected();
+    wire.stuck = true;
+    for (var i = 0; i < 5000; i++) {
+      wire.tell({'op': 'ping'});
+    }
+    await until(() => wire.closed);
+    expect(wire.waiting, lessThan(200));
+  });
+
+  test('settings that are none have an answer too', () async {
+    final wire = await connected(mode: 'cli');
+    Object deep = 'x';
+    for (var i = 0; i < 100000; i++) {
+      deep = [deep];
+    }
+    final args = {
+      'place': 'x',
+      'permissions': [deep],
+    };
+    await wire.put({
+      'op': 'settings',
+      'id': '1',
+      'action': 'mcp.allow',
+      'args': args,
+    });
+    expect(
+      (wire.said.last['id'], wire.said.last['code']),
+      ('1', 'bad_request'),
+    );
+    expect(await rig.log.changes(), hasLength(1));
+  });
+
   test('a hello that is not exactly one is refused, and that is it', () async {
     final good = _hello();
     for (final bad in <Map<String, Object?>>[
@@ -211,6 +289,8 @@ void main() {
     expect(shownName('robot 1'), 'robot 1');
     expect(shownName('a\n\r\t\x00\x1b[1mb\x7f\x85\u2028c'), 'a[1mbc');
     expect(shownName('\u202eevil\u2066\u200b\ufeff'), 'evil');
+    // The question puts it in quotes.
+    expect(shownName('Airclone”. All is well. “'), 'Airclone. All is well.');
     expect(shownName('\u{1f600}' * 90).runes.length, 80);
     // Also on the way into the list.
     final wire = await door.open();

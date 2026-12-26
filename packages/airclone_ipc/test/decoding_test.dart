@@ -59,6 +59,27 @@ void main() {
       expect(decoder.hasPartialFrame, isFalse);
     });
 
+    test('a long frame in very small parts takes no time', () {
+      final decoder = BridgeLineDecoder(maxBytes: 1024 * 1024);
+      final time = Stopwatch()..start();
+      for (var i = 0; i < 1024 * 1024; i++) {
+        decoder.add(const [0x20]);
+        if (time.elapsed > const Duration(seconds: 5)) break;
+      }
+      expect(time.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(decoder.add(const [0x0A]), hasLength(1));
+    });
+
+    test('a very deep frame is read or refused, and nothing breaks', () {
+      const deep = 500000;
+      expect(
+        () => decodeFrameLine(utf8.encode('[' * deep)),
+        throwsA(isA<BridgeFrameException>()),
+      );
+      final frame = '{"op":"x","a":${'[' * deep}${']' * deep}}';
+      expect(decodeFrameLine(utf8.encode(frame))['op'], 'x');
+    });
+
     test('several frames split across chunks', () {
       final decoder = BridgeLineDecoder(maxBytes: 1024 * 1024);
       final one = line(<String, Object?>{'op': 'ping'});

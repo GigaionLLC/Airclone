@@ -365,7 +365,10 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
             borderRadius: BorderRadius.circular(Radii.md),
             items: [
               for (final snippet in snippets)
-                DropdownMenuItem(value: snippet.id, child: Text(snippet.name)),
+                DropdownMenuItem(
+                  value: snippet.id,
+                  child: Text(displayName(snippet.name)),
+                ),
               const DropdownMenuItem(
                 value: 'another',
                 child: Text('Another program'),

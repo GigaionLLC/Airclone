@@ -39,6 +39,7 @@ class AllowedCall {
     this.at,
     this.resolve,
     this.othersSee,
+    this.again,
   );
 
   final Caller caller;
@@ -63,6 +64,10 @@ class AllowedCall {
   /// has said that others see it. Without a name it is the folder, and then also
   /// whether there is such a place in it.
   final Future<bool> Function(ResolvedPath folder, [String? name]) othersSee;
+
+  /// The same call with everything checked anew, for what is done later. Throws
+  /// when it is not allowed any more.
+  final Future<AllowedCall> Function() again;
 }
 
 /// What the list of what was done says beside the answer. The label of a place is
@@ -185,6 +190,7 @@ class AssistantGate {
       at,
       resolve,
       (folder, [name]) => _othersSee(now, catalog, folder, name),
+      () => check(caller, command, args, trace, again: true),
     );
   }
 

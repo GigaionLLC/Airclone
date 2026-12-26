@@ -206,14 +206,7 @@ class AssistantCore {
       // and what is allowed too, and has to be as it was shown.
       const changed = AssistantError(AssistantCode.approvalStale);
       found = await () async {
-        final now = await _gate.check(
-          call.caller,
-          call.command,
-          call.args,
-          call.trace,
-          again: true,
-        );
-        return look(now, stop);
+        return look(await call.again(), stop);
       }().timeout(again, onTimeout: () => throw changed);
       if (!(found.question?.sameAs(shown) ?? false)) throw changed;
     }
@@ -410,7 +403,9 @@ class AssistantCore {
           _settingNames.contains(action) ? action : 'unknown',
           trace,
           path: _text(args['path']),
-          note: names is List ? names.join(', ') : '',
+          note: names is List
+              ? _text(names.take(20).whereType<String>().join(', '))
+              : '',
           () async => Answer(await _status(await _change(action, args, trace))),
         );
       });

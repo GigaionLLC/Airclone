@@ -59,6 +59,15 @@ class ResolvedPath {
   final String? onDisk;
 }
 
+/// Whether a name can be read as the way up. The engine writes `．` and `／` for a
+/// dot and a slash that a name may not have, and some remotes are set up so that
+/// it makes the real ones of them. For a server with Windows `\\` is a slash too.
+bool _leadsAway(String name) =>
+    const {'.', '．'}.contains(name) ||
+    name
+        .split(RegExp(r'[\\／]'))
+        .any((part) => const {'..', '．．'}.contains(part.trimRight()));
+
 /// Whether [path] is names with `/` between them and stays below where it
 /// starts. Odd names are fine: a service or a disk can have them.
 bool isPlainPath(String path, {bool onWindowsDisk = false}) {
@@ -70,8 +79,7 @@ bool isPlainPath(String path, {bool onWindowsDisk = false}) {
       names.every(
         (n) =>
             n.isNotEmpty &&
-            n != '.' &&
-            n != '..' &&
+            !_leadsAway(n) &&
             // No file there has these, but Windows reads more into them.
             !(onWindowsDisk && RegExp(r'[\\:]|[. ]$').hasMatch(n)),
       );
