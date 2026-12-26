@@ -132,8 +132,7 @@ class AssistantSettingsUi {
 
   bool sharedFor(AssistantPlaceRow row) => row.grant?.shared ?? false;
 
-  bool dryRunOnlyFor(AssistantPlaceRow row) =>
-      row.grant?.dryRunOnly ?? false;
+  bool dryRunOnlyFor(AssistantPlaceRow row) => row.grant?.dryRunOnly ?? false;
 }
 
 class AssistantSettingsController

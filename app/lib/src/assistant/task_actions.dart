@@ -247,9 +247,7 @@ Future<Found> runTask(
         if (forcedDry) 'note': kDryRunOnlyNote,
       },
       count: 1,
-      note: forcedDry
-          ? kDryRunOnlyNote
-          : 'task “${task.name}”, job ${job + 1}',
+      note: forcedDry ? kDryRunOnlyNote : 'task “${task.name}”, job ${job + 1}',
       dryRun: options.dryRun,
     );
   });
@@ -259,10 +257,7 @@ void _stopForDryRunOnly(Reader read, Set<int> before, int? jobNumber) {
   final jobs = read(jobsControllerProvider);
   final id =
       jobNumber ??
-      jobs
-          .where((j) => j.isActive && !before.contains(j.id))
-          .lastOrNull
-          ?.id;
+      jobs.where((j) => j.isActive && !before.contains(j.id)).lastOrNull?.id;
   if (id == null) return;
   read(
     jobsControllerProvider.notifier,

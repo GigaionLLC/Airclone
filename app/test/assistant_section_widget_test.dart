@@ -313,11 +313,12 @@ void main() {
         tester,
       ) async {
         final rig = AssistantPageRig();
-        await rig.allow('gd', {
-          Permission.look,
-          Permission.read,
-          Permission.add,
-        }, shared: true);
+        await rig.allow(
+          'gd',
+          {Permission.look, Permission.read, Permission.add},
+          shared: true,
+          dryRunOnly: true,
+        );
         await rig.settings.change(
           (now) async => now.copyWith(enabled: true, cliEnabled: true),
         );

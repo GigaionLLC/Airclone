@@ -194,7 +194,7 @@ void main() {
       final deleteTool = tools.firstWhere((t) => t['name'] == 'delete');
       expect(
         deleteTool['description'],
-        'Delete entries inside a shared place. Always asks you in an Airclone window.',
+        'Delete entries inside a shared place. Always asks you in an Airclone window. A place set to dry run only plans; nothing changes.',
       );
       expect(deleteTool['annotations'], {
         'title': 'Delete files or folders',

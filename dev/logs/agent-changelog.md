@@ -13,6 +13,46 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 19:55] - Dry run only per place for assistants
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/assistant/settings.dart`
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/assistant/core.dart`
+- `app/lib/src/assistant/change_actions.dart`
+- `app/lib/src/assistant/delete_action.dart`
+- `app/lib/src/assistant/task_actions.dart`
+- `app/lib/src/assistant/look_actions.dart`
+- `app/lib/src/assistant/window_actions.dart`
+- `app/lib/src/assistant/activity_log.dart`
+- `app/lib/src/assistant/errors.dart`
+- `app/lib/src/state/assistant_settings_provider.dart`
+- `app/lib/src/ui/assistant_section.dart`
+- `app/lib/src/ui/assistant_audit_view.dart`
+- `packages/airclone_wire/lib/src/mcp/tool_catalog.dart`
+- `packages/airclone_wire/lib/src/cli/text_format.dart`
+- `packages/airclone_wire/lib/src/exit_codes.dart`
+- `docs/guide/ai-assistants.md`
+- `dev/releases/v1.4.0.md`
+- `app/test/assistant_core_test.dart`
+- `app/test/assistant_change_test.dart`
+- `app/test/assistant_audit_view_test.dart`
+- `app/test/assistant_section_widget_test.dart`
+- `app/test/assistant_page_shots_test.dart`
+- `app/test/assistant_dryrun_engine_test.dart` (new)
+- `app/test/assistant_dryrun_page_test.dart` (new)
+- `app/test/assistant_rig.dart`
+- `app/test/assistant_page_rig.dart`
+- `packages/airclone_wire/test/mcp_catalog_test.dart`
+- `packages/airclone_wire/test/mcp_test.dart`
+- `packages/airclone_wire/test/settings_test.dart`
+
+**Database/API Changes:** `assistant.json` grants gain optional `dryRunOnly` (missing = false); `places` rows and `mcp status` show it; dry results carry `dryRun: true` and a note.
+
+**Summary:** Added `PlaceGrant.dryRunOnly` for assistant places: one gate rule makes a call dry when any ticked dry-run-only grant covers a changed place, plans without a question, forces rclone dry run for saved tasks, re-reads the tick for waiting transfers, marks the audit list, and adds the Settings tick and CLI status.
+
 ## [2026-12-26 18:55] - A finished job's answer is let go after big folders
 
 **Agent:** DeepSeek V4.1 Flash 1214

@@ -288,8 +288,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
                   onPermission: (p, on) =>
                       ctrl.togglePermission(shown[i].id, p, on),
                   onShared: (on) => ctrl.setShared(shown[i].id, on),
-                  onDryRunOnly: (on) =>
-                      ctrl.setDryRunOnly(shown[i].id, on),
+                  onDryRunOnly: (on) => ctrl.setDryRunOnly(shown[i].id, on),
                   onAddFolder: () => _addFolder(shown[i]),
                 ),
               ],
@@ -687,15 +686,17 @@ class _PlaceTile extends StatelessWidget {
                     ),
                     if (dryRunOnly) ...[
                       const SizedBox(width: Space.x2),
-                      Text(
-                        'Dry run only',
-                        key: ValueKey('assistant.dryRunOnlyLabel.${row.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          'Dry run only',
+                          key: ValueKey('assistant.dryRunOnlyLabel.${row.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],

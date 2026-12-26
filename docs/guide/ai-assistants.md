@@ -90,6 +90,14 @@ more than eight, **Show all (N)** shows the rest.
 - **Others can add files or see them** marks a place where other people can add files, or can see
   what is there. Airclone asks before every copy or move into such a place, and shows a stronger
   warning.
+- **Dry run only** (shown when the assistant may change something there) lets the assistant plan
+  changes in that place and see what would happen, but Airclone does not make them. Delete, replace
+  and sync do not ask: they return a plan and nothing is changed. Saved tasks run with rclone's dry
+  run on. It applies to every permission and stays when the permissions change, but it only limits:
+  a right that is not ticked is still refused. It is for assistants only; commands in a terminal are
+  not limited by it. The row of the place says `Dry run only`, the assistant sees `dryRunOnly: true`
+  in `places`, every dry result says `dryRun: true` with a note, and
+  `airclone-cli mcp status` shows it.
 - If you tick a whole disk or your home folder and give it any permission other than Names and
   details, a warning says *This is your whole disk. Better tick only the folders that are needed.*
 
@@ -154,6 +162,8 @@ This is what is asked:
   Airclone itself. A one-way sync from an empty source is refused.
 - **Writing where others can see.** Copying or moving into a place marked **Others can add files or
   see them**, or running a task into one, asks every time.
+- **Nothing asks in a place marked Dry run only.** The call gets a plan instead, with
+  `dryRun: true`, and nothing is changed.
 
 The question shows who asks (the program's own name, which it can choose), what it wants to do,
 where, from where when that is another place, the paths and warnings such as that something cannot
@@ -230,7 +240,8 @@ entries; repeated equal entries are joined with *N times*.
 
 A row shows the time, the name the program gave (any program can choose any name), what it did and
 where, and a status such as *You said no*, *Nobody answered*, *Not asked again*, *Cancelled*,
-*Failed*, *Not allowed* or *Not found*. Tap a row for details: time, client, action, place, path,
+*Failed*, *Not allowed* or *Not found*. A call that only planned because its place is marked
+**Dry run only** is marked `dry run`. Tap a row for details: time, client, action, place, path,
 other paths, where it went, the task or permissions note, outcome, whether you were asked (*You
 allowed this* or *Nobody was asked*), count, duration, repeats, kind, and error.
 

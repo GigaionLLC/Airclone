@@ -87,9 +87,28 @@ void main() {
     });
     expect(
       findMcpTool('delete')!.description,
-      'Delete entries inside a shared place. Always asks you in an Airclone window.',
+      'Delete entries inside a shared place. Always asks you in an Airclone window. A place set to dry run only plans; nothing changes.',
     );
     expect(findMcpTool('delete')!.annotations.title, 'Delete files or folders');
+  });
+
+  test('descriptions name dry-run-only places', () {
+    for (final tool in const [
+      'places',
+      'new_folder',
+      'copy',
+      'move',
+      'rename',
+      'tasks',
+      'delete',
+    ]) {
+      expect(
+        findMcpTool(tool)!.description.toLowerCase(),
+        contains('dry'),
+        reason: tool,
+      );
+    }
+    expect(findMcpTool('places')!.description, contains('dryRunOnly'));
   });
 
   test('schemas are closed objects with stated limits', () {

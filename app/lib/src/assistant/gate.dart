@@ -64,9 +64,7 @@ Future<bool> wouldBeDryRunOnly(
       await ways(
         c.place.remote.fs,
         c.path,
-        disk: c.place.remote.isLocal
-            ? joined(c.place.remote.fs, c.path)
-            : null,
+        disk: c.place.remote.isLocal ? joined(c.place.remote.fs, c.path) : null,
       ),
     );
   }
