@@ -9,7 +9,7 @@ import '../state/folder_sizes.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
 
-/// A quiet size cell with the same action on pointer, keyboard and touch.
+/// A quiet size cell. With a mouse or keyboard it also asks for the size.
 class FolderSizeCell extends ConsumerStatefulWidget {
   const FolderSizeCell({
     super.key,
@@ -104,8 +104,10 @@ class _FolderSizeCellState extends ConsumerState<FolderSizeCell> {
         ),
       ),
     );
-    // A remote walks the rows; a button in each would be in its way.
-    if (widget.menuOnly || form == DeviceForm.tv) {
+    // A finger has no room for a second button in a row, and a remote walks the
+    // rows: there the folder's menu asks, and the cell shows the answer.
+    final pointer = form == DeviceForm.desktop || form == DeviceForm.web;
+    if (widget.menuOnly || !pointer) {
       return running
           ? progress
           : size == null
@@ -113,7 +115,6 @@ class _FolderSizeCellState extends ConsumerState<FolderSizeCell> {
           : text;
     }
     if (size != null && !running && !size.incomplete) return text;
-    final quiet = form == DeviceForm.desktop || form == DeviceForm.web;
     void press() => sizes.calculate(at);
     return FocusableActionDetector(
       onShowFocusHighlight: (value) => setState(() => _focus = value),
@@ -135,7 +136,7 @@ class _FolderSizeCellState extends ConsumerState<FolderSizeCell> {
           child: running
               ? progress
               : Opacity(
-                  opacity: !quiet || size != null || _hover || _focus ? 1 : 0,
+                  opacity: size != null || _hover || _focus ? 1 : 0,
                   child: text,
                 ),
         ),

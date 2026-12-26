@@ -745,13 +745,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         for (final j in next)
           if (j.isFinished && was[j.id] != j.status) j,
       ];
+      final sizes =
+          ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).exists(folderSizesProvider)
+          ? ref.read(folderSizesProvider.notifier)
+          : null;
+      // A background count waits while anything is transferred.
+      if (next.any((j) => j.isRunning) !=
+          (prev ?? []).any((j) => j.isRunning)) {
+        sizes?.transfersChanged();
+      }
       if (justDone.isNotEmpty) {
-        if (ProviderScope.containerOf(
-          context,
-          listen: false,
-        ).exists(folderSizesProvider)) {
-          ref.read(folderSizesProvider.notifier).jobsChanged(justDone);
-        }
+        sizes?.jobsChanged(justDone);
         ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();

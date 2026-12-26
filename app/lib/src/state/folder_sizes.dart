@@ -76,10 +76,6 @@ class FolderSizes extends Notifier<Map<FolderSizeAddress, FolderMeasure>> {
         work.done.complete();
       }
     });
-    ref.listen(
-      jobsControllerProvider.select((jobs) => jobs.any((j) => j.isRunning)),
-      (_, _) => _pauseOrPump(),
-    );
     ref.listen(automaticFolderSizesProvider, (_, _) => _pauseOrPump());
     ref.listen(engineControllerProvider.select((e) => e.client), (old, next) {
       if (!identical(old, next)) {
@@ -103,7 +99,15 @@ class FolderSizes extends Notifier<Map<FolderSizeAddress, FolderMeasure>> {
       HostPlatform.isDesktop &&
       _foreground &&
       ref.read(automaticFolderSizesProvider) == true &&
-      !ref.read(jobsControllerProvider).any((j) => j.isRunning);
+      !_transferring;
+
+  /// Not made just to be asked: without the list of jobs nothing runs.
+  bool get _transferring =>
+      ref.exists(jobsControllerProvider) &&
+      ref.read(jobsControllerProvider).any((j) => j.isRunning);
+
+  /// A transfer began or ended; see [_canScan].
+  void transfersChanged() => _pauseOrPump();
 
   void _pauseOrPump() {
     if (_work?.automatic == true && !_canScan) _work!.cancel();

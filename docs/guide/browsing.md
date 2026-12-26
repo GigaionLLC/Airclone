@@ -676,8 +676,7 @@ Dragging near the top or bottom of a list scrolls it.
 ## Folder sizes in the list
 
 Use **Calculate size** in a folder's menu to fill in its size cell. With a mouse, you can also move the
-pointer over the empty size cell, or focus it, and press **Calculate**. On a phone or tablet the cell
-always shows it. Press the cell again to stop. **Calculate sizes in this folder** counts the folders
+pointer over the empty size cell, or focus it, and press **Calculate**; press the cell again to stop. **Calculate sizes in this folder** counts the folders
 shown, one at a time; the same menu then has **Stop calculating folder sizes**.
 
 On a computer, Airclone also counts folders on your own disks by itself. To turn that off, choose
