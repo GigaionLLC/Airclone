@@ -176,19 +176,22 @@ class Shell {
   }
 }
 
-/// Everything that would leave the test process, replaced.
-List<Override> _overrides(ShellClient client, EnginePhase phase) {
-  final ready = phase == EnginePhase.ready;
-  return [
+/// An engine that stays in [phase].
+Override engineIn(EnginePhase phase, {ShellClient? client}) =>
     engineControllerProvider.overrideWith(
       () => _Engine(
         EngineUi(
           phase: phase,
-          version: ready ? 'v1.2.3' : null,
-          client: ready ? client : null,
+          version: phase == EnginePhase.ready ? 'v1.2.3' : null,
+          client: phase == EnginePhase.ready ? client : null,
         ),
       ),
-    ),
+    );
+
+/// Everything that would leave the test process, replaced.
+List<Override> _overrides(ShellClient client, EnginePhase phase) {
+  return [
+    engineIn(phase, client: client),
     remotesProvider.overrideWith((_) => const [kBox, kDrive]),
     userLocationsProvider.overrideWith(_Locations.new),
     drivesProvider.overrideWithValue(const [kDisk]),
