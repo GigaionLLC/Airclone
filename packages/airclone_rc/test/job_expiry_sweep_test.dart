@@ -194,7 +194,9 @@ void main() {
     'the call that triggers a sweep is not failed or delayed by it',
     () async {
       send.handler = (method, params) async {
-        if (method == 'options/set') throw StateError('no options');
+        if (method == 'options/set') {
+          throw RcloneException(method, 'no options', statusCode: 500);
+        }
         return const {};
       };
       expect(
@@ -580,6 +582,51 @@ void main() {
       expect(s.isSweeping, isFalse);
     },
   );
+
+  test('a lowered value that may have arrived is put back', () async {
+    var first = true;
+    send.handler = (method, _) async {
+      if (first) {
+        first = false;
+        throw RcloneException(method, 'transport error: too late');
+      }
+      return const {};
+    };
+    sweep.afterCall(
+      'operations/list',
+      const {},
+      bytes: kRcJobSweepThresholdBytes,
+    );
+    await _pump();
+    expect(send.expireOf(0), '30s');
+    expect(send.expireOf(1), '24h');
+    expect(sweep.isSweeping, isFalse);
+  });
+
+  test('a job that was on its way when the sweep began ends it', () async {
+    const copy = {'_async': true};
+    await sweep.beforeCall('sync/copy', copy);
+    sweep.afterCall(
+      'operations/list',
+      const {},
+      bytes: kRcJobSweepThresholdBytes,
+    );
+    await _pump();
+    expect(sweep.isSweeping, isTrue);
+    sweep.afterCall('sync/copy', copy, body: const {'jobid': 7}, bytes: 1);
+    await _pump();
+    expect(send.expireOf(1), '24h');
+    expect(sweep.isSweeping, isFalse);
+    expect(sweep.pendingJobs, 1);
+  });
+
+  test('no sweep when it cannot be told whether one may run', () async {
+    final unsure = _sweep(send, scheduler, blocked: () => throw StateError(''));
+    addTearDown(unsure.dispose);
+    unsure.afterCall('x', const {}, bytes: kRcJobSweepThresholdBytes);
+    await _pump();
+    expect(send.calls, isEmpty);
+  });
 
   test('dispose ends timers and retries; no call after it', () async {
     send.handler = (method, params) async {

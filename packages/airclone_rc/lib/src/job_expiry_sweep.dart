@@ -227,6 +227,8 @@ class RcJobExpirySweep {
                 : null,
             fireAndForget: _fireAndForget.contains(method),
           );
+          // It was on its way when the sweep began.
+          _requestEarlyRestore();
         }
       }
 
@@ -283,21 +285,23 @@ class RcJobExpirySweep {
     _earlyRestore = false;
     _bytes = 0;
     _sweepDone = Completer<void>();
-    Object? error;
+    var failed = false;
     try {
       await _send('options/set', {
         'rc': {kRcJobSweepExpireField: _shortValue},
       });
     } catch (e) {
-      error = e;
+      if (e is RcloneException && e.statusCode != null) {
+        // rclone said no, so nothing was set.
+        if (!_disposed) _finishSweep();
+        return;
+      }
+      // An answer that came too late can still have set it: put it back.
+      failed = true;
     }
     if (_disposed) return;
-    if (error != null) {
-      _finishSweep();
-      return;
-    }
     _shortSet = true;
-    if (_earlyRestore || _blockedNow()) {
+    if (failed || _earlyRestore || _blockedNow()) {
       unawaited(_restore());
       return;
     }
@@ -382,7 +386,7 @@ class RcJobExpirySweep {
     try {
       return _sweepsBlocked?.call() == true;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 
