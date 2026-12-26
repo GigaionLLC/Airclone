@@ -24,7 +24,7 @@ engine with isolated config, home, and temporary directories.
 - [x] Recheck a destination after replace approval.
 - [x] Canonical name equivalence on a normalizing Mac volume.
 - [x] Archive containment and transparent extraction failures.
-- [ ] Update request and trust regressions.
+- [x] Update request and trust regressions.
 - [ ] Security promises linked to executable tests.
 - [ ] Suite isolation and split full run.
 
