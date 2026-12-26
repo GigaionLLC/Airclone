@@ -12,6 +12,8 @@
 # assistant.json or rclone.conf it needs is already there; it never writes over
 # them, and removes only the files and processes it started.
 set -euo pipefail
+# release.yml keeps its pin in this name. rclone reads it as its own --version flag and does not start.
+unset RCLONE_VERSION
 
 APP="com.gigaionllc.airclone"
 command -v flatpak >/dev/null || { echo "flatpak is not installed" >&2; exit 1; }

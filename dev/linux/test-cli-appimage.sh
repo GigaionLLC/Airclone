@@ -11,6 +11,8 @@
 #
 # Usage: dev/linux/test-cli-appimage.sh PATH_TO_APPIMAGE
 set -euo pipefail
+# release.yml keeps its pin in this name. rclone reads it as its own --version flag and does not start.
+unset RCLONE_VERSION
 
 IMAGE="${1:?usage: dev/linux/test-cli-appimage.sh PATH_TO_APPIMAGE}"
 [ -x "$IMAGE" ] || { echo "not executable: $IMAGE" >&2; exit 1; }
