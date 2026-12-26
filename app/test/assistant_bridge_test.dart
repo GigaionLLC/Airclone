@@ -24,18 +24,17 @@ class _Wire implements BridgeConnection {
   @override
   Future<void> close() async => closed = true;
 
-  /// Sends [frame] and waits for what comes of it, or a moment.
+  /// Sends [frame] and waits for the answer to it.
   Future<void> put(Map<String, Object?> frame) async {
     final before = said.length;
     _in.add(frame);
-    for (var i = 0; i < 40 && said.length == before && !closed; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await until(() => said.length > before || closed);
+    // For the close that can come with it.
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 
-  static Future<void> settle() =>
-      Future<void>.delayed(const Duration(milliseconds: 60));
+  /// Sends [frame], which has no answer now.
+  void tell(Map<String, Object?> frame) => _in.add(frame);
 }
 
 class _Door implements BridgeListener {
@@ -51,6 +50,14 @@ class _Door implements BridgeListener {
     await Future<void>.delayed(Duration.zero);
     return wire;
   }
+}
+
+/// Waits as long as a busy computer may need.
+Future<void> until(bool Function() done) async {
+  for (var i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(done(), true);
 }
 
 Map<String, Object?> _hello({String mode = 'mcp', Object? only}) => {
@@ -139,6 +146,7 @@ void main() {
       {...good, 'mode': 'root'},
       {...good, 'only': 'all'},
       {...good, 'token': 'x'},
+      {...good, 'op': 'call'},
       {...good}..remove('only'),
       {...good, 'client': 'robot'},
       {
@@ -217,9 +225,8 @@ void main() {
   test('what cannot be read ends it too', () async {
     final wire = await connected();
     wire._in.addError(const FormatException('secret'));
-    await _Wire.settle();
+    await until(() => wire.closed);
     expect('${wire.said}', isNot(contains('secret')));
-    expect(wire.closed, true);
   });
 
   test('settings from a terminal', () async {
@@ -247,22 +254,22 @@ void main() {
       'args': {'place': id, 'path': '', 'query': 'x'},
     };
     final wire = await connected();
-    await wire.put(search('1'));
-    expect(rig.core.running, 1);
+    wire.tell(search('1'));
+    await until(() => rig.core.running == 1);
     await wire.put({'op': 'cancel', 'id': '1'});
     expect(wire.said.last['code'], 'cancelled');
-    await wire.put({'op': 'cancel', 'id': '1'});
+    // Too late, which is no mistake.
+    wire.tell({'op': 'cancel', 'id': '1'});
+    await wire.put({'op': 'ping'});
     expect(wire.closed, false);
 
-    await wire.put(search('2'));
-    expect(rig.core.running, 1);
+    final asked = (rig.engine as FakeEngine).asked;
+    asked.clear();
+    wire.tell(search('2'));
+    await until(() => asked.any((a) => a.$1 == 'operations/list'));
     await wire._in.close();
-    await _Wire.settle();
-    expect(rig.core.running, 0);
-    expect(
-      (rig.engine as FakeEngine).asked.map((a) => a.$1),
-      contains('job/stop'),
-    );
+    await until(() => rig.core.running == 0);
+    await until(() => asked.any((a) => a.$1 == 'job/stop'));
   });
 
   test('one id twice at a time is not as agreed', () async {
@@ -274,11 +281,10 @@ void main() {
       'command': 'search',
       'args': {'place': id, 'path': '', 'query': 'x'},
     };
+    wire.tell(frame);
     await wire.put(frame);
-    await wire.put(frame);
-    await _Wire.settle();
-    expect(wire.closed, true);
-    expect(rig.core.running, 0);
+    await until(() => wire.closed);
+    await until(() => rig.core.running == 0);
   });
 
   test('over the real connection', () async {
@@ -335,7 +341,7 @@ void main() {
       for (var i = 0; i < BridgeServer.mostConnections; i++) await connected(),
     ];
     final more = await door.open();
-    await _Wire.settle();
+    await until(() => more.closed);
     expect(more.said.single['code'], 'busy');
     expect(more.closed, true);
     expect(all.any((w) => w.closed), false);
