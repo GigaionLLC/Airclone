@@ -15,6 +15,10 @@ IMAGE="${1:?usage: dev/linux/test-cli-appimage.sh PATH_TO_APPIMAGE}"
 [ -x "$IMAGE" ] || { echo "not executable: $IMAGE" >&2; exit 1; }
 IMAGE="$(cd "$(dirname "$IMAGE")" && pwd)/$(basename "$IMAGE")"
 
+# Works in containers and CI without FUSE; the runtime still sets APPIMAGE and
+# APPDIR for the programs inside, which is what HostLauncher uses.
+export APPIMAGE_EXTRACT_AND_RUN=1
+
 if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
   exec xvfb-run -a "$0" "$IMAGE"
 fi

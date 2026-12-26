@@ -11,7 +11,8 @@ void main() {
       environment: const {},
     );
     final command = launcher.command;
-    expect(command.executable, '/opt/airclone/bin/airclone');
+    final dir = File('/opt/airclone/bin/airclone-cli').parent.path;
+    expect(command.executable, '$dir${Platform.pathSeparator}airclone');
     expect(command.arguments, ['--assistant-host']);
   });
 

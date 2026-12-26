@@ -53,6 +53,7 @@ int main(int argc, char** argv) {
     }
     std::vector<char*> forwarded(argv, argv + argc);
     forwarded[0] = const_cast<char*>(cli.c_str());
+    forwarded.push_back(nullptr);
     execv(cli.c_str(), forwarded.data());
     fprintf(stderr, "airclone: could not run %s: %s\n", cli.c_str(),
             strerror(errno));

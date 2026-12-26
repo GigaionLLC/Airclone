@@ -1846,6 +1846,10 @@ jobs:
       # artifact instead of uploading them itself (see `permissions:` at the top).
       # A platform that failed before its hand-off simply has no artifact - the
       # same outcome as when it used to fail before its own upload step.
+      # `release-*` also deliberately leaves the intermediate
+      # `airclone-cli-macos-*` slices out: they are build inputs, never release
+      # files. `tool/test_release_cli.py` checks that no unnamed download can
+      # pick them up.
       - name: Collect the platform jobs' release files
         continue-on-error: true
         uses: actions/download-artifact@v8
