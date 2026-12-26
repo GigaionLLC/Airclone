@@ -12,6 +12,7 @@ import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/window_tabs.dart';
+import 'package:airclone/src/ui/assistant_section.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/console_pane.dart';
@@ -99,8 +100,16 @@ void main() {
       final all = t
           .widgetList<Switch>(find.byType(Switch, skipOffstage: false))
           .where((s) => s.onChanged != null);
+      // Only on a computer, as the one that runs this test: no television has it.
+      final notHere = t.widgetList<Switch>(
+        find.descendant(
+          of: find.byType(AssistantSection, skipOffstage: false),
+          matching: find.byType(Switch, skipOffstage: false),
+          skipOffstage: false,
+        ),
+      );
       expect(all, isNotEmpty);
-      expect(reached, hasLength(all.length));
+      expect(reached, containsAll(all.toSet().difference(notHere.toSet())));
       expect(find.text('On this TV', skipOffstage: false), findsOneWidget);
       expect(find.text('On this computer', skipOffstage: false), findsNothing);
       await endTv(t);
