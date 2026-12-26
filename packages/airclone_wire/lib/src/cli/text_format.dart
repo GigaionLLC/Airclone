@@ -1,0 +1,480 @@
+import '../bridge/bridge_client.dart';
+import '../format.dart';
+import '../json_safe.dart';
+import 'parse.dart';
+
+Map<String, Object?> normalizedCallData(
+  CallAction action,
+  BridgeCallResult result,
+) {
+  final data = Map<String, Object?>.from(result.data);
+  final kind = action.renderKind;
+  if (kind == 'ls' || kind == 'find') {
+    final existing = data['truncated'];
+    data['truncated'] = existing == true || result.truncated;
+  } else if (result.truncated) {
+    data['truncated'] = true;
+  }
+  if (result.cursor != null && !data.containsKey('nextCursor')) {
+    data['nextCursor'] = result.cursor;
+  }
+  if (action.options.dryRun &&
+      (kind == 'mkdir' ||
+          kind == 'copy' ||
+          kind == 'move' ||
+          kind == 'rename' ||
+          kind == 'delete')) {
+    data.putIfAbsent('dryRun', () => true);
+  }
+  return data;
+}
+
+int exitCodeForCallData(CallAction action, Map<String, Object?> data) {
+  if (action.options.dryRun) return 0;
+  switch (action.renderKind) {
+    case 'delete':
+      final report = data['report'];
+      if (report is Map) {
+        final failed = report['failed'];
+        final stopped = report['stopped'] == true;
+        final refused = report['refused'];
+        final deleted = report['deleted'];
+        if (failed is num && failed > 0) return 1;
+        if (refused is num && refused > 0) return 1;
+        if (stopped) return 1;
+        if (deleted is num && deleted == 0 && failed == 0) {
+          // Nothing deleted is still "nothing to do" unless something failed.
+          return 0;
+        }
+      }
+      return 0;
+    case 'copy':
+    case 'move':
+      final status = data['status'];
+      if (status is String &&
+          (status == 'failed' ||
+              status == 'partial' ||
+              status == 'stopped' ||
+              status == 'cancelled')) {
+        return 1;
+      }
+      return 0;
+    case 'rename':
+      if (data['ok'] == false) return 1;
+      return 0;
+    case 'size':
+      if (data['complete'] == false) return 1;
+      return 0;
+    case 'taskRun':
+      final status = data['status'];
+      if (status is String &&
+          (status == 'failed' ||
+              status == 'partial' ||
+              status == 'cancelled' ||
+              status == 'timeout' ||
+              status == 'stopped')) {
+        return 1;
+      }
+      if (data['ok'] == false) return 1;
+      return 0;
+    case 'stop':
+      if (data['stopped'] == false) return 1;
+      return 0;
+    default:
+      return 0;
+  }
+}
+
+String renderCallText(CallAction action, Map<String, Object?> data) {
+  switch (action.renderKind) {
+    case 'places':
+      return _renderPlaces(data);
+    case 'ls':
+      return _renderList(data);
+    case 'find':
+      return _renderFind(data);
+    case 'stat':
+      return _renderStat(data);
+    case 'size':
+      return _renderSize(data);
+    case 'cat':
+      return data['text'] is String ? data['text'] as String : '';
+    case 'mkdir':
+      return _renderMkdir(action, data);
+    case 'copy':
+      return _renderCopyMove(action, data, move: false);
+    case 'move':
+      return _renderCopyMove(action, data, move: true);
+    case 'rename':
+      return _renderRename(action, data);
+    case 'delete':
+      return _renderDelete(data);
+    case 'taskList':
+      return _renderTaskList(data);
+    case 'taskRun':
+      return _renderTaskRun(action, data);
+    case 'transfers':
+      return _renderTransfers(data);
+    case 'stop':
+      return _renderStop(action, data);
+    default:
+      return '';
+  }
+}
+
+String _placeKindText(String kind, String type) {
+  if (kind == 'cloud') {
+    return type.isEmpty ? 'cloud' : 'cloud $type';
+  }
+  if (kind == 'localFolder' || kind == 'local' || kind == 'folder') {
+    if (type.isEmpty || type == 'folder') return 'folder';
+    return 'folder $type';
+  }
+  if (kind == 'disk' || kind == 'drive') {
+    return type.isEmpty ? 'drive' : 'drive $type';
+  }
+  return type.isEmpty ? kind : '$kind $type';
+}
+
+String _renderPlaces(Map<String, Object?> data) {
+  final places = data['places'];
+  if (places is! List) return '';
+  final lines = <String>[];
+  for (final raw in places) {
+    if (raw is! Map) continue;
+    final p = raw.cast<String, Object?>();
+    final name = p['name'] is String ? p['name'] as String : '';
+    final display = displayName(name, shown: p['shown']);
+    final kind = p['kind'] is String ? p['kind'] as String : '';
+    final type = p['type'] is String ? p['type'] as String : '';
+    final label = _placeKindText(kind, type);
+    lines.add(label.isEmpty ? display : '$display  $label');
+  }
+  return lines.join('\n');
+}
+
+String _renderList(Map<String, Object?> data) {
+  final entries = data['entries'];
+  if (entries is! List) return '';
+  final lines = <String>[];
+  for (final raw in entries) {
+    if (raw is! Map) continue;
+    final e = raw.cast<String, Object?>();
+    final isDir = e['isDir'] == true;
+    final name = e['name'] is String ? e['name'] as String : '';
+    var display = displayName(name, shown: e['shown']);
+    if (isDir && !display.endsWith('/')) display = '$display/';
+    final date = formatDate(e['modTime']);
+    final size = e['size'];
+    final sizeText = size is num ? '${size.round()}' : '-';
+    final flag = isDir ? 'd' : '-';
+    lines.add('$flag  $date  $sizeText  $display');
+  }
+  return lines.join('\n');
+}
+
+String _renderFind(Map<String, Object?> data) {
+  final hits = data['hits'];
+  if (hits is! List) return '';
+  final lines = <String>[];
+  for (final raw in hits) {
+    if (raw is! Map) continue;
+    final h = raw.cast<String, Object?>();
+    final path = h['path'] is String
+        ? h['path'] as String
+        : (h['name'] is String ? h['name'] as String : '');
+    lines.add(displayName(path, shown: h['shown']));
+  }
+  return lines.join('\n');
+}
+
+String _renderStat(Map<String, Object?> data) {
+  final isDir = data['isDir'] == true;
+  final name = data['name'] is String ? data['name'] as String : '';
+  final display = displayName(name, shown: data['shown']);
+  final parts = <String>[
+    isDir ? 'folder' : 'file',
+    display,
+    isDir && (data['size'] == null || data['size'] == 0)
+        ? '-'
+        : humanBytes(data['size'] is num ? data['size'] as num : null),
+    formatDate(data['modTime']),
+  ];
+  final mime = data['mime'];
+  if (mime is String && mime.isNotEmpty) parts.add(mime);
+  return parts.join('  ');
+}
+
+String _renderSize(Map<String, Object?> data) {
+  final files = data['files'];
+  final bytes = data['bytes'];
+  final sizeless = data['sizeless'];
+  final complete = data['complete'];
+  final buffer = StringBuffer();
+  buffer.write('${files is num ? files : 0} files, ');
+  buffer.write(humanBytes(bytes is num ? bytes : null));
+  if (sizeless is num && sizeless > 0) {
+    buffer.write(' ($sizeless unknown)');
+  }
+  if (complete == false) {
+    buffer.write(' (incomplete)');
+  }
+  return buffer.toString();
+}
+
+String _renderMkdir(CallAction action, Map<String, Object?> data) {
+  final path = data['path'] is String
+      ? data['path'] as String
+      : (action.context.pathArg ?? '');
+  if (data['dryRun'] == true) return 'Would create $path';
+  if (data['created'] == false) return 'Nothing to do: $path';
+  return 'Created $path';
+}
+
+String _renderCopyMove(
+  CallAction action,
+  Map<String, Object?> data, {
+  required bool move,
+}) {
+  final src = displayName(action.context.srcLabel ?? '');
+  final dst = displayName(action.context.dstLabel ?? '');
+  final arrow = '$src → $dst';
+  final dryRun = data['dryRun'] == true;
+  if (dryRun) {
+    return move ? 'Would move $arrow' : 'Would copy $arrow';
+  }
+  final status = data['status'];
+  if (status is String &&
+      (status == 'failed' ||
+          status == 'partial' ||
+          status == 'stopped' ||
+          status == 'cancelled')) {
+    return move ? 'Move failed: $arrow' : 'Copy failed: $arrow';
+  }
+  final files = data['files'];
+  final bytes = data['bytes'];
+  final details = <String>[];
+  if (files is num) details.add(plural(files.toInt(), 'file'));
+  if (!move && bytes is num) details.add(humanBytes(bytes));
+  final suffix = details.isEmpty ? '' : ' (${details.join(', ')})';
+  return move ? 'Moved $arrow$suffix' : 'Copied $arrow$suffix';
+}
+
+String _renderRename(CallAction action, Map<String, Object?> data) {
+  final oldName = displayName(action.context.oldName ?? '');
+  final newName = displayName(action.context.newName ?? '');
+  final dryRun = data['dryRun'] == true;
+  if (data['ok'] == false) return 'Rename failed: $oldName';
+  if (dryRun) return 'Would rename $oldName → $newName';
+  return 'Renamed $oldName → $newName';
+}
+
+String _renderDelete(Map<String, Object?> data) {
+  final rawReport = data['report'];
+  final report = rawReport is Map
+      ? rawReport.cast<String, Object?>()
+      : <String, Object?>{};
+  int count(String key) {
+    final value = report[key];
+    return value is num ? value.toInt() : 0;
+  }
+
+  final deleted = count('deleted');
+  final binned = count('binned');
+  final failed = count('failed');
+  final refused = count('refused');
+  final stopped = report['stopped'] == true;
+  if (data['dryRun'] == true) {
+    return deleted > 0
+        ? 'Would delete ${plural(deleted, 'item')}'
+        : 'Nothing to delete';
+  }
+  if (deleted == 0 && failed == 0 && refused == 0 && !stopped) {
+    return 'Nothing was deleted';
+  }
+  String base;
+  if (deleted == 0) {
+    base = 'Nothing was deleted';
+  } else if (binned == deleted) {
+    base = 'Moved ${plural(deleted, 'item')} to Trash';
+  } else if (binned > 0) {
+    base = 'Deleted ${plural(deleted, 'item')} ($binned to Trash)';
+  } else {
+    base = 'Deleted ${plural(deleted, 'item')}';
+  }
+  final extras = <String>[];
+  if (failed > 0) extras.add('$failed failed');
+  if (refused > 0) extras.add('$refused refused');
+  if (stopped) extras.add('stopped');
+  return extras.isEmpty ? base : '$base (${extras.join(', ')})';
+}
+
+String _renderTaskList(Map<String, Object?> data) {
+  final tasks = data['tasks'];
+  if (tasks is! List) return '';
+  final lines = <String>[];
+  for (final raw in tasks) {
+    if (raw is! Map) continue;
+    final t = raw.cast<String, Object?>();
+    final id = t['id'] is String ? t['id'] as String : '';
+    final name = t['name'] is String ? t['name'] as String : '';
+    final mode = t['mode'] is String ? t['mode'] as String : '';
+    final schedule = t['schedule'] is String ? t['schedule'] as String : '';
+    final lastRun = t['lastRun'];
+    final last = lastRun is String && lastRun.isNotEmpty
+        ? 'last ${formatDate(lastRun)}'
+        : 'never';
+    lines.add([
+      displayName(id),
+      displayName(name),
+      displayName(mode),
+      displayName(schedule),
+      last,
+    ].join('  '));
+  }
+  return lines.join('\n');
+}
+
+String _renderTaskRun(CallAction action, Map<String, Object?> data) {
+  final id = displayName(action.context.taskId ?? '');
+  final status = data['status'];
+  if (status == 'failed') return 'Task $id failed';
+  if (status is String && status.isNotEmpty && status != 'done') {
+    final jobId = data['jobId'];
+    final job = jobId == null ? '' : ' (job $jobId)';
+    return 'Started task $id$job: $status';
+  }
+  if (status == 'done') return 'Finished task $id';
+  final jobId = data['jobId'];
+  return jobId == null ? 'Started task $id' : 'Started task $id (job $jobId)';
+}
+
+String _renderTransfers(Map<String, Object?> data) {
+  final transfers = data['transfers'];
+  if (transfers is! List) return '';
+  final lines = <String>[];
+  for (final raw in transfers) {
+    if (raw is! Map) continue;
+    final t = raw.cast<String, Object?>();
+    final jobId = t['jobId'];
+    final type = t['type'] is String ? t['type'] as String : '';
+    final state = t['state'] is String ? t['state'] as String : '';
+    final bytes = t['bytes'];
+    final total = t['total'];
+    String percent = '-';
+    if (bytes is num && total is num && total > 0) {
+      percent = '${(bytes * 100 / total).round()}%';
+    }
+    final parts = <String>[
+      jobId == null ? '-' : '$jobId',
+      displayName(type),
+      displayName(state),
+      percent,
+    ];
+    final src = t['src'];
+    final dst = t['dst'];
+    if (src is String && dst is String) {
+      parts.add('${displayName(src)} → ${displayName(dst)}');
+    }
+    final error = t['error'];
+    final line = parts.join('  ');
+    lines.add(
+      error is String && error.isNotEmpty
+          ? '$line  ${displayName(error)}'
+          : line,
+    );
+  }
+  return lines.join('\n');
+}
+
+String _renderStop(CallAction action, Map<String, Object?> data) {
+  final id = action.context.jobId ?? '';
+  if (data['stopped'] == true) return 'Stopped job $id';
+  return 'Could not stop job $id';
+}
+
+String renderSettingsStatusText(SettingsAction action, Map<String, Object?> data) {
+  final damaged = data['damaged'] == true || data['unknownVersion'] == true;
+  if (action.kind == 'cliStatus') {
+    final on = data['cliEnabled'] == true || data['cli'] == true;
+    final lines = <String>[];
+    if (damaged) {
+      lines.add(
+        'Assistant settings could not be read (damaged or unknown version), so both switches are off.',
+      );
+    }
+    lines.add('Commands in a terminal: ${on && !damaged ? 'on' : 'off'}');
+    return lines.join('\n');
+  }
+  final enabled = data['enabled'] == true && !damaged;
+  final lines = <String>[];
+  if (damaged) {
+    lines.add(
+      'Assistant settings could not be read (damaged or unknown version), so both switches are off.',
+    );
+  }
+  lines.add('Assistant access: ${enabled ? 'on' : 'off'}');
+  final places = data['places'];
+  if (places is List && places.isNotEmpty) {
+    lines.add('Places:');
+    for (final raw in places) {
+      if (raw is! Map) continue;
+      final p = raw.cast<String, Object?>();
+      final name = p['name'] is String
+          ? p['name'] as String
+          : (p['label'] is String ? p['label'] as String : '');
+      final display = displayName(name, shown: p['shown']);
+      final id = p['id'];
+      final idText = id is String && id.isNotEmpty ? ' ($id)' : '';
+      final permsValue = p['permissions'] ?? p['allow'];
+      String perms = '';
+      if (permsValue is List) {
+        perms = permsValue.join(', ');
+      } else if (permsValue is String) {
+        perms = permsValue;
+      }
+      final permText = perms.isEmpty ? 'no permissions' : perms;
+      lines.add('  $display$idText  $permText');
+      if (p['paused'] == true) {
+        lines.add(
+          '    This place changed since it was allowed: $display. It is paused until you tick it again.',
+        );
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+String renderSettingsChangeText(SettingsAction action, Map<String, Object?> data) {
+  final message = data['message'];
+  if (message is String && message.isNotEmpty) return message;
+  switch (action.kind) {
+    case 'cliOn':
+      return 'Commands in a terminal: on';
+    case 'cliOff':
+      return 'Commands in a terminal: off';
+    case 'mcpOff':
+      return 'Assistant access: off';
+    case 'mcpAllow':
+      final place = displayName('${action.args['place'] ?? ''}');
+      final perms = (action.args['permissions'] as List?)?.join(', ') ?? '';
+      return 'Allowed $place: $perms';
+    case 'mcpDeny':
+      final place = displayName('${action.args['place'] ?? ''}');
+      final perms = (action.args['permissions'] as List?) ?? const [];
+      return perms.isEmpty
+          ? 'Removed $place'
+          : 'Removed ${perms.join(', ')} from $place';
+    default:
+      return 'Updated';
+  }
+}
+
+String jsonSuccess(Object? data) =>
+    encodeJsonSafe({'ok': true, 'data': data});
+
+String jsonError(String code, String message, {String? approval}) {
+  final error = <String, Object?>{'code': code, 'message': message};
+  if (approval != null) error['approval'] = approval;
+  return encodeJsonSafe({'ok': false, 'error': error});
+}
