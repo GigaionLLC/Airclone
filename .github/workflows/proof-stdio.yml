@@ -60,8 +60,7 @@ jobs:
           $expected = $utf8.GetBytes($text)
           [IO.File]::WriteAllBytes($in, $expected)
 
-          function Assert-Bytes([string]$label, [string]$path, [byte[]]$want, [string]$stderrText) {
-            $got = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllBytes($path) } else { [byte[]]@() }
+          function Assert-Bytes([string]$label, [byte[]]$got, [byte[]]$want) {
             $same = ($got.Length -eq $want.Length)
             if ($same) {
               for ($i = 0; $i -lt $want.Length; $i++) {
@@ -72,12 +71,43 @@ jobs:
               Write-Host "FAIL $label wanted=$($want.Length) got=$($got.Length)"
               Write-Host ("  want hex: " + [Convert]::ToHexString($want))
               Write-Host ("  got  hex: " + [Convert]::ToHexString($got))
-              if ($stderrText) {
-                Write-Host ("  stderr: " + $stderrText.Substring(0, [Math]::Min(500, $stderrText.Length)))
-              }
               throw "byte mismatch: $label"
             }
             Write-Host "PASS $label ($($got.Length) bytes)"
+          }
+
+          function Run-Captured([string]$label, [string]$file, [string[]]$argList, [byte[]]$stdinBytes, [int]$timeoutMs = 30000) {
+            $psi = [Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $file
+            foreach ($a in $argList) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = [Diagnostics.Process]::Start($psi)
+            $outMs = [IO.MemoryStream]::new()
+            $errMs = [IO.MemoryStream]::new()
+            $outTask = $p.StandardOutput.BaseStream.CopyToAsync($outMs)
+            $errTask = $p.StandardError.BaseStream.CopyToAsync($errMs)
+            if ($null -ne $stdinBytes -and $stdinBytes.Length -gt 0) {
+              $p.StandardInput.BaseStream.Write($stdinBytes, 0, $stdinBytes.Length)
+            }
+            try { $p.StandardInput.BaseStream.Flush() } catch {}
+            try { $p.StandardInput.Close() } catch {}
+            $exited = $p.WaitForExit($timeoutMs)
+            if (-not $exited) {
+              try { $p.Kill($true) } catch {}
+              $sw.Stop()
+              Write-Host "TIMEOUT $label after $timeoutMs ms"
+              Write-Host ("  partial stdout: " + [Text.Encoding]::UTF8.GetString($outMs.ToArray()))
+              Write-Host ("  partial stderr: " + [Text.Encoding]::UTF8.GetString($errMs.ToArray()))
+              throw "timeout: $label"
+            }
+            try { [void]$outTask.Wait(5000) } catch {}
+            try { [void]$errTask.Wait(5000) } catch {}
+            $sw.Stop()
+            return @{ ExitCode = $p.ExitCode; ElapsedMs = $sw.ElapsedMilliseconds; Stdout = $outMs.ToArray(); Stderr = $errMs.ToArray() }
           }
 
           $batch = @'
@@ -85,62 +115,53 @@ jobs:
           "%PROOF_EXE%" --stdio-echo < "%PROOF_IN%" > "%PROOF_OUT%"
           exit /b %errorlevel%
           '@
-          $batch = $batch -replace '(?m)^          ', ''
-
           $runner = Join-Path $dir 'run.cmd'
           [IO.File]::WriteAllText($runner, $batch, [Text.ASCIIEncoding]::new())
 
-          function Test-Exe([string]$label, [string]$exe) {
-            $size = (Get-Item -LiteralPath $exe).Length
-            Write-Host "== $label $exe ($size bytes)"
-
+          function Test-Exe([string]$label, [string]$exe, [bool]$tryTextPipeline) {
+            Write-Host "== $label $exe ($((Get-Item -LiteralPath $exe).Length) bytes)"
             $env:PROOF_EXE = $exe
             $env:PROOF_IN = $in
             $env:PROOF_OUT = Join-Path $dir "$label.cmd.out"
             if (Test-Path -LiteralPath $env:PROOF_OUT) { Remove-Item -LiteralPath $env:PROOF_OUT }
-            & cmd.exe /d /c $runner
-            $code = $LASTEXITCODE
-            Write-Host "  cmd.exe redirected exit=$code"
-            if ($code -ne 0) { throw "$label cmd exit $code" }
-            Assert-Bytes "$label/cmd-redirect" $env:PROOF_OUT $expected ''
+            $r = Run-Captured "$label/cmd" 'cmd.exe' @('/d','/c',$runner) $null
+            Write-Host "  cmd.exe redirected exit=$($r.ExitCode) elapsed=$($r.ElapsedMs)ms"
+            if ($r.ExitCode -ne 0) { throw "$label cmd exit $($r.ExitCode): $([Text.Encoding]::UTF8.GetString($r.Stderr))" }
+            $cmdOut = if (Test-Path -LiteralPath $env:PROOF_OUT) { [IO.File]::ReadAllBytes($env:PROOF_OUT) } else { [byte[]]@() }
+            Assert-Bytes "$label/cmd-redirect" $cmdOut $expected
 
-            $psi = [Diagnostics.ProcessStartInfo]::new()
-            $psi.FileName = $exe
-            $psi.ArgumentList.Add('--stdio-echo')
-            $psi.UseShellExecute = $false
-            $psi.RedirectStandardInput = $true
-            $psi.RedirectStandardOutput = $true
-            $psi.RedirectStandardError = $true
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            $p = [Diagnostics.Process]::Start($psi)
-            $p.StandardInput.BaseStream.Write($expected, 0, $expected.Length)
-            $p.StandardInput.BaseStream.Flush()
-            $p.StandardInput.Close()
-            $ms = [IO.MemoryStream]::new()
-            $p.StandardOutput.BaseStream.CopyTo($ms)
-            $err = $p.StandardError.ReadToEnd()
-            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$label did not exit on stdin EOF" }
-            $sw.Stop()
-            $out2 = Join-Path $dir "$label.psout"
-            [IO.File]::WriteAllBytes($out2, $ms.ToArray())
-            Write-Host ("  PowerShell redirected-handles exit={0} elapsed={1}ms stderr={2} bytes" -f $p.ExitCode, $sw.ElapsedMilliseconds, $err.Length)
-            if ($p.ExitCode -ne 0) { throw "$label PowerShell redirected exit $($p.ExitCode)" }
-            Assert-Bytes "$label/pwsh-redirected" $out2 $expected $err
+            $r2 = Run-Captured "$label/pwsh-redirected" $exe @('--stdio-echo') $expected
+            Write-Host "  PowerShell redirected-handles exit=$($r2.ExitCode) elapsed=$($r2.ElapsedMs)ms stderr=$($r2.Stderr.Length)b"
+            if ($r2.ExitCode -ne 0) { throw "$label redirected exit $($r2.ExitCode)" }
+            Assert-Bytes "$label/pwsh-redirected" $r2.Stdout $expected
 
-            $OutputEncoding = $utf8
-            $piped = $text | & $exe --stdio-echo 2>$null
-            $pipedBytes = $utf8.GetBytes(($piped -join "`n") + "`n")
-            $pipeSame = ($pipedBytes.Length -eq $expected.Length)
-            if ($pipeSame) {
-              for ($i = 0; $i -lt $expected.Length; $i++) {
-                if ($pipedBytes[$i] -ne $expected[$i]) { $pipeSame = $false; break }
+            if ($tryTextPipeline) {
+              $job = Start-Job -ScriptBlock {
+                param($exePath, $textValue)
+                $OutputEncoding = [Text.UTF8Encoding]::new($false)
+                $lines = $textValue | & $exePath --stdio-echo 2>$null
+                ($lines -join "`n") + "`n"
+              } -ArgumentList $exe, $text
+              if (-not (Wait-Job $job -Timeout 20)) {
+                Stop-Job $job; Remove-Job $job -Force
+                Write-Host "  PowerShell text pipeline TIMEOUT (20s) - not asserted"
+              } else {
+                $piped = (Receive-Job $job) -join ''
+                Remove-Job $job -Force
+                $pipedBytes = $utf8.GetBytes($piped)
+                $pipeSame = ($pipedBytes.Length -eq $expected.Length)
+                if ($pipeSame) {
+                  for ($i = 0; $i -lt $expected.Length; $i++) {
+                    if ($pipedBytes[$i] -ne $expected[$i]) { $pipeSame = $false; break }
+                  }
+                }
+                Write-Host "  PowerShell text pipeline byte-identical=$pipeSame (length $($pipedBytes.Length))"
               }
             }
-            Write-Host "  PowerShell text pipeline byte-identical=$pipeSame (length $($pipedBytes.Length))"
           }
 
-          Test-Exe 'app' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone.exe').Path
-          Test-Exe 'helper' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone-cli.exe').Path
+          Test-Exe 'helper' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone-cli.exe').Path $true
+          Test-Exe 'app' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone.exe').Path $false
 
   macos:
     runs-on: macos-latest
