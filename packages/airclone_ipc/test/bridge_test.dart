@@ -645,6 +645,80 @@ void main() {
   );
 
   test(
+    '200 Windows connections and listeners close with pending reads and unread large writes',
+    () async {
+      if (!Platform.isWindows) return;
+      final ep = endpoint();
+      for (var i = 0; i < 190; i++) {
+        final listener = await ep.listen();
+        final connections = StreamIterator<BridgeConnection>(
+          listener.connections,
+        );
+        final client = (await ep.connect())!;
+        final hasConnection = await connections.moveNext().timeout(
+          const Duration(seconds: 5),
+        );
+        expect(hasConnection, isTrue, reason: 'connection $i not accepted');
+        await listener.close();
+        await client.close();
+        await connections.cancel();
+      }
+
+      final listener = await ep.listen();
+      final received = <BridgeConnection>[];
+      final subscription = listener.connections.listen(received.add);
+      final rawHandles = <int>[];
+      try {
+        for (var i = 0; i < 10; i++) {
+          int? handle;
+          final deadline = DateTime.now().add(const Duration(seconds: 10));
+          while (handle == null && DateTime.now().isBefore(deadline)) {
+            handle = openRawWindowsPipeClient(ep.addressPath);
+            if (handle == null) {
+              await Future<void>.delayed(const Duration(milliseconds: 5));
+            }
+          }
+          expect(handle, isNotNull, reason: 'raw client $i did not connect');
+          rawHandles.add(handle!);
+        }
+        final acceptDeadline = DateTime.now().add(const Duration(seconds: 10));
+        while (received.length < 10 &&
+            DateTime.now().isBefore(acceptDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(received, hasLength(10));
+        final bigFrame = BridgeResultFrame(
+          id: 'big',
+          data: <String, Object?>{'padding': 'x' * (1024 * 1024)},
+          truncated: false,
+          cursor: null,
+        ).toJson();
+        for (final connection in received) {
+          unawaited(connection.send(bigFrame).then((_) {}, onError: (_) {}));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await listener.close();
+        await Future.wait(
+          received.map((connection) async {
+            try {
+              await connection.close().timeout(const Duration(seconds: 15));
+            } catch (_) {}
+          }),
+        );
+      } finally {
+        for (final handle in rawHandles) {
+          closeRawWindowsPipeClient(handle);
+        }
+        await subscription.cancel();
+        try {
+          await listener.close();
+        } catch (_) {}
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 300)),
+  );
+
+  test(
     'raw split UTF-8 frame and several frames in one chunk are parsed',
     () async {
       if (Platform.isWindows) return;
