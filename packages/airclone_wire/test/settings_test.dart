@@ -336,6 +336,10 @@ void main() {
         allow.terminal.out.toString(),
         contains('It also turns Assistant access on if it is off.'),
       );
+      expect(
+        allow.terminal.out.toString(),
+        contains('Allowed Google Drive: look, read'),
+      );
       expect(settingsFrames.last['action'], 'mcp.allow');
       expect(settingsFrames.last['args'], {
         'place': 'Google Drive',
@@ -368,6 +372,10 @@ void main() {
         folder.terminal.out.toString(),
         contains('"Google Drive:Backups/Photos"'),
       );
+      expect(
+        folder.terminal.out.toString(),
+        contains('Allowed Google Drive:Backups/Photos: look'),
+      );
       expect(settingsFrames.last['args'], {
         'place': 'Google Drive',
         'path': 'Backups/Photos',
@@ -385,6 +393,10 @@ void main() {
       expect(
         deny.terminal.out.toString(),
         contains('This will remove read from "Google Drive".'),
+      );
+      expect(
+        deny.terminal.out.toString(),
+        contains('Removed read from Google Drive'),
       );
       expect(settingsFrames.last['action'], 'mcp.deny');
       expect(settingsFrames.last['args'], {
@@ -405,6 +417,7 @@ void main() {
           'This will remove "Google Drive" from the assistant\'s places.',
         ),
       );
+      expect(denyAll.terminal.out.toString(), contains('Removed Google Drive'));
       expect(settingsFrames.last['args'], {'place': 'Google Drive'});
 
       final offTerm = TestTerminal()..answer = 'yes';
@@ -416,6 +429,89 @@ void main() {
       );
       expect(settingsFrames.last['action'], 'mcp.off');
       expect(settingsFrames.last['args'], isEmpty);
+    },
+  );
+
+  test(
+    'allow and deny say the place label the app returns, including the folder',
+    () async {
+      app.onSettings = (session, frame) async {
+        settingsFrames.add(frame);
+        final action = frame['action'] as String;
+        final places = action == 'mcp.deny'
+            ? <Map<String, Object?>>[
+                {
+                  'id': 'p_docs',
+                  'name': 'Files:Docs',
+                  'permissions': ['look'],
+                  'shared': false,
+                  'paused': false,
+                },
+              ]
+            : <Map<String, Object?>>[
+                {
+                  'id': 'p_docs_folder',
+                  'name': 'Files:Docs',
+                  'permissions': ['look'],
+                  'shared': false,
+                  'paused': false,
+                },
+              ];
+        await session.sendResult('${frame['id']}', {
+          'assistant': true,
+          'cli': false,
+          'damaged': false,
+          'set': 'custom',
+          'places': places,
+        });
+      };
+
+      final allowTerm = TestTerminal()..answer = 'yes';
+      final allow = await run([
+        'mcp',
+        'allow',
+        'Files:Docs/',
+        'look',
+      ], terminal: allowTerm);
+      expect(allow.code, 0);
+      expect(
+        allow.terminal.out.toString(),
+        contains('Allowed Files:Docs: look'),
+      );
+      expect(settingsFrames.last['args'], {
+        'place': 'Files',
+        'path': 'Docs/',
+        'permissions': ['look'],
+      });
+
+      final denyTerm = TestTerminal()..answer = 'yes';
+      final deny = await run([
+        'mcp',
+        'deny',
+        'p_docs',
+        'look',
+      ], terminal: denyTerm);
+      expect(deny.code, 0);
+      expect(
+        deny.terminal.out.toString(),
+        contains('Removed look from Files:Docs'),
+      );
+      expect(settingsFrames.last['args'], {
+        'place': 'p_docs',
+        'permissions': ['look'],
+      });
+
+      final denyFolderTerm = TestTerminal()..answer = 'yes';
+      final denyFolder = await run([
+        'mcp',
+        'deny',
+        'Files:Docs',
+      ], terminal: denyFolderTerm);
+      expect(denyFolder.code, 0);
+      expect(
+        denyFolder.terminal.out.toString(),
+        contains('Removed Files:Docs'),
+      );
     },
   );
 

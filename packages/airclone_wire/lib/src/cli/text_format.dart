@@ -471,11 +471,11 @@ String renderSettingsChangeText(
     case 'mcpOff':
       return 'Assistant access: off';
     case 'mcpAllow':
-      final place = displayName('${action.args['place'] ?? ''}');
+      final place = _changedPlaceLabel(action, data);
       final perms = (action.args['permissions'] as List?)?.join(', ') ?? '';
       return 'Allowed $place: $perms';
     case 'mcpDeny':
-      final place = displayName('${action.args['place'] ?? ''}');
+      final place = _changedPlaceLabel(action, data);
       final perms = (action.args['permissions'] as List?) ?? const [];
       return perms.isEmpty
           ? 'Removed $place'
@@ -483,6 +483,62 @@ String renderSettingsChangeText(
     default:
       return 'Updated';
   }
+}
+
+/// The place label as the app wrote it in the returned status, with the
+/// request's `place` plus `path` as the fallback. An allowed folder comes back
+/// from the app as one label (`Files:Docs`); saying only `Files` would hide
+/// which folder was allowed. A denied place may be named by its id, so the
+/// status label also gives the readable name back.
+String _changedPlaceLabel(SettingsAction action, Map<String, Object?> data) {
+  final rawPlace = action.args['place'] is String
+      ? action.args['place'] as String
+      : '';
+  final rawPath = action.args['path'] is String
+      ? action.args['path'] as String
+      : '';
+  final requested = rawPath.isEmpty ? rawPlace : '$rawPlace:$rawPath';
+  final places = data['places'];
+  if (places is List) {
+    Map<String, Object?>? asPlace(Object? raw) {
+      if (raw is! Map) return null;
+      final p = raw.cast<String, Object?>();
+      final name = p['name'] is String
+          ? p['name'] as String
+          : (p['label'] is String ? p['label'] as String : '');
+      return name.isEmpty ? null : p;
+    }
+
+    String nameOf(Map<String, Object?> p) =>
+        p['name'] is String ? p['name'] as String : p['label'] as String;
+
+    for (final raw in places) {
+      final p = asPlace(raw);
+      if (p == null) continue;
+      final name = nameOf(p);
+      if (name == requested) return displayName(name, shown: p['shown']);
+      if (rawPath.isEmpty && rawPlace.isNotEmpty && p['id'] == rawPlace) {
+        return displayName(name, shown: p['shown']);
+      }
+    }
+    // The app may write the path without a trailing slash or with its own
+    // spelling. Only use a prefix match when there is a single candidate.
+    if (rawPath.isNotEmpty) {
+      final prefix = '$rawPlace:';
+      final matches = <Map<String, Object?>>[];
+      for (final raw in places) {
+        final p = asPlace(raw);
+        if (p != null && nameOf(p).startsWith(prefix)) matches.add(p);
+      }
+      if (matches.length == 1) {
+        return displayName(
+          nameOf(matches.single),
+          shown: matches.single['shown'],
+        );
+      }
+    }
+  }
+  return displayName(requested);
 }
 
 String jsonSuccess(Object? data) => encodeJsonSafe({'ok': true, 'data': data});

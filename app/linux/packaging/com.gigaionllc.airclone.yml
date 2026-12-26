@@ -159,8 +159,9 @@ modules:
       # then fails to start. /app/bin/airclone is a two-line launcher instead.
       - install -d /app/airclone
       - cp -a bundle/. /app/airclone/
-      - chmod +x /app/airclone/airclone
+      - chmod +x /app/airclone/airclone /app/airclone/airclone-cli
       - install -Dm755 airclone-launcher /app/bin/airclone
+      - install -Dm755 airclone-cli-launcher /app/bin/airclone-cli
       # Mounting runs fusermount on the HOST, because a mount made inside the
       # sandbox is invisible to every other program. Installed under both names
       # rclone looks for. It works only once the user grants
