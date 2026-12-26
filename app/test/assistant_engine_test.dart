@@ -70,6 +70,10 @@ remote = ${disk.path}/shared
 type = combine
 upstreams = "one=${disk.path}/shared" two=${disk.path}/private/deep
 
+[joined]
+type = union
+upstreams = ${disk.path}/shared ${disk.path}/private/deep
+
 [loc]
 type = local
 
@@ -222,6 +226,15 @@ pass = ${_obscured('hunter2')}
         rig.ask('list', {'place': both, 'path': 'one/out'}),
         throwsA(isA<AssistantError>()),
       );
+      final joined = await rig.allow('joined', look);
+      expect(await names(joined), containsAll(['a.txt', 'more.txt', 'sub']));
+      for (final path in ['out', 'out/secret.txt', 'outfile']) {
+        await expectLater(
+          rig.ask('details', {'place': joined, 'path': path}),
+          throwsA(isA<AssistantError>()),
+          reason: path,
+        );
+      }
       // Told to go into links, the engine would do it here as well.
       rig.followsLinks = true;
       await expectLater(
