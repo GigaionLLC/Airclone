@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/settings.dart';
@@ -324,6 +325,28 @@ void main() {
       containsPair('created', true),
     );
     expect(cloud.files, contains('gd:NewTop/'));
+  });
+
+  test('a place name in a question resolves like its id', () async {
+    await rig.allow('gd', _all);
+    await rig.allow('box', _all, shared: true);
+    late Question asked;
+    final answer = await rig.askAllowed(
+      'copy',
+      fromTo('gd', 'a.txt', 'box', 'fromname.txt'),
+      meanwhile: (q) => asked = q,
+    );
+    expect(asked.place, 'box');
+    expect(asked.from, 'gd: a.txt');
+    expect(asked.title, contains('where others can see it'));
+    expect(answer, containsPair('jobId', 1));
+    await sent();
+    expect(cloud.files, contains('box:fromname.txt'));
+    final last = (await rig.log.changes()).last;
+    expect(
+      (last.action, last.place, last.toPlace, last.allowed),
+      ('copy', 'gd', 'box', true),
+    );
   });
 
   test('where A and a are one name', () async {
