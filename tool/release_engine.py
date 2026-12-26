@@ -35,8 +35,8 @@ ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 ENGINES: dict[str, tuple[str, ...]] = {
     "airclone-windows-x64.zip": WINDOWS,
     "airclone.msix": WINDOWS,
-    # No rclone program: on a Mac that is found, or downloaded on request.
-    "airclone-macos.zip": ("Airclone.app/Contents/Frameworks/librclone.dylib",),
+    "airclone-macos.zip": ("Airclone.app/Contents/MacOS/rclone",
+                           "Airclone.app/Contents/Frameworks/librclone.dylib"),
     "airclone-linux-x64.tar.gz": LINUX,
     "airclone-linux-arm64.tar.gz": LINUX,
     "airclone-android-universal.apk": tuple(f"lib/{a}/librclone.so" for a in ABIS),

@@ -1290,8 +1290,7 @@ jobs:
       # macOS bundling is a manual copy (Xcode, not CMake): the next step drops it
       # into Contents/Frameworks AFTER the app build but BEFORE codesign, so the
       # inside-out codesign pass (which walks Frameworks) seals it and it passes
-      # notarization. Without it this job ends here (see the Windows job): it is the
-      # only engine a Mac download has.
+      # notarization. Without it this job ends here (see the Windows job).
       - name: Download prebuilt librclone
         id: library
         uses: actions/download-artifact@v8
@@ -1361,6 +1360,44 @@ jobs:
             [[ " $(lipo -archs "$lib") " == *" $arch "* ]] \
               || { echo "::error::librclone.dylib is not for both kinds of Mac ($arch)"; exit 1; }
           done
+      # The rclone PROGRAM, as in the Windows, Linux and Android files. Without it a
+      # new user's first sight of the Mac app was a card that wants to download
+      # something. It goes beside the app's own program, where
+      # RcloneEngine.bundledDesktopBinary() looks. The official files are for one
+      # kind of Mac each; joined here, before the codesign pass.
+      - name: Bundle rclone into the app (universal, verified, before codesign)
+        run: |
+          set -euo pipefail
+          APP="build/macos/Build/Products/Release/Airclone.app"
+          ver="$RCLONE_VERSION"
+          base="https://downloads.rclone.org/$ver"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          curl -fsSL --retry 3 -o "$work/SHA256SUMS" "$base/SHA256SUMS"
+          for arch in arm64 amd64; do
+            zip="rclone-$ver-osx-$arch.zip"
+            curl -fsSL --retry 3 -o "$work/$zip" "$base/$zip"
+            expected="$(awk -v f="$zip" '{ n=$NF; sub(/^[*.\/]+/, "", n); if (n == f) { print $1; exit } }' "$work/SHA256SUMS")"
+            [ -n "$expected" ] || { echo "::error::no checksum for $zip in SHA256SUMS"; exit 1; }
+            actual="$(shasum -a 256 "$work/$zip" | awk '{print $1}')"
+            [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch for $zip (expected $expected, got $actual)"; exit 1; }
+            unzip -q "$work/$zip" -d "$work"
+          done
+          dest="$APP/Contents/MacOS/rclone"
+          lipo -create "$work/rclone-$ver-osx-arm64/rclone" "$work/rclone-$ver-osx-amd64/rclone" -output "$dest"
+          chmod 755 "$dest"
+          # So it can run below; the Developer ID signature replaces this one.
+          codesign --force --sign - "$dest"
+          for arch in arm64 x86_64; do
+            [[ " $(lipo -archs "$dest") " == *" $arch "* ]] \
+              || { echo "::error::rclone is not for both kinds of Mac ($arch)"; exit 1; }
+          done
+          # Without RCLONE_VERSION, which rclone reads as its --version flag.
+          out="$(env -u RCLONE_VERSION "$dest" version)"
+          case "$out" in
+            "rclone $ver"*) echo "Bundled rclone $ver for both kinds of Mac" ;;
+            *) echo "::error::the bundled rclone says: $out"; exit 1 ;;
+          esac
       - name: Download arm64 airclone-cli slice
         uses: actions/download-artifact@v8
         with:
@@ -1464,6 +1501,11 @@ jobs:
           codesign --force --timestamp --options runtime \
             --entitlements "$GITHUB_WORKSPACE/dev/macos/airclone-cli.entitlements" \
             --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/airclone-cli"
+          # rclone too. Its one entitlement lets it load macFUSE or FUSE-T for
+          # mounting (see dev/macos/rclone.entitlements).
+          codesign --force --timestamp --options runtime \
+            --entitlements "$GITHUB_WORKSPACE/dev/macos/rclone.entitlements" \
+            --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/rclone"
           codesign --force --timestamp --options runtime \
             --entitlements macos/Runner/Release.entitlements \
             --sign "$CODESIGN_IDENTITY" "$APP"
@@ -1497,6 +1539,28 @@ jobs:
           else
             echo "no signing certificate; airclone-cli is present for both kinds and answers --help"
           fi
+      - name: Verify rclone in the app
+        # Again after signing: the Hardened Runtime decides at launch.
+        run: |
+          set -euo pipefail
+          helper="build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/rclone"
+          out="$(env -u RCLONE_VERSION "$helper" version)"
+          case "$out" in
+            "rclone $RCLONE_VERSION"*) ;;
+            *) echo "::error::rclone inside Airclone.app says: $out"; exit 1 ;;
+          esac
+          grep -q cmount <<<"$out" \
+            || { echo "::error::rclone inside Airclone.app cannot mount: $out"; exit 1; }
+          if [ "$HAS_SIGNING_CERT" = "true" ]; then
+            codesign --verify --strict --verbose=2 "$helper"
+            details="$(codesign -d --verbose=4 "$helper" 2>&1)"
+            grep -q 'flags=0x10000(runtime)' <<<"$details" \
+              || { echo "::error::rclone is not signed with the hardened runtime"; exit 1; }
+            ent="$(codesign -d --entitlements :- "$helper" 2>/dev/null)"
+            grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ent" \
+              || { echo "::error::rclone is missing the entitlement it needs to mount"; exit 1; }
+          fi
+          echo "rclone in Airclone.app starts and is signed as it should be"
       - name: Package (zip)
         # ditto (not zip) preserves symlinks/metadata the way notarization expects.
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/Airclone.app airclone-macos.zip

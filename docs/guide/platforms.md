@@ -242,7 +242,7 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
@@ -250,8 +250,8 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
-  a **Download rclone engine** button on first launch.
+- **Which rclone runs.** The one that came with Airclone, or a newer one you fetched in Settings. Another
+  rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
   Flatpak cannot. Android and iOS always use the engine that shipped with the app.

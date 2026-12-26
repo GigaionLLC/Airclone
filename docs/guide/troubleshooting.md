@@ -520,8 +520,8 @@ a card instead of your files:
 - **`Starting Airclone`** — a spinner. Nothing to do.
 - **`Set up the rclone engine`** — "Airclone uses the rclone engine. Download it
   now — nothing else to install." with a `Download rclone engine` button. This
-  never appears on **Windows or Android**, where the engine ships inside the
-  app.
+  should not appear any more: the engine ships inside the app. If it does, a file
+  of the app is missing; the button repairs that.
 - **`Engine error`** — with `Start again`. An engine that stops by itself is
   started again without asking; this card comes up when it stops a second time
   within a minute, or does not start. If the message says the installed rclone is

@@ -35,9 +35,8 @@ Which file to take:
 The macOS download is signed with a Developer ID and notarized by Apple, so macOS opens it without a
 warning.
 
-**The rclone engine**, the part that talks to the clouds, is included in the Windows, Linux and Android
-downloads and in every store version. The macOS download looks for one on your Mac and offers to fetch it
-if there is none: see [First launch: the engine](getting-started.md#first-launch-the-engine).
+**The rclone engine**, the part that talks to the clouds, is included in every download and in every
+store version: see [First launch: the engine](getting-started.md#first-launch-the-engine).
 
 **Test versions** have `-rc` in their name and are marked *pre-release* on the Releases page. The stores
 only get final versions.
@@ -95,14 +94,14 @@ Running it somewhere not listed? [Tell us](https://github.com/GigaionLLC/Airclon
 | Windows on ARM (Windows 11) | ❔ | No ARM build. The x64 build should run under Windows' built-in emulation. |
 | Windows 8.1 and older | ❌ | The installer requires Windows 10. |
 
-**macOS** (one universal app for Apple Silicon and Intel; minimum macOS 12 Monterey)
+**macOS** (one universal app for Apple Silicon and Intel; minimum macOS 13 Ventura, which rclone needs)
 
 | System | Status | Notes |
 | :--- | :--- | :--- |
 | Current macOS, Apple Silicon | 🧪 | Every build runs on GitHub's latest macOS runner. Each Mac App Store release also passes Apple's review. |
 | Intel Macs | ❔ | Included in the universal app, but not confirmed yet. |
-| macOS 12 and 13 | ❔ | Within the stated minimum, but not confirmed yet. |
-| macOS 11 and older | ❌ | Below the minimum. |
+| macOS 13 | ❔ | Within the stated minimum, but not confirmed yet. |
+| macOS 12 and older | ❌ | Below the minimum. |
 
 **Linux** (x86_64 and ARM64)
 

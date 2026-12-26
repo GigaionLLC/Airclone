@@ -261,8 +261,8 @@ Airclone can run rclone in two ways, and the console is not identical between th
 | Platform | Engine normally used | Console |
 |---|---|---|
 | Windows | Bundled rclone binary | Full CLI output |
-| macOS (direct download) | rclone binary | Full CLI output |
-| Linux | rclone binary | Full CLI output |
+| macOS (direct download) | Bundled rclone binary | Full CLI output |
+| Linux | Bundled rclone binary | Full CLI output |
 | Android (phone, tablet, TV) | Bundled rclone binary | Full CLI output |
 | iOS | In-process engine | Translated subset |
 | Mac App Store build | In-process engine | Translated subset |
