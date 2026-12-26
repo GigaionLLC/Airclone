@@ -32,11 +32,11 @@ final class WinSecurityAttributes extends Struct {
 /// The Win32 calls the named-pipe endpoint needs, resolved lazily so importing
 /// this package on Linux or macOS never loads kernel32/advapi32.
 class Win32 {
-  Win32._(this._kernel32, this._advapi32) {
-    // Resolve GetLastError before any failing call: its lazy lookup would
-    // otherwise run after CreateNamedPipe/ConnectNamedPipe and clear errno-like
-    // last-error state on Windows.
-    getLastError;
+  Win32._(this._kernel32, this._advapi32, this._ntdll) {
+    // Look up and call these once now: the first use of each does work of its
+    // own, and that must not happen between a failed call and its error.
+    lastError();
+    _statusToError(_lastStatus());
   }
 
   static Win32? _instance;
@@ -44,10 +44,12 @@ class Win32 {
   static Win32 get instance => _instance ??= Win32._(
     DynamicLibrary.open('kernel32.dll'),
     DynamicLibrary.open('advapi32.dll'),
+    DynamicLibrary.open('ntdll.dll'),
   );
 
   final DynamicLibrary _kernel32;
   final DynamicLibrary _advapi32;
+  final DynamicLibrary _ntdll;
 
   late final int Function(
     Pointer<Utf16>,
@@ -81,13 +83,13 @@ class Win32 {
           int,
           Pointer<WinSecurityAttributes>,
         )
-      >('CreateNamedPipeW');
+      >('CreateNamedPipeW', isLeaf: true);
 
   late final int Function(int, Pointer<WinOverlapped>) connectNamedPipe =
       _kernel32.lookupFunction<
         Int32 Function(IntPtr, Pointer<WinOverlapped>),
         int Function(int, Pointer<WinOverlapped>)
-      >('ConnectNamedPipe');
+      >('ConnectNamedPipe', isLeaf: true);
 
   late final int Function(int) disconnectNamedPipe = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
@@ -123,7 +125,7 @@ class Win32 {
           int,
           int,
         )
-      >('CreateFileW');
+      >('CreateFileW', isLeaf: true);
 
   late final int Function(
     int,
@@ -148,7 +150,7 @@ class Win32 {
           Pointer<Uint32>,
           Pointer<WinOverlapped>,
         )
-      >('ReadFile');
+      >('ReadFile', isLeaf: true);
 
   late final int Function(
     int,
@@ -173,7 +175,7 @@ class Win32 {
           Pointer<Uint32>,
           Pointer<WinOverlapped>,
         )
-      >('WriteFile');
+      >('WriteFile', isLeaf: true);
 
   late final int Function(int) closeHandle = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
@@ -193,7 +195,7 @@ class Win32 {
           Pointer<Utf16>,
         ),
         int Function(Pointer<WinSecurityAttributes>, int, int, Pointer<Utf16>)
-      >('CreateEventW');
+      >('CreateEventW', isLeaf: true);
 
   late final int Function(int) resetEvent = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>('ResetEvent');
@@ -203,7 +205,7 @@ class Win32 {
       .lookupFunction<
         Int32 Function(IntPtr, Pointer<WinOverlapped>, Pointer<Uint32>, Int32),
         int Function(int, Pointer<WinOverlapped>, Pointer<Uint32>, int)
-      >('GetOverlappedResult');
+      >('GetOverlappedResult', isLeaf: true);
 
   late final int Function(int, Pointer<WinOverlapped>) cancelIoEx = _kernel32
       .lookupFunction<
@@ -217,7 +219,10 @@ class Win32 {
       );
 
   late final int Function() getLastError = _kernel32
-      .lookupFunction<Uint32 Function(), int Function()>('GetLastError');
+      .lookupFunction<Uint32 Function(), int Function()>(
+        'GetLastError',
+        isLeaf: true,
+      );
 
   late final int Function(int) localFree = _kernel32
       .lookupFunction<IntPtr Function(IntPtr), int Function(int)>('LocalFree');
@@ -301,7 +306,29 @@ class Win32 {
         )
       >('GetSecurityInfo');
 
-  int lastError() => getLastError();
+  late final int Function() _lastStatus = _ntdll
+      .lookupFunction<Int32 Function(), int Function()>(
+        'RtlGetLastNtStatus',
+        isLeaf: true,
+      );
+
+  late final int Function(int) _statusToError = _ntdll
+      .lookupFunction<Uint32 Function(Int32), int Function(int)>(
+        'RtlNtStatusToDosError',
+        isLeaf: true,
+      );
+
+  /// Why the call just before this one failed. Only ask after a failure.
+  ///
+  /// The Dart runtime can call Windows between the two and set the error back
+  /// to 0. The calls whose error matters are therefore leaf calls (nothing of
+  /// the runtime runs around them), and when the error is gone all the same,
+  /// the status the failed call left behind still names it. Taking a started
+  /// read or write for a failed one would free memory Windows still uses.
+  int lastError() {
+    final error = getLastError();
+    return error != 0 ? error : _statusToError(_lastStatus());
+  }
 }
 
 /// A protected DACL that grants only the current user full access. Used for
