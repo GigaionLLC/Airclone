@@ -52,8 +52,10 @@ final windowShownProvider = Provider<Future<void>>((_) async {
   }
 });
 
-/// How a program outside gets in. Null until the package for it is in the tree.
-final bridgeListenProvider = Provider<BridgeListen?>((_) => null);
+/// How a program outside gets in. Null where none can.
+final bridgeListenProvider = Provider<BridgeListen?>(
+  (_) => assistantPossibleHere ? bridgeListen : null,
+);
 
 /// The running engine. Waits while it starts.
 Future<RcloneClient> _engine(Ref ref) async {

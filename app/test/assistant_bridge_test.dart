@@ -2,10 +2,12 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:airclone/src/assistant/bridge.dart';
 import 'package:airclone/src/assistant/bridge_server.dart';
 import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone_ipc/airclone_ipc.dart' show BridgeEndpoint;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'assistant_rig.dart';
@@ -277,6 +279,52 @@ void main() {
     await _Wire.settle();
     expect(wire.closed, true);
     expect(rig.core.running, 0);
+  });
+
+  test('over the real connection', () async {
+    final id = await rig.allow('gd', {Permission.look});
+    final home = Directory.systemTemp.createTempSync('airclone-ipc');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final endpoint = BridgeEndpoint.forThisUser(
+      environment: {
+        'XDG_RUNTIME_DIR': home.path,
+        'HOME': home.path,
+        'LOCALAPPDATA': home.path,
+      },
+    );
+    final real = BridgeServer(
+      rig.core,
+      await endpoint.listen(),
+      version: '9.9',
+    );
+    addTearDown(real.close);
+
+    final client = (await endpoint.connect())!;
+    final said = StreamIterator(client.frames);
+    Future<Map<String, Object?>> ask(Map<String, Object?> frame) async {
+      await client.send(frame);
+      expect(await said.moveNext(), true);
+      return said.current;
+    }
+
+    expect((await ask(_hello()))['op'], 'welcome');
+    final list = await ask({
+      'op': 'call',
+      'id': '1',
+      'command': 'list',
+      'args': {'place': id, 'path': ''},
+    });
+    expect((list['op'], list['id']), ('result', '1'));
+    final no = await ask({
+      'op': 'call',
+      'id': '2',
+      'command': 'list',
+      'args': {'place': 'p_x', 'path': ''},
+    });
+    expect((no['op'], no['code']), ('error', 'not_allowed_place'));
+    await real.close();
+    expect(await said.moveNext(), false);
+    expect(await endpoint.connect(), null);
   });
 
   test('silence and too many connections', () async {

@@ -1,16 +1,5 @@
-/// The connection to programs outside, as the package `airclone_ipc` has it.
-/// These three go once that is in the tree.
+/// The connection to programs outside. In a browser there is none, and the
+/// package for it does not compile there.
 library;
 
-abstract class BridgeConnection {
-  Stream<Map<String, Object?>> get frames;
-  Future<void> send(Map<String, Object?> frame);
-  Future<void> close();
-}
-
-abstract class BridgeListener {
-  Stream<BridgeConnection> get connections;
-  Future<void> close();
-}
-
-typedef BridgeListen = Future<BridgeListener> Function();
+export 'bridge_io.dart' if (dart.library.js_interop) 'bridge_web.dart';
