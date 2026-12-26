@@ -262,11 +262,6 @@ class AppDelegate: FlutterAppDelegate {
     } else {
       answer = !(MainFlutterWindow.main?.interceptClose ?? false)
     }
-    // TEMP_PROOF: remove after proving the AppKit path in macos-runner.
-    NSLog(
-      "Airclone lastWindowClosed %@",
-      "wantsNoWindow=\(wantsNoWindow(CommandLine.arguments)) startedHidden=\(MainFlutterWindow.main?.startedHidden ?? false) shown=\(MainFlutterWindow.main?.hasBeenShown ?? false) answer=\(answer) args=\(CommandLine.arguments)"
-    )
     return answer
   }
 

@@ -18,7 +18,7 @@ name: macOS runner (window behaviour)
 
 on:
   push:
-    branches: [main, lane/airclone-14-wire]
+    branches: [main]
     paths:
       - 'app/macos/**'
       - 'app/test/write_safety_test.dart'
@@ -203,9 +203,6 @@ jobs:
           sleep 20
           run_places "second" "$helper"
           run_places "via Airclone handover" "$app/Contents/MacOS/Airclone"
-          # TEMP_PROOF: remove with the NSLog in AppDelegate.
-          log show --last 5m --info --predicate 'process == "Airclone"' --style compact 2>&1 \
-            | grep -E 'lastWindowClosed|applicationShouldTerminateAfterLastWindowClosed' | tail -20 || true
 
       - name: Canonical filename equivalents on the actual Mac volume
         working-directory: app
