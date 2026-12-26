@@ -7,11 +7,23 @@ pairs="${2:-10}"
 usable_name "$build"
 [[ "$pairs" =~ ^[1-9][0-9]*$ ]] || die "PAIRS must be a positive integer"
 docker volume inspect "$PREFIX-build-$build" >/dev/null
+layout="${LAB_STARTUP_LAYOUT:-explorer}"
+size="${LAB_STARTUP_SIZE:-1280x800}"
+[[ "$layout" =~ ^(explorer|mac|linux|airclone)$ ]] || die "invalid startup layout"
+[[ "$size" =~ ^[0-9]+x[0-9]+$ ]] || die "invalid startup window size"
+capture=()
+if [ -n "${LAB_STARTUP_CAPTURE:-}" ]; then
+  mkdir -p "$LAB_STARTUP_CAPTURE"
+  captures="$(cd "$LAB_STARTUP_CAPTURE" && pwd)"
+  capture=(-v "$(hostpath "$captures"):/out" -e LAB_STARTUP_CAPTURE=1)
+fi
+
 
 for ((pair = 1; pair <= pairs; pair++)); do
   docker run --rm --init --name "$PREFIX-startup-$build-$pair" "${limit[@]}" \
     --network none --cap-drop ALL --security-opt no-new-privileges \
-    --shm-size 256m --memory "$(memory 6g)" \
+    --shm-size 256m --memory "$(memory 6g)" "${capture[@]}" \
+    -e LAB_STARTUP_LAYOUT="$layout" -e LAB_STARTUP_SIZE="$size" \
     -v "$PREFIX-build-$build:/work:ro" \
     -v "$(hostpath "$LAB/scripts/startup-inside.sh"):/tmp/startup-inside.sh:ro" \
     -e HOME=/home/sample -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 \

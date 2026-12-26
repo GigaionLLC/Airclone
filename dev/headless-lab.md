@@ -147,6 +147,13 @@ first-frame mark waits for rasterization. Compare median and worst values
 separately for cold and warm, and count the `rclone` start marks per run.
 Release builds do not emit the marks.
 
+To inspect a warm launch, set `LAB_STARTUP_CAPTURE` to an output folder.
+The lab captures the window about 250, 500 and 900 ms after Dart enters
+`main()`.
+Set `LAB_STARTUP_LAYOUT` to `explorer`, `mac`, `linux` or `airclone` and
+`LAB_STARTUP_SIZE` to a window size such as `390x800` for the phone layout.
+Keep capture off when comparing timings.
+
 ## Time and space
 
 Measured 2026-12-22 on a 20-thread PC with Docker Desktop.
