@@ -115,6 +115,10 @@ along as the in-app marker, which is how a drop region tells our own drag from a
    - A link on a disk that is **copied** by itself → what it leads to (asked with `listFs`), unless the
      destination is in there, under its own name or any other (`TransferService._leadsTo`). A **move** takes
      the link, so it never empties what is behind it; it fails across disks, and `_orLink` says why.
+   - rclone 1.76.1 and later say of a link that there is nothing, so `movefile` refuses one and would silently
+     replace one in the way. [`disk_links.dart`](../../app/lib/src/state/disk_links.dart) names the link as itself
+     (`links=true`, `name.rclonelink`), allows only a rename (`MaxTransfer: 0`), and looks for a link at the
+     target first. A browser may not set `links`, so there the move of a link is refused.
    - After a folder from a disk, `TransferService._linksIn` lists the links that rclone left out, which it
      only logs. They become `Job.notice` of a job that went well, shown in every transfers list.
    - **Stop while the end of a job is looked into** (`JobsController.onEnded`) only cuts that short. The job

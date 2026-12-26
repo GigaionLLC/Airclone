@@ -9,6 +9,7 @@ import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
 import 'cache_crypto.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
@@ -563,7 +564,10 @@ class ArchiveService {
     try {
       if (name.isNotEmpty) {
         final there = await ops.stat(folder, name);
-        if (there == null) return null;
+        if (there == null) {
+          final place = (fs: folder, path: name);
+          return await DiskLinks(client).isAt(place) ? _thereByNow : null;
+        }
         if (!isFolder || !there.isDir) return _thereByNow;
       }
       final inside = await ops.listOrNull(folder, name, opt: Remote.namesOpt);

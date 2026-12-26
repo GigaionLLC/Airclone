@@ -70,6 +70,8 @@ A **link** on this computer that you copy by itself, or a folder like `Desktop` 
 looks after it, arrives as a copy of what it leads to. It is not copied into the folder that it leads to.
 Moved, the link itself goes, and what it leads to stays where it is. That works only within one disk, and
 not for a folder that OneDrive looks after: Airclone then says so and leaves it where it is. Copy it instead.
+The Web UI cannot move a link. And a file never takes the place of a link before you have chosen to replace it,
+even of a link that leads nowhere and so is not shown.
 
 **Links inside a folder are not copied with it**, nor moved to another disk or a cloud: the transfers list
 then says how many were left out, and which. Something held together by links, such as a Mac app or a

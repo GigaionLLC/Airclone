@@ -7,7 +7,9 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/file_ops.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/set_aside.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -656,6 +658,253 @@ void main() {
       expect(moved.status, JobStatus.success);
       expect(moved.notice, contains('2 links are still in the old folder'));
     });
+
+    /// What is at [path]: where a link leads, or the text of a file.
+    String? at(String path) =>
+        switch (FileSystemEntity.typeSync('$root/$path', followLinks: false)) {
+          FileSystemEntityType.link => '-> ${Link('$root/$path').targetSync()}',
+          FileSystemEntityType.file => File('$root/$path').readAsStringSync(),
+          FileSystemEntityType.directory => 'folder',
+          _ => null,
+        };
+
+    // On Windows only some accounts may make these.
+    final needsLinks = Platform.isWindows ? 'needs links to files' : null;
+    const kinds = {
+      'folder': '/disk/target',
+      'file': '/disk/target/precious.txt',
+      'dead': '/nowhere',
+      'relative': 'target',
+      'itself': 'l',
+    };
+    String leads(String to) => to.startsWith('/') ? '$root$to' : to;
+    void clean(Iterable<String> paths) {
+      for (final p in paths) {
+        if (at(p) case final there?) {
+          there == 'folder'
+              ? Directory('$root/$p').deleteSync()
+              : there.startsWith('-> ')
+              ? Link('$root/$p').deleteSync()
+              : File('$root/$p').deleteSync();
+        }
+      }
+    }
+
+    test(
+      'every kind of link moves as itself, onto nothing or what is to be '
+      'replaced',
+      () async {
+        for (final MapEntry(key: kind, value: to) in kinds.entries) {
+          final link = '-> ${leads(to)}';
+          // Each job takes a second.
+          final all = kind == 'folder' || kind == 'dead';
+          for (final there in [
+            null,
+            'file',
+            if (all) 'link',
+            if (all) 'folder',
+          ]) {
+            for (final replaces in [false, true]) {
+              final why = '$kind onto $there, $replaces';
+              Link('$root/disk/l').createSync(leads(to));
+              final old = switch (there) {
+                'file' => 'old',
+                'link' => '-> $root/disk/target/sub',
+                _ => there,
+              };
+              switch (there) {
+                case 'file':
+                  File('$root/disk/new').writeAsStringSync('old');
+                case 'link':
+                  Link('$root/disk/new').createSync('$root/disk/target/sub');
+                case 'folder':
+                  Directory('$root/disk/new').createSync();
+              }
+              final job = await send(
+                'l',
+                disk,
+                'new',
+                move: true,
+                replaces: replaces,
+              );
+              final goes = there == null || replaces && there != 'folder';
+              expect(
+                job.status,
+                goes ? JobStatus.success : JobStatus.failed,
+                reason: '$why: ${job.error}',
+              );
+              expect(at('disk/l'), goes ? null : link, reason: why);
+              expect(at('disk/new'), goes ? link : old, reason: why);
+              expect(tree('disk/target'), whole, reason: why);
+              expect(at('disk/target/precious.txt'), 'airclone');
+              clean(['disk/l', 'disk/new']);
+              // Nothing that was set aside is left either.
+              expect(tree('disk'), {
+                'target',
+                for (final p in whole) 'target/$p',
+              }, reason: why);
+            }
+          }
+        }
+      },
+      skip: needsLinks,
+      timeout: const Timeout.factor(4),
+    );
+
+    test('a link that was set aside is put back, or goes when the new one is '
+        'there', () async {
+      final client = c.read(engineControllerProvider).client!;
+      SetAside aside() => SetAside(client, disk.fs, 'l', 'abcdefgh1');
+      for (final to in kinds.values) {
+        final link = '-> ${leads(to)}';
+        Link('$root/disk/l').createSync(leads(to));
+        expect(await aside().take(), isTrue);
+        expect((at('disk/l'), at('disk/${aside().aside}')), (null, link));
+        expect(await aside().putBack(), isNull);
+        expect((at('disk/l'), at('disk/${aside().aside}')), (link, null));
+        await aside().take();
+        // Something else has come, which nobody was asked about.
+        Link('$root/disk/l').createSync('other');
+        expect(await aside().putBack(), contains('is now called'));
+        expect(at('disk/l'), '-> other');
+        expect(await aside().putBack(asLink: true), isNull);
+        expect((at('disk/l'), at('disk/${aside().aside}')), ('-> other', null));
+        expect(tree('disk/target'), whole);
+        clean(['disk/l']);
+      }
+    }, skip: needsLinks);
+
+    test(
+      'a link stays when it would have to be sent',
+      () async {
+        final shm = Directory('/dev/shm');
+        if (!shm.existsSync() ||
+            shm.statSync().type != FileSystemEntityType.directory) {
+          return markTestSkipped('There is no second disk here.');
+        }
+        final far = shm.createTempSync('airclone-linked');
+        addTearDown(() => far.deleteSync(recursive: true));
+        if (await diskIdentity(far.path) case final id?
+            when id.split(':').first ==
+                (await diskIdentity(root))?.split(':').first) {
+          return markTestSkipped('That is the same disk.');
+        }
+        final second = Remote(
+          name: 's',
+          type: 'local',
+          fs: '${far.path}/',
+          isLocal: true,
+        );
+        for (final MapEntry(key: kind, value: to) in kinds.entries) {
+          for (final replaces in [false, true]) {
+            Link('$root/disk/l').createSync(leads(to));
+            if (replaces) File('${far.path}/l').writeAsStringSync('old');
+            final job = await send(
+              'l',
+              second,
+              'l',
+              move: true,
+              replaces: replaces,
+            );
+            expect(job.status, JobStatus.failed, reason: kind);
+            expect(
+              job.error,
+              allOf(
+                contains('A link can only be moved within one disk.'),
+                isNot(contains('max transfer')),
+              ),
+            );
+            expect(at('disk/l'), '-> ${leads(to)}');
+            expect(
+              [for (final e in far.listSync()) e.path],
+              [if (replaces) '${far.path}/l'],
+              reason: kind,
+            );
+            if (replaces) {
+              expect(File('${far.path}/l').readAsStringSync(), 'old');
+              File('${far.path}/l').deleteSync();
+            }
+            clean(['disk/l']);
+          }
+        }
+        // Nothing of that limit stays behind for what is sent next.
+        expect(
+          (await send('target/precious.txt', second, 'x')).status,
+          JobStatus.success,
+        );
+      },
+      skip: needsLinks,
+      timeout: const Timeout.factor(4),
+    );
+
+    test(
+      'no file replaces a link that nobody was asked about',
+      () async {
+        for (final MapEntry(key: kind, value: to) in kinds.entries) {
+          for (final move in [false, true]) {
+            File('$root/disk/mine').writeAsStringSync('mine');
+            Link('$root/disk/l').createSync(leads(to));
+            final job = await send('mine', disk, 'l', move: move);
+            expect(job.status, JobStatus.failed, reason: kind);
+            expect(job.error, contains('It was not replaced'));
+            expect(at('disk/mine'), 'mine');
+            expect(at('disk/l'), '-> ${leads(to)}');
+            // With a yes it takes the place of the link, not of what it leads to.
+            final yes = await send(
+              'mine',
+              disk,
+              'l',
+              move: move,
+              replaces: true,
+            );
+            expect((yes.status, yes.error), (JobStatus.success, null));
+            expect(at('disk/l'), 'mine');
+            expect(tree('disk/target'), whole);
+            expect(at('disk/target/precious.txt'), 'airclone');
+            clean(['disk/mine', 'disk/l']);
+            expect(tree('disk').where((p) => p.contains('airclone-')), isEmpty);
+          }
+        }
+        // A file whose name only looks like that of a link is none.
+        File('$root/disk/mine').writeAsStringSync('mine');
+        File('$root/disk/l.rclonelink').writeAsStringSync('text');
+        expect((await send('mine', disk, 'l')).status, JobStatus.success);
+        expect(at('disk/l.rclonelink'), 'text');
+      },
+      skip: needsLinks,
+      timeout: const Timeout.factor(4),
+    );
+
+    test(
+      'a link is renamed as itself, and never over another one',
+      () async {
+        final ops = c.read(fileOpsProvider);
+        for (final MapEntry(key: kind, value: to) in kinds.entries) {
+          final link = '-> ${leads(to)}';
+          Link('$root/disk/l').createSync(leads(to));
+          await ops.rename(disk, 'l', 'new', isDir: kind == 'folder');
+          expect((at('disk/l'), at('disk/new')), (null, link), reason: kind);
+          expect(await ops.isThere(disk, '', 'new'), isTrue, reason: kind);
+          File('$root/disk/mine').writeAsStringSync('mine');
+          await expectLater(
+            ops.rename(disk, 'mine', 'new'),
+            throwsA(isA<RcloneException>()),
+            reason: kind,
+          );
+          expect((at('disk/mine'), at('disk/new')), ('mine', link));
+          await expectLater(
+            ops.rename(disk, 'new', 'mine'),
+            throwsA(isA<RcloneException>()),
+            reason: kind,
+          );
+          expect((at('disk/mine'), at('disk/new')), ('mine', link));
+          expect(tree('disk/target'), whole);
+          clean(['disk/mine', 'disk/new']);
+        }
+      },
+      skip: needsLinks,
+      timeout: const Timeout.factor(4),
+    );
 
     test('a link to a file is copied as the file', () async {
       try {

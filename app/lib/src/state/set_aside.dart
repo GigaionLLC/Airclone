@@ -1,5 +1,6 @@
 import 'package:airclone_rc/airclone_rc.dart';
 
+import 'disk_links.dart';
 import 'name_conflict.dart';
 
 /// Beginnings of the names that the app gives to what it needs for a moment.
@@ -80,20 +81,30 @@ class SetAside {
 
   RcOperations get _ops => RcApi(_client).operations;
 
-  Future<void> _rename(String from, String to) => _ops.moveFile(
-    srcFs: fs,
-    srcRemote: from,
-    dstFs: fs,
-    dstRemote: to,
-    options: const RcOptions(config: {'IgnoreExisting': true}),
-  );
+  late final _links = DiskLinks(_client);
+  Future<bool> _isUnseen(String at) => _links.isUnseenAt((fs: fs, path: at));
+
+  /// Whether there is anything called [at], be it a link that the engine does
+  /// not see.
+  Future<bool> _isThere(String at) async =>
+      await _ops.stat(fs, at) != null || await _isUnseen(at);
+
+  Future<void> _rename(String from, String to) async => await _isUnseen(from)
+      ? await _links.rename((fs: fs, path: from), (fs: fs, path: to))
+      : await _ops.moveFile(
+          srcFs: fs,
+          srcRemote: from,
+          dstFs: fs,
+          dstRemote: to,
+          options: const RcOptions(config: {'IgnoreExisting': true}),
+        );
 
   /// Sets the file aside now, and says whether there was one. Throws when it is
   /// still in its place.
   Future<bool> take() async {
-    if (await _ops.stat(fs, path) == null) return false;
+    if (!await _isThere(path)) return false;
     await _rename(path, aside);
-    if (await _ops.stat(fs, path) != null) {
+    if (await _isThere(path)) {
       throw RcloneException(
         'operations/movefile',
         'The old file could not be set aside, so it was not replaced.',
@@ -105,13 +116,17 @@ class SetAside {
   /// The new file is there: removes the old one. Returns what is wrong, or null.
   Future<String?> drop() async {
     try {
-      await _ops.deleteFile(fs, aside);
+      if (await _isUnseen(aside)) {
+        await _links.delete((fs: fs, path: aside));
+      } else {
+        await _ops.deleteFile(fs, aside);
+      }
       return null;
     } catch (_) {
       // Mostly because there was no old one.
     }
     try {
-      if (await _ops.stat(fs, aside) == null) return null;
+      if (!await _isThere(aside)) return null;
     } catch (_) {
       // Said below.
     }
@@ -121,13 +136,19 @@ class SetAside {
 
   /// The new file may not be there: puts the old one back unless [arrived] says
   /// of what has its place now that it is the new one. With [discard], what is
-  /// there is only a part and goes. Returns what is wrong, or null.
+  /// there is only a part and goes. A link there is the new one when [asLink]
+  /// says that one was sent. Returns what is wrong, or null.
   Future<String?> putBack({
     Future<bool> Function(RcloneFile now)? arrived,
+    bool asLink = false,
     bool discard = false,
   }) async {
     try {
-      if (await _ops.stat(fs, aside) == null) return null;
+      if (!await _isThere(aside)) return null;
+      if (asLink && await _links.isAt((fs: fs, path: path))) {
+        return await drop();
+      }
+      if (await _isUnseen(path)) return _leftBehind;
       final now = await _ops.stat(fs, path);
       if (now != null) {
         if (discard) {
@@ -139,7 +160,7 @@ class SetAside {
         }
       }
       await _rename(aside, path);
-      if (await _ops.stat(fs, aside) == null) return null;
+      if (!await _isThere(aside)) return null;
     } catch (_) {
       // Said below.
     }
