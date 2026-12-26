@@ -350,6 +350,8 @@ void main() {
         children.add(child);
         queue.add(child);
         calls.add(run(['ls', 'x$i:'], stop: CallStop()));
+        // They can all end before the first of them is looked at below.
+        calls.last.ignore();
       }
       // Wait for the 4th start, then the 5th is busy.
       for (var i = 0; i < 200 && engine.starts.length < 4; i++) {
