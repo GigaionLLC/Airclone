@@ -175,37 +175,59 @@ void main() {
     await expectLater(ep.connect(), throwsA(isA<BridgeException>()));
   });
 
-  test('a socket with wrong permissions is refused', () async {
-    if (Platform.isWindows) return;
-    final ep = endpoint();
-    final helper = await startHelper(<String>['server', root.path]);
-    cleanups.add(helper.stop);
-    final stat = testLstat(ep.addressPath);
-    expect(stat, isNotNull);
-    expect(stat!.permissions, 0x180);
-    expect(testChmod(ep.addressPath, 0x1B6), 0); // 0666
-    await expectLater(
-      ep.listen(),
-      throwsA(
-        isA<BridgeException>().having(
-          (e) => e.message,
-          'message',
-          contains('0600'),
-        ),
-      ),
-    );
-    await expectLater(
-      ep.connect(),
-      throwsA(
-        isA<BridgeException>().having(
-          (e) => e.message,
-          'message',
-          contains('0600'),
-        ),
-      ),
-    );
-    expect(testChmod(ep.addressPath, 0x180), 0);
-  });
+  test(
+    'a socket with wrong permissions: live says in use, crash leftover is replaced',
+    () async {
+      if (Platform.isWindows) return;
+      final ep = endpoint();
+      final helper = await startHelper(<String>['server', root.path]);
+      final stat = testLstat(ep.addressPath);
+      expect(stat, isNotNull);
+      expect(stat!.isSocket, isTrue);
+      expect(stat.permissions, 0x180);
+      expect(testChmod(ep.addressPath, 0x1B6), 0); // 0666
+      // A live listener is still in use, whatever its socket rights are.
+      await expectLater(ep.listen(), throwsA(isA<BridgeInUseException>()));
+      // During the bind->chmod gap the app is not ready: nobody listening yet.
+      expect(await ep.connect(), isNull);
+      // With the listener dead the socket is an unanswered leftover of this
+      // user; listen replaces it and sets 0600 again.
+      helper.process.kill();
+      await helper.exitCode.timeout(const Duration(seconds: 5));
+      await helper.stop();
+      expect(await ep.connect(), isNull);
+      final listener = await ep.listen();
+      cleanups.add(listener.close);
+      final replaced = testLstat(ep.addressPath);
+      expect(replaced, isNotNull);
+      expect(replaced!.isSocket, isTrue);
+      expect(replaced.permissions, 0x180);
+      final connections = StreamIterator<BridgeConnection>(
+        listener.connections,
+      );
+      final client = (await ep.connect())!;
+      cleanups.add(client.close);
+      final hasConnection = await connections.moveNext().timeout(
+        const Duration(seconds: 5),
+      );
+      expect(hasConnection, isTrue);
+      final server = connections.current;
+      cleanups.add(server.close);
+      final serverFrames = StreamIterator<Map<String, Object?>>(server.frames);
+      await client.send(<String, Object?>{
+        'v': 1,
+        'op': 'hello',
+        'client': <String, Object?>{'name': 'after-bad-perms', 'version': '1'},
+        'mode': 'cli',
+        'only': null,
+      });
+      final has = await serverFrames.moveNext().timeout(
+        const Duration(seconds: 5),
+      );
+      expect(has, isTrue);
+      expect(serverFrames.current['op'], 'hello');
+    },
+  );
 
   test(
     'second user is refused and peer uid is checked (Linux, docker)',

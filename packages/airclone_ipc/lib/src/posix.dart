@@ -286,11 +286,9 @@ Future<BridgeListener> listenPosix(String folder, String socketPath) async {
     if (existing.uid != libc.euid) {
       throw BridgeException('endpoint socket belongs to another user');
     }
-    if (existing.permissions != 0x180) {
-      throw BridgeException(
-        'endpoint socket must have permissions 0600: $socketPath',
-      );
-    }
+    // An unanswered socket of this user in our private folder is stale
+    // whatever its rights are: a crash between bind and chmod must not block
+    // the endpoint forever.
     if (await _socketAnswers(socketPath)) {
       throw const BridgeInUseException();
     }
@@ -350,10 +348,14 @@ Future<bool> _socketAnswers(String socketPath) async {
       await socket.close().timeout(const Duration(milliseconds: 200));
     } catch (_) {}
     return true;
-  } on SocketException {
-    return false;
+  } on SocketException catch (error) {
+    final code = error.osError?.errorCode;
+    // Only a definite "no socket here" or "connection refused" is stale.
+    if (code == 2 || code == 111 || code == 61) return false;
+    return true;
   } on TimeoutException {
-    return false;
+    // Somebody is there but slow: never remove.
+    return true;
   }
 }
 
@@ -377,9 +379,8 @@ Future<BridgeConnection?> connectPosix(String folder, String socketPath) async {
     throw BridgeException('endpoint socket belongs to another user');
   }
   if (socketInfo.permissions != 0x180) {
-    throw BridgeException(
-      'endpoint socket must have permissions 0600: $socketPath',
-    );
+    // The app may be between bind and chmod; nobody is listening yet.
+    return null;
   }
   RawSocket socket;
   try {
