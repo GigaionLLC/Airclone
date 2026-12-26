@@ -163,6 +163,10 @@ class MemoryActivityLog extends ActivityLog {
             action: e.action,
             place: e.place,
             path: e.path,
+            toPlace: e.toPlace,
+            toPath: e.toPath,
+            others: e.others,
+            allowed: e.allowed,
             note: e.note,
             outcome: e.outcome,
             error: e.error,
@@ -212,6 +216,9 @@ class _PageWindow implements AppWindow {
 
   @override
   Future<void> show(SavedPlace place, String folder, {String? file}) async {}
+
+  @override
+  void changed(Remote remote) {}
 }
 
 class _PageQuestionWindow implements QuestionWindow {
@@ -241,12 +248,24 @@ class AssistantPageRig {
       followsLinks: () => false,
       window: _PageWindow(),
       approvals: approvals,
+      read: app.read,
     );
   }
 
   final PageEngine engine;
   final MemorySettingsFile settings;
   List<Remote> local;
+
+  /// For the commands. The page has a scope of its own.
+  late final app = () {
+    final all = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => _ReadyEngine(engine)),
+      ],
+    );
+    addTearDown(all.dispose);
+    return all;
+  }();
   late final Directory home;
   late final MemoryActivityLog log;
   late final Approvals approvals;
