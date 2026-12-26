@@ -15,7 +15,6 @@ import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/file_undo.dart';
 import '../state/hidden_files.dart' show isWindowsDisk;
-import '../state/jobs_controller.dart';
 import '../state/name_conflict.dart';
 import '../state/name_rules.dart';
 import '../state/paste_flow.dart';
@@ -41,20 +40,11 @@ class Found {
 Future<bool> orNot(Future<bool> Function() still) async {
   try {
     return await still();
+  } on MayNotStart {
+    rethrow;
   } on Exception {
     return false;
   }
-}
-
-void _stopForDryRunOnly(Reader read, Set<int> before, int? jobNumber) {
-  final jobs = read(jobsControllerProvider);
-  final id =
-      jobNumber ??
-      jobs.where((j) => j.isActive && !before.contains(j.id)).lastOrNull?.id;
-  if (id == null) return;
-  read(
-    jobsControllerProvider.notifier,
-  ).markDone(id, JobStatus.failed, error: kDryRunOnlyStopped);
 }
 
 /// One thing, and where it is.
@@ -383,8 +373,6 @@ class ChangeActions {
     }
 
     /// It can wait for hours. Then all of this has to be as it was.
-    int? jobNumber;
-    var beforeJobs = const <int>{};
     Future<bool> still() async {
       try {
         final now = await call.again();
@@ -395,8 +383,7 @@ class ChangeActions {
             (shared || waits || !await now.othersSee(target, name));
       } on AssistantError catch (e) {
         if (e.code == AssistantCode.dryRunOnly) {
-          _stopForDryRunOnly(read, beforeJobs, jobNumber);
-          return false;
+          throw const MayNotStart(kDryRunOnlyStopped);
         }
         rethrow;
       }
@@ -408,7 +395,6 @@ class ChangeActions {
       final history = read(undoHistoryProvider.notifier);
       final generation = history.generation;
       final over = Completer<Job>();
-      beforeJobs = {for (final j in read(jobsControllerProvider)) j.id};
       final job = await read(transferServiceProvider).transfer(
         srcRemote: from?.$1 ?? src.place.remote,
         srcPath: from?.$2 ?? src.path,
@@ -429,7 +415,6 @@ class ChangeActions {
               },
         finished: over.complete,
       );
-      jobNumber = job;
       started(call.caller, job);
       final number = job + 1;
       if (!waits) {

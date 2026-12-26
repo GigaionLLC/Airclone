@@ -9,6 +9,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../state/display_name.dart';
 import '../state/name_conflict.dart' show isWithin, placeOf;
 import '../state/places.dart';
+import '../state/same_place.dart';
 import 'commands.dart';
 import 'errors.dart';
 import 'place_path.dart';
@@ -29,6 +30,7 @@ typedef ChangeTarget = ({SavedPlace place, String path});
 /// Whether any ticked place with [PlaceGrant.dryRunOnly] covers one of
 /// [changed]. The one rule for every command that changes something.
 Future<bool> wouldBeDryRunOnly(
+  RcloneClient client,
   AssistantSettings now,
   PlaceCatalog catalog,
   Iterable<ChangeTarget> changed,
@@ -37,7 +39,7 @@ Future<bool> wouldBeDryRunOnly(
     for (final g in now.places)
       if (g.dryRunOnly) g,
   ];
-  if (grants.isEmpty) return false;
+  if (grants.isEmpty || changed.isEmpty) return false;
 
   String joined(String fs, String path) {
     if (path.isEmpty) return fs;
@@ -45,36 +47,54 @@ Future<bool> wouldBeDryRunOnly(
     return '$fs/$path';
   }
 
+  final samePlace = SamePlace(client);
+  Future<String?> diskOf(String fs, String path) async {
+    try {
+      final found = await samePlace.diskPath((fs: fs, path: path));
+      return found.onDisk ? found.path : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<List<String>>> ways(
     String namedFs,
-    String namedPath, {
+    String namedPath,
     String? disk,
-  }) async {
+  ) async {
     final out = <List<String>>[placeOf(namedFs, namedPath)];
     if (disk != null) {
-      final real = await catalog.realPath(disk);
-      if (real != null) out.add(placeOf(real));
+      String? real;
+      try {
+        real = await catalog.realPath(disk);
+      } catch (_) {
+        // Stay with the name when the disk lookup fails.
+      }
+      out.add(placeOf(real ?? disk));
     }
     return out;
   }
 
   final targets = <List<List<String>>>[];
   for (final c in changed) {
-    targets.add(
-      await ways(
-        c.place.remote.fs,
-        c.path,
-        disk: c.place.remote.isLocal ? joined(c.place.remote.fs, c.path) : null,
-      ),
-    );
+    final String? disk;
+    if (c.place.remote.isLocal) {
+      disk = joined(c.place.remote.fs, c.path);
+    } else {
+      disk = await diskOf(c.place.remote.fs, c.path);
+    }
+    targets.add(await ways(c.place.remote.fs, c.path, disk));
   }
   for (final grant in grants) {
     if (await grant.placeIn(catalog) == null) continue;
-    final marked = await ways(
-      grant.disk ?? '${grant.remote}:',
-      grant.root,
-      disk: grant.disk == null ? null : joined(grant.disk!, grant.root),
-    );
+    final namedFs = grant.disk ?? '${grant.remote}:';
+    final String? disk;
+    if (grant.disk != null) {
+      disk = joined(grant.disk!, grant.root);
+    } else {
+      disk = await diskOf(namedFs, grant.root);
+    }
+    final marked = await ways(namedFs, grant.root, disk);
     for (final target in targets) {
       for (final way in target) {
         for (final mark in marked) {
@@ -302,7 +322,7 @@ class AssistantGate {
     final dryNow =
         !caller.cli &&
         changed.isNotEmpty &&
-        await wouldBeDryRunOnly(now, catalog, changed);
+        await wouldBeDryRunOnly(client, now, catalog, changed);
     if (again && !wasDryOnly && dryNow) {
       throw const AssistantError(AssistantCode.dryRunOnly);
     }
@@ -339,7 +359,7 @@ class AssistantGate {
         wasDryOnly: forcedDry,
       ),
       (changed) async =>
-          caller.cli ? false : wouldBeDryRunOnly(now, catalog, changed),
+          caller.cli ? false : wouldBeDryRunOnly(client, now, catalog, changed),
       dryRun,
       forcedDry,
       dryPlaces,

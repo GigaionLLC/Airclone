@@ -12,8 +12,10 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/task_kind.dart';
+import 'package:airclone/src/state/task_run_gate.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
+import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,6 +143,9 @@ void main() {
       throw StateError('it does not end');
     }
 
+    String full(String p) =>
+        p.contains(':') || p.startsWith('/') ? p : '${disk.path}/$p';
+
     TransferTask save(
       String id, {
       String from = 'a',
@@ -151,9 +156,9 @@ void main() {
       final task = TransferTask(
         id: id,
         name: 'Task $id',
-        srcFs: from.contains(':') ? from : '${disk.path}/$from',
+        srcFs: full(from),
         srcLabel: 'from',
-        dstFs: '${disk.path}/$to',
+        dstFs: full(to),
         dstLabel: 'to',
         options: options,
         kind: kind,
@@ -652,6 +657,177 @@ void main() {
         expect(job.status, JobStatus.failed);
         expect(job.error, contains('dry run only'));
         expect(snapshot(), before);
+        // The task claim was given back and the outcome recorded.
+        expect(
+          rig.app.read(taskRunGateProvider.notifier).isRunning('late'),
+          false,
+        );
+        final record = rig.app
+            .read(tasksProvider)
+            .singleWhere((t) => t.id == 'late')
+            .history
+            .first;
+        expect(record.ok, false);
+        expect(record.error, contains('dry run only'));
+        // And the ended callback got the failed job.
+        var noted = false;
+        for (var i = 0; i < 40 && !noted; i++) {
+          noted = (await rig.log.changes()).any(
+            (e) => e.action == 'tasks' && e.outcome == Outcome.failed,
+          );
+          if (!noted) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
+        }
+        expect(noted, true);
+      },
+    );
+
+    test(
+      'a user job beside a waiting assistant copy stays untouched',
+      () async {
+        final waits = rig.app.read(queuePausedProvider.notifier);
+        waits.toggle();
+        final answer = await rig.ask('copy', fromTo('one.txt', 'wait.txt'));
+        final catalog = await rig.catalogOf(engine);
+        final placeA = catalog.all.singleWhere((p) => p.label == 'A');
+        final placeB = catalog.all.singleWhere((p) => p.label == 'B');
+        final userJob = await rig.app
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: placeA.remote,
+              srcPath: 'one.txt',
+              dstRemote: placeB.remote,
+              dstPath: 'user.txt',
+              type: JobType.copy,
+            );
+        await setDry(b, true);
+        waits.toggle();
+        final assistant = await ended(answer);
+        expect(assistant.status, JobStatus.failed);
+        expect(assistant.error, contains('dry run only'));
+        Job? user;
+        for (var i = 0; i < 600; i++) {
+          final rows = rig.app.read(jobsControllerProvider);
+          final row = rows.where((j) => j.id == userJob);
+          if (row.isNotEmpty && row.single.isFinished) {
+            user = row.single;
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        expect(user, isNotNull);
+        expect(user!.status, JobStatus.success);
+        expect(user.error, isNull);
+        expect(text('b/user.txt'), 'one');
+        expect(text('b/wait.txt'), null);
+      },
+    );
+
+    test(
+      'an alias and its disk folder count as the same place, both ways',
+      () async {
+        rig.local = [...rig.local, folderAt(disk.path, 'Root')];
+        final root = await rig.allow('Root', _all);
+        final alias = await rig.allow('seen', _all);
+        void expectDry(Map<String, Object?> answer) {
+          expect(answer['dryRun'], true, reason: '$answer');
+          expect(answer['note'], _note, reason: '$answer');
+        }
+
+        // The disk folder /x/Docs is dry; commands through alias al: are dry.
+        await setDry(a, true);
+        final before = snapshot();
+        expectDry(
+          await rig.ask(
+            'copy',
+            fromTo('other.txt', 'copied.txt', from: b, to: alias),
+          ),
+        );
+        expect(snapshot(), before);
+        expectDry(
+          await rig.ask(
+            'move',
+            fromTo('one.txt', 'moved.txt', from: alias, to: b),
+          ),
+        );
+        expect(snapshot(), before);
+        expectDry(
+          await rig.ask('new_folder', {
+            'place': alias,
+            'parent': 'sub',
+            'name': 'newdoc',
+          }),
+        );
+        expect(snapshot(), before);
+        expectDry(
+          await rig.ask('rename', {
+            'place': alias,
+            'path': 'one.txt',
+            'newName': 'uno.txt',
+          }),
+        );
+        expect(snapshot(), before);
+        expectDry(
+          await rig.ask('delete', {
+            'place': alias,
+            'paths': ['sub/two.txt'],
+          }),
+        );
+        expect(snapshot(), before);
+        save('aliasTask', from: 'seen:sub', to: 'seen:sub2');
+        final aliasAnswer = await runTask('aliasTask');
+        expectDry(aliasAnswer);
+        expect((await taskEnded(aliasAnswer)).status, JobStatus.success);
+        expect(snapshot(), before);
+
+        // The alias is dry; commands through the disk folder /x are dry.
+        await setDry(a, false);
+        await setDry(root, false);
+        await setDry(alias, true);
+        final before2 = snapshot();
+        expectDry(
+          await rig.ask(
+            'copy',
+            fromTo('other.txt', 'a/copied2.txt', from: b, to: root),
+          ),
+        );
+        expect(snapshot(), before2);
+        expectDry(
+          await rig.ask(
+            'move',
+            fromTo('a/one.txt', 'moved2.txt', from: root, to: b),
+          ),
+        );
+        expect(snapshot(), before2);
+        expectDry(
+          await rig.ask('new_folder', {
+            'place': root,
+            'parent': 'a/sub',
+            'name': 'new2',
+          }),
+        );
+        expect(snapshot(), before2);
+        expectDry(
+          await rig.ask('rename', {
+            'place': root,
+            'path': 'a/one.txt',
+            'newName': 'uno2.txt',
+          }),
+        );
+        expect(snapshot(), before2);
+        expectDry(
+          await rig.ask('delete', {
+            'place': root,
+            'paths': ['a/sub/two.txt'],
+          }),
+        );
+        expect(snapshot(), before2);
+        save('rootTask', from: '${disk.path}/a/sub', to: '${disk.path}/a/sub2');
+        final rootAnswer = await runTask('rootTask');
+        expectDry(rootAnswer);
+        expect((await taskEnded(rootAnswer)).status, JobStatus.success);
+        expect(snapshot(), before2);
       },
     );
   });

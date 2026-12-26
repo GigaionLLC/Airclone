@@ -22,6 +22,14 @@ import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
 
+/// Thrown by a `mayStart` check when a transfer must not start, with what the
+/// job says about why.
+class MayNotStart implements Exception {
+  const MayNotStart(this.reason);
+
+  final String reason;
+}
+
 /// Builds async rclone transfers and registers them as [Job]s so the Jobs panel
 /// can track progress.
 ///
@@ -503,15 +511,22 @@ class TransferService {
     int id,
     int attempt,
   ) async {
-    if (asked == null || attempt > 1 || await asked()) return true;
+    if (asked == null || attempt > 1) return true;
+    String? reason;
+    try {
+      if (await asked()) return true;
+    } on MayNotStart catch (e) {
+      reason = e.reason;
+    }
     _ref
         .read(jobsControllerProvider.notifier)
         .markDone(
           id,
           JobStatus.failed,
           error:
+              reason ??
               'While this was waiting, something changed: what assistants or '
-              'commands may do, or a file or folder. Nothing was done.',
+                  'commands may do, or a file or folder. Nothing was done.',
         );
     return false;
   }

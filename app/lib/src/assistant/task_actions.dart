@@ -18,6 +18,7 @@ import '../state/task_run_gate.dart';
 import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
+import '../state/transfer_service.dart';
 import '../ui/format.dart';
 import 'approval.dart';
 import 'change_actions.dart';
@@ -185,17 +186,12 @@ Future<Found> runTask(
     }
   }
 
-  int? jobNumber;
-  var beforeJobs = const <int>{};
   Future<bool> still() async {
     try {
       final now = await call.again();
       if (!options.dryRun) {
         final dryNow = await now.wouldBeDry(changed);
-        if (dryNow) {
-          _stopForDryRunOnly(read, beforeJobs, jobNumber);
-          return false;
-        }
+        if (dryNow) throw const MayNotStart(kDryRunOnlyStopped);
       }
       final same = (await _tasksOf(now, read)).any(
         (t) =>
@@ -210,8 +206,7 @@ Future<Found> runTask(
           (shared || options.dryRun || !await now.othersSee(target, gone));
     } on AssistantError catch (e) {
       if (e.code == AssistantCode.dryRunOnly) {
-        _stopForDryRunOnly(read, beforeJobs, jobNumber);
-        return false;
+        throw const MayNotStart(kDryRunOnlyStopped);
       }
       rethrow;
     }
@@ -223,7 +218,6 @@ Future<Found> runTask(
     }
     final gate = read(taskRunGateProvider.notifier);
     if (await gate.tryClaim(task.id) != TaskClaim.claimed) throw busy;
-    beforeJobs = {for (final j in read(jobsControllerProvider)) j.id};
     final job = await startClaimedTask(
       read,
       task,
@@ -236,7 +230,6 @@ Future<Found> runTask(
         if (job != null) ended(call, job);
       },
     );
-    jobNumber = job;
     started(call.caller, job);
     if (forcedDry) dryStarted?.call(job);
     return Answer(
@@ -251,17 +244,6 @@ Future<Found> runTask(
       dryRun: options.dryRun,
     );
   });
-}
-
-void _stopForDryRunOnly(Reader read, Set<int> before, int? jobNumber) {
-  final jobs = read(jobsControllerProvider);
-  final id =
-      jobNumber ??
-      jobs.where((j) => j.isActive && !before.contains(j.id)).lastOrNull?.id;
-  if (id == null) return;
-  read(
-    jobsControllerProvider.notifier,
-  ).markDone(id, JobStatus.failed, error: kDryRunOnlyStopped);
 }
 
 const _nothingThere = AssistantError(
