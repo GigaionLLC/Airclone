@@ -206,8 +206,11 @@ class _Regions {
 
   Rect get topBar =>
       bandAround(tester, find.byTooltip('Settings'), _window.width);
-  Rect get statusBar =>
-      bandAround(tester, find.textContaining('engine '), _window.width);
+  Rect get statusBar => bandAround(
+    tester,
+    find.textContaining(RegExp('^engine ')),
+    _window.width,
+  );
   Rect get sidebar => bandAround(tester, find.byTooltip('Add a folder…'), 240);
   Rect pane(int i) => tester.getRect(find.byType(BrowserPane).at(i));
   Rect header(int i) => tester.getRect(find.byType(ColumnHeader).at(i));

@@ -273,6 +273,8 @@ class BrowserPane extends ConsumerWidget {
     );
     final noRemotes =
         engineReady &&
+        // Not the empty list from before the engine ran.
+        !remotesAsync.isReloading &&
         remotesAsync.hasValue &&
         (remotesAsync.value?.isEmpty ?? true);
     if (!noRemotes) {

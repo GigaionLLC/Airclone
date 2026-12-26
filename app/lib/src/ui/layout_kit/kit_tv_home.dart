@@ -222,7 +222,10 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
                           ),
                       ],
                     ];
-                    if (tiles.isEmpty) continue;
+                    final note = group == KitTvGroup.remotes
+                        ? ref.watch(cloudsNoteProvider)
+                        : null;
+                    if (tiles.isEmpty && note == null) continue;
                     first = false;
                     sections.addAll([
                       Padding(
@@ -240,6 +243,16 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
                           ),
                         ),
                       ),
+                      if (note != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            _gap,
+                            Space.x1,
+                            _gap,
+                            Space.x2,
+                          ),
+                          child: Text(note, style: s.font(s.small)),
+                        ),
                       Wrap(
                         spacing: _gap,
                         runSpacing: _gap,

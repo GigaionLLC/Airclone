@@ -14,6 +14,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26 08:30] - No list says "no clouds" before that is known
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `remotes_provider.dart`, the side bars and start pages of every style, the television page, Settings and the pane's first-run page; `engine_gate_card_test.dart`.
+
+**Summary:** With a locked config, or without an engine, the classic side bar, the phone and TV list and the Linux page said that there are no clouds, and Settings counted 0. Now every list says "Unlock your config to see your clouds" or "Your clouds show here once the engine runs", and nothing while the engine starts. "Connect your first remote" no longer shows for a moment after unlocking. Tested in every phase, style and form.
+
 ## [2026-12-26] - Startup review: first frame, commands, card and hints
 
 **Agent:** Claude (Opus 5.6)

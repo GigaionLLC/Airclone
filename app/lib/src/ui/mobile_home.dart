@@ -403,11 +403,15 @@ class _MobileLocations extends ConsumerWidget {
     ),
     ...remotes.when(
       data: (list) => [
-        if (list.isEmpty)
+        if (ref.watch(cloudsNoteProvider) ??
+                (list.isEmpty && ref.watch(engineControllerProvider).isReady
+                    ? 'No cloud remotes yet — tap + to connect one.'
+                    : null)
+            case final note?)
           Padding(
             padding: const EdgeInsets.all(Space.x3),
             child: Text(
-              'No cloud remotes yet — tap + to connect one.',
+              note,
               style: TextStyle(color: c.textFaint, fontSize: 13),
             ),
           ),

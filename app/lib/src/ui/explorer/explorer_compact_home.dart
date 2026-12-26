@@ -115,6 +115,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
           List<KitPlace> places, [
           List<Widget> extra = const [],
           List<Widget> folders = const [],
+          String? note,
         ]) => [
           if (places.isNotEmpty || extra.isNotEmpty || folders.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -138,6 +139,16 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                 ),
               ),
             ),
+            if (note != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.x3,
+                    vertical: Space.x2,
+                  ),
+                  child: Text(note, style: TextStyle(color: s.c.textMuted)),
+                ),
+              ),
             ...folders,
             ExplorerTileRows(
               context,
@@ -226,6 +237,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                     ),
                 ],
                 folders,
+                ref.watch(cloudsNoteProvider),
               ),
             },
         ];

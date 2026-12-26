@@ -765,7 +765,10 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
     // on desktop), or null while the engine hasn't answered config/dump yet.
     final remotes = ref.watch(remotesProvider).valueOrNull;
     final count = remotes == null ? null : savedOnly(remotes).length;
-    final countLabel = count == null
+    // Neither the number nor whether it is encrypted is known before that.
+    final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
+    final note = ref.watch(cloudsNoteProvider);
+    final countLabel = count == null || !ready
         ? 'counting remotes…'
         : (count == 1 ? '1 remote' : '$count remotes');
 
@@ -819,7 +822,11 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
             const SizedBox(width: Space.x2),
             Flexible(
               child: Text(
-                '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  $countLabel',
+                note ??
+                    (ready
+                        ? '${encrypted ? 'Encrypted' : 'Not encrypted'}  ·  '
+                              '$countLabel'
+                        : countLabel),
                 style: TextStyle(color: c.textFaint, fontSize: 12),
               ),
             ),

@@ -626,6 +626,7 @@ List<ExplorerNavItem> explorerNavItems({
   List<KitPlace> explorer = const [],
   List<SideBarGroup> groups = SideBarGroup.values,
   String hint = '',
+  String? cloudsNote,
 }) {
   final rows = <ExplorerNavItem>[];
   late SideBarGroup group;
@@ -798,7 +799,17 @@ List<ExplorerNavItem> explorerNavItems({
       ),
     );
     if (!cloudOpen) return;
-    if (remotes.hasError && !remotes.isLoading) {
+    if (cloudsNote != null) {
+      rows.add(
+        ExplorerNavItem(
+          kind: ExplorerNavKind.hint,
+          id: 'cloud|hint',
+          label: cloudsNote,
+          depth: 1,
+          group: group,
+        ),
+      );
+    } else if (remotes.hasError && !remotes.isLoading) {
       rows.add(
         ExplorerNavItem(
           kind: ExplorerNavKind.problem,

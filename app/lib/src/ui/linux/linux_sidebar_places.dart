@@ -509,7 +509,13 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
             SideBarGroup.explorer => [for (final p in own) row(p, group: g)],
             SideBarGroup.clouds => [
               ...all(g, clouds),
-              if (remotes.hasError && clouds.isEmpty)
+              if (ref.watch(cloudsNoteProvider) case final note?)
+                KitSideRow(
+                  key: const ValueKey('clouds note'),
+                  group: g,
+                  child: LinuxSidebarHint(note),
+                )
+              else if (remotes.hasError && clouds.isEmpty)
                 _line(
                   id: 'retry',
                   glyph: Glyph.warning,

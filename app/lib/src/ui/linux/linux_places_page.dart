@@ -308,7 +308,13 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     }
     final disks = ref.watch(drivePlacesProvider);
     final failed = remotes.hasError && !remotes.hasValue;
-    final none = others.isEmpty && mounted.isEmpty && !remotes.isLoading;
+    final note = ref.watch(cloudsNoteProvider);
+    final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
+    final none =
+        others.isEmpty &&
+        mounted.isEmpty &&
+        !remotes.isLoading &&
+        (ready || failed || note != null);
     final groups = [
       ('Mounted', mounted),
       ('Remotes', others),
@@ -370,10 +376,11 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
               height: s.size.cardRow,
               place: null,
               build: (_) => _Said(
-                failed
-                    ? 'The remotes could not be read.'
-                    : 'No remotes yet. Add one to see its files here.',
-                action: failed ? 'Try again' : null,
+                note ??
+                    (failed
+                        ? 'The remotes could not be read.'
+                        : 'No remotes yet. Add one to see its files here.'),
+                action: failed && note == null ? 'Try again' : null,
                 onAction: () => ref.invalidate(remotesProvider),
               ),
             ),
@@ -382,7 +389,9 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     final Widget page;
     if (none && disks.isEmpty) {
       _rows = const [];
-      page = failed
+      page = note != null
+          ? LinuxMessage(glyph: Glyph.cloud, title: note)
+          : failed
           ? LinuxMessage(
               glyph: Glyph.warning,
               title: 'The remotes could not be read',

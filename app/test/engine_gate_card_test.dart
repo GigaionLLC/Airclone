@@ -3,6 +3,7 @@
 /// pictures in `build/explorer_shots/gate/`.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -17,6 +18,8 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/home_view.dart';
+import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
@@ -40,6 +43,7 @@ class _Engine extends EngineController {
 
   void phase(EnginePhase phase) => state = EngineUi(
     phase: phase,
+    client: phase == EnginePhase.ready ? ShellClient() : null,
     message: phase == EnginePhase.error ? 'The engine did not answer.' : null,
   );
 }
@@ -55,6 +59,7 @@ const _desk = Size(1280, 800);
 
 void main() {
   late _Engine engine;
+  late Completer<void> listed;
 
   Future<WidgetRef> open(
     WidgetTester t,
@@ -64,6 +69,7 @@ void main() {
     double text = 0.5,
   }) async {
     engine = _Engine();
+    listed = Completer<void>();
     await pumpApp(
       t,
       size: size,
@@ -77,7 +83,12 @@ void main() {
       overrides: [
         engineControllerProvider.overrideWith(() => engine),
         deviceFormProvider.overrideWith(() => _Form(form)),
-        remotesProvider.overrideWith((_) => const <Remote>[]),
+        remotesProvider.overrideWith((ref) async {
+          // As the real one: nothing without an engine, and then it is asked.
+          if (ref.watch(engineControllerProvider).client == null) return [];
+          await listed.future;
+          return const <Remote>[];
+        }),
       ],
     );
     await t.pump(const Duration(milliseconds: 500));
@@ -311,6 +322,108 @@ void main() {
     final tabs = ref.read(windowTabsProvider);
     expect((tabs.tabs.length, tabs.current), (2, 0));
   });
+
+  testWidgets('Settings does not count the clouds of a locked config', (
+    t,
+  ) async {
+    await open(t, 'airclone', DeviceForm.desktop, _desk);
+    engine.phase(EnginePhase.needsPassword);
+    unawaited(showSettingsDialog(t.element(find.byType(HomeScreen))));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    final settings = find.byType(Dialog);
+    Finder says(String text) => find.descendant(
+      of: settings,
+      matching: find.textContaining(text, skipOffstage: false),
+    );
+    expect(says('Unlock your config to see your clouds'), findsOneWidget);
+    expect(says('0 remotes'), findsNothing);
+    expect(says('Not encrypted'), findsNothing);
+    engine.phase(EnginePhase.starting);
+    await t.pump();
+    expect(says('counting remotes'), findsOneWidget);
+    engine.phase(EnginePhase.ready);
+    listed.complete();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(says('0 remotes'), findsOneWidget);
+  });
+
+  // On a television every layout but the classic one has one page.
+  for (final (layout, form, size) in [
+    for (final layout in ['airclone', 'explorer', 'mac', 'linux']) ...[
+      (layout, DeviceForm.desktop, _desk),
+      (layout, DeviceForm.phone, const Size(390, 800)),
+      (layout, DeviceForm.tablet, const Size(1024, 768)),
+      (layout, DeviceForm.tv, const Size(960, 540)),
+    ],
+  ]) {
+    testWidgets(
+      'no list says that there are no clouds before it is known, '
+      '$layout on ${form.name}',
+      variant: TargetPlatformVariant.only(
+        form == DeviceForm.desktop
+            ? TargetPlatform.windows
+            : TargetPlatform.android,
+      ),
+      (t) async {
+        androidIsTelevision = form == DeviceForm.tv;
+        addTearDown(() => androidIsTelevision = false);
+        await open(t, layout, form, size);
+        const locked = 'Unlock your config to see your clouds';
+        const later = 'Your clouds show here once the engine runs';
+        final none = find.textContaining(
+          RegExp('no (cloud )?remotes|first remote', caseSensitive: false),
+        );
+        for (final (phase, note) in [
+          (EnginePhase.idle, null),
+          (EnginePhase.locating, null),
+          (EnginePhase.starting, null),
+          (EnginePhase.needsPassword, locked),
+          (EnginePhase.notInstalled, later),
+          (EnginePhase.provisioning, later),
+          (EnginePhase.error, later),
+          (EnginePhase.starting, null),
+        ]) {
+          engine.phase(phase);
+          await t.pump();
+          await t.pump(const Duration(seconds: 1));
+          for (final text in [locked, later]) {
+            expect(
+              find.text(text),
+              text == note ? findsWidgets : findsNothing,
+              reason: '$phase',
+            );
+            if (layout == 'airclone' && form == DeviceForm.desktop) {
+              expect(
+                find.descendant(
+                  of: find.byType(HomeView),
+                  matching: find.text(text),
+                ),
+                text == note ? findsOneWidget : findsNothing,
+                reason: 'on Home as well as in the side bar',
+              );
+            }
+          }
+          expect(none, findsNothing, reason: '$phase');
+        }
+        // The engine runs, and has not said yet what there is.
+        engine.phase(EnginePhase.ready);
+        await t.pump();
+        expect(none, findsNothing);
+        await t.pump(const Duration(milliseconds: 500));
+        expect(none, findsNothing);
+        listed.complete();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(find.text(locked), findsNothing);
+        expect(find.text(later), findsNothing);
+        if (layout == 'airclone' || layout == 'linux' && form.name != 'tv') {
+          expect(none, findsWidgets, reason: 'now it is known');
+        }
+      },
+    );
+  }
 
   for (final (layout, form, size) in [
     ('airclone', DeviceForm.phone, const Size(390, 800)),

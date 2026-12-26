@@ -631,6 +631,7 @@ class _NavListState extends ConsumerState<_NavList> {
       clouds: ref.watch(cloudRowsProvider).valueOrNull,
       quick: ref.watch(quickConnectAllowedProvider),
       home: explorerHomeName(ref),
+      cloudsNote: ref.watch(cloudsNoteProvider),
     );
     _actions = {for (final i in _items) i.id: _action(i)};
     _current = explorerNavCurrent(_items, remote, path, from: _opened);

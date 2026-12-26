@@ -106,6 +106,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final cloud = remotes.where((r) => !r.isLocal).toList();
     final coloured = chrome.colouredFolderIcons;
     final filtering = _query.isNotEmpty;
+    final cloudsNote = filtering ? null : ref.watch(cloudsNoteProvider);
 
     Widget section(String title, List<Widget> tiles) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,7 +218,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
       if (recentTiles.isNotEmpty) section('Recent', recentTiles),
       if (deviceTiles.isNotEmpty)
         section(ref.watch(deviceFormProvider).thisOneTitle, deviceTiles),
-      if (cloudTiles.isNotEmpty) section('Cloud', cloudTiles),
+      if (cloudTiles.isNotEmpty || cloudsNote != null)
+        section('Cloud', [
+          if (cloudsNote != null)
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                cloudsNote,
+                style: TextStyle(color: c.textFaint, fontSize: 13),
+              ),
+            ),
+          ...cloudTiles,
+        ]),
       if (filtering &&
           favTiles.isEmpty &&
           recentTiles.isEmpty &&

@@ -107,6 +107,17 @@ class EngineUi {
     _ => false,
   };
 
+  /// What a list of clouds says in their place, or null when it says nothing:
+  /// the engine runs, or is about to. Until it is [isReady] nobody knows whether
+  /// there are any, so no list may say that there are none.
+  String? get cloudsNote => switch (phase) {
+    EnginePhase.needsPassword => 'Unlock your config to see your clouds',
+    EnginePhase.notInstalled ||
+    EnginePhase.provisioning ||
+    EnginePhase.error => 'Your clouds show here once the engine runs',
+    _ => null,
+  };
+
   EngineUi copyWith({
     EnginePhase? phase,
     String? version,
