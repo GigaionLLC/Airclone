@@ -152,6 +152,13 @@ modules:
 
   - name: airclone
     buildsystem: simple
+    # flatpak-builder strips every ELF by default. The Dart AOT console
+    # program carries its snapshot after the ELF data (the same thing
+    # patchelf broke in the AppImage); stripping leaves a dartvm with no
+    # --help. Keep this module unstripped; the other modules stay as they are.
+    build-options:
+      strip: false
+      no-debuginfo: true
     build-commands:
       # The WHOLE bundle stays together under /app/airclone: a Flutter Linux app
       # resolves data/ and lib/ relative to its own binary, so splitting them

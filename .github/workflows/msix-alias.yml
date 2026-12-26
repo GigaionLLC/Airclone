@@ -1,0 +1,285 @@
+name: MSIX console alias and Windows end to end
+
+# Proves the two Windows questions of the 1.4.0 CLI packaging:
+#   * the Store package's manifest has the airclone-cli.exe console alias and
+#     the same payload as msix:create --store would have made;
+#   * airclone-cli places starts the hidden app and gets its answer, both from
+#     the plain Release folder and from the registered MSIX.
+#
+# Push-only on the lane branch and scoped to the files this proves. No secrets:
+# dummy package identity, unsigned --store packages, local developer
+# registration.
+
+on:
+  push:
+    branches: [lane/airclone-14-wire]
+    paths:
+      - '.github/workflows/msix-alias.yml'
+      - 'app/windows/**'
+      - 'app/lib/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
+      - 'packages/airclone_wire/**'
+      - 'packages/airclone_ipc/**'
+      - 'packages/airclone_rc/**'
+      - 'tool/build_cli.dart'
+      - 'tool/msix_cli_alias.py'
+      - 'tool/test_msix_cli_alias.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msix-alias-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+      # super_native_extensions (drag-out) builds a Rust crate via cargokit.
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
+        with: { toolchain: stable }
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+      - name: Ensure a NuGet package source (local_auth_windows WIL restore)
+        shell: pwsh
+        run: |
+          $nuget = (Get-Command nuget -ErrorAction SilentlyContinue).Source
+          if (-not $nuget) {
+            choco install nuget.commandline -y --no-progress | Out-Null
+            $nuget = (Get-Command nuget -ErrorAction SilentlyContinue).Source
+          }
+          if (-not (& $nuget sources list | Select-String -Quiet 'api\.nuget\.org')) {
+            & $nuget sources add -Name nuget.org -Source https://api.nuget.org/v3/index.json
+          }
+      - run: flutter build windows --release
+      - name: Build airclone-cli beside the app
+        run: dart ../tool/build_cli.dart --out build/windows/x64/runner/Release
+      - name: Bundle pinned rclone into Release (verified)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $m = Select-String -Path '../.github/workflows/release.yml' -Pattern 'RCLONE_VERSION:\s*(v[0-9.]+)' | Select-Object -First 1
+          if (-not $m) { throw 'could not read the rclone pin from release.yml' }
+          $ver = $m.Matches[0].Groups[1].Value
+          $triple = 'windows-amd64'
+          $zip = "rclone-$ver-$triple.zip"
+          $base = "https://downloads.rclone.org/$ver"
+          Invoke-WebRequest "$base/$zip" -OutFile $zip -MaximumRetryCount 3 -RetryIntervalSec 5
+          Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS.txt -MaximumRetryCount 3 -RetryIntervalSec 5
+          $expected = $null
+          foreach ($l in (Get-Content SHA256SUMS.txt)) {
+            $parts = $l -split '\s+'
+            if ($parts.Count -ge 2 -and ($parts[-1].TrimStart('*', '.', '/')) -eq $zip) { $expected = $parts[0].ToUpper(); break }
+          }
+          if (-not $expected) { throw "no checksum for $zip in SHA256SUMS" }
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToUpper()
+          if ($actual -ne $expected) { throw "rclone checksum mismatch" }
+          Expand-Archive $zip -DestinationPath rclone-extract -Force
+          $rel = 'build/windows/x64/runner/Release'
+          Copy-Item "rclone-extract/rclone-$ver-$triple/rclone.exe" "$rel/rclone.exe" -Force
+          Write-Output "Bundled rclone $ver beside airclone.exe"
+      - name: Unit tests of the MSIX alias script
+        working-directory: .
+        run: python tool/test_msix_cli_alias.py
+      - name: Plain Release folder - airclone-cli places starts the hidden app and answers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Capture {
+            param([string]$FileName, [string[]]$Arguments = @(), [hashtable]$Env = @{})
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $FileName
+            foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            foreach ($k in $Env.Keys) { $psi.Environment[$k] = [string]$Env[$k] }
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $buf = [System.IO.MemoryStream]::new()
+            $errTask = $p.StandardError.ReadToEndAsync()
+            $p.StandardOutput.BaseStream.CopyTo($buf)
+            $p.WaitForExit()
+            $bytes = $buf.ToArray()
+            [pscustomobject]@{
+              Code = $p.ExitCode
+              Bytes = $bytes
+              Text = [System.Text.Encoding]::UTF8.GetString($bytes)
+              Err = $errTask.GetAwaiter().GetResult()
+            }
+          }
+          $rel = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          $cli = Join-Path $rel 'airclone-cli.exe'
+          $tmp = Join-Path $env:RUNNER_TEMP 'plain-cli-test'
+          if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          $roaming = Join-Path $tmp 'AppData\Roaming'
+          $local = Join-Path $tmp 'AppData\Local'
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          $assistant = '{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
+          $support = Join-Path $roaming 'Gigaion, LLC\Airclone'
+          New-Item -ItemType Directory -Force $support | Out-Null
+          [System.IO.File]::WriteAllText((Join-Path $support 'assistant.json'), $assistant, $utf8)
+          $realSupport = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Gigaion, LLC\Airclone'
+          if ($realSupport -ne $support) {
+            New-Item -ItemType Directory -Force $realSupport | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $realSupport 'assistant.json'), $assistant, $utf8)
+          }
+          $conf = Join-Path $tmp 'rclone.conf'
+          [System.IO.File]::WriteAllText($conf, "[TestPlace]`ntype = local`n", $utf8)
+
+          $help = Invoke-Capture $cli @('--help')
+          if ($help.Code -ne 0 -or $help.Text -notmatch 'Airclone command line\.') {
+            throw "plain --help failed: exit=$($help.Code) out=[$($help.Text)] err=[$($help.Err)]"
+          }
+          [System.IO.File]::WriteAllBytes((Join-Path $env:RUNNER_TEMP 'plain-airclone-cli-help.bin'), $help.Bytes)
+
+          $envMap = @{
+            'APPDATA' = $roaming
+            'LOCALAPPDATA' = $local
+            'RCLONE_CONFIG' = $conf
+          }
+          $places = Invoke-Capture $cli @('places') $envMap
+          Write-Output "plain places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
+          if ($places.Code -ne 0) { throw "plain airclone-cli places exited $($places.Code)" }
+          if ($places.Text -notmatch 'TestPlace') { throw "plain airclone-cli places did not answer with TestPlace" }
+          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Build the same MSIX two ways and compare files and manifests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $common = @(
+            '--store', '--version', '1.0.0.0', '--build-windows', 'false',
+            '--identity-name', 'Airclone.AliasTest',
+            '--publisher', 'CN=AircloneTest',
+            '--publisher-display-name', 'Airclone Test',
+            '--display-name', 'Airclone',
+            '--output-path', '.'
+          )
+          Remove-Item airclone-baseline.msix,airclone.msix -ErrorAction SilentlyContinue
+          dart run msix:create @common --output-name airclone-baseline
+          if ($LASTEXITCODE -ne 0) { throw "msix:create baseline failed ($LASTEXITCODE)" }
+          dart run msix:build @common --output-name airclone
+          if ($LASTEXITCODE -ne 0) { throw "msix:build failed ($LASTEXITCODE)" }
+          python ../tool/msix_cli_alias.py add build/windows/x64/runner/Release/AppxManifest.xml
+          if ($LASTEXITCODE -ne 0) { throw "msix_cli_alias.py add failed" }
+          python ../tool/msix_cli_alias.py check build/windows/x64/runner/Release/AppxManifest.xml
+          if ($LASTEXITCODE -ne 0) { throw "added manifest failed check" }
+          dart run msix:pack @common --output-name airclone
+          if ($LASTEXITCODE -ne 0) { throw "msix:pack failed ($LASTEXITCODE)" }
+          python ../tool/msix_cli_alias.py verify airclone-baseline.msix airclone.msix
+          if ($LASTEXITCODE -ne 0) { throw "the two MSIX packages differ beyond the added alias" }
+          $zip = Join-Path $env:RUNNER_TEMP 'airclone-msix.zip'
+          $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
+          if (Test-Path $unpacked) { Remove-Item -Recurse -Force $unpacked }
+          Copy-Item airclone.msix $zip -Force
+          Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+          python ../tool/msix_cli_alias.py check (Join-Path $unpacked 'AppxManifest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "the packed MSIX manifest failed check" }
+      - name: Register the unpacked MSIX in developer mode
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Type DWord -Value 1
+          Set-ItemProperty -Path $key -Name AllowAllTrustedApps -Type DWord -Value 1
+          Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue | Remove-AppxPackage
+          Add-AppxPackage -Register (Join-Path $unpacked 'AppxManifest.xml')
+          $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
+          $alias = Join-Path $realLocal 'Microsoft\WindowsApps\airclone-cli.exe'
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $alias); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $alias)) { throw "the airclone-cli.exe execution alias did not appear ($alias)" }
+          Write-Output "alias registered at $alias"
+      - name: Packaged alias - --help by bare name is byte-exact, and places starts the packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Capture {
+            param([string]$FileName, [string[]]$Arguments = @(), [hashtable]$Env = @{})
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $FileName
+            foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            foreach ($k in $Env.Keys) { $psi.Environment[$k] = [string]$Env[$k] }
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $buf = [System.IO.MemoryStream]::new()
+            $errTask = $p.StandardError.ReadToEndAsync()
+            $p.StandardOutput.BaseStream.CopyTo($buf)
+            $p.WaitForExit()
+            $bytes = $buf.ToArray()
+            [pscustomobject]@{
+              Code = $p.ExitCode
+              Bytes = $bytes
+              Text = [System.Text.Encoding]::UTF8.GetString($bytes)
+              Err = $errTask.GetAwaiter().GetResult()
+            }
+          }
+          $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
+          $aliasDir = Join-Path $realLocal 'Microsoft\WindowsApps'
+          $pathWithAlias = "$aliasDir;$($env:PATH)"
+          $tmp = Join-Path $env:RUNNER_TEMP 'packaged-cli-test'
+          if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          $roaming = Join-Path $tmp 'AppData\Roaming'
+          $local = Join-Path $tmp 'AppData\Local'
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          $assistant = '{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
+          $support = Join-Path $roaming 'Gigaion, LLC\Airclone'
+          New-Item -ItemType Directory -Force $support | Out-Null
+          [System.IO.File]::WriteAllText((Join-Path $support 'assistant.json'), $assistant, $utf8)
+          $realSupport = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Gigaion, LLC\Airclone'
+          if ($realSupport -ne $support) {
+            New-Item -ItemType Directory -Force $realSupport | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $realSupport 'assistant.json'), $assistant, $utf8)
+          }
+          $conf = Join-Path $tmp 'rclone.conf'
+          [System.IO.File]::WriteAllText($conf, "[TestPlace]`ntype = local`n", $utf8)
+          $envMapPath = @{ 'PATH' = $pathWithAlias }
+
+          # Bare name, through the app execution alias, stdout captured as bytes.
+          $help = Invoke-Capture 'cmd.exe' @('/d', '/c', 'airclone-cli.exe --help') $envMapPath
+          $plainHelp = [System.IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP 'plain-airclone-cli-help.bin'))
+          Write-Output "packaged alias --help exit=$($help.Code) bytes=$($help.Bytes.Length) stderr=[$($help.Err)]"
+          if ($help.Code -ne 0) { throw "packaged airclone-cli.exe --help exited $($help.Code): $($help.Err)" }
+          if ($help.Bytes.Length -ne $plainHelp.Length) {
+            throw "packaged --help is $($help.Bytes.Length) bytes, plain Release was $($plainHelp.Length)"
+          }
+          for ($i = 0; $i -lt $plainHelp.Length; $i++) {
+            if ($help.Bytes[$i] -ne $plainHelp[$i]) { throw "packaged --help differs from plain at byte $i" }
+          }
+          if ($help.Text -notmatch 'Airclone command line\.') { throw "packaged --help did not print the help" }
+
+          $envMap = @{
+            'PATH' = $pathWithAlias
+            'APPDATA' = $roaming
+            'LOCALAPPDATA' = $local
+            'RCLONE_CONFIG' = $conf
+          }
+          $places = Invoke-Capture 'cmd.exe' @('/d', '/c', 'airclone-cli.exe places') $envMap
+          Write-Output "packaged places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
+          if ($places.Code -ne 0) { throw "packaged airclone-cli.exe places exited $($places.Code): $($places.Err)" }
+          if ($places.Text -notmatch 'TestPlace') { throw "packaged airclone-cli.exe places did not answer with TestPlace" }
+          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Remove the test package
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue

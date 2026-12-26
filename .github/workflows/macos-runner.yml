@@ -70,6 +70,9 @@ jobs:
         working-directory: app
       - run: flutter build macos --release
         working-directory: app
+      - name: Build airclone-cli into the app
+        working-directory: app
+        run: dart ../tool/build_cli.dart --out build/macos/Build/Products/Release/Airclone.app/Contents/MacOS
 
       # The Web UI needs an engine, and a CI build has none: the release bundles
       # librclone.dylib (built by a separate job) rather than a binary, and this
@@ -122,6 +125,57 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      - name: airclone-cli places starts the hidden app and answers (again after 20 s)
+        working-directory: app
+        run: |
+          set -euo pipefail
+          app="$PWD/build/macos/Build/Products/Release/Airclone.app"
+          helper="$app/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::no airclone-cli in the app"; exit 1; }
+          run_limited() {
+            local secs="$1"; shift
+            "$@" &
+            local pid=$!
+            local waited=0
+            while kill -0 "$pid" 2>/dev/null; do
+              if [ "$waited" -ge "$secs" ]; then
+                kill "$pid" 2>/dev/null || true
+                wait "$pid" 2>/dev/null || true
+                return 124
+              fi
+              sleep 1
+              waited=$((waited + 1))
+            done
+            wait "$pid"
+          }
+          home="$RUNNER_TEMP/cli-home"
+          rm -rf "$home"
+          support="$home/Library/Application Support/com.gigaionllc.airclone"
+          mkdir -p "$support"
+          cat > "$support/assistant.json" <<'JSON'
+          {"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}
+          JSON
+          cat > "$home/rclone.conf" <<'CONF'
+          [TestPlace]
+          type = local
+          CONF
+          cleanup() {
+            pkill -f "$app/Contents/MacOS/Airclone" 2>/dev/null || true
+            killall Airclone 2>/dev/null || true
+            killall rclone 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$helper" places)"
+          echo "first: $out"
+          case "$out" in *TestPlace*) ;; *) echo "::error::airclone-cli places did not answer"; exit 1 ;; esac
+          sleep 20
+          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$helper" places)"
+          echo "second: $out"
+          case "$out" in *TestPlace*) ;; *) echo "::error::second airclone-cli places did not answer"; exit 1 ;; esac
+          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$app/Contents/MacOS/Airclone" places)"
+          echo "via Airclone places: $out"
+          case "$out" in *TestPlace*) ;; *) echo "::error::Airclone places handover did not answer"; exit 1 ;; esac
 
       # Last, because it builds the app again with a test in it.
       - name: The Trash, through the app's own Swift code

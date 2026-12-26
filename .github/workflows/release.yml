@@ -582,10 +582,10 @@ jobs:
           if (-not (Test-Path "$rel/rclone.exe")) {
             throw "rclone.exe was not bundled into $rel (bundle step failed) — refusing to build an engine-less Store MSIX."
           }
-          # The helper lies beside the app in the package too. The msix tool
-          # cannot yet declare its second app execution alias with a console
-          # subsystem (see the MSIX note on this step), but the file itself must
-          # be in the payload.
+          # The helper lies beside the app in the package too; its console
+          # alias is added to AppxManifest.xml between msix:build and
+          # msix:pack (the msix 3.18.0 manifest writer has only one Application
+          # and one uap3 alias).
           if (-not (Test-Path "$rel/airclone-cli.exe")) {
             throw "airclone-cli.exe was not built into $rel — refusing to build a Store MSIX without the console program."
           }
@@ -609,7 +609,14 @@ jobs:
           } else {
             Write-Output "MSIX identity supplied from repo variables (name + publisher + display name)."
           }
-          dart run msix:create --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
+          dart run msix:build --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
+          if ($LASTEXITCODE -ne 0) { throw "msix:build failed ($LASTEXITCODE)" }
+          python ../tool/msix_cli_alias.py add build/windows/x64/runner/Release/AppxManifest.xml
+          if ($LASTEXITCODE -ne 0) { throw "could not add the airclone-cli.exe alias to AppxManifest.xml" }
+          python ../tool/msix_cli_alias.py check build/windows/x64/runner/Release/AppxManifest.xml
+          if ($LASTEXITCODE -ne 0) { throw "the generated AppxManifest.xml has no valid airclone-cli.exe alias" }
+          dart run msix:pack --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
+          if ($LASTEXITCODE -ne 0) { Remove-Item airclone.msix -ErrorAction SilentlyContinue; throw "msix:pack failed ($LASTEXITCODE)" }
           python ../tool/release_engine.py airclone.msix
           $engineOk = $LASTEXITCODE -eq 0
           python ../tool/release_cli.py airclone.msix
@@ -618,12 +625,11 @@ jobs:
             Remove-Item airclone.msix -ErrorAction SilentlyContinue
             throw "The MSIX was not made, or lacks the engine or airclone-cli.exe, so there is none."
           }
-      # The msix tool (3.18.0) builds ONE Application with one uap3 app execution
-      # alias (airclone.exe). It has no option for a second Application or for a
-      # uap5:AppExecutionAlias with desktop4:Subsystem="console" for
-      # airclone-cli.exe. The file is in the package; the Store trial needs the
-      # alias added by the tool (or a post-generation manifest step) when that
-      # is taken up. Do not replace the packing tool just for this.
+      # msix:build writes the manifest, msix_cli_alias.py adds the second
+      # Application (AppListEntry="none", desktop4:Subsystem="console", uap5
+      # execution alias for airclone-cli.exe), then msix:pack packs the same
+      # folder msix:create --store used to pack. The payload and every other
+      # part of the manifest stay what msix:create made.
       - name: The MSIX holds airclone-cli.exe beside airclone.exe and it answers --help
         if: hashFiles('app/airclone.msix') != ''
         shell: pwsh
@@ -640,6 +646,8 @@ jobs:
           foreach ($exe in @('airclone.exe', 'airclone-cli.exe')) {
             if (-not (Test-Path (Join-Path $dir $exe))) { throw "$exe is not inside airclone.msix" }
           }
+          python ../tool/msix_cli_alias.py check (Join-Path $dir 'AppxManifest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "airclone.msix has no valid airclone-cli.exe console alias" }
           $help = & (Join-Path $dir 'airclone-cli.exe') --help
           if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe from the MSIX --help exited $LASTEXITCODE" }
           if (-not (($help | Out-String) -match 'Airclone command line\.')) {
@@ -884,6 +892,10 @@ jobs:
         run: |
           sudo apt-get install -y xvfb
           chmod +x ${{ matrix.appimage }}
+          # The real end to end: the AppImage starts the hidden app, answers a
+          # place call in it, still answers 20 s later, and handles --mcp and
+          # the app runner's command handover.
+          xvfb-run -a bash ../dev/linux/test-cli-appimage.sh "$PWD/${{ matrix.appimage }}"
           ./${{ matrix.appimage }} --appimage-extract >/dev/null
           test -x squashfs-root/AppRun || { echo "no AppRun in the AppImage"; exit 1; }
           test -f squashfs-root/usr/bin/data/flutter_assets/AssetManifest.bin \
@@ -959,7 +971,7 @@ jobs:
       # updates and shows in its software centre. They are not redundant — which
       # one a Linux user wants is a matter of how their distribution works.
       - name: Install Flatpak tooling
-        run: sudo apt-get install -y flatpak flatpak-builder
+        run: sudo apt-get install -y flatpak flatpak-builder dbus xvfb
       - name: Build Flatpak
         run: test -s ../dev/linux/build-flatpak.sh &&
           bash ../dev/linux/build-flatpak.sh
@@ -995,6 +1007,8 @@ jobs:
               exit 1
             fi
           fi
+      - name: Flatpak airclone-cli places starts the hidden app (again after 20 s)
+        run: xvfb-run -a dbus-run-session -- bash ../dev/linux/test-cli-flatpak.sh
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-linux-flatpak${{ matrix.suffix }}

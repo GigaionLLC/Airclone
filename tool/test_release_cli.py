@@ -9,6 +9,7 @@ Run from the repo root: python tool/test_release_cli.py
 from __future__ import annotations
 
 import contextlib
+import fnmatch
 import io
 import os
 import re
@@ -163,6 +164,39 @@ class Workflows(unittest.TestCase):
         self.assertIn(
             "<key>com.apple.security.cs.allow-unsigned-executable-memory</key>", ent
         )
+
+    def test_no_unnamed_download_can_pick_up_the_macos_cli_slices(self):
+        text = workflow("release.yml")
+        steps = re.split(r"\n      - ", text)
+        unnamed = 0
+        for step in steps:
+            if "actions/download-artifact" not in step:
+                continue
+            if re.search(r"(?m)^\s+name:\s", step):
+                continue
+            unnamed += 1
+            match = re.search(r"(?m)^\s+pattern:\s*(\S+)", step)
+            self.assertIsNotNone(match, step[:300])
+            pattern = match.group(1)
+            for artifact in (
+                "airclone-cli-macos-arm64",
+                "airclone-cli-macos-x64",
+            ):
+                self.assertFalse(
+                    fnmatch.fnmatch(artifact, pattern),
+                    f"{pattern} would download {artifact} into a list step",
+                )
+        self.assertEqual(unnamed, 1, "only the checksums job uses a pattern")
+        self.assertIn("pattern: release-*", text)
+
+    def test_linux_flatpak_manifest_keeps_the_dart_snapshot(self):
+        manifest = read(
+            os.path.join(
+                HERE, "..", "app", "linux", "packaging", "com.gigaionllc.airclone.yml"
+            )
+        )
+        self.assertIn("strip: false", manifest)
+        self.assertIn("no-debuginfo: true", manifest)
 
     def test_linux_appimage_and_flatpak_checks_fail_on_a_missing_or_broken_helper(self):
         script = read(

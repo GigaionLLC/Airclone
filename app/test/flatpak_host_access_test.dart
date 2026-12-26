@@ -279,5 +279,12 @@ void main() {
         contains(r'cp "$PKG/fusermount-wrapper.sh"'),
       );
     });
+
+    test('the airclone module is not stripped (the Dart snapshot must stay)', () {
+      if (!manifest.existsSync()) return;
+      final text = manifest.readAsStringSync();
+      expect(text, contains('strip: false'));
+      expect(text, contains('no-debuginfo: true'));
+    });
   });
 }

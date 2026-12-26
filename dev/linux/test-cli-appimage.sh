@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Ends the console program of a real Airclone AppImage through the app it
+# starts, under Xvfb:
+#   * `X.AppImage --mcp` hands over to airclone-cli (first argument) and starts
+#     the hidden app (stdin closes, the MCP server exits 0);
+#   * `X.AppImage airclone-cli places` answers with a seeded place;
+#   * 20 seconds after that client ended, a second call still answers;
+#   * `X.AppImage places` reaches the same program through the app runner's
+#     command handover.
+#
+# Usage: dev/linux/test-cli-appimage.sh PATH_TO_APPIMAGE
+set -euo pipefail
+
+IMAGE="${1:?usage: dev/linux/test-cli-appimage.sh PATH_TO_APPIMAGE}"
+[ -x "$IMAGE" ] || { echo "not executable: $IMAGE" >&2; exit 1; }
+IMAGE="$(cd "$(dirname "$IMAGE")" && pwd)/$(basename "$IMAGE")"
+
+if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
+  exec xvfb-run -a "$0" "$IMAGE"
+fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/airclone-cli-appimage.XXXXXX")"
+export HOME="$WORK/home"
+export XDG_RUNTIME_DIR="$WORK/run"
+export XDG_DATA_HOME="$WORK/data"
+export XDG_CONFIG_HOME="$WORK/config"
+export XDG_CACHE_HOME="$WORK/cache"
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" \
+  "$XDG_CACHE_HOME"
+chmod 700 "$XDG_RUNTIME_DIR"
+support="$XDG_DATA_HOME/com.gigaionllc.airclone"
+mkdir -p "$support"
+cat > "$support/assistant.json" <<'JSON'
+{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}
+JSON
+export RCLONE_CONFIG="$WORK/rclone.conf"
+cat > "$RCLONE_CONFIG" <<'CONF'
+[TestPlace]
+type = local
+CONF
+
+cleanup() {
+  pkill -x airclone 2>/dev/null || true
+  pkill -x rclone 2>/dev/null || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+echo "1. AppImage --mcp (first-argument handover, starts the hidden app)"
+if ! timeout 60 "$IMAGE" --mcp </dev/null >"$WORK/mcp.out" 2>"$WORK/mcp.err"; then
+  echo "::error::X.AppImage --mcp did not exit 0" >&2
+  sed -n '1,40p' "$WORK/mcp.err" >&2
+  exit 1
+fi
+if grep -q 'Airclone command line' "$WORK/mcp.out"; then
+  echo "::error::--mcp printed the console help instead of staying on stdio" >&2
+  exit 1
+fi
+
+echo "2. AppImage airclone-cli places starts/answers the hidden app"
+out="$(timeout 90 "$IMAGE" airclone-cli places)"
+echo "$out"
+case "$out" in
+  *TestPlace*) ;;
+  *) echo "::error::first airclone-cli places did not answer with TestPlace" >&2; exit 1 ;;
+esac
+
+echo "3. 20 seconds after that client ended, a second place call still answers"
+sleep 20
+out="$(timeout 90 "$IMAGE" airclone-cli places)"
+echo "$out"
+case "$out" in
+  *TestPlace*) ;;
+  *) echo "::error::second airclone-cli places did not answer with TestPlace" >&2; exit 1 ;;
+esac
+
+echo "4. AppImage places reaches airclone-cli through the app runner handover"
+out="$(timeout 90 "$IMAGE" places)"
+echo "$out"
+case "$out" in
+  *TestPlace*) ;;
+  *) echo "::error::Airclone places handover did not answer with TestPlace" >&2; exit 1 ;;
+esac
+
+echo "AppImage console program starts the hidden app and answers"

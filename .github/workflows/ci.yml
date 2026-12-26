@@ -345,7 +345,9 @@ jobs:
         working-directory: .
         # tool/release_cli.py looks for airclone-cli in the desktop packages,
         # and the test reads the workflows so no package can leave it out.
-        run: python tool/test_release_cli.py
+        run: |
+          python tool/test_release_cli.py
+          python tool/test_msix_cli_alias.py
       - name: Check the workflow files
         working-directory: .
         # GitHub's parser is the only authority on a workflow file and it has no
