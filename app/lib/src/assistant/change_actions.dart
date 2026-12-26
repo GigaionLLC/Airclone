@@ -292,7 +292,7 @@ class ChangeActions {
         }
       }
     }
-    if (file.isDir && move && call.followsLinks && src.mayHaveLinks) {
+    if (file.isDir && move && src.followsLinks && src.mayHaveLinks) {
       // It would empty what the links in it lead to.
       throw const AssistantError(AssistantCode.linkOutside);
     }

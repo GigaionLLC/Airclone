@@ -36,7 +36,6 @@ class AllowedCall {
     this.places,
     this.target,
     this.trace,
-    this.followsLinks,
     this.at,
     this.resolve,
     this.othersSee,
@@ -53,9 +52,6 @@ class AllowedCall {
   /// What `place` and `path` lead to, for a command that has them.
   final ResolvedPath? target;
   final CallTrace trace;
-
-  /// Whether the engine was told to go into links on a disk.
-  final bool followsLinks;
 
   /// The place that an argument names, with what is allowed there.
   final (SavedPlace, Set<Permission>) Function(String arg) at;
@@ -176,7 +172,6 @@ class AssistantGate {
       open,
       one == null || path is! String ? null : await resolve(one.$1, path),
       trace,
-      follows,
       at,
       resolve,
       (folder, name) => _othersSee(now, catalog, folder, name),

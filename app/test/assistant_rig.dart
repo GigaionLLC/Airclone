@@ -15,6 +15,7 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/places.dart';
+import 'package:airclone/src/state/recycle_bin.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -101,6 +102,8 @@ class RigEngine extends EngineController {
   final RcloneClient client;
   @override
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: client);
+  void isNow(RcloneClient other) =>
+      state = EngineUi(phase: EnginePhase.ready, client: other);
   void goes() => state = const EngineUi(phase: EnginePhase.error);
 }
 
@@ -111,6 +114,7 @@ class AssistantRig {
     this.followsLinks = false,
     DateTime Function()? now,
     Duration callTime = const Duration(seconds: 120),
+    this.bin = const NoBin(),
   }) {
     home = Directory.systemTemp.createTempSync('airclone-assistant');
     addTearDown(() => home.deleteSync(recursive: true));
@@ -133,6 +137,7 @@ class AssistantRig {
   final RcloneClient engine;
   List<Remote> local;
   bool followsLinks;
+  final RecycleBin bin;
   final window = FakeWindow();
   final questionWindow = FakeQuestionWindow();
   late final approvals = Approvals(questionWindow);
@@ -140,6 +145,7 @@ class AssistantRig {
     final all = ProviderContainer(
       overrides: [
         engineControllerProvider.overrideWith(() => RigEngine(engine)),
+        recycleBinProvider.overrideWithValue(bin),
       ],
     );
     addTearDown(all.dispose);

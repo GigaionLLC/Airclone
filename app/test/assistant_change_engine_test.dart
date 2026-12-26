@@ -119,7 +119,11 @@ void main() {
             .resolveSymbolicLinksSync(),
       );
       addTearDown(() => disk.deleteSync(recursive: true));
-      put('r.conf', '');
+      put(
+        'r.conf',
+        '[real]\ntype = local\ncopy_links = true\n'
+            '[seen]\ntype = alias\nremote = real:${disk.path}/a\n',
+      );
       put('a/one.txt', 'one');
       put('a/sub/two.txt', 'two');
       put('b/other.txt', 'other');
@@ -427,6 +431,26 @@ void main() {
       });
     }
 
+    test('nor does a move, where the settings of a remote say so', () async {
+      final seen = await rig.allow('seen', _organize);
+      link('a/sub/out', '../../private');
+      link('a/way', 'sub');
+      final before = all();
+      for (final path in ['sub', 'way']) {
+        await expectLater(
+          rig.ask('move', fromTo(path, 'm', from: seen)),
+          refused(AssistantCode.linkOutside),
+          reason: path,
+        );
+      }
+      expect(all(), before);
+      // Where it is not so, the link itself is moved.
+      final job = await ended(await rig.ask('move', fromTo('way', 'm')));
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(all(), containsAll(before.where((e) => e != 'a/way')));
+      expect(FileSystemEntity.isLinkSync('${disk.path}/b/m'), true);
+    });
+
     test('what comes while a transfer waits is left alone', () async {
       rig.app.read(queuePausedProvider.notifier).toggle();
       final answer = await rig.ask('move', fromTo('one.txt', 'late.txt'));
@@ -461,6 +485,23 @@ void main() {
         throwsA(
           isA<AssistantError>().having((e) => e.code.wire, 'wire', 'engine'),
         ),
+      );
+      // Nor by a new one, which can have another config.
+      final other = HttpRcloneClient(
+        instanceTag: 'assistantother',
+        rclonePath: _exe,
+        configPath: '${disk.path}/r.conf',
+      );
+      await other.start();
+      addTearDown(other.quit);
+      gone.isNow(engine);
+      await expectLater(
+        rig.askAllowed(
+          'copy',
+          fromTo('one.txt', 'one.txt'),
+          meanwhile: (_) => gone.isNow(other),
+        ),
+        throwsA(isA<AssistantError>()),
       );
       expect(text('b/one.txt'), 'old');
       expect(rig.app.read(jobsControllerProvider), isEmpty);
