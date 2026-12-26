@@ -536,7 +536,7 @@ void main() {
   });
 
   test(
-    'approval id in error frame is carried into JSON error envelope',
+    'error frame code and message are carried into the JSON envelope',
     () async {
       final ctx = await startApp((session, frame) async {
         await session.send({
@@ -544,7 +544,6 @@ void main() {
           'id': frame['id'],
           'code': 'approval_declined',
           'message': 'You declined; nothing was done.',
-          'approval': 'a_123',
         });
       });
       final json = await runCliBinary(binary, [
@@ -555,7 +554,7 @@ void main() {
       expect(json.exitCode, 3);
       final error = (jsonDecode(json.stdout) as Map)['error'] as Map;
       expect(error['code'], 'approval_declined');
-      expect(error['approval'], 'a_123');
+      expect(error['message'], 'You declined; nothing was done.');
     },
   );
 
@@ -693,6 +692,8 @@ try: os.unlink(path)
 except FileNotFoundError: pass
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind(path); s.listen(1)
+os.chmod(os.path.dirname(path), 0o700)
+os.chmod(path, 0o600)
 c, _ = s.accept()
 f = c.makefile("rwb")
 try:

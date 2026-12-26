@@ -1,9 +1,10 @@
 /// Command line and MCP wire layer for Airclone.
 library;
 
+export 'package:airclone_ipc/airclone_ipc.dart'
+    show BridgeConnection, BridgeEndpoint, BridgeListener;
+
 export 'src/bridge/bridge_client.dart';
-export 'src/bridge/bridge_contract.dart';
-export 'src/bridge/bridge_default.dart';
 export 'src/bridge/host_spawn.dart';
 export 'src/cli/parse.dart';
 export 'src/cli/runner.dart';

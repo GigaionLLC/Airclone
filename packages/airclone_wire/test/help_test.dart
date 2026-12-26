@@ -108,20 +108,10 @@ void main() {
   });
 
   test('help works without a display or a bridge (in-process parse)', () async {
-    final env = CliEnvironment(
-      endpoint: _NeverEndpoint(),
-      terminal: _CaptureTerminal(),
-    );
+    final env = CliEnvironment(terminal: _CaptureTerminal());
     final code = await runAircloneCli(['ls', '--help'], environment: env);
     expect(code, 0);
   });
-}
-
-class _NeverEndpoint implements BridgeEndpoint {
-  @override
-  Future<BridgeListener> listen() => throw UnimplementedError();
-  @override
-  Future<BridgeConnection?> connect() async => null;
 }
 
 class _CaptureTerminal implements CliTerminal {

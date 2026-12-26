@@ -88,6 +88,9 @@ class FakeBridgeApp {
   Future<void> start() async {
     final dir = Directory('${root.path}/airclone');
     await dir.create(recursive: true);
+    if (!Platform.isWindows) {
+      await Process.run('chmod', ['700', dir.path]);
+    }
     try {
       await File(socketPath).delete();
     } catch (_) {}
@@ -95,6 +98,9 @@ class FakeBridgeApp {
       InternetAddress(socketPath, type: InternetAddressType.unix),
       0,
     );
+    if (!Platform.isWindows) {
+      await Process.run('chmod', ['600', socketPath]);
+    }
     _server!.listen(_accept);
   }
 

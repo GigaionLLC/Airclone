@@ -10,6 +10,9 @@ environment:
   sdk: ^3.12.0
 
 dependencies:
+  # The local same-user bridge endpoint (Unix socket / Windows named pipe).
+  airclone_ipc:
+    path: ../airclone_ipc
   # Pinned exactly: dual-era MCP (2026-07-28 and legacy initialization) on stdio.
   mcp_dart: 2.4.5
 

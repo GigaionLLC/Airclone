@@ -1,8 +1,8 @@
 import 'dart:async';
 
+import 'package:airclone_ipc/airclone_ipc.dart';
+
 import '../bridge/bridge_client.dart';
-import '../bridge/bridge_default.dart';
-import '../bridge/bridge_contract.dart';
 import '../bridge/host_spawn.dart';
 import '../exit_codes.dart';
 import '../json_safe.dart';
@@ -104,7 +104,7 @@ Future<int> runAircloneCli(
 
 BridgeEndpoint _endpointFor(CliEnvironment env) =>
     env.endpoint ??
-    defaultBridgeEndpoint(
+    BridgeEndpoint.forThisUser(
       environment: env.bridgeEnvironment,
       operatingSystem: env.operatingSystem,
     );

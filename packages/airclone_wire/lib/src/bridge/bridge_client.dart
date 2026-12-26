@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../exit_codes.dart';
 import '../wire_error.dart';
-import 'bridge_contract.dart';
+import 'package:airclone_ipc/airclone_ipc.dart';
 
 class BridgeCallResult {
   final Map<String, Object?> data;

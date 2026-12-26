@@ -1,5 +1,6 @@
+import 'package:airclone_ipc/airclone_ipc.dart';
+
 import '../bridge/bridge_client.dart';
-import '../bridge/bridge_default.dart';
 import '../bridge/host_spawn.dart';
 import '../cli/runner.dart';
 import '../cli/terminal.dart';
@@ -17,7 +18,7 @@ Future<int> runMcpCommand({
 }) async {
   final endpoint =
       environment.endpoint ??
-      defaultBridgeEndpoint(
+      BridgeEndpoint.forThisUser(
         environment: environment.bridgeEnvironment,
         operatingSystem: environment.operatingSystem,
       );
