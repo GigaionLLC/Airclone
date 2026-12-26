@@ -161,7 +161,10 @@ initial polling with backoff for slow starts.
 
 The native shell can list device locations before the engine is ready.
 The startup reader supplies directory metadata through the same pane model.
-It does not read file bytes or perform file operations. When RC is ready,
+It does not read file bytes or perform file operations. Its rows are those
+rclone lists with `copy_links`: links are followed, dead ones left out. A command
+works before the engine only if its id is in `AppCommand._windowOnly`, or it is
+about a folder of the device; any other id waits. When RC is ready,
 the browser refreshes in place so the pane keeps its tab, selection, focus
 and scroll state. Saved cloud tabs use anonymous placeholders until the
 remote list can be read, and the startup surface does not persist listings.

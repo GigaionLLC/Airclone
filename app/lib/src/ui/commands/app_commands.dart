@@ -1756,9 +1756,8 @@ KeyEventResult runCommandKey(
       }
       if (k.isBare && _isForControl(k.trigger)) continue;
       final s = made;
-      if (c.unavailableBeforeEngine(s)) return KeyEventResult.handled;
       if (c.byKey case final run?) {
-        run(s);
+        if (c.blockedBeforeEngine(s) == null) run(s);
         return KeyEventResult.handled;
       }
       if (!c.applies(s)) continue;

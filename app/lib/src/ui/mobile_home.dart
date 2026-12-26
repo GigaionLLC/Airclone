@@ -112,13 +112,13 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
     final tv = androidIsTelevision;
     // Its list of transfers is a page of its own.
     ref.listen(transfersListProvider, (_, shown) {
-      if (shown != TransfersShown.asked || enginePending) return;
+      if (shown != TransfersShown.asked) return;
       ref.read(transfersListProvider.notifier).close();
       setState(() => _tab = 1);
     });
     final Widget tabBody = switch (_tab) {
       0 => const _MobileFiles(),
-      1 when !enginePending => const _MobileTransfers(),
+      1 => const _MobileTransfers(),
       _ => const _MobileSettings(),
     };
     return PopScope(
@@ -173,10 +173,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                       children: [
                         TvNavRail(
                           selected: _tab,
-                          onSelect: (i) {
-                            if (i == 1 && enginePending) return;
-                            setState(() => _tab = i);
-                          },
+                          onSelect: (i) => setState(() => _tab = i),
                         ),
                         Expanded(child: tabBody),
                       ],
@@ -207,7 +204,6 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
                   NavigationBar(
                     selectedIndex: _tab,
                     onDestinationSelected: (i) {
-                      if (i == 1 && enginePending) return;
                       // Tapping Files while already on it goes Home, the list of
                       // locations, from however deep you are (#47).
                       if (i == 0 && _tab == 0) {
