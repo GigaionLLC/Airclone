@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'src/headless/assistant_host_probe.dart';
 import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
 import 'src/headless/stdio_echo.dart';
@@ -45,6 +46,10 @@ Future<void> main(List<String> args) async {
   // Trial only (lane/airclone-14-proof): copy stdin to stdout, no window.
   if (!HostPlatform.isWeb && isStdioEchoInvocation(args)) {
     await runStdioEcho();
+  }
+  // Trial only (lane/airclone-14-proof): hidden host that can show a window later.
+  if (!HostPlatform.isWeb && isAssistantHostProbe(args)) {
+    await runAssistantHostProbe();
   }
   // `--update`: fetch, verify and install a newer release, then exit. Before the
   // headless runner and the Web UI for the same reason --version is before

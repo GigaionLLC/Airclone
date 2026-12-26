@@ -124,6 +124,7 @@ static bool WantsWindowlessDart(char** args) {
     if (g_strcmp0(*a, "--run-task") == 0) return true;
     if (g_strcmp0(*a, "--update") == 0) return true;
     if (g_strcmp0(*a, "--stdio-echo") == 0) return true;
+    if (g_strcmp0(*a, "--assistant-host-probe") == 0) return true;
     if (g_str_has_prefix(*a, "--run-task=")) return true;
   }
   return false;
