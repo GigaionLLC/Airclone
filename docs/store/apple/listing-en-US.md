@@ -213,11 +213,10 @@ To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macO
 
 NEW IN 1.3.1
 - "Undo" after a rename or a move: Cmd+Z, or the menu of the folder.
-- "Calculate size" in the menu of a folder shows its size in the list. Smaller folders on the Mac's own disks are counted by themselves; Settings under Appearance has a switch for that.
-- Hidden characters in file names are shown as marks, and a file is checked once more before it is replaced.
-- In Windows Style, the side bar remembers every group, cloud and folder the user opened or closed, also after a restart. A cloud that cannot be reached is closed.
-- "Continue where I left off" is the new name of the setting "Restore tabs when Airclone starts". It opens the folders, tabs and split views of last time.
-- "Show the open folder in the side bar" is new in Settings under Appearance in Windows Style.
+- "Calculate size" in the menu of a folder. Smaller folders on the Mac's own disks are counted by themselves (switch in Settings under Appearance).
+- Hidden characters in file names are shown as marks. A file is checked again before it is replaced.
+- In Windows Style, the side bar stays as the user left it, and "Show the open folder in the side bar" is new in Settings.
+- "Continue where I left off" is the new name of "Restore tabs when Airclone starts".
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
