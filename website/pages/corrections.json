@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "file": "README.md",
+    "why": "1.3.0 came out before Airclone could be installed with Homebrew",
+    "wrong": "[.zip](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.zip) | [App Store]",
+    "right": "[.zip](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.zip) · [Homebrew](docs/guide/installing.md#with-homebrew-on-a-mac) | [App Store]"
+  },
+  {
+    "file": "docs/guide/getting-started.md",
+    "why": "1.3.0 came out before Airclone could be installed with Homebrew",
+    "wrong": "| macOS | App Store, or a direct download",
+    "right": "| macOS | App Store, [Homebrew](installing.md#with-homebrew-on-a-mac), or a direct download"
+  },
+  {
+    "file": "docs/guide/installing.md",
+    "why": "1.3.0 came out before Airclone could be installed with Homebrew",
+    "wrong": "- **macOS:** the `.dmg`. The `.zip` holds the same app.\n",
+    "right": "- **macOS:** the `.dmg`. The `.zip` holds the same app. If you use Homebrew, see [below](#with-homebrew-on-a-mac).\n"
+  },
+  {
+    "file": "docs/guide/installing.md",
+    "why": "1.3.0 came out before Airclone could be installed with Homebrew",
+    "wrong": "only get final versions.\n\n## Linux\n",
+    "right": "only get final versions.\n\n## With Homebrew on a Mac\n\n```\nbrew install --cask gigaionllc/tap/airclone\n```\n\nThis installs the same app as the direct download. `brew update` and then `brew upgrade --cask airclone` bring\nit up to date, and `brew uninstall --cask airclone` removes it. The list that Homebrew reads is\n[GigaionLLC/homebrew-tap](https://github.com/GigaionLLC/homebrew-tap).\n\n## Linux\n"
+  }
+]

@@ -218,6 +218,12 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
 - **Website:** `airclone.app` takes its guide and downloads from the newest release, so the workflow `Website (airclone.app)`
   runs by itself after this. If it did not: `gh workflow run website.yml`. What the home page says about new features is in
   `website/index.html` and changes with the release, not before it.
+- **A new way to install** (a store, Homebrew, Flathub, F-Droid) is named everywhere as soon as it works, not at the next release:
+  the table under "Downloads and price" in `README.md`, `docs/guide/installing.md` and `getting-started.md`, the bar of its system in
+  `website/index.html`, `website/pages/downloads.json`, and `website/pages/corrections.json` while the newest release does not know it.
+  First install with it once from scratch. Store texts never name a way outside the store.
+- **Homebrew:** nothing to do. `GigaionLLC/homebrew-tap` takes a final release by itself within six hours, after it installed and
+  started it on a Mac. Check: `gh run list -R GigaionLLC/homebrew-tap -L 3`.
 
 ### 6. Play open testing (Jake's OK)
 

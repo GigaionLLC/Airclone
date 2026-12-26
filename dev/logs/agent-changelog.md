@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 20:10] - Homebrew
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `README.md`, `docs/guide/installing.md`, `docs/guide/getting-started.md`, `website/index.html`,
+`website/style.css`, `website/pages/downloads.json`, `website/pages/corrections.json`, `website/README.md`, `dev/store-release-playbook.md`
+
+Airclone can be installed on a Mac with `brew install --cask gigaionllc/tap/airclone`. The list is its own project,
+GigaionLLC/homebrew-tap: every six hours its workflow takes the newest final release, installs and starts it on a GitHub Mac, and only
+then puts it in. Nothing has to be done for it at a release. From 1.4.0 the cask can also link `airclone-cli`. The readme
+said macOS 10.15, the guide 12; the engine needs 12.
+
+The site takes the guide from the newest release, so `corrections.json` adds the section to the texts of 1.3.0 until 1.3.1 is out.
+The playbook says where a new way to install has to be named.
+On the home page the button of the Linux bar covered the word "Flatpak" in windows about 1280 wide; it has room now.
+
 ## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
 
 **Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
