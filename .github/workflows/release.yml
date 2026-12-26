@@ -1011,7 +1011,10 @@ jobs:
             fi
           fi
       - name: Flatpak airclone-cli places starts the hidden app (again after 20 s)
-        run: xvfb-run -a dbus-run-session -- bash ../dev/linux/test-cli-flatpak.sh
+        # Without RCLONE_VERSION for the session bus as well: the service that
+        # starts the hidden app gets its environment from there, and rclone would
+        # read it as its --version flag.
+        run: env -u RCLONE_VERSION xvfb-run -a dbus-run-session -- bash ../dev/linux/test-cli-flatpak.sh
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-linux-flatpak${{ matrix.suffix }}
@@ -1213,10 +1216,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The console program is a universal executable in the direct-download app
+  # The console program of the direct-download app
   # (Airclone.app/Contents/MacOS/airclone-cli). `dart compile exe` builds only
-  # the runner's processor kind, so one slice per Mac here, then the macos job
-  # joins them with lipo before signing. Both runners are stock GitHub images:
+  # for the runner's processor kind, so one per Mac here; the macos job puts both
+  # into the app, behind a small starter. Both runners are stock GitHub images:
   # our own Mac (MAC_RUNNER) may be either kind and is not used for this.
   macos-cli:
     name: macOS airclone-cli (${{ matrix.arch }})
@@ -1252,6 +1255,14 @@ jobs:
             echo "::error::expected one ${{ matrix.lipo_arch }} slice, lipo says: $archs"
             exit 1
           fi
+      - name: It runs on this kind of Mac
+        run: |
+          set -euo pipefail
+          out="$("build/airclone-cli-macos-${{ matrix.arch }}/airclone-cli" --help)"
+          case "$out" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli did not print its help but: $out"; exit 1 ;;
+          esac
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-cli-macos-${{ matrix.arch }}
@@ -1408,41 +1419,38 @@ jobs:
         with:
           name: airclone-cli-macos-x64
           path: app/airclone-cli-slices/x64
-      - name: Bundle airclone-cli into the app (universal, before codesign)
-        # The app is universal; the two Mac slices are joined here, beside the
-        # app executable, BEFORE the inside-out codesign pass seals them.
+      - name: Bundle airclone-cli into the app (both kinds, before codesign)
+        # Not joined with lipo: a joined Dart program does not find its code (see
+        # dev/macos/airclone-cli-launcher.c). airclone-cli is a small universal
+        # starter, the two programs lie beside it.
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
-          ARM="airclone-cli-slices/arm64/airclone-cli"
-          X64="airclone-cli-slices/x64/airclone-cli"
-          test -s "$ARM" || { echo "::error::the arm64 airclone-cli slice was not downloaded"; exit 1; }
-          test -s "$X64" || { echo "::error::the x86_64 airclone-cli slice was not downloaded"; exit 1; }
-          app_archs="$(lipo -archs "$APP/Contents/MacOS/Airclone")"
-          echo "Airclone app archs: $app_archs"
-          for arch in arm64 x86_64; do
-            [[ " $app_archs " == *" $arch "* ]] \
+          bin="$APP/Contents/MacOS"
+          for pair in arm64:arm64 x64:x86_64; do
+            slice="airclone-cli-slices/${pair%%:*}/airclone-cli"
+            arch="${pair##*:}"
+            test -s "$slice" || { echo "::error::the $arch airclone-cli was not downloaded"; exit 1; }
+            [ "$(lipo -archs "$slice")" = "$arch" ] || { echo "::error::that is no $arch airclone-cli"; exit 1; }
+            [[ " $(lipo -archs "$bin/Airclone") " == *" $arch "* ]] \
               || { echo "::error::Airclone.app is not universal ($arch missing)"; exit 1; }
+            cp "$slice" "$bin/airclone-cli-$arch"
+            chmod 755 "$bin/airclone-cli-$arch"
           done
-          dest="$APP/Contents/MacOS/airclone-cli"
-          mkdir -p "$APP/Contents/MacOS"
-          lipo -create "$ARM" "$X64" -output "$dest"
-          chmod 755 "$dest"
-          # lipo can leave the slices' linker signatures stale; ad-hoc sign so
-          # the --help check below can run. The Developer ID signature replaces
-          # this below, before the app is signed.
-          codesign --force --sign - "$dest"
-          lipo -info "$dest"
-          for arch in arm64 x86_64; do
-            [[ " $(lipo -archs "$dest") " == *" $arch "* ]] \
-              || { echo "::error::airclone-cli is not for both kinds of Mac ($arch)"; exit 1; }
+          clang -Os -Wall -Wextra -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 \
+            "$GITHUB_WORKSPACE/dev/macos/airclone-cli-launcher.c" -o "$bin/airclone-cli"
+          lipo -info "$bin/airclone-cli"
+          # Through a link in another folder too, as Homebrew makes one.
+          ln -sf "$PWD/$bin/airclone-cli" "$RUNNER_TEMP/airclone-cli-link"
+          for cli in "$bin/airclone-cli" "$RUNNER_TEMP/airclone-cli-link"; do
+            help="$("$cli" --help)"
+            case "$help" in
+              *"Airclone command line."*) ;;
+              *) echo "::error::$cli did not print its help but: $help"; exit 1 ;;
+            esac
           done
-          help="$("$dest" --help)"
-          case "$help" in
-            *"Airclone command line."*) ;;
-            *) echo "::error::airclone-cli inside Airclone.app did not print its help"; exit 1 ;;
-          esac
-          echo "airclone-cli bundled universal beside Airclone and --help works"
+          rm -f "$RUNNER_TEMP/airclone-cli-link"
+          echo "airclone-cli is beside Airclone for both kinds of Mac and --help works"
       - name: Apple's certificates for our signature
         if: env.HAS_SIGNING_CERT == 'true'
         run: bash "$GITHUB_WORKSPACE/.github/scripts/apple-certificates.sh"
@@ -1498,8 +1506,13 @@ jobs:
           # least entitlement that allows that: allow-unsigned-executable-memory
           # (allow-jit alone was tested and the runtime was killed; see
           # dev/macos/airclone-cli.entitlements). No sandbox.
+          for arch in arm64 x86_64; do
+            codesign --force --timestamp --options runtime \
+              --entitlements "$GITHUB_WORKSPACE/dev/macos/airclone-cli.entitlements" \
+              --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/airclone-cli-$arch"
+          done
+          # The starter in front of them is plain C and needs none.
           codesign --force --timestamp --options runtime \
-            --entitlements "$GITHUB_WORKSPACE/dev/macos/airclone-cli.entitlements" \
             --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/airclone-cli"
           # rclone too. Its one entitlement lets it load macFUSE or FUSE-T for
           # mounting (see dev/macos/rclone.entitlements).
@@ -1527,14 +1540,17 @@ jobs:
             *) echo "::error::airclone-cli inside Airclone.app did not print its help"; exit 1 ;;
           esac
           if [ "$HAS_SIGNING_CERT" = "true" ]; then
-            codesign --verify --strict --verbose=2 "$helper"
             codesign --verify --strict --verbose=2 "$APP"
-            details="$(codesign -d --verbose=4 "$helper" 2>&1)"
-            grep -q 'flags=0x10000(runtime)' <<<"$details" \
-              || { echo "::error::airclone-cli is not signed with the hardened runtime"; exit 1; }
-            ent="$(codesign -d --entitlements :- "$helper" 2>/dev/null)"
-            grep -q 'com.apple.security.cs.allow-unsigned-executable-memory' <<<"$ent" \
-              || { echo "::error::airclone-cli is missing its hardened-runtime entitlement"; exit 1; }
+            for part in "$helper" "$helper-arm64" "$helper-x86_64"; do
+              codesign --verify --strict --verbose=2 "$part"
+              details="$(codesign -d --verbose=4 "$part" 2>&1)"
+              grep -q 'flags=0x10000(runtime)' <<<"$details" \
+                || { echo "::error::$part is not signed with the hardened runtime"; exit 1; }
+              [ "$part" != "$helper" ] || continue
+              ent="$(codesign -d --entitlements :- "$part" 2>/dev/null)"
+              grep -q 'com.apple.security.cs.allow-unsigned-executable-memory' <<<"$ent" \
+                || { echo "::error::$part is missing its hardened-runtime entitlement"; exit 1; }
+            done
             echo "airclone-cli is Developer ID signed, hardened runtime, least entitlement"
           else
             echo "no signing certificate; airclone-cli is present for both kinds and answers --help"

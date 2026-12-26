@@ -70,9 +70,10 @@ class Files(unittest.TestCase):
         return code, out.getvalue()
 
     def test_every_file_has_the_program_beside_the_app(self):
-        for name, exe in r.CLIS.items():
+        for name, programs in r.CLIS.items():
             with self.subTest(name):
-                self.assertEqual(self.run_on(self.make(name, {exe: b"cli"}))[0], 0)
+                full = {exe: b"cli" for exe in programs}
+                self.assertEqual(self.run_on(self.make(name, full))[0], 0)
                 self.assertEqual(
                     self.run_on(self.make(name, {"other": b"cli"}))[0], 1
                 )
@@ -85,9 +86,11 @@ class Files(unittest.TestCase):
                     self.assertEqual(self.run_on(path)[0], 0)
 
     def test_missing_empty_or_not_executable(self):
-        for name, exe in r.CLIS.items():
-            full = {exe: b"cli"}
-            for inside in ({}, {exe: b""}, {exe + ".txt": b"cli"}):
+        for name, exe in ((n, e) for n, all_ in r.CLIS.items() for e in all_):
+            full = {e: b"cli" for e in r.CLIS[name]}
+            rest = {e: body for e, body in full.items() if e != exe}
+            for left in ({}, {exe: b""}, {exe + ".txt": b"cli"}):
+                inside = {**rest, **left}
                 with self.subTest(name, inside=inside):
                     code, out = self.run_on(self.make(name, inside))
                     self.assertEqual(code, 1)
@@ -99,7 +102,7 @@ class Files(unittest.TestCase):
                 self.assertIn("not executable", out)
 
     def test_one_bad_file_among_good_ones(self):
-        good = self.make("airclone.msix", {r.CLIS["airclone.msix"]: b"cli"})
+        good = self.make("airclone.msix", {e: b"cli" for e in r.CLIS["airclone.msix"]})
         bad = self.make("airclone-macos.zip", {"Airclone.app/x": b"cli"})
         for order in ((good, bad), (bad, good)):
             self.assertEqual(self.run_on(*order)[0], 1)
@@ -145,12 +148,14 @@ class Workflows(unittest.TestCase):
             r"tool/build_cli\.dart --out build/airclone-cli-macos-\$\{\{ matrix\.arch \}\}",
         )
 
-    def test_macos_joins_both_slices_and_signs_the_helper_first(self):
+    def test_macos_has_both_programs_and_signs_them_first(self):
         text = workflow("release.yml")
         macos_cli = text[text.index("  macos-cli:") : text.index("  macos:", text.index("  macos-cli:"))]
         self.assertIn("os: macos-latest, arch: arm64", macos_cli)
         self.assertIn("os: macos-15-intel, arch: x64", macos_cli)
-        self.assertIn("lipo -create", text)
+        # A Dart program joined with lipo starts and finds no code to run.
+        self.assertNotRegex(text, r"lipo -create[^\n]*(cli|ARM|X64)")
+        self.assertIn("dev/macos/airclone-cli-launcher.c", text)
         self.assertIn("name: airclone-cli-macos-arm64", text)
         self.assertIn("name: airclone-cli-macos-x64", text)
         helper_sign = text.index(

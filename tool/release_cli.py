@@ -24,13 +24,19 @@ import zipfile
 
 # The compiled Dart executable is about 8 MB; anything far smaller is not it.
 SMALLEST = 1024 * 1024
+MAC_STARTER = "Airclone.app/Contents/MacOS/airclone-cli"
 
-CLIS: dict[str, str] = {
-    "airclone-windows-x64.zip": "airclone-cli.exe",
-    "airclone.msix": "airclone-cli.exe",
-    "airclone-macos.zip": "Airclone.app/Contents/MacOS/airclone-cli",
-    "airclone-linux-x64.tar.gz": "airclone-cli",
-    "airclone-linux-arm64.tar.gz": "airclone-cli",
+# On a Mac airclone-cli itself is a small starter; the programs lie beside it.
+CLIS: dict[str, tuple[str, ...]] = {
+    "airclone-windows-x64.zip": ("airclone-cli.exe",),
+    "airclone.msix": ("airclone-cli.exe",),
+    "airclone-macos.zip": (
+        "Airclone.app/Contents/MacOS/airclone-cli-arm64",
+        "Airclone.app/Contents/MacOS/airclone-cli-x86_64",
+        MAC_STARTER,
+    ),
+    "airclone-linux-x64.tar.gz": ("airclone-cli",),
+    "airclone-linux-arm64.tar.gz": ("airclone-cli",),
 }
 
 
@@ -51,8 +57,11 @@ def contents(path: str) -> dict[str, tuple[int, bool]]:
 
 def missing(path: str) -> list[str]:
     """What is wrong with the console program in [path]."""
-    name = CLIS[os.path.basename(path)]
     inside = contents(path)
+    return [w for name in CLIS[os.path.basename(path)] for w in _wrong(path, name, inside)]
+
+
+def _wrong(path: str, name: str, inside: dict[str, tuple[int, bool]]) -> list[str]:
     candidates = [name]
     if path.endswith(".tar.gz"):
         # release.yml tars the bundle as `.` (./airclone-cli); linux-runner.yml
@@ -63,7 +72,7 @@ def missing(path: str) -> list[str]:
         return [f"{name} is not in it"]
     size, executable = inside[present[0]]
     wrong = []
-    if size < SMALLEST:
+    if size < (1 if name == MAC_STARTER else SMALLEST):
         wrong.append(f"{name} is only {size} bytes")
     if not executable:
         wrong.append(f"{name} is not executable")
