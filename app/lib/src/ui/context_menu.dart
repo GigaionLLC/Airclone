@@ -10,6 +10,7 @@ import '../state/build_flavor.dart';
 
 /// Actions offered when right-clicking a file or folder row.
 enum FileMenuAction {
+  folderSize,
   select,
   showInFolder,
   open,
@@ -42,7 +43,9 @@ enum FileMenuAction {
 
 /// Actions offered when right-clicking empty space in a pane.
 enum EmptyMenuAction {
+  calculateSizes,
   paste,
+  undo,
   setSyncSource,
   syncToHere,
   newFolder,
@@ -98,6 +101,7 @@ Future<FileMenuAction?> showFileContextMenu(
   BuildContext context,
   Offset globalPosition, {
   required bool isDir,
+  String? folderSizeLabel,
   required bool canPaste,
   bool canPublicLink = false,
   bool isLocal = false,
@@ -124,6 +128,8 @@ Future<FileMenuAction?> showFileContextMenu(
         Icons.drive_folder_upload_outlined,
         'Show in folder',
       ),
+    if (isDir && folderSizeLabel != null)
+      _item(FileMenuAction.folderSize, Icons.straighten, folderSizeLabel),
     if (isDir)
       _item(FileMenuAction.open, Icons.folder_open_outlined, 'Open')
     else ...[
@@ -268,6 +274,8 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   BuildContext context,
   Offset globalPosition, {
   required bool canPaste,
+  String? undoLabel,
+  String? sizesLabel,
   bool canOpenTerminal = false,
   bool advanced = false,
   String syncSourceLabel = '',
@@ -275,6 +283,9 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   final entries = <_Entry<EmptyMenuAction>>[
     if (canPaste)
       _item(EmptyMenuAction.paste, Icons.content_paste_outlined, 'Paste'),
+    if (undoLabel != null) _item(EmptyMenuAction.undo, Icons.undo, undoLabel),
+    if (sizesLabel != null)
+      _item(EmptyMenuAction.calculateSizes, Icons.straighten, sizesLabel),
     if (advanced) ...[
       const _Entry.divider(),
       _item(

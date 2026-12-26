@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/engine_controller.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
@@ -52,8 +53,8 @@ int? linuxFree(RemoteAbout? about) => switch (about) {
 /// it somewhere.
 KitPlace? linuxPlaceNamed(List<KitPlace> places, String typed) {
   final t = typed.toLowerCase();
-  return places.where((p) => p.label.toLowerCase().startsWith(t)).firstOrNull ??
-      places.where((p) => p.label.toLowerCase().contains(t)).firstOrNull;
+  return places.where((p) => p.name.toLowerCase().startsWith(t)).firstOrNull ??
+      places.where((p) => p.name.toLowerCase().contains(t)).firstOrNull;
 }
 
 /// What stands on the page: a title, a card, or something said about a group.
@@ -607,7 +608,7 @@ class _Card extends ConsumerWidget {
           container: true,
           button: true,
           selected: keys,
-          label: [place.label, facts, ?left].join(', '),
+          label: [place.label, facts, ?left].map(displayName).join(', '),
           onTap: onOpen,
           child: GestureDetector(
             // It would be a second button in this one, with no name.

@@ -1,6 +1,7 @@
 /// What the row of jobs opens: every job with what it does, and the limit.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -298,7 +299,7 @@ class _Entry extends ConsumerWidget {
                   if (t.canceled) Text(linuxWhatStays(t), style: s.caption),
                   for (final j in failed.take(_failures))
                     Tooltip(
-                      message: failureReason(j.error ?? ''),
+                      message: failureReason(displayText(j.error ?? '')),
                       excludeFromSemantics: true,
                       child: Text(
                         linuxJobFailure(j, named: t.jobs.length > 1),
@@ -439,7 +440,9 @@ String linuxJobAmounts(KitTransfer t, {required bool paused}) {
 /// What is left of [t] when it is canceled. Nothing is put back by itself.
 String linuxWhatStays(KitTransfer t) {
   final dest = t.jobs.first.dest;
-  final to = dest.isEmpty ? 'there' : 'in ${nameOfPlace(parentOfPlace(dest))}';
+  final to = dest.isEmpty
+      ? 'there'
+      : 'in ${displayName(nameOfPlace(parentOfPlace(dest)))}';
   final from = nameOfPlace(parentOfPlace(t.jobs.first.source));
   return switch (t.type) {
     JobType.copy ||
@@ -460,5 +463,5 @@ String linuxJobFailure(Job job, {required bool named}) {
   final why = error.isEmpty
       ? 'The engine gave no reason.'
       : transferFailureText(error) ?? failureReason(error);
-  return named ? '${nameOfPlace(job.source)}: $why' : why;
+  return named ? '${displayName(nameOfPlace(job.source))}: $why' : why;
 }

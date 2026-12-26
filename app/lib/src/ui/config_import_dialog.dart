@@ -1,4 +1,5 @@
 import 'package:file_selector/file_selector.dart';
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -364,7 +365,9 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
       if (d.collision) {
         final v = _renames[d.name]!.text.trim();
         if (v.isEmpty) {
-          setState(() => _previewError = 'Give "${d.name}" a new name.');
+          setState(
+            () => _previewError = 'Give "${displayName(d.name)}" a new name.',
+          );
           return null;
         }
         // Validate against rclone's remote-name charset up front, so an invalid
@@ -434,7 +437,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
       for (final f in report.failed) {
         _log.error(
           'config-import',
-          'Remote "${f.name}" did not import',
+          'Remote "${displayName(f.name)}" did not import',
           detail: f.error,
         );
       }
@@ -595,7 +598,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
         ),
         const SizedBox(height: Space.x2),
         Text(
-          _sourceName,
+          displayName(_sourceName),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: c.textMuted, fontSize: 11),
@@ -667,7 +670,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
           plan.isEmpty
               ? 'This file has no remotes to import.'
               : '${plan.length} remote${plan.length == 1 ? '' : 's'} from '
-                    '$_sourceName'
+                    '${displayName(_sourceName)}'
                     '${collisions > 0 ? '  ·  $collisions name${collisions == 1 ? '' : 's'} already in use' : ''}',
           style: TextStyle(color: c.textFaint, fontSize: 12),
         ),
@@ -687,7 +690,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                '${s.name}: ${s.why}',
+                '${displayName(s.name)}: ${displayName(s.why)}',
                 style: TextStyle(color: c.textMuted, fontSize: 11),
               ),
             ),
@@ -951,7 +954,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                       const SizedBox(width: Space.x1),
                       Expanded(
                         child: OverflowName(
-                          'Replaces your existing "${d.name}"',
+                          'Replaces your existing "${displayName(d.name)}"',
                           style: TextStyle(color: c.error, fontSize: 11),
                         ),
                       ),
@@ -1175,7 +1178,10 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name, style: TextStyle(color: c.text, fontSize: 12)),
+              Text(
+                displayName(name),
+                style: TextStyle(color: c.text, fontSize: 12),
+              ),
               if (detail != null)
                 Text(
                   detail,

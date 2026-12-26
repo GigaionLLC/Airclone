@@ -75,6 +75,7 @@ final macKeys = MacKeys({
   ],
   'copy': [const CommandKey(_K.keyC, primary: true)],
   'cut': [const CommandKey(_K.keyX, primary: true, on: _other)],
+  'undo': [const CommandKey(_K.keyZ, primary: true)],
   'paste': [const CommandKey(_K.keyV, primary: true)],
   'moveHere': [const CommandKey(_K.keyV, primary: true, alt: true)],
   'duplicate': [const CommandKey(_K.keyD, primary: true)],

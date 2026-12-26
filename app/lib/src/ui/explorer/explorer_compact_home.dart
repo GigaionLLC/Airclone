@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
@@ -99,7 +100,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
         ),
         ExplorerChromeButton(
           icon: FluentIcons.more_vertical_20_regular,
-          tooltip: 'Menu of ${p.label}',
+          tooltip: 'Menu of ${displayName(p.label)}',
           iconSize: 20,
           muted: true,
           onPressed: () => menu(p),
@@ -331,7 +332,7 @@ class ExplorerFolderTile extends StatelessWidget {
         ),
         ExplorerChromeButton(
           icon: FluentIcons.more_vertical_20_regular,
-          tooltip: 'Menu of ${row.name}',
+          tooltip: 'Menu of ${displayName(row.name)}',
           iconSize: 20,
           muted: true,
           onPressed: onMenu,

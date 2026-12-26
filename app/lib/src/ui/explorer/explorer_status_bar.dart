@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../state/display_name.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -334,7 +335,7 @@ class ExplorerStatusBar extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 1),
                     child: StatusIconButton(
                       icon: icon,
-                      tooltip: name,
+                      tooltip: displayName(name),
                       on: view == to,
                       onPressed: () => views.choose(side, to),
                       width: viewWidth,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,9 @@ import '../state/bw_schedule_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/device_form.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
+import 'undo_action.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
 import '../state/host_platform.dart';
@@ -204,6 +208,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The user is typing: every key belongs to the text field.
     if (textEditingHasFocus()) return KeyEventResult.ignored;
 
+    if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+      return runCommandKey(event, () => CommandScope(context, ref));
+    }
     final hk = HardwareKeyboard.instance;
     final ctrl = hk.isControlPressed;
     final noMods =
@@ -380,10 +387,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (name == null || name == f.name || !mounted) return;
     await runOrReport(
       context,
-      "Couldn't rename ${f.name}",
+      "Couldn't rename ${displayName(f.name)}",
       () => ref
           .read(fileOpsProvider)
-          .rename(st.remote!, f.path, name, isDir: f.isDir),
+          .rename(st.remote!, f.path, name, isDir: f.isDir, recordUndo: true),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.refresh(tab: tab);
@@ -652,7 +659,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       for (final r in remotes)
         PaletteAction(
-          label: 'Go to ${r.name}',
+          label: 'Go to ${displayName(r.name)}',
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
           hint: serviceName(r.type),
           keywords:
@@ -699,6 +706,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       paletteRequestProvider,
       (_, _) => showCommandPalette(context, _paletteActions(context)),
     );
+    ref.listen(undoHistoryProvider, (previous, next) {
+      final action = next.firstOrNull;
+      final form = ref.read(deviceFormProvider);
+      if (action == null ||
+          (previous ?? const []).contains(action) ||
+          form == DeviceForm.desktop ||
+          form == DeviceForm.web) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !identical(ref.read(undoHistoryProvider).firstOrNull, action)) {
+          return;
+        }
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                action.rename
+                    ? 'Renamed to "${displayName(action.items.single.name)}".'
+                    : '${action.items.length} moved.',
+              ),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => undoFileAction(context, ref, expected: action),
+              ),
+            ),
+          );
+      });
+    });
     ref.listen(browserAProvider, _recordNav);
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {
@@ -707,7 +745,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         for (final j in next)
           if (j.isFinished && was[j.id] != j.status) j,
       ];
+      final sizes =
+          ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).exists(folderSizesProvider)
+          ? ref.read(folderSizesProvider.notifier)
+          : null;
+      // A background count waits while anything is transferred.
+      if (next.any((j) => j.isRunning) !=
+          (prev ?? []).any((j) => j.isRunning)) {
+        sizes?.transfersChanged();
+      }
       if (justDone.isNotEmpty) {
+        sizes?.jobsChanged(justDone);
         ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();

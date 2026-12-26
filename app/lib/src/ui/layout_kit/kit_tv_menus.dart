@@ -15,6 +15,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
@@ -96,7 +97,7 @@ abstract class KitTvMenus {
   /// shown, the tabs and the tools.
   List<KitMenuEntry> folder(CommandScope s, {VoidCallback? onSearch}) => [
     ...rows(s, [
-      [AppCommands.paste],
+      [AppCommands.paste, AppCommands.undo],
     ]),
     if (onSearch != null) search(s, onSearch),
     ...rows(s, [
@@ -129,6 +130,7 @@ abstract class KitTvMenus {
   static final tools = [
     [
       AppCommands.folderSize,
+      AppCommands.calculateFolderSizes,
       AppCommands.storageBreakdown,
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
@@ -184,7 +186,7 @@ abstract class KitTvMenus {
     children: () => [
       for (final (i, tab) in s.tabs.tabs.indexed)
         KitMenuItem(
-          label: tab.front.isHome ? style.words.home : tab.label,
+          label: tab.front.isHome ? style.words.home : displayName(tab.label),
           mark: CommandMark.radio,
           on: i == s.tabs.current,
           onSelected: () =>
@@ -232,6 +234,7 @@ abstract class KitTvMenus {
         AppCommands.cut,
         AppCommands.pasteInto,
         AppCommands.rename,
+        AppCommands.calculateFolder,
         AppCommands.delete,
       ],
     ]),

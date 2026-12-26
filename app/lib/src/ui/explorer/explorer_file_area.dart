@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
@@ -540,7 +541,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                           explicitChildNodes: true,
                           label:
                               '${inResults ? 'Search results' : 'Files'} in '
-                              '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
+                              '${displayName(s.path.isEmpty ? s.remote!.name : s.path.split('/').last)}',
                           focusable: true,
                           focused: _node.hasPrimaryFocus && !_onItem(s),
                           child: _pulling(

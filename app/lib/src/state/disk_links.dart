@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:airclone_rc/airclone_rc.dart';
 
 import 'disk_identity.dart';
@@ -29,6 +31,28 @@ class DiskLinks {
   Future<String?> _linkAt(Place place) async {
     final path = (await _places.diskPath(place)).path;
     return path != null && await _isLink(path) ? path : null;
+  }
+
+  /// Lists the link itself when rclone hides it from the normal listing.
+  Future<RcloneFile?> stat(Place place) async {
+    final disk = await _linkAt(place);
+    if (disk == null) return null;
+    final (:fs, :remote) = _shown(disk);
+    return _ops.stat(fs, remote);
+  }
+
+  /// A hidden or broken link, including one whose name differs only by case.
+  Future<bool> hasName(Place place) async {
+    final path = (await _places.diskPath(place)).path;
+    if (path == null) return false;
+    final (:folder, :name) = splitPlace(path);
+    await for (final entry in Directory(folder).list(followLinks: false)) {
+      if (entry is Link &&
+          splitPlace(entry.path).name.toLowerCase() == name.toLowerCase()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Whether there is a link at [place], also one that leads nowhere.
