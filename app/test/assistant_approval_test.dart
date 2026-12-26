@@ -155,11 +155,19 @@ void main() {
     expect(done, isEmpty);
   });
 
+  /// Waits until [count] questions are in the line, however slow it is here.
+  Future<void> inLine(int count) async {
+    for (var i = 0; i < 2000 && rig.approvals.waiting < count; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(rig.approvals.waiting, count);
+  }
+
   test('an answer counts for its own question only', () async {
     final a = delete(['a']);
     final first = await asked();
     final b = delete(['b']);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await inLine(2);
     expect(rig.approvals.open, first);
     rig.approvals.answer(first, allow: true);
     rig.approvals.answer(first, allow: true);
@@ -204,10 +212,7 @@ void main() {
       for (var i = 0; i < Approvals.most; i++) delete(['a']),
     ];
     await asked();
-    for (var i = 0; i < 2000 && rig.approvals.waiting < all.length; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    expect(rig.approvals.waiting, Approvals.most);
+    await inLine(Approvals.most);
     expect(await delete(['a']), AssistantCode.busy);
     OpenQuestion? last;
     for (final answer in all) {
@@ -280,7 +285,7 @@ void main() {
       final last = delete(['a']);
       final question = await asked();
       final typed = delete(['b'], by: terminal);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await inLine(2);
       rig.approvals.answer(question, allow: false);
       expect(await last, AssistantCode.approvalDeclined);
       expect(await delete(['a']), AssistantCode.askedEnough);
