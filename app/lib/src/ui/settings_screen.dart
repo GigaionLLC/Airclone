@@ -51,7 +51,9 @@ import '../state/look_preview.dart';
 import '../state/tray_controller.dart';
 import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
+import '../assistant/host.dart' show assistantPossibleHere;
 import 'about_section.dart';
+import 'assistant_section.dart';
 import 'beta_engine_section.dart';
 import 'commands/file_actions.dart' show revealInFiles;
 import 'config_encryption_dialog.dart';
@@ -200,6 +202,13 @@ class SettingsContent extends ConsumerWidget {
           const SizedBox(height: Space.x5),
           const _GroupHeader('Remote access'),
           const WebUiSection(),
+        ],
+        // Assistant access: desktop only, never the Mac App Store build,
+        // phones, TV or a browser. Not gated on Advanced mode.
+        if (assistantPossibleHere) ...[
+          const SizedBox(height: Space.x5),
+          const _GroupHeader('Assistant access'),
+          const AssistantSection(),
         ],
         if (desktop || engineFlags) ...[
           const SizedBox(height: Space.x5),
