@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/display_name.dart';
 import '../layout_kit/places.dart';
 import '../overflow_name.dart';
 import '../theme/motion.dart';
@@ -140,7 +141,7 @@ class _ExplorerNavPaneRowState extends State<ExplorerNavPaneRow> {
           child: CircularProgressIndicator(
             strokeWidth: 1.5,
             color: s.c.primary,
-            semanticsLabel: 'Loading ${item.label}',
+            semanticsLabel: 'Loading ${displayName(item.label)}',
           ),
         ),
       );

@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../state/display_name.dart';
+
 /// The name of a remote or a place, always whole and as compact as can be. Each
 /// step is only taken when the one before is not enough:
 ///
@@ -51,19 +53,22 @@ class OverflowName extends StatelessWidget {
   static double smallerSize(double size) => min(size, max(11, size * .85));
 
   @override
-  Widget build(BuildContext context) => _OverflowName(
-    look: _Look.of(context, style, overflowStyle, align),
-    text: text,
-    rowHeight: rowHeight,
-    child: Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.visible,
-      textAlign: align,
-      style: style,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final shown = displayName(text);
+    return _OverflowName(
+      look: _Look.of(context, style, overflowStyle, align),
+      text: shown,
+      rowHeight: rowHeight,
+      child: Text(
+        shown,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.visible,
+        textAlign: align,
+        style: style,
+      ),
+    );
+  }
 }
 
 /// How much height [OverflowName] needs, for lists that must know it before they
@@ -95,9 +100,10 @@ class OverflowNameSizer {
     TextStyle? style,
     TextStyle? overflowStyle,
   }) {
-    final key = (text, _Look.of(context, style, overflowStyle));
+    final shown = displayName(text);
+    final key = (shown, _Look.of(context, style, overflowStyle));
     _asked.add(key);
-    final name = _names[key] ??= _NameLayout(text, key.$2);
+    final name = _names[key] ??= _NameLayout(shown, key.$2);
     return max(
       0,
       name.heightIn(width) - (rowHeight > 0 ? rowHeight : name.whole.height),

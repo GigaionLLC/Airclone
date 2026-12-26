@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
@@ -245,7 +246,7 @@ class _StagingDialogState extends State<_StagingDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.name,
+            displayName(widget.name),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: c.text, fontSize: 14),

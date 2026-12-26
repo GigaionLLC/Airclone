@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
@@ -29,7 +30,7 @@ class ExplorerTabsButton extends ConsumerWidget {
       for (final (i, tab) in state.tabs.indexed)
         KitMenuItem(
           label: tab.label,
-          tooltip: tab.location,
+          tooltip: displayName(tab.location),
           mark: CommandMark.radio,
           on: i == state.current,
           onSelected: () =>

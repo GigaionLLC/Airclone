@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/display_name.dart';
 import '../commands/command.dart' show CommandMark;
 import 'menu_panel.dart' show KitMenuEntry, KitMenuItem, KitMenuSeparator;
 import '../theme/motion.dart';
@@ -192,7 +193,9 @@ class KitTvMenuPanel extends StatelessWidget {
     child: ConstrainedBox(
       constraints: BoxConstraints(minHeight: kitTvHeight(context, 48)),
       child: KitTvItem(
-        label: item.mark != null && item.on ? '${item.label}, on' : item.label,
+        label: displayName(
+          item.mark != null && item.on ? '${item.label}, on' : item.label,
+        ),
         autofocus: first,
         onOpen: () => _choose(context, item),
         onMenu: item.children == null ? null : () => _choose(context, item),

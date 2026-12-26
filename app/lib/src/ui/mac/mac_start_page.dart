@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
@@ -373,7 +374,7 @@ class _Place extends ConsumerWidget {
       container: true,
       button: true,
       selected: picked,
-      label: [place.label, ...facts].join(', '),
+      label: [place.label, ...facts].map(displayName).join(', '),
       onTap: onOpen,
       excludeSemantics: true,
       child: MacPlaceDropArea(

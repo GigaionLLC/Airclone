@@ -2,6 +2,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/delete_service.dart';
 import '../state/recycle_bin.dart';
@@ -117,7 +118,7 @@ Future<DeleteDone?> deleteAsking(
       alsoBinned: binned == 0
           ? null
           : binned == 1
-          ? '"${plan.toBin.single.file.name}" goes to the $bin.'
+          ? '"${displayName(plan.toBin.single.file.name)}" goes to the $bin.'
           : 'The other $binned items go to the $bin.',
     );
     if (!ok) return null;
@@ -225,8 +226,8 @@ String? deleteOutcomeText(DeleteReport r, {Remote? remote}) {
 }
 
 String _names(List<String> names) => names.length <= 3
-    ? names.join(', ')
-    : '${names.take(3).join(', ')} and ${names.length - 3} more';
+    ? names.map(displayName).join(', ')
+    : '${names.take(3).map(displayName).join(', ')} and ${names.length - 3} more';
 
 /// What to say when [failed] of [total] entries of [remote] could not be deleted.
 String deleteFailureText(

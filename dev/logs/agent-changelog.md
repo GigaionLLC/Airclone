@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 08:25] - Make hidden signs in names visible
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Shared display formatter, file and remote views, breadcrumbs, tabs, dialogs, notices, transfers, and browsing docs.
+
+**Database/API Changes:** None
+
+**Plan:** [1.3.1-rc3 safety](../plans/safety-rc3.md)
+
+**Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
+
+
 ## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
 
 **Agent:** Claude Code (Claude Opus 5.6)

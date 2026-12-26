@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
@@ -558,7 +559,9 @@ class _SplitButton extends ConsumerWidget {
 }
 
 String _countOf(CommandScope s) => switch (s.files) {
-  [final one] => shownName(one, s.ref.watch(layoutOptionsProvider)),
+  [final one] => displayName(
+    shownName(one, s.ref.watch(layoutOptionsProvider)),
+  ),
   final many => '${many.length} items',
 };
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../layout_kit/item_layout.dart';
 import '../layout_kit/text_size.dart';
@@ -182,7 +183,7 @@ class MacNamePill extends StatelessWidget {
       child: DefaultTextStyle.merge(
         textWidthBasis: TextWidthBasis.longestLine,
         child: MacName(
-          item.name,
+          displayName(item.name),
           lines: lines,
           align: TextAlign.center,
           style: style.copyWith(height: height / scale),

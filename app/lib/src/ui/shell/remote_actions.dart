@@ -4,6 +4,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
@@ -17,7 +18,7 @@ Future<bool> askDeleteRemote(BuildContext context, Remote remote) async =>
       context: context,
       builder: (dctx) => AlertDialog(
         scrollable: true,
-        title: Text('Delete "${remote.name}"?'),
+        title: Text('Delete "${displayName(remote.name)}"?'),
         content: const Text(
           'This removes the remote from your rclone config. Files stored in '
           'the cloud are not affected.',

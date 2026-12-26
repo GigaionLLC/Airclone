@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/display_name.dart';
 import '../state/name_conflict.dart';
 import 'dialog_body.dart';
 import 'file_op_dialogs.dart' show dialogButtonStyle;
@@ -35,7 +36,7 @@ Future<ConflictChoice> showCopyConflictDialog(
       .where((name) => folders.contains(name) && !unlike.contains(name))
       .length;
   Widget line(String name) =>
-      Text(name, style: TextStyle(color: c.text, fontSize: 12));
+      Text(displayName(name), style: TextStyle(color: c.text, fontSize: 12));
   final choice = await showDialog<ConflictChoice>(
     context: context,
     builder: (_) => AlertDialog(
@@ -53,7 +54,10 @@ Future<ConflictChoice> showCopyConflictDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (doing != null) ...[
-              Text(doing, style: TextStyle(color: c.text, fontSize: 13)),
+              Text(
+                displayName(doing),
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
               const SizedBox(height: Space.x2),
             ],
             Text(

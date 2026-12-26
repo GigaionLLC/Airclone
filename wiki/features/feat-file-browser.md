@@ -65,6 +65,12 @@ Adding/editing a remote never leaves the explorer:
 
 See [Core Architecture §5](../core/08-core-architecture.md) for the form/secrets details.
 
+Displayed names and paths use [displayName](../../app/lib/src/state/display_name.dart)
+to mark invisible controls, including in confirmation text. Original names drive
+search, sorting, clipboard paths, and engine calls. Regression checks cover
+[the formatter](../../app/test/display_name_test.dart) and
+[rendered views](../../app/test/display_name_surfaces_test.dart).
+
 ## 4. In-app drag-and-drop (target-aware)
 
 Drag-and-drop works **inside the app**, not only via the OS mount — exactly like dragging files into a

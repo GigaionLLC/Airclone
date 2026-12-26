@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../commands/thumbnail_commands.dart' show refreshPane;
@@ -87,7 +88,7 @@ class ExplorerNavRow extends ConsumerWidget {
         icon: back
             ? FluentIcons.arrow_left_20_regular
             : FluentIcons.arrow_right_20_regular,
-        tooltip: can ? '$word to ${name(steps.first)}' : word,
+        tooltip: can ? '$word to ${displayName(name(steps.first))}' : word,
         onPressed: can ? (back ? ctrl.back : ctrl.forward) : null,
         onMenu: !can
             ? null
@@ -170,7 +171,7 @@ class ExplorerNavRow extends ConsumerWidget {
                 if (forward) ...[step(back: false), gap],
                 ExplorerChromeButton(
                   icon: FluentIcons.arrow_up_20_regular,
-                  tooltip: open ? 'Up to $above' : 'Up',
+                  tooltip: open ? 'Up to ${displayName(above)}' : 'Up',
                   onPressed: open ? ctrl.upOrHome : null,
                 ),
                 if (refresh) gap,
@@ -181,15 +182,15 @@ class ExplorerNavRow extends ConsumerWidget {
                       ? ExplorerChromeButton(
                           icon: FluentIcons.dismiss_20_regular,
                           tooltip: at.scanning
-                              ? 'Stop searching $title'
-                              : 'Stop loading $title',
+                              ? 'Stop searching ${displayName(title)}'
+                              : 'Stop loading ${displayName(title)}',
                           onPressed: () => ctrl
                             ..cancelSearch()
                             ..stop(),
                         )
                       : ExplorerChromeButton(
                           icon: FluentIcons.arrow_clockwise_20_regular,
-                          tooltip: 'Refresh $title',
+                          tooltip: 'Refresh ${displayName(title)}',
                           onPressed: at.isConsole
                               ? null
                               : () => unawaited(refreshPane(ref, index)),

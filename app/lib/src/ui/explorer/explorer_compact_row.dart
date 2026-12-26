@@ -4,6 +4,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../state/file_type_label.dart';
 import '../format.dart';
 import '../theme/tokens.dart';
@@ -69,7 +70,7 @@ class ExplorerCompactRow extends StatelessWidget {
               children: [
                 editor ??
                     Text(
-                      name,
+                      displayName(name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

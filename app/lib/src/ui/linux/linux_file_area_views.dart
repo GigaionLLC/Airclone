@@ -25,7 +25,7 @@ extension _Drawing on _LinuxFileAreaState {
       explicitChildNodes: true,
       label:
           '${results ? 'Search results' : 'Files'} in '
-          '${s.path.isEmpty ? s.remote!.name : s.path.split('/').last}',
+          '${displayName(s.path.isEmpty ? s.remote!.name : s.path.split('/').last)}',
       focusable: true,
       focused: _node.hasPrimaryFocus && !_rows.has(_focus),
       child: LayoutBuilder(
@@ -323,7 +323,7 @@ extension _Drawing on _LinuxFileAreaState {
       dropTarget: _drop?.item == row.id,
       pale: hidden || o.cut.contains(row.path),
     );
-    final name = shownName(file, o.names);
+    final name = displayName(shownName(file, o.names));
     final icon = list?.icon ?? linuxIconSteps.grid.nearest(s.gridSize);
     final art = LinuxItemArt(
       remote: s.remote!,
@@ -379,7 +379,7 @@ extension _Drawing on _LinuxFileAreaState {
           '' => null,
           final size => size,
         },
-        if (row.where != null) linuxWhere(row),
+        if (row.where != null) displayName(linuxWhere(row)),
         if (hidden) 'hidden',
       ].join(', '),
       selected: selected,

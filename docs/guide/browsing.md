@@ -94,6 +94,12 @@ sides stand under `Layout`:
 `Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
 split each side is one, with its own folder, selection, view and back/forward history.
 
+## Visible marks in names
+
+Airclone shows hidden characters in names as marks like `⟦U+202E⟧`. Check the
+whole name before opening, deleting, or replacing it. Copying a path gives you
+the original characters, and the name on disk stays as it was.
+
 ## Tabs
 
 Each pane holds tabs. On the desktop, `New tab (Ctrl+T)` in the address row adds one and `Ctrl+W`

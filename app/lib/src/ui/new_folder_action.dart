@@ -2,6 +2,7 @@ import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/browser_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
@@ -78,7 +79,7 @@ Future<void> createFolderIn(
     ..showSnackBar(
       SnackBar(
         content: Text(
-          'The folder "$name" was not made. ${remote.name} may only be '
+          'The folder "${displayName(name)}" was not made. ${displayName(remote.name)} may only be '
           'readable, or keep no empty folders.',
         ),
       ),

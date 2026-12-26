@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../../state/display_name.dart';
 import '../../state/explorer_view.dart';
 import '../../state/file_type_label.dart';
 import '../format.dart';
@@ -260,7 +261,7 @@ class ExplorerFileItem extends StatelessWidget {
     TextAlign? align,
     double? height,
   }) => Text(
-    name,
+    displayName(name),
     maxLines: lines,
     overflow: TextOverflow.ellipsis,
     textAlign: align,

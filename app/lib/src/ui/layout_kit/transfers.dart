@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/job.dart';
 import '../../state/jobs_controller.dart';
 import '../../state/transfers_list.dart';
@@ -144,7 +145,7 @@ class KitTransfer {
     final a = nameOfPlace(from), b = nameOfPlace(to);
     // A copy beside the original.
     if (from == to) return 'In $a';
-    return a == b ? '$from to $to' : '$a to $b';
+    return a == b ? '${displayName(from)} to ${displayName(to)}' : '$a to $b';
   }
 }
 
@@ -190,9 +191,11 @@ String nameOfPlace(String label) {
   final parent = parentOfPlace(label);
   if (parent.length < label.length) {
     final name = label.substring(parent.length).replaceFirst('/', '');
-    if (name.isNotEmpty) return name;
+    if (name.isNotEmpty) return displayName(name);
   }
-  return parent.endsWith(':') ? parent.substring(0, parent.length - 1) : label;
+  return displayName(
+    parent.endsWith(':') ? parent.substring(0, parent.length - 1) : label,
+  );
 }
 
 /// The jobs list as transfers, oldest first.
