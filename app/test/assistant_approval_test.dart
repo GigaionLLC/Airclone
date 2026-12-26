@@ -215,11 +215,12 @@ void main() {
     await inLine(Approvals.most);
     expect(await delete(['a']), AssistantCode.busy);
     OpenQuestion? last;
-    for (final answer in all) {
+    // They need not have lined up in the order they were sent.
+    for (var i = 0; i < all.length; i++) {
       final now = await asked((q) => q != last);
       rig.approvals.answer(last = now, allow: true);
-      expect(await answer, {'ok': true});
     }
+    expect(await Future.wait(all), everyElement({'ok': true}));
   });
 
   group('asked again and again:', () {
