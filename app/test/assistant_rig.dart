@@ -112,7 +112,7 @@ class AssistantRig {
     this.engine, {
     this.local = const [],
     this.followsLinks = false,
-    DateTime Function()? now,
+    this.now,
     Duration callTime = const Duration(seconds: 120),
     this.bin = const NoBin(),
   }) {
@@ -140,7 +140,8 @@ class AssistantRig {
   final RecycleBin bin;
   final window = FakeWindow();
   final questionWindow = FakeQuestionWindow();
-  late final approvals = Approvals(questionWindow);
+  final DateTime Function()? now;
+  late final approvals = Approvals(questionWindow, now: now);
   late final app = () {
     final all = ProviderContainer(
       overrides: [

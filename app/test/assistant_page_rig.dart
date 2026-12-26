@@ -223,7 +223,7 @@ class _PageWindow implements AppWindow {
 
 class _PageQuestionWindow implements QuestionWindow {
   @override
-  Future<bool> showQuestion() async => false;
+  Future<bool> showQuestion() async => true;
 
   @override
   Future<bool> endQuestion() async => true;

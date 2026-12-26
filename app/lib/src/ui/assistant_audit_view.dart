@@ -74,6 +74,7 @@ String auditActionWords(ActivityEntry entry) {
 String auditStatusWords(ActivityEntry entry) {
   if (entry.outcome == Outcome.done) return '';
   if (entry.error == 'approval_declined') return 'You said no';
+  if (entry.error == 'asked_enough') return 'Not asked again';
   if (entry.error == 'approval_timeout') return 'Nobody answered';
   return switch (entry.outcome) {
     Outcome.cancelled => 'Cancelled',

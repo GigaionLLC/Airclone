@@ -61,6 +61,12 @@ enum AssistantCode {
         'cannot start.',
   ),
   approvalDeclined('approval_declined', 'The user did not allow this.'),
+  askedEnough(
+    'approval_declined',
+    'The last two questions were not allowed or not answered, so assistants '
+        'cannot ask again for 5 minutes. Nothing was done.',
+    inList: 'asked_enough',
+  ),
   approvalTimeout(
     'approval_timeout',
     'Nobody answered the question in Airclone within 2 minutes, so nothing was '
@@ -83,10 +89,14 @@ enum AssistantCode {
     'The engine of Airclone is not running. Open Airclone to see why.',
   );
 
-  const AssistantCode(this.wire, this.text);
+  const AssistantCode(this.wire, this.text, {String? inList})
+    : inList = inList ?? wire;
 
   /// Its name for programs, which never changes.
   final String wire;
+
+  /// Its name in the list of what was done.
+  final String inList;
   final String text;
 }
 

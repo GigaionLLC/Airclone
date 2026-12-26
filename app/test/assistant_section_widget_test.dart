@@ -4,8 +4,12 @@
 library;
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/client_snippets.dart';
+import 'package:airclone/src/assistant/errors.dart';
+import 'package:airclone/src/assistant/gate.dart';
 import 'package:airclone/src/assistant/host.dart';
+import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/assistant_settings_provider.dart';
@@ -350,6 +354,53 @@ void main() {
     await tester.pumpAndSettle();
     expect((await rig.settings.load()).enabled, isFalse);
     semantics.dispose();
+  });
+
+  testWidgets('a change here lets assistants ask again, one elsewhere not', (
+    tester,
+  ) async {
+    final rig = AssistantPageRig();
+    await pumpAssistant(tester, rig);
+    Future<AssistantCode?> ask({bool? answer}) async {
+      AssistantCode? code;
+      final asked = rig.approvals
+          .ask(
+            const Question(
+              caller: Caller(name: 'robot 1', cli: false),
+              title: 'Delete?',
+              place: 'gd',
+              paths: ['a'],
+            ),
+            CallStop(),
+          )
+          .then(
+            (_) {},
+            onError: (Object e) {
+              code = (e as AssistantError).code;
+            },
+          );
+      await tester.pump();
+      if (rig.approvals.open case final open? when answer != null) {
+        rig.approvals.answer(open, allow: answer);
+      }
+      await tester.pump();
+      await asked;
+      return code;
+    }
+
+    await ask(answer: false);
+    await ask(answer: false);
+    expect(await ask(), AssistantCode.askedEnough);
+    await rig.core.changeSettings(
+      const Caller(name: 'airclone-cli 1', cli: true),
+      'cli.on',
+      {},
+    );
+    await tester.pumpAndSettle();
+    expect(await ask(), AssistantCode.askedEnough);
+    await tester.tap(switchOf('assistant.enabled'));
+    await tester.pumpAndSettle();
+    expect(await ask(answer: true), null);
   });
 
   testWidgets('a failed write is said and the switch goes back', (

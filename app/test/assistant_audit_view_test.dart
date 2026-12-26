@@ -70,6 +70,12 @@ void main() {
     );
     expect(
       auditStatusWords(
+        entry('delete', outcome: Outcome.refused, error: 'asked_enough'),
+      ),
+      'Not asked again',
+    );
+    expect(
+      auditStatusWords(
         entry(
           'delete',
           outcome: Outcome.refused,
