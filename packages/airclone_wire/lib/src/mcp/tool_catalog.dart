@@ -67,7 +67,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'places',
     description:
-        'List the places shared with the assistant, with ways to work in each. A place marked dryRunOnly only plans changes.',
+        'List the places shared with the assistant, with ways to work in each. A place set to dry run only (dryRunOnly: true) only plans changes.',
     inputSchema: _objectSchema(properties: {}),
     annotations: const McpToolAnnotations(
       title: 'List shared places',
