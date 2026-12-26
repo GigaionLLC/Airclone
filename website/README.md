@@ -36,6 +36,8 @@ the internet.
 - Links in the guide to a file that is a page here stay on the site. Links to other files of the repo go to GitHub.
 - The order of the chapters is in [site.json](site.json). A new chapter appears by itself at the end, and the build tells you.
 - A new download in `README.md` must get a line in `pages/downloads.json`, or the build stops.
+- A new way to install (a store, Homebrew, Flathub, F-Droid) is also named on the home page, in the bar of its system. If it works before
+  the next release, `pages/corrections.json` adds it to the texts of the newest one, so that the site does not have to wait.
 - [docs.css](docs.css) and [docs.js](docs.js) belong to the guide, the downloads and the privacy page. Their class names begin with `d-`.
 
 **After a release:** `node website/tools/release.mjs` reads the sizes and checksums of the newest release from GitHub. Look at
