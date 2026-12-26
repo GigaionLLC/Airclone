@@ -187,7 +187,7 @@ class EngineController extends Notifier<EngineUi> {
     // In-process engine: the bundled library stands in for the binary, so skip
     // the "binary not found" branch entirely and go straight to the gate.
     if (_resolvedMode == EngineMode.inProcess) {
-      if (!librcloneLibraryAvailable()) {
+      if (!libraryHere) {
         state = const EngineUi(
           phase: EnginePhase.error,
           message:
@@ -275,6 +275,10 @@ class EngineController extends Notifier<EngineUi> {
   @protected
   @visibleForTesting
   bool get libraryHere => librcloneLibraryAvailable();
+
+  /// Where the in-process engine is.
+  @visibleForTesting
+  String get libraryPath => defaultLibrclonePath();
 
   /// Where the config lives, and any environment the engine needs.
   ///
@@ -711,6 +715,9 @@ class EngineController extends Notifier<EngineUi> {
   bool _rememberedUsed = false;
   bool _askingAgain = false;
 
+  /// Whether the last start failed because the config password does not fit.
+  bool _wrongPassword = false;
+
   /// What the program at [path] says it is, or null when it does not run.
   @protected
   @visibleForTesting
@@ -978,7 +985,7 @@ class EngineController extends Notifier<EngineUi> {
   /// decrypting, so this works even for an encrypted config. Null on any failure
   /// (then we assume unencrypted and let the real start surface any error).
   Future<String?> _probeLibraryConfigPath() async {
-    final probe = FfiRcloneClient(libraryPath: defaultLibrclonePath());
+    final probe = FfiRcloneClient(libraryPath: libraryPath);
     try {
       await probe.start();
       final res = await RcApi(probe).config.paths();
@@ -996,7 +1003,8 @@ class EngineController extends Notifier<EngineUi> {
   /// longer runs then gives way to the other one, as without the memory.
   Future<void> _startWith({String? password}) async {
     await _startChosen(password: password);
-    if (state.isReady) _rememberedUsed = false;
+    // Only an engine that runs can say that the password is wrong.
+    if (state.isReady || _wrongPassword) _rememberedUsed = false;
     if (!_rememberedUsed || _askingAgain) return;
     if (_resolvedMode == EngineMode.inProcess) return;
     _rememberedUsed = false;
@@ -1015,7 +1023,6 @@ class EngineController extends Notifier<EngineUi> {
       _rclonePath = path;
       _resolvedMode = mode;
       if (password != null) {
-        // Most likely the password was wrong.
         other ? await _startChosen(password: password) : state = failed;
         return;
       }
@@ -1033,14 +1040,15 @@ class EngineController extends Notifier<EngineUi> {
 
   /// Starts the engine. When that is a beta and it does not start, the stable one
   /// is tried the same way: if that one starts, the beta was the reason and is
-  /// given up. If not, it is something else, such as a wrong password, and the
-  /// beta stays the one to start the next time.
+  /// given up. If not, it is something else, and the beta stays the one to start the
+  /// next time.
   Future<void> _startChosen({String? password}) async {
     await _startOnce(password: password);
     final beta = _beta;
     if (beta == null ||
         _resolvedMode == EngineMode.inProcess ||
-        state.isReady) {
+        state.isReady ||
+        _wrongPassword) {
       return;
     }
     final (path, failed) = (_rclonePath, state);
@@ -1101,6 +1109,7 @@ class EngineController extends Notifier<EngineUi> {
   }
 
   Future<void> _startOnce({String? password}) async {
+    _wrongPassword = false;
     state = const EngineUi(
       phase: EnginePhase.starting,
       message: 'Starting engine…',
@@ -1113,7 +1122,7 @@ class EngineController extends Notifier<EngineUi> {
       // in-process engine is as alive as the app.
       unawaited(sweepLegacyPreviewFiles());
       engine = FfiRcloneClient(
-        libraryPath: defaultLibrclonePath(),
+        libraryPath: libraryPath,
         configPath: configPath,
         configPassword: password,
         previewCacheDir: await previewCacheDir(),
@@ -1149,6 +1158,10 @@ class EngineController extends Notifier<EngineUi> {
         );
         return;
       }
+      // An engine starts with any password: it reads the config at the first
+      // question about it. Without that question a wrong one would count as
+      // right here, and everything after it would fail.
+      if (password != null) await client.rpc('config/listremotes');
       // Bind the at-rest cache key to the config password (null when the config
       // is unencrypted → the cache falls back to a per-remote-name key).
       ref.read(cachePassphraseProvider.notifier).state = password;
@@ -1160,18 +1173,27 @@ class EngineController extends Notifier<EngineUi> {
       );
     } catch (e) {
       await client.quit();
-      // If we were unlocking, the likeliest cause is a wrong password.
+      _wrongPassword = password != null && isWrongConfigPassword(e);
       if (password != null) {
-        state = const EngineUi(
+        state = EngineUi(
           phase: EnginePhase.needsPassword,
-          message:
-              'Incorrect password (or the engine failed to start). Try again.',
+          message: _wrongPassword
+              ? 'Wrong password, try again'
+              : 'The engine failed to start, try again',
         );
       } else {
         state = EngineUi(phase: EnginePhase.error, message: '$e');
       }
     }
   }
+}
+
+/// Whether [error] is rclone's answer to a config password that does not fit.
+bool isWrongConfigPassword(Object error) {
+  final text = '$error';
+  return text.contains('unable to decrypt configuration') ||
+      // One that is empty but for spaces is refused before it is tried.
+      text.contains('failed to set config password');
 }
 
 /// Whether this Airclone can run betas of rclone.

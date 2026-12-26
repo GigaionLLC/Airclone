@@ -278,8 +278,12 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
   }
 
   void _submit() {
-    if (_c.text.isEmpty) return;
-    ref.read(engineControllerProvider.notifier).unlockAndStart(_c.text);
+    final password = _c.text;
+    if (password.isEmpty) return;
+    // The card can still be here when the answer is, and then it asks again.
+    _c.clear();
+    _focus.requestFocus();
+    ref.read(engineControllerProvider.notifier).unlockAndStart(password);
   }
 
   @override

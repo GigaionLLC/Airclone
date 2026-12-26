@@ -41,10 +41,12 @@ class _Engine extends EngineController {
   @override
   Future<void> unlockAndStart(String password) async => unlocked.add(password);
 
-  void phase(EnginePhase phase) => state = EngineUi(
+  void phase(EnginePhase phase, {String? message}) => state = EngineUi(
     phase: phase,
     client: phase == EnginePhase.ready ? ShellClient() : null,
-    message: phase == EnginePhase.error ? 'The engine did not answer.' : null,
+    message:
+        message ??
+        (phase == EnginePhase.error ? 'The engine did not answer.' : null),
   );
 }
 
@@ -204,6 +206,67 @@ void main() {
       },
     );
   }
+
+  for (final (layout, form, size) in [
+    ('airclone', DeviceForm.desktop, _desk),
+    ('explorer', DeviceForm.desktop, _desk),
+    ('mac', DeviceForm.desktop, _desk),
+    ('linux', DeviceForm.desktop, _desk),
+    ('airclone', DeviceForm.tablet, const Size(1024, 800)),
+    ('airclone', DeviceForm.phone, const Size(390, 800)),
+    ('explorer', DeviceForm.phone, const Size(390, 800)),
+    ('mac', DeviceForm.phone, const Size(390, 800)),
+    ('linux', DeviceForm.phone, const Size(390, 800)),
+    ('explorer', DeviceForm.tv, const Size(960, 540)),
+  ]) {
+    testWidgets(
+      'after a wrong password the card asks again, $layout on ${form.name}',
+      variant: shellPlatform,
+      (t) async {
+        await open(t, layout, form, size);
+        engine.phase(EnginePhase.needsPassword);
+        await t.pumpAndSettle();
+        for (var i = 1; i <= 2; i++) {
+          t.testTextInput.enterText('wrong');
+          await t.testTextInput.receiveAction(TextInputAction.done);
+          expect(engine.unlocked, List.filled(i, 'wrong'));
+          engine.phase(EnginePhase.starting);
+          // Long and short, so also when it is back before the card is gone.
+          await t.pump(Duration(milliseconds: i == 1 ? 1000 : 20));
+          engine.phase(
+            EnginePhase.needsPassword,
+            message: 'Wrong password, try again',
+          );
+          await t.pumpAndSettle();
+          expect(find.text('Wrong password, try again'), findsOneWidget);
+          expect(typed(t).text, isEmpty);
+          expect(
+            t.widget<EditableText>(field).focusNode.hasPrimaryFocus,
+            isTrue,
+          );
+        }
+      },
+    );
+  }
+
+  // The engine can answer within one frame, and then the card never went away.
+  testWidgets('a wrong password is gone, also from a card that stayed', (
+    t,
+  ) async {
+    await open(t, 'airclone', DeviceForm.phone, const Size(390, 800));
+    engine.phase(EnginePhase.needsPassword);
+    await t.pumpAndSettle();
+    t.testTextInput.enterText('wrong');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    engine.phase(
+      EnginePhase.needsPassword,
+      message: 'Wrong password, try again',
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Wrong password, try again'), findsOneWidget);
+    expect(typed(t).text, isEmpty);
+    expect(t.widget<EditableText>(field).focusNode.hasPrimaryFocus, isTrue);
+  });
 
   testWidgets('a remote gets to the card, away from it and back', (t) async {
     final ref = await open(t, 'explorer', DeviceForm.tv, const Size(960, 540));

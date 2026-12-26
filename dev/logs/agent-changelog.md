@@ -14,6 +14,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26 09:00] - A wrong config password is asked for again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `engine_gate.dart`, `librclone_ffi_io.dart`, `troubleshooting.md`; `wrong_config_password_test.dart` (new), `engine_gate_card_test.dart`, `librclone_integration_test.dart`.
+
+**Summary:** rclone starts with any config password and only fails when it reads the config, so a wrong one counted as right: the card went away, the lists failed, and the password was kept if that was on. Now the config is read before the engine counts as ready, and the card says "Wrong password, try again" with an empty field. The in-process engine never saw the password at all and waited for one on a terminal; it now gets it by `config/unlock`, not through the environment, never asks, and drops the key before a config without a password. Tested with rclone 1.73.5 and 1.76.1 and with the real library.
+
 ## [2026-12-26 08:30] - No list says "no clouds" before that is known
 
 **Agent:** Claude Code (Claude Opus 5.6)
