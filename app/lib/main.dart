@@ -108,35 +108,34 @@ Future<void> main(List<String> args) async {
   startupMark('popout checked');
   final settingsStart = await openSettings();
   startupMark('settings opened');
-  scaled?.scale = await loadInitialInterfaceScale();
+  // Settings recovery has finished. These jobs can run together, but the
+  // first frame must know the real layout, interface size and device roots.
+  final (layoutPreferences, initialScale, _, _) = await (
+    loadLayoutPreferences().then((prefs) {
+      startupMark('layout loaded');
+      return prefs;
+    }),
+    scaled == null ? Future<double?>.value() : loadInitialInterfaceScale(),
+    _prepareDeviceRoots(),
+    _prepareWindowBackdrop(),
+  ).wait;
+  if (scaled != null && initialScale != null) scaled.scale = initialScale;
   startupMark('interface size loaded');
-  MediaKit.ensureInitialized(); // libmpv backend for video/audio previews
-  startupMark('media kit initialized');
-  // Android: resolve the real shared-storage root (multi-user aware) before
-  // the location providers build. No-op elsewhere.
-  await initAndroidStorageRoot();
-  // Android: TV or not, which decides the shell. No-op elsewhere.
-  await initAndroidIsTelevision();
-  // iOS: resolve the app's Documents directory, which is the whole of "local"
-  // there. Same reason as above - the location providers stay synchronous.
-  await initIosDocumentsRoot();
-  startupMark('device paths and form loaded');
-  if (HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux) {
-    // Prepare the window-effect plugin and apply the saved backdrop (if any)
-    // before the first frame so there's no flash. Desktop only: on mobile the
-    // acrylic plugin would hang the app before the first frame (see
-    // window_backdrop.dart), and there is no window to tint anyway.
-    await initWindowBackdrop();
-    await applyWindowBackdrop(await loadSavedBackdrop());
+
+  if (HostPlatform.isWeb) {
+    MediaKit.ensureInitialized();
+    startupMark('media kit initialized');
+  } else {
+    // The first browse frame contains no media player. Register before
+    // runApp so this runs before the post-frame engine bootstrap.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      MediaKit.ensureInitialized();
+      startupMark('media kit initialized');
+    });
   }
-  startupMark('backdrop prepared');
   // --log-input: report every key event and where focus is, for working out
   // why a machine cannot type. Watches only; never consumes an event.
   if (inputLoggingRequested(args)) startInputLogging();
-  // The chosen layout has to be known before the first frame, or the window
-  // would open in one layout and change to another.
-  final layoutPreferences = await loadLayoutPreferences();
-  startupMark('layout loaded');
   // Whether this is a new install has to be known before anything is stored.
   // When the stored ones cannot be read that is not known, and nobody is asked.
   final lookStart = settingsStart.stored
@@ -158,4 +157,28 @@ Future<void> main(List<String> args) async {
       child: const AircloneApp(),
     ),
   );
+}
+
+Future<void> _prepareDeviceRoots() async {
+  // Android needs the real multi-user storage root and the TV form. iOS
+  // supplies its own Documents root. The providers reading them are synchronous.
+  await Future.wait<void>([
+    initAndroidStorageRoot(),
+    initAndroidIsTelevision(),
+    initIosDocumentsRoot(),
+  ]);
+  startupMark('device paths and form loaded');
+}
+
+Future<void> _prepareWindowBackdrop() async {
+  if (HostPlatform.isDesktop) {
+    // Initialize the plugin and read its setting independently. Apply the
+    // backdrop before exposing the window to avoid flashing the default.
+    final (_, backdrop) = await (
+      initWindowBackdrop(),
+      loadSavedBackdrop(),
+    ).wait;
+    await applyWindowBackdrop(backdrop);
+  }
+  startupMark('backdrop prepared');
 }

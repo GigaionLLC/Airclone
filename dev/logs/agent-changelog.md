@@ -14,6 +14,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26] - Prepare the first frame concurrently
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** The app entry point.
+
+**Summary:** Prepared layout, scale, device paths and backdrop concurrently
+after settings recovery. Native media setup now runs after the first frame
+is built.
+
 ## [2026-12-26] - Open the browser before rclone is ready
 
 **Agent:** Codex (GPT-6)

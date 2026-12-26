@@ -287,7 +287,7 @@ class AppCommand {
     this.glyph,
     this.part,
     this.applies = _always,
-    String? Function(CommandScope s) blocked = _never,
+    this._blocked = _never,
     this.children,
     this.points,
     this.mark,
@@ -299,8 +299,7 @@ class AppCommand {
     this.short,
     this.detail,
     this.run,
-  }) : _blocked = blocked,
-       assert((run == null) != (children == null));
+  }) : assert((run == null) != (children == null));
 
   final String id;
   final String Function(CommandScope s) label;

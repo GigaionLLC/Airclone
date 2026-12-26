@@ -156,8 +156,9 @@ class RcloneEngine {
     StartupProbeMemory? startupMemory,
     bool standardUnixSearch = false,
   }) async {
-    if (configPath != null)
+    if (configPath != null) {
       return await readConfigEncryption(configPath) ?? false;
+    }
     Future<String?> resolve() => _probeConfigPath(rclonePath);
     if (startupMemory != null) {
       return await startupMemory.configEncryption(

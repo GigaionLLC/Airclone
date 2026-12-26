@@ -69,8 +69,9 @@ class ExplorerContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready)
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
+    }
     // What is open belongs to the layout before this one until the session has
     // begun.
     if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();

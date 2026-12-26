@@ -64,11 +64,7 @@ class StartupProbeMemory {
     );
     final candidate = await _firstFile(candidates);
     final key = 'rclone_start_config_v1.$program';
-    final stamp = [
-      if (candidate != null) candidate,
-      ...identity,
-      ...candidates,
-    ];
+    final stamp = [?candidate, ...identity, ...candidates];
     if (candidate != null && listEquals(_read(key), stamp)) {
       final encrypted = await readConfigEncryption(candidate);
       if (encrypted != null) return encrypted;
