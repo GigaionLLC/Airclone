@@ -1,5 +1,6 @@
 // material (not widgets) for the ScaffoldMessenger that tells the user why
 // something was not copied.
+import '../state/display_name.dart';
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -184,11 +185,18 @@ Future<bool> transferSourcesInto(
     // Two folders side by side can have one name.
     final doing = w.ref.read(arrangedLayoutProvider) == AppLayout.airclone
         ? null
-        : '${move ? 'Moving' : 'Copying'} to ${addressOf(destRemote, destPath)}';
+        : '${move ? 'Moving' : 'Copying'} to ${displayName(addressOf(destRemote, destPath))}';
     var ran = false;
     final sent = <String>{};
     final todo =
-        <({TransferSource from, PastePlan step, ReplacementCheck? approval})>[];
+        <
+          ({
+            TransferSource from,
+            PastePlan step,
+            bool replaces,
+            ReplacementCheck? approval,
+          })
+        >[];
     var alreadyThere = false;
     var insideItself = false;
     final fromHere = <TransferSource>{};
@@ -232,23 +240,25 @@ Future<bool> transferSourcesInto(
         // Gone from there since, or it would have another name.
         if (sameFolder && step.src == step.dst) continue;
         // Only a name explicitly approved by the person can be replaced.
+        final replaces = dest.approved.containsKey(step.dst);
         todo.add((
           from: s,
           step: step,
+          replaces: replaces,
           approval: dest.approved.remove(step.dst),
         ));
       }
       // The next source may have a file of the same name.
       plan.map((step) => step.dst).forEach(dest.takeForThis);
     }
-    for (final (i, (:from, :step, :approval)) in todo.indexed) {
+    for (final (i, (:from, :step, :replaces, :approval)) in todo.indexed) {
       await svc.transfer(
         srcRemote: from.remote,
         srcPath: joinPath(from.parentPath, step.src),
         dstRemote: destRemote,
         dstPath: joinPath(destPath, step.dst),
         type: type,
-        replaces: approval != null,
+        replaces: replaces,
         approval: approval,
       );
       sent.add(step.dst);
@@ -402,8 +412,9 @@ askWhereToWrite(
           place.length == there.place.length + 1 &&
           await isWithin(place, [...there.place, name], there.ignoresCase);
     }
-    if (keep)
+    if (keep) {
       return (dest: await free(second), replaces: false, approval: null);
+    }
     if (folder && name.isNotEmpty) {
       final inside = await _Destination.read(
         w,
@@ -412,12 +423,15 @@ askWhereToWrite(
         mayBeNew: true,
       );
       if (inside == null) return null;
-      if (inside.taken.isEmpty)
+      if (inside.taken.isEmpty) {
         return (dest: dest, replaces: false, approval: null);
+      }
     }
     if (!w.context.mounted) return null;
-    final approval = await there.snapshot(name);
-    if (!w.context.mounted) return null;
+    // Taken while the question is up, so it does not wait.
+    final stamp = there
+        .snapshot(name)
+        .then<ReplacementCheck?>((check) => check, onError: (_) => null);
     final shown = name.isEmpty ? dest : name;
     final choice = await showCopyConflictDialog(
       w.context,
@@ -430,7 +444,10 @@ askWhereToWrite(
       ConflictChoice.overwrite => (
         dest: dest,
         replaces: true,
-        approval: approval,
+        approval: await stamp.timeout(
+          replacementCheckWait,
+          onTimeout: () => null,
+        ),
       ),
       ConflictChoice.keepBoth => (
         dest: await free(second),
@@ -491,7 +508,7 @@ Future<T> _whileBusy<T>(WindowScope w, Future<T> Function() prepare) async {
 
 void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
   context,
-)?.showSnackBar(SnackBar(content: Text(text)));
+)?.showSnackBar(SnackBar(content: Text(displayText(text))));
 
 /// The folder that is about to be written to, and the names taken there.
 class _Destination {
@@ -509,7 +526,10 @@ class _Destination {
   final RcloneClient _client;
   final String _fs;
   final String _path;
-  final approved = <String, ReplacementCheck>{};
+
+  /// The names the person chose to replace, each with what was there, if that
+  /// could be seen.
+  final approved = <String, ReplacementCheck?>{};
 
   Future<ReplacementCheck> snapshot(String name) => ReplacementCheck.capture(
     _client,
@@ -699,16 +719,24 @@ class _Destination {
           if (_differentSpelling(name, byCase: byCase)) name,
       };
       unlike = unlike.difference(equivalent);
-      final checks = <String, ReplacementCheck>{};
       final replaceable = collisions
           .where((n) => !unlike.contains(n) && !equivalent.contains(n))
           .toList();
-      for (var start = 0; start < replaceable.length; start += 12) {
-        await Future.wait([
-          for (final n in replaceable.skip(start).take(12))
-            snapshot(n).then((check) => checks[n] = check),
-        ]);
+      // Looked at while the question is up, twelve at a time.
+      final checks = <String, ReplacementCheck>{};
+      final queue = [...replaceable];
+      Future<void> look() async {
+        while (queue.isNotEmpty) {
+          final n = queue.removeLast();
+          try {
+            checks[n] = await snapshot(n);
+          } catch (_) {
+            // Replaced without this look.
+          }
+        }
       }
+
+      final looking = Future.wait([for (var i = 0; i < 12; i++) look()]);
       if (!context.mounted) return null;
       choice = await showCopyConflictDialog(
         context,
@@ -719,8 +747,17 @@ class _Destination {
         equivalent: equivalent,
         doing: doing,
       );
-      if (!context.mounted || choice == ConflictChoice.cancel) return null;
-      if (choice == ConflictChoice.overwrite) approved.addAll(checks);
+      if (!context.mounted || choice == ConflictChoice.cancel) {
+        queue.clear();
+        return null;
+      }
+      if (choice == ConflictChoice.overwrite) {
+        await looking.timeout(replacementCheckWait, onTimeout: () => const []);
+        for (final n in replaceable) {
+          approved[n] = checks[n];
+        }
+      }
+      queue.clear();
     }
     // Where the number goes depends on it only for a name with a dot.
     final unknown = [

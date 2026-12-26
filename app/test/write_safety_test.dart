@@ -2062,6 +2062,7 @@ void _realEngine() {
     late Process engine;
     late ProviderContainer c;
     late Remote disk;
+    late ArchiveCheckLimits limits;
 
     Future<_Rcd> launch(File config) async {
       final socket = await ServerSocket.bind('127.0.0.1', 0);
@@ -2091,6 +2092,7 @@ void _realEngine() {
     }
 
     setUp(() async {
+      limits = (listedBytes: 1 << 30, time: const Duration(seconds: 20));
       home = Directory.systemTemp.createTempSync('airclone-safety');
       root = home.path.replaceAll(r'\', '/');
       final config = File('$root/empty.conf')..writeAsStringSync('');
@@ -2101,6 +2103,7 @@ void _realEngine() {
         settingsControllerProvider.overrideWith(
           () => _Settings(exe, config.path),
         ),
+        archiveCheckLimitsProvider.overrideWith((_) => limits),
       ]);
     });
     tearDown(() async {
@@ -2133,6 +2136,7 @@ void _realEngine() {
       final seedText = Platform.environment['AIRCLONE_SAFETY_SEED'];
       final seed = seedText == null ? 13103 : int.parse(seedText);
       final random = Random(seed);
+      // ignore: avoid_print
       print('AIRCLONE_SAFETY_SEED=$seed');
       final scratch = Directory('$root/w/seeded')..createSync();
 
@@ -2461,6 +2465,37 @@ void _realEngine() {
       skip: exe.isEmpty || !Platform.isMacOS,
     );
 
+    test('a folder replaces one that spells a name the other way', () async {
+      const composed = 'caf\u00E9.txt';
+      const decomposed = 'cafe\u0301.txt';
+      write({'from/F/$decomposed': 'new content', 'to/F/$composed': 'old'});
+      final client = c.read(engineControllerProvider).client!;
+      final approval = await ReplacementCheck.capture(client, (
+        fs: disk.fs,
+        path: 'to/F',
+      ));
+      await c
+          .read(transferServiceProvider)
+          .transfer(
+            srcRemote: disk,
+            srcPath: 'from/F',
+            dstRemote: disk,
+            dstPath: 'to/F',
+            type: JobType.copy,
+            replaces: true,
+            approval: approval,
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(
+        [
+          for (final e in read().entries)
+            if (e.key.startsWith('to/')) e.value,
+        ],
+        ['new content'],
+      );
+    });
+
     test('archive extraction refuses two spellings of the same name', () async {
       final archive = Archive()
         ..addFile(ArchiveFile.string('caf\u00E9/a.txt', 'one'))
@@ -2591,6 +2626,49 @@ void _realEngine() {
         expect(job.error, contains('Nothing was extracted.'));
         expect(written(), ['w/neighbor.txt']);
       });
+    }
+
+    // Without the list: rclone itself keeps what it writes inside the folder.
+    for (final (why, unlisted) in [
+      ('too big to list', (listedBytes: 0, time: const Duration(seconds: 20))),
+      ('too slow to list', (listedBytes: 1 << 30, time: Duration.zero)),
+    ]) {
+      test('a tar $why is unpacked without the list', () async {
+        limits = unlisted;
+        final job = await unpack(
+          Archive()
+            ..addFile(ArchiveFile.string('one.txt', 'first'))
+            ..addFile(ArchiveFile.string('sub/two.txt', 'second')),
+          tar: true,
+        );
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read()['out/one.txt'], 'first');
+        expect(read()['out/sub/two.txt'], 'second');
+      });
+
+      for (final name in [
+        '../outside.txt',
+        r'..\outside.txt',
+        'sub/../../outside.txt',
+        '/absolute.txt',
+        'door/outside.txt',
+      ]) {
+        test('a tar $why with "$name" writes nothing outside', () async {
+          limits = unlisted;
+          Directory('$root/elsewhere').createSync();
+          await unpack(
+            Archive()
+              ..addFile(ArchiveFile.symlink('door', '$root/elsewhere'))
+              ..addFile(ArchiveFile.string(name, 'hostile')),
+            tar: true,
+          );
+          expect(
+            written(),
+            everyElement(anyOf('w/neighbor.txt', startsWith('w/out/'))),
+          );
+          expect(read()['neighbor.txt'], 'keep');
+        });
+      }
     }
 
     test('a link followed by a file through it writes nothing', () async {

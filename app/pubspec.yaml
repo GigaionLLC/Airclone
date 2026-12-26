@@ -159,6 +159,7 @@ dependencies:
   vector_graphics: ^1.3.2
   unorm_dart: ^0.3.4
 
+  shared_preferences_platform_interface: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

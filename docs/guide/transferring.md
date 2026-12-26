@@ -42,8 +42,10 @@ Airclone will not let a one-way Sync run without saying this to you first. See
 
 For everyday copying you do not need the transfer dialog at all.
 
-If something in the destination changes after the Replace question, Airclone
-stops that item and asks you to open the folder and try again. If two names
+If Airclone sees that the file you agreed to replace has changed or gone since
+the question, it stops that item and asks you to open the folder and try again.
+For a folder it looks at the folder and what lies directly in it, not deeper.
+Where the storage is too slow to answer, it replaces as you asked. If two names
 use different spellings of the same accent, **Keep both** gives the incoming
 item a numbered name.
 

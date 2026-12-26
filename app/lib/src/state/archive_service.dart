@@ -663,69 +663,106 @@ class ArchiveService {
     return names.outcome(ignoresCase: ignoresCase);
   }
 
+  /// Whether listing [source] first costs little: a zip has its index at the
+  /// end, and another archive on a disk here is read fast when it is not too
+  /// big. A tar has no index, so for a cloud one a list is the whole download.
+  Future<bool> _cheapToList(String source, int maxBytes) async {
+    if (source.toLowerCase().endsWith('.zip')) return true;
+    try {
+      final file = await FileStat.stat(source);
+      return file.type == FileSystemEntityType.file && file.size <= maxBytes;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// What is wrong with what would be unpacked, and how many bytes that is.
+  /// It refuses only for what it saw: what cannot be looked at in time is
+  /// unpacked without this check, and rclone itself keeps names inside the
+  /// folder.
   Future<({String? problem, int? bytes})> _checkExtractNames(
     ArchiveCommand cmd,
     String binary,
     RcloneClient? client, {
     required bool replaces,
   }) async {
-    const cannotCheckDestination = (
-      problem: 'Could not check the destination. Nothing was extracted.',
-      bytes: null,
-    );
+    const unchecked = (problem: null, bytes: null);
+    final limits = _ref.read(archiveCheckLimitsProvider);
+    if (!await _cheapToList(cmd.sourceLabel, limits.listedBytes)) {
+      return unchecked;
+    }
     final inventory = ArchiveInventory(
-      freeBytes: await _spaceFor(client, cmd.destLabel),
+      freeBytes: await _spaceFor(client, cmd.destLabel, limits.time),
     );
     try {
       await _readList(
         buildArchiveCommand(op: ArchiveOp.list, source: cmd.sourceLabel),
         inventory.read,
         binary: binary,
-        stopWhen: () => inventory.problem != null,
+        stopWhen: () => inventory.over,
+        limit: limits.time,
       );
-      if (inventory.problem case final problem?)
-        return (problem: problem, bytes: null);
-      var existing = const <RcloneFile>[];
-      if (replaces) {
-        if (client == null) return cannotCheckDestination;
-        final current = await RcApi(client).operations.listOrNull(
-          cmd.destLabel,
-          '',
-          opt: const {'recurse': true, 'noModTime': true, 'noMimeType': true},
-        );
-        if (current == null) return cannotCheckDestination;
-        existing = current;
+    } on ArchiveError {
+      // Extracting says what is wrong with an archive that cannot be read.
+      if (inventory.problem == null) return unchecked;
+    }
+    if (inventory.problem case final problem?) {
+      return (problem: problem, bytes: null);
+    }
+    if (inventory.unreadable) return unchecked;
+    var existing = const <RcloneFile>[];
+    var ignoresCase = false;
+    try {
+      if (replaces && client != null) {
+        existing =
+            await RcApi(client).operations
+                .listOrNull(
+                  cmd.destLabel,
+                  '',
+                  opt: const {
+                    'recurse': true,
+                    'noModTime': true,
+                    'noMimeType': true,
+                  },
+                )
+                .timeout(limits.time) ??
+            const [];
       }
       final remote = Remote(name: '', type: '', fs: cmd.destLabel);
-      final ignoresCase = await _ref.read(fileOpsProvider).ignoresCase(remote);
-      return (
-        problem: inventory.checkNames(
-          existing: existing.map((entry) => entry.path),
-          ignoreCase: ignoresCase,
-        ),
-        bytes: inventory.bytes,
-      );
-    } on ArchiveError catch (e) {
-      return (
-        problem:
-            'Could not check the archive. Nothing was extracted. ${displayName(e.message)}',
-        bytes: null,
-      );
+      ignoresCase = await _ref
+          .read(fileOpsProvider)
+          .ignoresCase(remote)
+          .timeout(limits.time);
     } on RcloneException {
-      return cannotCheckDestination;
+      // The names in the archive are still checked among themselves.
+    } on TimeoutException {
+      // The same.
     }
+    return (
+      problem: inventory.checkNames(
+        existing: existing.map((entry) => entry.path),
+        ignoreCase: ignoresCase,
+      ),
+      bytes: inventory.bytes,
+    );
   }
 
-  Future<int?> _spaceFor(RcloneClient? client, String dest) async {
+  Future<int?> _spaceFor(
+    RcloneClient? client,
+    String dest,
+    Duration limit,
+  ) async {
     if (client == null) return null;
     final ops = RcApi(client).operations;
     final parent = splitPlace(dest).folder;
     for (final fs in {dest, if (parent.isNotEmpty) parent}) {
       try {
-        final free = (await ops.about(fs))['free'];
+        final free = (await ops.about(fs).timeout(limit))['free'];
         if (free is int && free >= 0) return free;
       } on RcloneException {
         // Some backends do not report free space, and the destination may be new.
+      } on TimeoutException {
+        return null;
       }
     }
     return null;
@@ -759,6 +796,7 @@ class ArchiveService {
     void Function(String) onLine, {
     String? binary,
     bool Function()? stopWhen,
+    Duration limit = const Duration(seconds: 60),
   }) async {
     if (!subprocessAllowedHere) {
       throw const ArchiveError('Archives are not available in this build.');
@@ -793,7 +831,7 @@ class ArchiveService {
         .forEach(err.write);
     final int code;
     try {
-      code = await proc.exitCode.timeout(const Duration(seconds: 60));
+      code = await proc.exitCode.timeout(limit);
     } on TimeoutException {
       proc.kill();
       throw const ArchiveError('Listing the archive timed out.');
@@ -821,6 +859,16 @@ class _Unpacking {
 
   String get fs => folderFs(into, name);
 }
+
+/// How far the check before unpacking goes: the largest archive other than a
+/// zip that is listed, and how long one look may take. A list of 1 GiB takes a
+/// second or two from a fast disk and about ten from one that reads 100 MB a
+/// second.
+typedef ArchiveCheckLimits = ({int listedBytes, Duration time});
+
+final archiveCheckLimitsProvider = Provider<ArchiveCheckLimits>(
+  (_) => (listedBytes: 1 << 30, time: const Duration(seconds: 20)),
+);
 
 final archiveServiceProvider = Provider<ArchiveService>(
   (ref) => ArchiveService(ref),

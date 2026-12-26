@@ -68,8 +68,9 @@ See [Core Architecture §5](../core/08-core-architecture.md) for the form/secret
 Displayed names and paths use [displayName](../../app/lib/src/state/display_name.dart)
 to mark invisible controls, including in confirmation text. Original names drive
 search, sorting, clipboard paths, and engine calls. Regression checks cover
-[the formatter](../../app/test/display_name_test.dart) and
-[rendered views](../../app/test/display_name_surfaces_test.dart).
+[the formatter](../../app/test/display_name_test.dart),
+[rendered views](../../app/test/display_name_surfaces_test.dart) and
+[the view sources](../../app/test/display_name_source_test.dart).
 
 ## 4. In-app drag-and-drop (target-aware)
 
@@ -112,10 +113,10 @@ along as the in-app marker, which is how a drop region tells our own drag from a
 
 ## 5. The transfer engine (stat-then-dispatch)
 
-A Replace answer records [the existing destination](../../app/lib/src/state/replacement_check.dart)
-before the question. The app checks the destination again at dispatch, and for
-staged extraction before putting the files in place. It refuses the replacement
-if the supported metadata has changed or cannot be read.
+While a Replace question is up, the app looks at [the existing destination](../../app/lib/src/state/replacement_check.dart):
+a file, or a folder and what lies directly in it. It looks again at dispatch, and for staged extraction
+before putting the files in place, and refuses only a change it saw. A look that takes more than 10 seconds
+or fails holds nothing up. Times of a folder's files are left out where the storage says reading them is slow.
 
 1. **Stat the source** (`operations/stat` / list metadata) to learn `IsDir`.
 2. **Dispatch on that answer** (the source's shape, not the pair of ends):
@@ -330,9 +331,10 @@ only when a transfer starts, so what another program writes there during a long 
 **Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
 the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
 so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
-protected. Extraction uses the engine version gate and checks the sized inventory
-before opening the destination. It refuses unsafe or conflicting paths and uses
-the checked size as the extraction limit. Over an existing folder an archive is extracted into a new
+protected. Extraction uses the engine version gate. A zip, and another archive of up to 1 GiB on a local disk,
+is listed first: unsafe or conflicting paths and too little free space refuse it, and the listed size is the
+extraction limit. A list that takes more than 20 seconds or cannot be read is done without. rclone 1.75.1 and
+later refuses a member with `..` in its path and puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
 folder `airclone-extract-…` inside it and moved into place when it is complete, so a Stop or a full disk
 changes nothing there. A remote that can neither move nor copy by itself is written to directly, and the job
 names the file that may be cut off. Members that get one name overwrite each other; the job then

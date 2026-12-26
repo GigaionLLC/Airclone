@@ -11,17 +11,23 @@ class ArchiveInventory {
   int bytes = 0;
   String? problem;
 
+  /// A line could not be read, so the list says nothing more. No reason to
+  /// refuse: that is only for what was seen.
+  bool unreadable = false;
+
+  /// Whether reading on can change anything.
+  bool get over => problem != null || unreadable;
+
   static final _line = RegExp(r'^ *([0-9]+) (.+)$');
-  static final _drive = RegExp(r'^[A-Za-z]:');
+  static final _drive = RegExp(r'^[A-Za-z]:(/|$)');
   static const _largestExactSize = 0x1FFFFFFFFFFFFF;
 
   void read(String line) {
-    if (problem != null) return;
+    if (over) return;
     final item = _line.firstMatch(line);
     final size = item == null ? null : int.tryParse(item[1]!);
     if (item == null || size == null || size > _largestExactSize - bytes) {
-      problem =
-          'Could not read an entry in the archive. Nothing was extracted.';
+      unreadable = true;
       return;
     }
     // `tar -C folder .` names everything "./..."; rclone drops that itself.

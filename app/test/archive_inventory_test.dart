@@ -37,6 +37,11 @@ void main() {
     }
   });
 
+  test('a name with a colon is not a drive', () {
+    final inventory = ArchiveInventory()..read('5 a:notes.txt');
+    expect(inventory.problem, isNull);
+  });
+
   test('archive inventory checks repeated files and implied folders', () {
     final duplicate = ArchiveInventory()
       ..read('0 notes/')
@@ -61,7 +66,7 @@ void main() {
     expect(spellings.checkNames(), contains('same place'));
   });
 
-  test('archive inventory sums bytes and refuses unreadable sizes', () {
+  test('archive inventory sums bytes and does not refuse unreadable sizes', () {
     final inventory = ArchiveInventory(freeBytes: 10)
       ..read('     4 a.txt')
       ..read('     6 b.txt');
@@ -76,7 +81,8 @@ void main() {
       '9007199254740992 broken.txt',
     ]) {
       final invalid = ArchiveInventory()..read(line);
-      expect(invalid.problem, contains('Could not read an entry'));
+      expect(invalid.problem, isNull);
+      expect(invalid.unreadable, isTrue);
     }
   });
 

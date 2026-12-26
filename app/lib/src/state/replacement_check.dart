@@ -13,20 +13,34 @@ const replacementChanged =
     'The destination changed or could not be checked. Nothing was replaced. '
     'Open the folder and try again.';
 
-/// What was present when a person was asked to replace a destination. Compare
-/// it with a fresh view just before handing the write to rclone.
+/// How long a look at the destination may hold anything up.
+const replacementCheckWait = Duration(seconds: 10);
+
+/// What was present when a person was asked to replace a destination: a file,
+/// or a folder and what lies directly in it. Compare it with a fresh view just
+/// before handing the write to rclone.
+///
+/// It refuses only for what it saw. What could not be looked at in time is
+/// replaced as the person asked.
 class ReplacementCheck {
   ReplacementCheck._(this._client, this._at, this._local, this._before);
 
   final RcloneClient _client;
   final Place _at;
   final String? _local;
+
+  /// Null where nothing could be looked at.
   final String? _before;
 
   static Future<ReplacementCheck> capture(RcloneClient client, Place at) async {
-    final local = HostPlatform.isWeb
-        ? null
-        : (await SamePlace(client).diskPath(at)).path;
+    String? local;
+    try {
+      if (!HostPlatform.isWeb) {
+        local = (await SamePlace(client).diskPath(at)).path;
+      }
+    } catch (_) {
+      // Looked at through the engine alone.
+    }
     return ReplacementCheck._(
       client,
       at,
@@ -35,11 +49,19 @@ class ReplacementCheck {
     );
   }
 
-  Future<bool> stillApproved(RcloneClient? client, {String? ignoring}) async =>
-      identical(client, _client) &&
-      _before != null &&
-      _before == await _stamp(_client, _at, _local, ignoring: ignoring);
+  Future<bool> stillApproved(RcloneClient? client, {String? ignoring}) async {
+    if (!identical(client, _client)) return false;
+    if (_before == null) return true;
+    final now = await _stamp(
+      _client,
+      _at,
+      _local,
+      ignoring: ignoring,
+    ).timeout(replacementCheckWait, onTimeout: () => null);
+    return now == null || now == _before;
+  }
 
+  /// What is there now, or null when it cannot be told.
   static Future<String?> _stamp(
     RcloneClient client,
     Place at,
@@ -47,41 +69,47 @@ class ReplacementCheck {
     String? ignoring,
   }) async {
     try {
-      final item = (await client.rpc('operations/stat', {
+      // No checksum: some storage reads the whole file for one.
+      final answer = await client.rpc('operations/stat', {
         'fs': at.fs,
         'remote': at.path,
-        'opt': {'showHash': local == null},
-      }))['item'];
+      });
+      final item = answer['item'];
+      if (item == null) return 'gone';
       if (item is! Map || item['IsDir'] is! bool) return null;
       final folder = item['IsDir'] == true;
       final disk = await _diskStamp(local, folder: folder);
-      if (local != null && disk == null) return null;
-      if (!folder &&
-          disk == null &&
-          item['ModTime'] == null &&
-          item['ID'] == null &&
-          item['Hashes'] == null) {
-        return null;
-      }
 
       final contents = <String>[];
       if (folder) {
+        // Where the storage asks for each file's time by itself, they are left
+        // out.
+        var slowTime = false;
+        if (local == null) {
+          try {
+            final features = (await RcApi(
+              client,
+            ).operations.fsInfo(at.fs))['Features'];
+            slowTime = features is Map && features['SlowModTime'] == true;
+          } on RcloneException {
+            // Asked for as usual.
+          }
+        }
         final list = (await client.rpc('operations/list', {
           'fs': at.path.isEmpty
               ? at.fs
               : folderFs(Remote(name: '', type: '', fs: at.fs), at.path),
           'remote': '',
-          'opt': {'recurse': true},
+          'opt': {'noModTime': slowTime, 'noMimeType': true},
         }))['list'];
         if (list is! List) return null;
         for (final entry in list) {
           if (entry is! Map || entry['Path'] is! String) return null;
-          final path = entry['Path'] as String;
-          if (ignoring != null &&
-              (path == ignoring || path.startsWith('$ignoring/'))) {
-            continue;
-          }
-          contents.add(jsonEncode(_fields(entry)));
+          if (entry['Path'] == ignoring) continue;
+          // A folder's time says little: some storage makes it up on asking.
+          contents.add(
+            jsonEncode(_fields(entry, skipTime: entry['IsDir'] == true)),
+          );
         }
         contents.sort();
       }
@@ -91,39 +119,29 @@ class ReplacementCheck {
     }
   }
 
-  static List<Object?> _fields(Map entry, {bool skipTime = false}) {
-    final hashes = entry['Hashes'];
-    return [
-      entry['Path'],
-      entry['Name'],
-      entry['IsDir'],
-      entry['Size'],
-      if (!skipTime) entry['ModTime'],
-      entry['ID'],
-      entry['OrigID'],
-      if (hashes is Map)
-        [
-          for (final key in hashes.keys.whereType<String>().toList()..sort())
-            [key, hashes[key]],
-        ],
-    ];
-  }
+  static List<Object?> _fields(Map entry, {bool skipTime = false}) => [
+    entry['Path'],
+    entry['Name'],
+    entry['IsDir'],
+    entry['Size'],
+    if (!skipTime) entry['ModTime'],
+    entry['ID'],
+    entry['OrigID'],
+  ];
 
   static Future<List<Object?>?> _diskStamp(
     String? path, {
     required bool folder,
   }) async {
     if (path == null) return null;
-    final type = await FileSystemEntity.type(path, followLinks: false);
-    if (type !=
-        (folder ? FileSystemEntityType.directory : FileSystemEntityType.file)) {
-      return null;
-    }
-    final id = await diskIdentity(path);
     final stat = await FileStat.stat(path);
-    if (stat.type != type) return null;
+    // Seen: something else is there now.
+    if (await FileSystemEntity.type(path, followLinks: false) !=
+        (folder ? FileSystemEntityType.directory : FileSystemEntityType.file)) {
+      return const ['another kind'];
+    }
     return [
-      id,
+      await diskIdentity(path),
       if (!folder) ...[
         stat.size,
         stat.changed.microsecondsSinceEpoch,

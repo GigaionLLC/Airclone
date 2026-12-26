@@ -13,6 +13,26 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive extraction and inventory, the replacement check, the Replace question, the transfer service, their tests, and the guide.
+
+**Database/API Changes:** None
+
+**Summary:** Only archives that are quick to list are checked first, a folder is compared one level deep while the question is up, two spellings of an accent no longer block replacing a folder, and a look that fails or takes too long stops nothing.
+
+## [2026-12-26 10:20] - Mark hidden signs in names everywhere and test for it
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Views in `app/lib/src/ui/`, `app/lib/src/state/display_name.dart`, `app/test/display_name_source_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Names in notices, titles, tooltips, lists and messages are shown through the shared function, and a test reads the view sources for places that skip it.
+
 ## [2026-12-26 09:50] - Tie each security promise to a test
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
