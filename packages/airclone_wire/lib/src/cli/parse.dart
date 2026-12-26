@@ -3,10 +3,33 @@ import '../help.dart';
 import '../json_safe.dart';
 import '../wire_error.dart';
 
+/// Top-level command words, in the order the help lists them. The Linux and
+/// macOS runners hand over on these as the FIRST argument, plus `--mcp`; their
+/// lists are held to this one by a test.
+const List<String> kCommandNames = [
+  'places',
+  'ls',
+  'find',
+  'stat',
+  'size',
+  'cat',
+  'mkdir',
+  'copy',
+  'move',
+  'rename',
+  'delete',
+  'task',
+  'transfers',
+  'stop',
+  'cli',
+  'mcp',
+];
+
 class GlobalOptions {
   final bool json;
   final bool dryRun;
   final bool wait;
+  final bool noWait;
   final int? limit;
   final int? timeoutSeconds;
 
@@ -14,6 +37,7 @@ class GlobalOptions {
     this.json = false,
     this.dryRun = false,
     this.wait = false,
+    this.noWait = false,
     this.limit,
     this.timeoutSeconds,
   });
@@ -165,15 +189,18 @@ class ParsedArgs {
 WireError _bad(String message) =>
     WireError(kBadArgumentsCode, message, exitCodeOverride: CliExit.usage);
 
-CliAction parseCliArguments(List<String> argv) {
+CliAction parseCliArguments(
+  List<String> argv, {
+  String programName = 'airclone-cli',
+}) {
   if (argv.isEmpty) {
     throw _bad(
-      'No command given. Run airclone --help for the list of commands.',
+      'No command given. Run $programName --help for the list of commands.',
     );
   }
 
   if (_wantsHelp(argv)) {
-    return HelpAction(_helpFor(argv));
+    return HelpAction(_helpFor(argv, programName));
   }
 
   final parsed = _parseTokens(argv);
@@ -193,7 +220,7 @@ CliAction parseCliArguments(List<String> argv) {
   final args = parsed.positional;
   if (args.isEmpty) {
     throw _bad(
-      'No command given. Run airclone --help for the list of commands.',
+      'No command given. Run $programName --help for the list of commands.',
     );
   }
   final command = args.first;
@@ -476,7 +503,7 @@ CliAction parseCliArguments(List<String> argv) {
       return _parseMcpSettings(rest, o);
     default:
       throw _bad(
-        'Unknown command: $command. Run airclone --help for the list of commands.',
+        'Unknown command: $command. Run $programName --help for the list of commands.',
       );
   }
 }
@@ -661,6 +688,7 @@ ParsedArgs _parseTokens(List<String> argv) {
   var json = false;
   var dryRun = false;
   var wait = false;
+  var noWait = false;
   int? limit;
   int? timeoutSeconds;
   String? only;
@@ -684,6 +712,10 @@ ParsedArgs _parseTokens(List<String> argv) {
       }
       if (token == '--wait') {
         wait = true;
+        continue;
+      }
+      if (token == '--no-wait') {
+        noWait = true;
         continue;
       }
       if (token == '--mcp') {
@@ -719,12 +751,16 @@ ParsedArgs _parseTokens(List<String> argv) {
     positional.add(token);
   }
 
+  if (wait && noWait) {
+    throw _bad('Use either --wait or --no-wait, not both.');
+  }
   return ParsedArgs(
     positional: positional,
     options: GlobalOptions(
       json: json,
       dryRun: dryRun,
       wait: wait,
+      noWait: noWait,
       limit: limit,
       timeoutSeconds: timeoutSeconds,
     ),
@@ -748,7 +784,7 @@ bool _wantsHelp(List<String> argv) {
   return false;
 }
 
-String _helpFor(List<String> argv) {
+String _helpFor(List<String> argv, String programName) {
   final bare = <String>[];
   for (var i = 0; i < argv.length; i++) {
     final token = argv[i];
@@ -764,53 +800,37 @@ String _helpFor(List<String> argv) {
     if (token.startsWith('-') && token != '-') continue;
     bare.add(token);
   }
-  if (bare.isEmpty) return rootHelpText();
-  if (bare.first == '--mcp') return helpTextFor('--mcp');
+  if (bare.isEmpty) return rootHelpText(programName: programName);
+  if (bare.first == '--mcp') {
+    return helpTextFor('--mcp', programName: programName);
+  }
   final command = bare.first;
   final second = bare.length > 1 ? bare[1] : null;
-  const known = {
-    'places',
-    'ls',
-    'find',
-    'stat',
-    'size',
-    'cat',
-    'mkdir',
-    'copy',
-    'move',
-    'rename',
-    'delete',
-    'task',
-    'transfers',
-    'stop',
-    'cli',
-    'mcp',
-  };
-  if (!known.contains(command)) {
+  if (!kCommandNames.contains(command)) {
     throw _bad(
-      'Unknown command: $command. Run airclone --help for the list of commands.',
+      'Unknown command: $command. Run $programName --help for the list of commands.',
     );
   }
   if (command == 'task') {
     if (second == 'list' || second == 'run') {
-      return helpTextFor('task $second');
+      return helpTextFor('task $second', programName: programName);
     }
-    return helpTextFor('task');
+    return helpTextFor('task', programName: programName);
   }
   if (command == 'cli') {
     if (second == 'status' || second == 'on' || second == 'off') {
-      return helpTextFor('cli $second');
+      return helpTextFor('cli $second', programName: programName);
     }
-    return helpTextFor('cli');
+    return helpTextFor('cli', programName: programName);
   }
   if (command == 'mcp') {
     if (second == 'status' ||
         second == 'allow' ||
         second == 'deny' ||
         second == 'off') {
-      return helpTextFor('mcp $second');
+      return helpTextFor('mcp $second', programName: programName);
     }
-    return helpTextFor('mcp');
+    return helpTextFor('mcp', programName: programName);
   }
-  return helpTextFor(command);
+  return helpTextFor(command, programName: programName);
 }

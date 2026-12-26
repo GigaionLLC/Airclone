@@ -12,11 +12,11 @@ const String kCommandsBlock = '''Commands:
   copy|move <src> <dst>                    Copy or move between places (never replaces unasked)
   rename <place>:<path> <newName>          Rename one entry
   delete <place>:<path>...                 Always asks in an Airclone window
-  task list | task run <id> [--wait]       Saved tasks
+  task list | task run <id> [--no-wait]    Saved tasks
   transfers | stop <jobId>                 Running transfers
   cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
   mcp status|allow|deny|off                Assistant access for MCP (typed yes)
-Global: --json  --dry-run  --limit N  --timeout SEC  --wait
+Global: --json  --dry-run  --limit N  --timeout SEC  --wait  --no-wait
 Exit: 0 ok, 1 failed, 2 bad args/could not start, 3 asked and not approved, 4 refused by settings/permission''';
 
 const String kExitLine =
@@ -25,8 +25,17 @@ const String kExitLine =
 const String kAlwaysAskNote =
     'Delete, replace and sync always ask in an Airclone window; a program that can run commands can use the terminal switch too.';
 
-String rootHelpText() =>
-    '''
+/// Replace the command word in the help templates with the name this program
+/// was started by. The JSON server key stays `airclone`.
+String _withProgram(String text, String programName) {
+  if (programName == 'airclone') return text;
+  return text
+      .replaceAll('{"mcpServers":{"airclone":', '{"mcpServers":{"@@SERVER@@":')
+      .replaceAll('airclone', programName)
+      .replaceAll('{"mcpServers":{"@@SERVER@@":', '{"mcpServers":{"airclone":');
+}
+
+String rootHelpText({String programName = 'airclone-cli'}) => _withProgram('''
 Airclone command line.
 
 Usage: airclone <command> [options]
@@ -37,7 +46,7 @@ $kCommandsBlock
 A place can be given by name or id; use the id when its name contains ':'.
 Commands and settings changes that ask need a real terminal and a typed yes.
 Run airclone <command> --help for details of one command.
-''';
+''', programName);
 
 const Map<String, String> _commandHelp = {
   'places':
@@ -106,20 +115,24 @@ Names are checked for the target system; an existing name is refused.
 $kAlwaysAskNote
 $kExitLine''',
   'copy':
-      '''Usage: airclone copy <src> <dst> [--dry-run] [--json]
+      '''Usage: airclone copy <src> <dst> [--dry-run] [--no-wait] [--json]
 Copies a file or folder between saved places (cloud or local). Never replaces unasked.
-Options: --dry-run plans only; --json prints one JSON envelope.
+Waits until the transfer ends, then says how it ended; --no-wait returns at once.
+Options: --dry-run plans only; --no-wait; --json prints one JSON envelope.
 Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos"
 Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --json
+Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos" --no-wait
 Replacing an existing name always asks in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
   'move':
-      '''Usage: airclone move <src> <dst> [--dry-run] [--json]
+      '''Usage: airclone move <src> <dst> [--dry-run] [--no-wait] [--json]
 Moves a file or folder between saved places (cloud or local). Never replaces unasked.
-Options: --dry-run plans only; --json prints one JSON envelope.
+Waits until the transfer ends, then says how it ended; --no-wait returns at once.
+Options: --dry-run plans only; --no-wait; --json prints one JSON envelope.
 Example: airclone move "Google Drive:Photos" "NAS:Backup/Photos"
 Example: airclone move "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --json
+Example: airclone move "Google Drive:Photos" "NAS:Backup/Photos" --no-wait
 Replacing an existing name always asks in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
@@ -152,21 +165,22 @@ Running a task is done with: airclone task run <id>
 $kAlwaysAskNote
 $kExitLine''',
   'task run':
-      '''Usage: airclone task run <id> [--wait] [--timeout SEC] [--json]
-Runs one saved task and waits for its result by default.
-Options: --wait is accepted (waiting is the default); --timeout SEC; --json.
+      '''Usage: airclone task run <id> [--no-wait] [--timeout SEC] [--json]
+Runs one saved task and waits until it ends, then says how it ended.
+Options: --no-wait returns the job number at once; --timeout SEC; --json.
 Example: airclone task run t_ab12
-Example: airclone task run t_ab12 --wait --json
+Example: airclone task run t_ab12 --no-wait --json
+Use airclone stop <jobId> to stop a running task; --no-wait prints its number.
 Tasks that sync, move or can delete always ask in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
   'task':
-      '''Usage: airclone task list [--json] | airclone task run <id> [--wait] [--json]
-Lists saved tasks or runs one by id.
-Options: --wait (waiting is the default for run); --timeout SEC; --json.
-Running a task waits for its result by default.
+      '''Usage: airclone task list [--json] | airclone task run <id> [--no-wait] [--json]
+Lists saved tasks or runs one by id, waiting until it ends, and says how it ended.
+Options: --no-wait returns the job number at once; --timeout SEC; --json.
 Example: airclone task list
-Example: airclone task run t_ab12 --wait
+Example: airclone task run t_ab12 --no-wait
+Use airclone transfers to see the running transfer.
 $kAlwaysAskNote
 $kExitLine''',
   'transfers':
@@ -275,11 +289,16 @@ Example: airclone --mcp --only look
 $kExitLine''',
 };
 
-String helpTextFor(String topic) {
-  if (topic == '--mcp' || topic == 'mcp-server' || topic == 'mcp --only') {
-    return _commandHelp['mcp server']!;
-  }
-  return _commandHelp[topic] ?? rootHelpText();
+String helpTextFor(String topic, {String programName = 'airclone-cli'}) {
+  final text =
+      topic == '--mcp' || topic == 'mcp-server' || topic == 'mcp --only'
+      ? _commandHelp['mcp server']!
+      : _commandHelp[topic];
+  if (text == null) return rootHelpText(programName: programName);
+  return _withProgram(text, programName);
 }
 
-Map<String, String> get allCommandHelp => Map.unmodifiable(_commandHelp);
+Map<String, String> get allCommandHelp => Map.unmodifiable({
+  for (final entry in _commandHelp.entries)
+    entry.key: _withProgram(entry.value, 'airclone-cli'),
+});

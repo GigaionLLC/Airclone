@@ -90,6 +90,9 @@ class TransferService {
   /// [SamePlace]), and another transfer can be busy with the target (see
   /// [_turnComes]).
   ///
+  /// [mayStart] is asked when its turn comes, for a transfer that somebody else
+  /// than the user has asked for. A [retry] is by the user.
+  ///
   /// Returns the job as soon as it is in the list.
   Future<int> transfer({
     required Remote srcRemote,
@@ -104,6 +107,7 @@ class TransferService {
     FileUndoChecks? undoChecks,
     void Function(Job)? finished,
     ReplacementCheck? approval,
+    Future<bool> Function()? mayStart,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
@@ -173,6 +177,7 @@ class TransferService {
       }
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
+      if (!await _mayStart(mayStart, job.id, attempt)) return;
       final one = link == null
           ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
           : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
@@ -180,6 +185,8 @@ class TransferService {
         jobs.markDone(job.id, JobStatus.failed, error: one);
         return;
       }
+      // Leaves links alone in a move that is to be one rename.
+      ServerLinks? unlinked;
       if (isDir && isMove) {
         if (restore == null) await _lookAgain(client, srcRemote.fs, to);
         final link = await _linkInTheWay(
@@ -189,6 +196,7 @@ class TransferService {
           TransferMode.move,
           from,
           to,
+          onRename: (links) => unlinked = links,
         );
         if (!jobs.isUnderWay(job.id, attempt)) return;
         if (link != null) {
@@ -341,8 +349,8 @@ class TransferService {
       if (isDir) {
         method = folderMethod;
         params = {
-          'srcFs': folderFs(srcRemote, srcPath),
-          'dstFs': folderFs(dstRemote, dstPath),
+          'srcFs': await _unfollowed(unlinked, folderFs(srcRemote, srcPath)),
+          'dstFs': await _unfollowed(unlinked, folderFs(dstRemote, dstPath)),
           // A move needs both, or it leaves the empty folders where they were.
           if (keepsEmpty) 'createEmptySrcDirs': true,
           if (isMove) 'deleteEmptySrcDirs': true,
@@ -487,6 +495,25 @@ class TransferService {
     if (!jobs.isUnderWay(id, attempt)) return;
     if (halt == _Halt.done) return jobs.wasDone(id, attempt);
     jobs.markDone(id, JobStatus.canceled);
+  }
+
+  /// Ends job [id] when it may not begin.
+  Future<bool> _mayStart(
+    Future<bool> Function()? asked,
+    int id,
+    int attempt,
+  ) async {
+    if (asked == null || attempt > 1 || await asked()) return true;
+    _ref
+        .read(jobsControllerProvider.notifier)
+        .markDone(
+          id,
+          JobStatus.failed,
+          error:
+              'While this was waiting, something changed: what assistants or '
+              'commands may do, or a file or folder. Nothing was done.',
+        );
+    return false;
   }
 
   static String _thereByNow(bool isMove) =>
@@ -672,6 +699,10 @@ class TransferService {
   ///
   /// A move that is one rename on the server takes the links along as they are.
   ///
+  /// Within a remote on a disk it is one too, except from one drive to another:
+  /// there the engine moves file by file, and does not say so before. So
+  /// [onRename] gets what both sides are to be called with (see [_unfollowed]).
+  ///
   /// This can take long in a big tree. The [job] says so meanwhile, and Stop ends
   /// it.
   Future<String?> _linkInTheWay(
@@ -682,12 +713,13 @@ class TransferService {
     Place from,
     Place to, {
     Object? filter,
+    required void Function(ServerLinks) onRename,
   }) async {
     if (mode == TransferMode.copy) return null;
-    final links = ServerLinks(client);
+    final servers = ServerLinks(client);
     bool stopped() => !jobs.isUnderWay(job.id, job.attempt);
     final shown = Stopwatch()..start();
-    Future<String?> linkIn(Place at) => links.linkIn(
+    Future<String?> linkIn(ServerLinks links, Place at) => links.linkIn(
       at,
       filter: filter,
       stopped: stopped,
@@ -699,23 +731,36 @@ class TransferService {
     );
     try {
       if (mode == TransferMode.move) {
-        if (await links.without(from.fs) == from.fs) return null;
-        if (await links.isLink(from)) {
-          return 'This is a link to another folder on the server, and moving it '
-              'would empty that folder. Nothing was moved. Copy it, and then '
-              'delete the link.';
+        for (final (links, where) in [
+          (servers, ' on the server'),
+          (servers.following, ''),
+        ]) {
+          if (await links.without(from.fs) == from.fs) continue;
+          final onServer = links == servers;
+          Future<bool> isOneRename() async =>
+              filter == null &&
+              await _isOneRename(client, links, from, to, onServer: onServer);
+          // On a disk that takes a link itself along too.
+          if (!onServer && await isOneRename()) {
+            onRename(links);
+            continue;
+          }
+          if (await links.isLink(from)) {
+            return 'This is a link to another folder$where, and moving it '
+                'would empty that folder. Nothing was moved. Copy it, and then '
+                'delete the link.';
+          }
+          if (onServer && await isOneRename()) continue;
+          final link = await linkIn(links, from);
+          if (link == null) continue;
+          return '"$link" is a link to another folder$where, and moving '
+              'would empty that folder. Nothing was moved. Copy the folder, and '
+              'then delete the old one.';
         }
-        if (filter == null && await _isOneRename(client, links, from, to)) {
-          return null;
-        }
-        final link = await linkIn(from);
-        if (link == null) return null;
-        return '"$link" is a link to another folder on the server, and moving '
-            'would empty that folder. Nothing was moved. Copy the folder, and '
-            'then delete the old one.';
+        return null;
       }
       for (final at in [to, if (mode == TransferMode.bisync) from]) {
-        final link = await linkIn(at);
+        final link = await linkIn(servers, at);
         if (link == null) continue;
         final rule = link.replaceAllMapped(
           RegExp(r'[*?\[\]{}\\]'),
@@ -733,17 +778,25 @@ class TransferService {
     }
   }
 
+  /// [fs] without following links there, when there are [links] to see to.
+  Future<String> _unfollowed(ServerLinks? links, String fs) async =>
+      await links?.without(fs) ?? fs;
+
   /// Whether the engine moves the folder [from] to [to] by one rename on an SFTP
-  /// server. False when that is not certain.
+  /// server, or on a disk. False when that is not certain.
   Future<bool> _isOneRename(
     RcloneClient client,
     ServerLinks links,
     Place from,
-    Place to,
-  ) async {
+    Place to, {
+    required bool onServer,
+  }) async {
     try {
       final info = await RcApi(client).operations.fsInfo(from.fs);
-      return '${info['String']}'.startsWith('sftp://') &&
+      final features = info['Features'];
+      return (onServer
+              ? '${info['String']}'.startsWith('sftp://')
+              : features is Map && features['DirMove'] == true) &&
           await _isOneRemote(client, _whole(from.fs), _whole(to.fs)) &&
           !await links.isFiltered() &&
           await _namesAt(client, to) == null;
@@ -1803,6 +1856,7 @@ class TransferService {
     required TransferOptions options,
     bool forceResync = false,
     bool inBackground = false,
+    Future<bool> Function()? mayStart,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -1852,6 +1906,7 @@ class TransferService {
         ],
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
+      if (!await _mayStart(mayStart, job.id, attempt)) return;
       // Always asked: what looks apart may have become one meanwhile.
       if (!options.dryRun) {
         final one = await _isItself(
@@ -1877,6 +1932,7 @@ class TransferService {
         };
       }
       if (!options.dryRun) {
+        ServerLinks? unlinked;
         final link = await _linkInTheWay(
           client,
           jobs,
@@ -1885,11 +1941,19 @@ class TransferService {
           from,
           to,
           filter: params['_filter'],
+          onRename: (links) => unlinked = links,
         );
         if (!jobs.isUnderWay(job.id, attempt)) return;
         if (link != null) {
           jobs.markDone(job.id, JobStatus.failed, error: link);
           return;
+        }
+        if (unlinked != null) {
+          params = {
+            ...params,
+            'srcFs': await _unfollowed(unlinked, srcFs),
+            'dstFs': await _unfollowed(unlinked, dstFs),
+          };
         }
       }
       if (moves) {

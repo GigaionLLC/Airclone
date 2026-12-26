@@ -174,7 +174,7 @@ void main() {
       );
       expect(link.targetSync(), 'nowhere');
       expect(file('here/new').readAsStringSync(), 'original');
-    }, skip: Platform.isWindows ? 'Requires fixture symlink privilege' : false);
+    }, skip: Platform.isWindows ? 'Requires fixture symlink privilege' : null);
 
     test('undo renames the link itself', () async {
       write('here/target');
@@ -183,7 +183,7 @@ void main() {
       expect(await ops.undoRename(last(), valid: () => true), isNull);
       expect(Link('${root.path}/here/old').targetSync(), 'target');
       expect(file('here/target').readAsStringSync(), 'original');
-    }, skip: Platform.isWindows ? 'Requires fixture symlink privilege' : false);
+    }, skip: Platform.isWindows ? 'Requires fixture symlink privilege' : null);
 
     test('cross-remote undo uses a tracked job', () async {
       write('here/old/move.txt');

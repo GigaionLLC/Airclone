@@ -39,6 +39,7 @@ class AllowedCall {
     this.at,
     this.resolve,
     this.othersSee,
+    this.again,
   );
 
   final Caller caller;
@@ -63,6 +64,10 @@ class AllowedCall {
   /// has said that others see it. Without a name it is the folder, and then also
   /// whether there is such a place in it.
   final Future<bool> Function(ResolvedPath folder, [String? name]) othersSee;
+
+  /// The same call with everything checked anew, for what is done later. Throws
+  /// when it is not allowed any more.
+  final Future<AllowedCall> Function() again;
 }
 
 /// What the list of what was done says beside the answer. The label of a place is
@@ -100,20 +105,25 @@ class AssistantGate {
   final Set<String> actions;
   final DateTime Function() _now;
 
+  /// Of all assistants together, and of all terminals. Apart, because a command
+  /// asks once a second how far a copy is, and that must not lock the others out.
   static const callsPerMinute = 60;
-  final _calls = Queue<DateTime>();
+  static const cliCallsPerMinute = 600;
+  final _assistantCalls = Queue<DateTime>();
+  final _cliCalls = Queue<DateTime>();
 
   /// Counted here and not in the program that asks, which can be started anew.
-  void _count() {
+  void _count(Caller caller) {
     final now = _now();
-    while (_calls.isNotEmpty &&
-        now.difference(_calls.first).abs() >= const Duration(minutes: 1)) {
-      _calls.removeFirst();
+    final calls = caller.cli ? _cliCalls : _assistantCalls;
+    while (calls.isNotEmpty &&
+        now.difference(calls.first).abs() >= const Duration(minutes: 1)) {
+      calls.removeFirst();
     }
-    if (_calls.length >= callsPerMinute) {
+    if (calls.length >= (caller.cli ? cliCallsPerMinute : callsPerMinute)) {
       throw const AssistantError(AssistantCode.tooMany);
     }
-    _calls.add(now);
+    calls.add(now);
   }
 
   /// Throws an [AssistantError] unless [caller] may do this now. The order
@@ -127,7 +137,7 @@ class AssistantGate {
     CallTrace trace, {
     bool again = false,
   }) async {
-    if (!again) _count();
+    if (!again) _count(caller);
     checkArgs(command, args);
 
     final now = await settings.load();
@@ -180,6 +190,7 @@ class AssistantGate {
       at,
       resolve,
       (folder, [name]) => _othersSee(now, catalog, folder, name),
+      () => check(caller, command, args, trace, again: true),
     );
   }
 

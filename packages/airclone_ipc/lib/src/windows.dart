@@ -537,6 +537,16 @@ Future<BridgeConnection?> connectWindows(String folder, String pipeFile) async {
     }
     throw BridgeException('cannot open the bridge pipe: error $error');
   }
+  // After a crash the file still names the old pipe, and by then another user can
+  // have made one with that name.
+  try {
+    if (pipeOwnerSid(handle) != UserSecurityDescriptor.currentUserSid()) {
+      throw const BridgeException('the endpoint belongs to another user');
+    }
+  } catch (_) {
+    w.closeHandle(handle);
+    rethrow;
+  }
   return _WindowsBridgeConnection.connected(handle);
 }
 

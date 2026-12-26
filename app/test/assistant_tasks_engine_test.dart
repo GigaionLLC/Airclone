@@ -374,6 +374,40 @@ void main() {
       }
     });
 
+    test('one that waits is looked at again when its turn comes', () async {
+      final waits = rig.app.read(queuePausedProvider.notifier);
+      put('b/in/x.txt');
+      save('one', to: 'b/in');
+      Future<JobStatus> after(Future<void> Function() meanwhile) async {
+        waits.toggle();
+        final answer = await rig.ask('tasks', run('one'));
+        await meanwhile();
+        waits.toggle();
+        return (await ended(answer)).status;
+      }
+
+      expect(
+        await after(
+          () =>
+              rig.settings.change((now) async => now.copyWith(enabled: false)),
+        ),
+        JobStatus.failed,
+      );
+      await rig.settings.change((now) async => now.copyWith(enabled: true));
+      expect(
+        await after(() async {
+          Directory('${disk.path}/b/in').renameSync('${disk.path}/was');
+          Link('${disk.path}/b/in').createSync('../c');
+        }),
+        JobStatus.failed,
+      );
+      expect(there('c/new.txt'), false);
+      Link('${disk.path}/b/in').deleteSync();
+      Directory('${disk.path}/was').renameSync('${disk.path}/b/in');
+      expect(await after(() async {}), JobStatus.success);
+      expect(there('b/in/new.txt'), true);
+    });
+
     test('only these words', () async {
       for (final args in [
         {'action': 'run'},

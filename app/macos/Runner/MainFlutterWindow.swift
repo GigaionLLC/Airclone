@@ -67,6 +67,10 @@ class MainFlutterWindow: NSWindow {
   private var shown = false
   private var untilShown: FlutterResult?
 
+  /// Whether the window was ever put on screen. A hidden-start app has not
+  /// lost its last window before this becomes true.
+  var hasBeenShown: Bool { shown }
+
   /// Set while the window has the small size of a question: the frame it had.
   private var frameBefore: NSRect?
 

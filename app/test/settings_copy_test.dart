@@ -74,6 +74,7 @@ class _Transfers implements TransferService {
     required TransferOptions options,
     bool forceResync = false,
     bool inBackground = false,
+    Future<bool> Function()? mayStart,
   }) async {
     started.add('${options.mode.name} $srcFs -> $dstFs');
     return started.length;

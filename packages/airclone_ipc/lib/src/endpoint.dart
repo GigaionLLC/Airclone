@@ -32,15 +32,24 @@ class BridgeEndpoint {
   static BridgeEndpoint forThisUser({
     Map<String, String>? environment,
     String? operatingSystem,
+    String flatpakInfoPath = '/.flatpak-info',
   }) {
     final os = operatingSystem ?? Platform.operatingSystem;
     final env = environment ?? Platform.environment;
     switch (os) {
       case 'linux':
         final xdg = env['XDG_RUNTIME_DIR'];
+        final flatpakId = env['FLATPAK_ID'] ?? '';
+        final flatpak =
+            flatpakId.isNotEmpty &&
+            !flatpakId.contains('/') &&
+            flatpakId != '.' &&
+            flatpakId != '..' &&
+            File(flatpakInfoPath).existsSync();
         final String folder;
         if (xdg != null && xdg.isNotEmpty) {
-          folder = '${_stripTrailingSlash(xdg)}/airclone';
+          final base = _stripTrailingSlash(xdg);
+          folder = flatpak ? '$base/app/$flatpakId/airclone' : '$base/airclone';
         } else {
           final home = _requiredEnv(env, 'HOME', os);
           folder = '${_stripTrailingSlash(home)}/.cache/airclone/run';

@@ -150,6 +150,11 @@ class ActivityLog {
   final _looks = <String, ActivityEntry>{};
   final _rest = <String, ActivityEntry>{};
   var _lines = 0;
+
+  /// Those that are only in memory yet. A command that waits for a copy asks once
+  /// a second, and that is not worth writing down each time. They go to the file
+  /// with whatever comes next.
+  final _waiting = <String, ActivityEntry>{};
   late final Future<void> _read = _load();
   Future<void> _last = Future.value();
 
@@ -170,7 +175,10 @@ class ActivityLog {
 
   Future<void> _load() async {
     try {
-      final lines = await file.readAsLines();
+      // One that was cut off in the middle of a letter must not lose the others.
+      final lines = const LineSplitter().convert(
+        utf8.decode(await file.readAsBytes(), allowMalformed: true),
+      );
       for (final line in lines) {
         try {
           _put(ActivityEntry.fromJson(jsonDecode(line)));
@@ -184,18 +192,20 @@ class ActivityLog {
     }
   }
 
+  static ActivityEntry _joined(ActivityEntry? same, ActivityEntry entry) =>
+      same == null ? entry : entry._with(repeats: same.repeats + entry.repeats);
+
   void _put(ActivityEntry entry) {
     final list = entry.looking ? _looks : _rest;
     final same = list.remove(entry._key);
-    list[entry._key] = same == null
-        ? entry
-        : entry._with(repeats: same.repeats + entry.repeats);
+    list[entry._key] = _joined(same, entry);
     if (list.length <= kept) return;
-    // A refusal goes before a change does, or many refusals would hide it.
-    final refused = list.entries.where(
-      (e) => e.value.outcome == Outcome.refused,
+    // What came to nothing goes before a change does, or many of those would
+    // hide it.
+    final idle = list.entries.where(
+      (e) => e.value.outcome != Outcome.done && !e.value.allowed,
     );
-    list.remove((refused.firstOrNull ?? list.entries.first).key);
+    list.remove((idle.firstOrNull ?? list.entries.first).key);
   }
 
   Future<void> add(ActivityEntry entry) async {
@@ -207,16 +217,23 @@ class ActivityLog {
       others: [for (final path in entry.others) redacted(path)],
       note: redacted(entry.note),
     );
+    final again = clean.looking && _looks.containsKey(clean._key);
     _put(clean);
     revision.value++;
+    if (again && clean.action == 'transfers') {
+      _waiting[clean._key] = _joined(_waiting.remove(clean._key), clean);
+      return;
+    }
     return _inTurn(() async {
       if (_lines == 0 || _lines > 4 * kept) return _rewrite();
+      final all = [..._waiting.values, clean];
+      _waiting.clear();
       await file.writeAsString(
-        '${jsonEncode(clean.toJson())}\n',
+        [for (final e in all) '${jsonEncode(e.toJson())}\n'].join(),
         mode: FileMode.append,
         flush: true,
       );
-      _lines++;
+      _lines += all.length;
     });
   }
 
@@ -230,6 +247,7 @@ class ActivityLog {
 
   Future<void> _rewrite() async {
     final all = [..._looks.values, ..._rest.values];
+    _waiting.clear();
     await writeOwnerOnly(
       file,
       [for (final e in all) '${jsonEncode(e.toJson())}\n'].join(),

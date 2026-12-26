@@ -28,6 +28,7 @@ Future<int> startClaimedTask(
   TransferOptions options, {
   bool forceResync = false,
   void Function(int jobId)? ended,
+  Future<bool> Function()? mayStart,
 }) async {
   final gate = read(taskRunGateProvider.notifier);
   final tasks = read(tasksProvider.notifier);
@@ -47,6 +48,7 @@ Future<int> startClaimedTask(
       dstLabel: task.dstLabel,
       options: options,
       forceResync: forceResync,
+      mayStart: mayStart,
     );
   } catch (_) {
     gate.release(task.id);

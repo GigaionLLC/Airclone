@@ -239,7 +239,7 @@ jobs:
           flutter pub get
           flutter test test/engine_program_test.dart
           # Quick Connect, with rclone as the server too, and links on a real SSH server.
-          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart
+          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart test/file_undo_engine_test.dart test/links_behind_remote_test.dart
           docker run -d --name airclone-sftp -p 127.0.0.1::22 alpine:3 sh -c '
             apk add --no-cache openssh && ssh-keygen -A &&
             adduser -D test && echo test:airclone-test | chpasswd &&
@@ -346,7 +346,9 @@ jobs:
         working-directory: .
         # tool/release_cli.py looks for airclone-cli in the desktop packages,
         # and the test reads the workflows so no package can leave it out.
-        run: python tool/test_release_cli.py
+        run: |
+          python tool/test_release_cli.py
+          python tool/test_msix_cli_alias.py
       - name: Check the workflow files
         working-directory: .
         # GitHub's parser is the only authority on a workflow file and it has no

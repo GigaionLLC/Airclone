@@ -73,6 +73,7 @@ class _SpyTransfers implements TransferService {
     required TransferOptions options,
     bool forceResync = false,
     bool inBackground = false,
+    Future<bool> Function()? mayStart,
   }) async {
     dispatched.add('${options.mode.name} $srcFs -> $dstFs');
     return 1;
