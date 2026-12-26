@@ -12,8 +12,10 @@ import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/gate.dart';
 import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/place_path.dart';
+import 'package:airclone/src/assistant/redact.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/webui/webui_param_guards.dart';
+import 'package:airclone/src/state/diagnostics.dart' show redactSensitive;
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -753,6 +755,42 @@ void main() {
         expect(changes, hasLength(500));
         expect(changes.last.path, 'the change');
         expect(await log.looks(), hasLength(500));
+      }
+    });
+
+    test('a row that was cut off does not lose the others', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {Permission.look});
+      await rig.ask('list', {'place': id, 'path': ''});
+      // The first half of an "é".
+      rig.log.file.writeAsBytesSync([0x7B, 0xC3], mode: FileMode.append);
+      expect(await ActivityLog(rig.log.file).looks(), hasLength(1));
+    });
+
+    test('no text holds it up, whatever is in it', () {
+      const words = [
+        ...[
+          'a',
+          'a.',
+          'pass',
+          'token',
+          '--pass',
+          '--',
+          '--a',
+          'sig',
+          'Bearer ',
+          '/',
+        ],
+        ...['=', 'key ', ':key', ',pass', 'token={', 'http://', '://a:', 'a@'],
+        ...[' ', '"', '-----BEGIN PRIVATE KEY-----', 'Authorization: '],
+      ];
+      for (final word in words) {
+        final long = word * (4096 ~/ word.length);
+        final time = Stopwatch()..start();
+        redacted(long);
+        // An error of the engine can have it in it, whole.
+        redactSensitive(redactEngineLine(long));
+        expect(time.elapsedMilliseconds, lessThan(1000), reason: word);
       }
     });
 

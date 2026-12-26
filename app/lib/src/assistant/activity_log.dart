@@ -170,7 +170,10 @@ class ActivityLog {
 
   Future<void> _load() async {
     try {
-      final lines = await file.readAsLines();
+      // One that was cut off in the middle of a letter must not lose the others.
+      final lines = const LineSplitter().convert(
+        utf8.decode(await file.readAsBytes(), allowMalformed: true),
+      );
       for (final line in lines) {
         try {
           _put(ActivityEntry.fromJson(jsonDecode(line)));

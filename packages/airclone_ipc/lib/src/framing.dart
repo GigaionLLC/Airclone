@@ -12,6 +12,9 @@ class BridgeLineDecoder {
   Uint8List _data = Uint8List(0);
   int _length = 0;
 
+  /// Up to here there is no newline, so nothing is looked at twice.
+  int _searched = 0;
+
   bool get hasPartialFrame => _length > 0;
 
   List<Uint8List> add(List<int> chunk) {
@@ -20,7 +23,7 @@ class BridgeLineDecoder {
     final lines = <Uint8List>[];
     var consumed = 0;
     while (true) {
-      final newline = _indexOfNewline(consumed);
+      final newline = _indexOfNewline(_searched);
       if (newline < 0) break;
       final lineLength = newline - consumed;
       if (lineLength > maxBytes) {
@@ -31,7 +34,9 @@ class BridgeLineDecoder {
       }
       lines.add(Uint8List.fromList(_data.sublist(consumed, newline)));
       consumed = newline + 1;
+      _searched = consumed;
     }
+    _searched = _length - consumed;
     if (consumed > 0) {
       final remaining = _length - consumed;
       if (remaining > 0) {
