@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../rclone/models/remote.dart';
 import 'app_layout.dart';
 import 'arranged_layout.dart';
-import 'browser_controller.dart';
 import 'device_form.dart';
 import 'device_words.dart';
 import 'engine_controller.dart';
@@ -20,7 +19,6 @@ import 'host_platform.dart';
 import 'local_locations.dart';
 import 'look_preview.dart';
 import 'remotes_provider.dart';
-import 'startup_browsing.dart';
 import 'window_tabs.dart';
 
 /// The setting "Continue where I left off".
@@ -268,133 +266,3 @@ class TabKeeper extends Notifier<void> {
 }
 
 final tabKeeperProvider = NotifierProvider<TabKeeper, void>(TabKeeper.new);
-
-/// The classic layout has pane tabs rather than window tabs. It remembers its
-/// active folder independently so a change of layout cannot overwrite the
-/// window tabs belonging to the other styles.
-class ClassicStartFolder extends Notifier<void> {
-  static const _key = 'classic_start_folder_v1';
-  bool _started = false;
-  bool _loaded = false;
-  bool _disposed = false;
-  String? _written;
-  ({Remote remote, String path})? _cloud;
-
-  @override
-  void build() => ref.onDispose(() => _disposed = true);
-
-  bool get _classic =>
-      ref.read(chosenLayoutProvider) == AppLayout.airclone &&
-      ref.read(lookPreviewProvider) == null;
-
-  int get _pane => ref.read(activePaneProvider);
-
-  Future<void> start() async {
-    if (_started) return;
-    _started = true;
-    ref
-      ..listen(browserAProvider, (_, _) => _changed())
-      ..listen(browserBProvider, (_, _) => _changed())
-      ..listen(activePaneProvider, (_, _) => _changed())
-      ..listen(engineControllerProvider, (_, _) => _changed())
-      ..listen(remotesProvider, (_, _) => _changed())
-      ..listen(restoreTabsProvider, (_, _) => _changed());
-    try {
-      await ref.read(restoreTabsProvider.notifier).ready;
-      if (_disposed) return;
-      if (ref.read(foldersNeedGrantProvider)) {
-        await ref.read(userLocationsProvider.notifier).ready;
-        if (_disposed) return;
-      }
-      final prefs = await SharedPreferences.getInstance();
-      if (_disposed || !_classic) return;
-      _written = prefs.getString(_key);
-      final saved = TabKeeper._parse(_written);
-      final place = saved?.tabs.firstOrNull?.a;
-      final pane = ref.read(paneProvider(_pane));
-      if (ref.read(restoreTabsProvider) &&
-          pane.remote == null &&
-          place != null) {
-        final browser = ref.read(paneProvider(_pane).notifier);
-        if (place.remote.isLocal) {
-          unawaited(browser.open(place.remote, path: place.path));
-        } else {
-          _cloud = place;
-          unawaited(browser.open(startupCloudFolder));
-        }
-      }
-      _loaded = true;
-      _changed();
-    } catch (_) {
-      // A failed preference read leaves the old session intact.
-    }
-  }
-
-  void _changed() => scheduleMicrotask(() {
-    if (_disposed || !_loaded || !_classic) return;
-    final index = _pane;
-    final pane = ref.read(paneProvider(index));
-    if (_cloud case final place?) {
-      if (pane.remote != startupCloudFolder) {
-        // The user has already opened something else.
-        _cloud = null;
-      } else {
-        final remotes = ref.read(remotesProvider);
-        if (!ref.read(engineControllerProvider).isReady ||
-            remotes.isLoading ||
-            !remotes.hasValue) {
-          return;
-        }
-        _cloud = null;
-        final remote = remotes.requireValue
-            .where((candidate) => candidate.name == place.remote.name)
-            .firstOrNull;
-        final browser = ref.read(paneProvider(index).notifier);
-        if (remote == null) {
-          browser.clear();
-        } else {
-          unawaited(browser.open(remote, path: place.path));
-        }
-        return;
-      }
-    }
-    unawaited(_store(pane));
-  });
-
-  Future<void> _store(BrowserState pane) async {
-    final remote = pane.remote;
-    if (remote == startupCloudFolder || remote?.temporary == true) return;
-    final remember = ref.read(restoreTabsProvider);
-    final next = !remember || remote == null
-        ? null
-        : jsonEncode(
-            TabKeeper._json((
-              current: 0,
-              tabs: [
-                (
-                  a: (remote: remote, path: pane.openFolder),
-                  b: null,
-                  split: false,
-                  side: 0,
-                ),
-              ],
-            )),
-          );
-    if (next == _written) return;
-    _written = next;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (next == null) {
-        await prefs.remove(_key);
-      } else {
-        await prefs.setString(_key, next);
-      }
-    } catch (_) {
-      // Best-effort like the rest of the view preferences.
-    }
-  }
-}
-
-final classicStartFolderProvider = NotifierProvider<ClassicStartFolder, void>(
-  ClassicStartFolder.new,
-);

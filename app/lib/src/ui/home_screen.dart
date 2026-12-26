@@ -31,7 +31,6 @@ import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
 import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
-import '../state/restore_tabs.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
@@ -115,10 +114,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _trackEngine(ref.read(engineControllerProvider).starting);
       }
       ref.read(engineControllerProvider.notifier).bootstrap();
-      if (!HostPlatform.isWeb &&
-          ref.read(chosenLayoutProvider) == AppLayout.airclone) {
-        ref.read(classicStartFolderProvider.notifier).start();
-      }
       // Arm the lazy timer-owning providers (scheduled tasks + bandwidth
       // schedule) so they tick while the app is open.
       ref.read(schedulerProvider);

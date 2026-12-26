@@ -9,14 +9,20 @@ import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
+import 'package:airclone/src/ui/explorer/explorer_content.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
+import 'package:airclone/src/ui/home_view.dart';
+import 'package:airclone/src/ui/layout_kit/sides.dart';
+import 'package:airclone/src/ui/linux/linux_content.dart';
 import 'package:airclone/src/ui/linux/linux_shell.dart';
 import 'package:airclone/src/ui/linux/linux_places_page.dart';
+import 'package:airclone/src/ui/mac/mac_content.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/mac/mac_start_page.dart';
 import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
+import 'package:airclone/src/ui/startup_content_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -34,6 +40,21 @@ class _StartingEngine extends EngineController {
     state = EngineUi(phase: phase, client: client);
   }
 }
+
+String _savedTab(String folder) => jsonEncode({
+  'current': 0,
+  'tabs': [
+    {
+      'a': {
+        'name': 'Saved',
+        'type': 'local',
+        'fs': folder,
+        'isLocal': true,
+        'path': '',
+      },
+    },
+  ],
+});
 
 class _Form extends DeviceFormController {
   _Form(this.form);
@@ -141,48 +162,94 @@ void main() {
     });
   }
 
-  testWidgets('classic starts in its saved local folder before rclone', (
-    tester,
-  ) async {
-    final temp = Directory.systemTemp.createTempSync('airclone-start-saved-');
-    addTearDown(() => temp.deleteSync(recursive: true));
-    File('${temp.path}/saved.txt').writeAsStringSync('local startup');
-    final saved = jsonEncode({
-      'current': 0,
-      'tabs': [
-        {
-          'a': {
-            'name': 'Saved',
-            'type': 'local',
-            'fs': temp.path.replaceAll('\\', '/'),
-            'isLocal': true,
-            'path': '',
-          },
+  for (final (form, size) in [
+    (DeviceForm.desktop, const Size(1280, 800)),
+    (DeviceForm.phone, const Size(390, 800)),
+  ]) {
+    testWidgets('the classic layout on $form starts on Home', (tester) async {
+      await pumpApp(
+        tester,
+        size: size,
+        prefs: {
+          'look_intro_seen': 1000000,
+          'restore_tabs': true,
+          'window_tabs_v1': _savedTab('/somewhere'),
         },
-      ],
-    });
-    await pumpApp(
-      tester,
-      prefs: {
-        'look_intro_seen': 1000000,
-        'restore_tabs': true,
-        'classic_start_folder_v1': saved,
-      },
-      overrides: [engineControllerProvider.overrideWith(_StartingEngine.new)],
-    );
-    final home = tester.state<ConsumerState<HomeScreen>>(
-      find.byType(HomeScreen),
-    );
-    for (var i = 0; i < 10; i++) {
-      await tester.pump();
-      if (home.ref.read(browserAProvider).entries.isNotEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        overrides: [
+          engineControllerProvider.overrideWith(_StartingEngine.new),
+          deviceFormProvider.overrideWith(() => _Form(form)),
+        ],
       );
-    }
-    expect(home.ref.read(browserAProvider).entries.single.name, 'saved.txt');
-    expect(find.byType(EngineGate), findsNothing);
-  });
+      // Not one frame later.
+      expect(
+        form == DeviceForm.phone
+            ? find.text('Locations')
+            : find.byType(HomeView),
+        findsWidgets,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final ref = tester
+          .state<ConsumerState<HomeScreen>>(find.byType(HomeScreen))
+          .ref;
+      expect(ref.read(browserAProvider).remote, isNull);
+    });
+  }
+
+  for (final layout in ['explorer', 'mac', 'linux']) {
+    testWidgets('$layout has the saved folder in its first frame', (
+      tester,
+    ) async {
+      final temp = Directory.systemTemp.createTempSync('airclone-start-saved-');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      File('${temp.path}/saved.txt').writeAsStringSync('local startup');
+      final content = switch (layout) {
+        'explorer' => find.byType(ExplorerContent),
+        'mac' => find.byType(MacContent),
+        _ => find.byType(LinuxContent),
+      };
+      // The panes are in it, and not a blank until the window is arranged. More
+      // than one frame can go by in a pump.
+      int? panes;
+      tester.binding.addPostFrameCallback((_) {
+        panes = find
+            .descendant(of: content, matching: find.byType(KitSides))
+            .evaluate()
+            .length;
+      });
+      await pumpApp(
+        tester,
+        likeRunApp: true,
+        prefs: {
+          'layout_desktop': layout,
+          'show_experimental_layouts': true,
+          'look_intro_seen': 1000000,
+          'restore_tabs': true,
+          'window_tabs_v1': _savedTab(temp.path),
+        },
+        overrides: [engineControllerProvider.overrideWith(_StartingEngine.new)],
+      );
+      final ref = tester
+          .state<ConsumerState<HomeScreen>>(find.byType(HomeScreen))
+          .ref;
+      expect(panes, 1);
+      expect(ref.read(browserAProvider).remote?.fs, temp.path);
+      expect(find.textContaining('3 items'), findsNothing);
+      bool shown() =>
+          startupContentIn(tester.element(content), ref.read(browserAProvider));
+      expect(shown(), isFalse, reason: 'the disk has not answered yet');
+      for (var i = 0; i < 50; i++) {
+        if (ref.read(browserAProvider).entries.isNotEmpty) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      // The very next frame.
+      await tester.pump();
+      expect(find.textContaining('saved'), findsWidgets);
+      expect(shown(), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets(
     'slow start uses a status line and actionable phases keep the gate',

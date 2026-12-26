@@ -10,8 +10,7 @@ If you have not connected anything yet, start with [getting started](getting-sta
 ## When Airclone opens
 
 The sidebar and your device folders are available while the engine starts.
-With **Continue where I left off** on, Airclone opens the last folder. Actions
-that change files and connections are available after the engine starts.
+Actions that change files and connections are available after the engine starts.
 A saved cloud folder shows a loading indicator until its connection can be
 read. If your config is locked, the unlock card appears and cloud names stay
 hidden until it is unlocked. Your device folders can be used beside the card.
