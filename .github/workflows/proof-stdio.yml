@@ -1,0 +1,176 @@
+name: proof-stdio (lane airclone-14-proof only)
+
+# Throwaway proof for 1.4.0: does the window app carry stdin/stdout cleanly on
+# Windows and macOS when a headless flag is passed, and how does a small Dart
+# console helper compare? Runs only on push to the proof lane, no secrets, no
+# store, never the self-hosted Mac.
+
+on:
+  push:
+    branches: [lane/airclone-14-proof]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proof-stdio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
+        with: { toolchain: stable }
+
+      - name: Build Windows app and Dart console helper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location app
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release
+          Pop-Location
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          dart compile exe tool/proof/stdio_helper.dart -o build/airclone-cli.exe
+          $appDir = 'app/build/windows/x64/runner/Release'
+          Copy-Item build/airclone-cli.exe (Join-Path $appDir 'airclone-cli.exe')
+          Get-Item "$appDir/airclone.exe", "$appDir/airclone-cli.exe" | ForEach-Object {
+            Write-Host ("{0}: {1} bytes" -f $_.FullName, $_.Length)
+          }
+
+      - name: Pipe bytes through cmd, PowerShell and a parent with redirected handles
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'proof-stdio'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $in = Join-Path $dir 'in.bin'
+          $text = "line one`n" +
+            "utf8: caf" + [char]0x00E9 + " / " + [char]0x65E5 + [char]0x672C + [char]0x8A9E +
+            " / " + [char]::ConvertFromUtf32(0x1F600) + "`n" +
+            "`n" +
+            "no trailing newline"
+          $utf8 = [Text.UTF8Encoding]::new($false)
+          $expected = $utf8.GetBytes($text)
+          [IO.File]::WriteAllBytes($in, $expected)
+
+          function Assert-Bytes([string]$label, [string]$path, [byte[]]$want, [string]$stderrText) {
+            $got = if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllBytes($path) } else { [byte[]]@() }
+            $same = ($got.Length -eq $want.Length)
+            if ($same) {
+              for ($i = 0; $i -lt $want.Length; $i++) {
+                if ($got[$i] -ne $want[$i]) { $same = $false; break }
+              }
+            }
+            if (-not $same) {
+              Write-Host "FAIL $label wanted=$($want.Length) got=$($got.Length)"
+              Write-Host ("  want hex: " + [Convert]::ToHexString($want))
+              Write-Host ("  got  hex: " + [Convert]::ToHexString($got))
+              if ($stderrText) {
+                Write-Host ("  stderr: " + $stderrText.Substring(0, [Math]::Min(500, $stderrText.Length)))
+              }
+              throw "byte mismatch: $label"
+            }
+            Write-Host "PASS $label ($($got.Length) bytes)"
+          }
+
+          $batch = @'
+          @echo off
+          "%PROOF_EXE%" --stdio-echo < "%PROOF_IN%" > "%PROOF_OUT%"
+          exit /b %errorlevel%
+          '@
+          $batch = $batch -replace '(?m)^          ', ''
+
+          $runner = Join-Path $dir 'run.cmd'
+          [IO.File]::WriteAllText($runner, $batch, [Text.ASCIIEncoding]::new())
+
+          function Test-Exe([string]$label, [string]$exe) {
+            $size = (Get-Item -LiteralPath $exe).Length
+            Write-Host "== $label $exe ($size bytes)"
+
+            $env:PROOF_EXE = $exe
+            $env:PROOF_IN = $in
+            $env:PROOF_OUT = Join-Path $dir "$label.cmd.out"
+            if (Test-Path -LiteralPath $env:PROOF_OUT) { Remove-Item -LiteralPath $env:PROOF_OUT }
+            & cmd.exe /d /c $runner
+            $code = $LASTEXITCODE
+            Write-Host "  cmd.exe redirected exit=$code"
+            if ($code -ne 0) { throw "$label cmd exit $code" }
+            Assert-Bytes "$label/cmd-redirect" $env:PROOF_OUT $expected ''
+
+            $psi = [Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $exe
+            $psi.ArgumentList.Add('--stdio-echo')
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = [Diagnostics.Process]::Start($psi)
+            $p.StandardInput.BaseStream.Write($expected, 0, $expected.Length)
+            $p.StandardInput.BaseStream.Flush()
+            $p.StandardInput.Close()
+            $ms = [IO.MemoryStream]::new()
+            $p.StandardOutput.BaseStream.CopyTo($ms)
+            $err = $p.StandardError.ReadToEnd()
+            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$label did not exit on stdin EOF" }
+            $sw.Stop()
+            $out2 = Join-Path $dir "$label.psout"
+            [IO.File]::WriteAllBytes($out2, $ms.ToArray())
+            Write-Host ("  PowerShell redirected-handles exit={0} elapsed={1}ms stderr={2} bytes" -f $p.ExitCode, $sw.ElapsedMilliseconds, $err.Length)
+            if ($p.ExitCode -ne 0) { throw "$label PowerShell redirected exit $($p.ExitCode)" }
+            Assert-Bytes "$label/pwsh-redirected" $out2 $expected $err
+
+            $OutputEncoding = $utf8
+            $piped = $text | & $exe --stdio-echo 2>$null
+            $pipedBytes = $utf8.GetBytes(($piped -join "`n") + "`n")
+            $pipeSame = ($pipedBytes.Length -eq $expected.Length)
+            if ($pipeSame) {
+              for ($i = 0; $i -lt $expected.Length; $i++) {
+                if ($pipedBytes[$i] -ne $expected[$i]) { $pipeSame = $false; break }
+              }
+            }
+            Write-Host "  PowerShell text pipeline byte-identical=$pipeSame (length $($pipedBytes.Length))"
+          }
+
+          Test-Exe 'app' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone.exe').Path
+          Test-Exe 'helper' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone-cli.exe').Path
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
+        with: { toolchain: stable }
+
+      - name: Build macOS app and Dart console helper
+        run: |
+          set -euo pipefail
+          cd app
+          flutter config --enable-macos-desktop
+          flutter pub get
+          flutter build macos --release
+          cd ..
+          mkdir -p build
+          dart compile exe tool/proof/stdio_helper.dart -o build/airclone-cli
+          APP="app/build/macos/Build/Products/Release/Airclone.app"
+          codesign --force --deep --preserve-metadata=entitlements -s - "$APP"
+          codesign --verify --deep "$APP"
+          codesign --force -s - build/airclone-cli
+          ls -l "$APP/Contents/MacOS/Airclone" build/airclone-cli
+
+      - name: Pipe bytes through redirected handles, pipes and shell redirection
+        run: |
+          set -euo pipefail
+          APP="app/build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/Airclone"
+          python3 tool/proof/stdio_probe.py "$APP" app
+          python3 tool/proof/stdio_probe.py build/airclone-cli helper
