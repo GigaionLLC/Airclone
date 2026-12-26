@@ -224,14 +224,12 @@ void main() {
         expect((await rig.settings.load()).places.single.dryRunOnly, false);
 
         // A true one survives changing the rights and the ready-made set.
-        final dry = PlaceGrant(
-          label: grant.label,
-          remote: grant.remote,
-          disk: grant.disk,
-          root: grant.root,
-          binding: grant.binding,
+        final catalog = await rig.catalogOf(rig.engine);
+        final whole = catalog.all.singleWhere((p) => p.label == 'gd');
+        final dry = PlaceGrant.of(
+          whole,
+          binding: (await catalog.binding(whole))!,
           allow: grant.allow,
-          shared: grant.shared,
           dryRunOnly: true,
         );
         await rig.settings.change(
