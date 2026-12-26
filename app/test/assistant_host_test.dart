@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
@@ -16,6 +17,8 @@ import 'package:airclone/src/state/tray_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'assistant_rig.dart';
 
 class _Tray extends TrayController {
   _Tray(super.ref);
@@ -48,6 +51,8 @@ void main() {
       engine: () => throw UnimplementedError(),
       places: (_) async => PlaceCatalog(const {}),
       followsLinks: () => false,
+      window: FakeWindow(),
+      approvals: Approvals(FakeQuestionWindow()),
     );
     shown = Completer();
     await tester.pumpWidget(
