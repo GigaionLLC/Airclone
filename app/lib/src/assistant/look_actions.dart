@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/foundation.dart';
 
 import '../state/bucket_folders.dart' show kFolderKeeper;
 import '../state/entry_details.dart';
@@ -21,6 +22,9 @@ class CallStop {
 
   bool get stopped => why != null;
   Future<void> get whenStopped => _ended.future;
+
+  /// Whether it waits for the user now. That time does not count.
+  final asking = ValueNotifier(false);
 
   void stop(AssistantCode code) {
     if (stopped) return;

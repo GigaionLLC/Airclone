@@ -56,6 +56,22 @@ enum AssistantCode {
     'The rclone config is encrypted and no password is remembered, so Airclone '
         'cannot start.',
   ),
+  approvalDeclined('approval_declined', 'The user did not allow this.'),
+  approvalTimeout(
+    'approval_timeout',
+    'Nobody answered the question in Airclone within 2 minutes, so nothing was '
+        'done.',
+  ),
+  approvalStale(
+    'approval_stale',
+    'Something changed after the question was asked, so nothing was done. Look '
+        'again before you repeat this.',
+  ),
+  noWindow(
+    'no_window',
+    'Airclone has to ask the user first and could not show its window, so '
+        'nothing was done.',
+  ),
   cancelled('cancelled', 'Cancelled.'),
   engine('engine', 'Airclone could not do this.'),
   engineDown(

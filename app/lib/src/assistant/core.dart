@@ -5,11 +5,13 @@ library;
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../state/diagnostics.dart';
 import '../state/entry_details.dart';
 import '../state/places.dart';
 import 'activity_log.dart';
+import 'approval.dart';
 import 'commands.dart';
 import 'errors.dart';
 import 'gate.dart';
@@ -27,6 +29,7 @@ class AssistantCore {
     required this.places,
     required this.followsLinks,
     required this.window,
+    required this.approvals,
     this.engineIsUp = _yes,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
@@ -41,6 +44,7 @@ class AssistantCore {
   final Future<PlaceCatalog> Function(RcloneClient client) places;
   final bool Function() followsLinks;
   final AppWindow window;
+  final Approvals approvals;
 
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
@@ -53,7 +57,8 @@ class AssistantCore {
   final startedByAssistants = <int>{};
 
   late final _budget = ReadBudget(_now);
-  late final _actions = <String, Action>{
+  @visibleForTesting
+  late final actions = <String, Action>{
     ...lookActions,
     'read_file': (call, stop, _) => readFile(call, stop, _budget),
     'open_in_airclone': (call, _, _) => openInAirclone(call, window),
@@ -65,13 +70,21 @@ class AssistantCore {
     engine: engine,
     places: places,
     followsLinks: followsLinks,
-    actions: {..._actions.keys},
+    actions: {...actions.keys},
     now: _now,
   );
 
   /// When somebody last asked for something, and how much is being done now.
   DateTime lastUsed;
   var running = 0;
+
+  /// Those that change nothing, so they have a list of their own.
+  static final _looks = {
+    ...lookActions.keys,
+    'read_file',
+    'open_in_airclone',
+    'transfers',
+  };
 
   static const _long = {'search', 'folder_size'};
   static const mostLong = 2;
@@ -107,7 +120,7 @@ class AssistantCore {
       note: args['jobId'] is int
           ? 'job ${args['jobId']}'
           : _text(args['query']),
-      looking: _actions.containsKey(command) && args['action'] != 'stop',
+      looking: _looks.contains(command) && args['action'] != 'stop',
       () => _inTime(
         command == 'folder_size' ? const Duration(minutes: 6) : callTime,
         ending,
@@ -120,7 +133,7 @@ class AssistantCore {
           try {
             final allowed = await _gate.check(caller, command, args, trace);
             if (ending.stopped) throw AssistantError(ending.why!);
-            return await _actions[command]!(
+            return await actions[command]!(
               allowed,
               ending,
               progress ?? (_, _, _) {},
@@ -133,6 +146,31 @@ class AssistantCore {
     );
   });
 
+  /// [act], but only once the user has allowed what [look] finds.
+  Action asked(
+    Future<Question> Function(AllowedCall call, CallStop stop) look,
+    Action act,
+  ) => (call, stop, progress) async {
+    final shown = await look(call, stop);
+    await approvals.ask(shown, stop);
+    // It may have taken minutes. Everything is checked anew, the switches and
+    // what is allowed too, and has to be as it was shown.
+    const changed = AssistantError(AssistantCode.approvalStale);
+    final (now, found) = await () async {
+      final now = await _gate.check(
+        call.caller,
+        call.command,
+        call.args,
+        CallTrace(),
+        again: true,
+      );
+      return (now, await look(now, stop));
+    }().timeout(const Duration(seconds: 60), onTimeout: () => throw changed);
+    if (!found.sameAs(shown)) throw changed;
+    if (stop.stopped) throw AssistantError(stop.why!);
+    return act(now, stop, progress);
+  };
+
   static String _text(Object? value) => value is String ? value : '';
 
   /// Answers when [work] is done or [stop] ends it, whichever is first.
@@ -141,14 +179,24 @@ class AssistantCore {
     CallStop stop,
     Future<Answer> Function() work,
   ) async {
-    final late = Timer(most, () => stop.stop(AssistantCode.limit));
+    Timer? late;
+    void count() {
+      late?.cancel();
+      late = stop.asking.value
+          ? null
+          : Timer(most, () => stop.stop(AssistantCode.limit));
+    }
+
+    count();
+    stop.asking.addListener(count);
     try {
       return await Future.any([
         work(),
         stop.whenStopped.then((_) => throw AssistantError(stop.why!)),
       ]);
     } finally {
-      late.cancel();
+      stop.asking.removeListener(count);
+      late?.cancel();
     }
   }
 

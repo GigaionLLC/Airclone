@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
@@ -51,6 +52,7 @@ void main() {
       places: (_) async => PlaceCatalog(const {}),
       followsLinks: () => false,
       window: FakeWindow(),
+      approvals: Approvals(FakeQuestionWindow()),
     );
     shown = Completer();
     await tester.pumpWidget(

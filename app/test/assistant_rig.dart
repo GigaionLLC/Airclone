@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/gate.dart';
@@ -69,6 +70,25 @@ class FakeWindow implements AppWindow {
       shown.add((place.label, folder, file));
 }
 
+/// A window for questions that comes up, or does not.
+class FakeQuestionWindow implements QuestionWindow {
+  Future<bool> Function() comesUp = () async => true;
+  var small = true;
+  final calls = <String>[];
+
+  @override
+  Future<bool> showQuestion() {
+    calls.add('show');
+    return comesUp();
+  }
+
+  @override
+  Future<bool> endQuestion() async {
+    calls.add('end');
+    return small;
+  }
+}
+
 class AssistantRig {
   AssistantRig(
     this.engine, {
@@ -88,6 +108,7 @@ class AssistantRig {
       places: catalogOf,
       followsLinks: () => followsLinks,
       window: window,
+      approvals: approvals,
       callTime: callTime,
       now: now,
     );
@@ -97,6 +118,8 @@ class AssistantRig {
   List<Remote> local;
   bool followsLinks;
   final window = FakeWindow();
+  final questionWindow = FakeQuestionWindow();
+  late final approvals = Approvals(questionWindow);
   late final Directory home;
   late final AssistantSettingsFile settings;
   late final ActivityLog log;

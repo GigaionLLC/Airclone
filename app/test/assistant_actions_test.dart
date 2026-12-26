@@ -79,6 +79,8 @@ void main() {
       'maxBytes': ?most,
     }, stop: stop);
 
+    var sent = 0;
+
     /// Sends [part] again and again, until nobody listens.
     Future<void> Function(HttpResponse) endless(List<int> part) => (to) async {
       var gone = false;
@@ -87,6 +89,7 @@ void main() {
       );
       while (!gone) {
         to.add(part);
+        sent += part.length;
         await to.flush();
         await Future<void>.delayed(Duration.zero);
       }
@@ -117,6 +120,7 @@ void main() {
 
     test('what is not text ends it at once', () async {
       size = 1 << 40;
+      sent = 0;
       give = endless([0x25, 0x50, 0x44, 0x46, 0x00]);
       await expectLater(read(), refused(AssistantCode.notText));
       // Also far behind the start.
@@ -126,6 +130,8 @@ void main() {
         await endless([1])(to);
       };
       await expectLater(read(), refused(AssistantCode.notText));
+      // Not only when all that was asked for is there.
+      expect(sent, lessThan(5000));
     });
 
     test('does not cut a letter in two', () async {

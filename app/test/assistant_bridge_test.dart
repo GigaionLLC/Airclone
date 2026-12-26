@@ -4,8 +4,10 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/bridge.dart';
 import 'package:airclone/src/assistant/bridge_server.dart';
+import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone_ipc/airclone_ipc.dart' show BridgeEndpoint;
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +34,9 @@ class _Wire implements BridgeConnection {
     // For the close that can come with it.
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
+
+  /// The program is gone.
+  void hangUp() => unawaited(_in.close());
 
   /// Sends [frame], which has no answer now.
   void tell(Map<String, Object?> frame) => _in.add(frame);
@@ -345,5 +350,50 @@ void main() {
     expect(more.said.single['code'], 'busy');
     expect(more.closed, true);
     expect(all.any((w) => w.closed), false);
+  });
+
+  test('says every few seconds that the user is asked, and lets go', () async {
+    final id = await rig.allow('gd', {Permission.delete});
+    var done = 0;
+    rig.core.actions['delete'] = rig.core.asked(
+      (call, _) async => Question(
+        caller: call.caller,
+        title: 'Delete 1 item?',
+        place: 'gd',
+        paths: const ['a'],
+      ),
+      (_, _, _) async {
+        done++;
+        return const Answer({});
+      },
+    );
+    final wire = await door.open();
+    await wire.put(_hello());
+    Map<String, Object?> call(String name) => {
+      'op': 'call',
+      'id': name,
+      'command': 'delete',
+      'args': {
+        'place': id,
+        'paths': ['a'],
+      },
+    };
+    int asked(String name) =>
+        wire.said.where((f) => f['op'] == 'asking' && f['id'] == name).length;
+
+    wire.tell(call('1'));
+    await until(() => asked('1') == 1);
+    // Nothing that a program can send is an answer.
+    await wire.put({'op': 'ping'});
+    await until(() => asked('1') == 2);
+    await wire.put({'op': 'cancel', 'id': '1'});
+    await until(() => wire.said.any((f) => f['code'] == 'cancelled'));
+    expect(rig.approvals.open, null);
+
+    wire.tell(call('2'));
+    await until(() => rig.approvals.open?.onScreen ?? false);
+    wire.hangUp();
+    await until(() => rig.approvals.open == null);
+    expect(done, 0);
   });
 }

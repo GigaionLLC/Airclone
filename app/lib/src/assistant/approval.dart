@@ -1,0 +1,147 @@
+/// Asks the user before something is done that has to be allowed each time.
+///
+/// All of it stays in this app: nothing that a program outside sends can answer.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'errors.dart';
+import 'gate.dart';
+import 'look_actions.dart';
+
+/// What is asked. [stamps] is what the user does not read but relies on, such as
+/// size and date of each thing.
+@immutable
+class Question {
+  const Question({
+    required this.caller,
+    required this.title,
+    required this.place,
+    required this.paths,
+    this.warning = '',
+    this.stamps = const [],
+  });
+
+  final Caller caller;
+
+  /// What will be done, as a question: "Move 3 items to the trash?"
+  final String title;
+  final String place;
+
+  /// All of them. The window shows the first ones and how many more there are.
+  final List<String> paths;
+  final String warning;
+  final List<Object?> stamps;
+
+  /// Another one is not what the user has allowed.
+  bool sameAs(Question other) => _all == other._all;
+  String get _all => jsonEncode([title, place, paths, warning, stamps]);
+}
+
+/// The window a question comes up in.
+abstract interface class QuestionWindow {
+  /// Brings it up, small when it was hidden. False when that cannot be done.
+  Future<bool> showQuestion();
+
+  /// Hides it again if it is small. Answers whether it was.
+  Future<bool> endQuestion();
+}
+
+class OpenQuestion {
+  OpenQuestion._(this.question);
+  final Question question;
+  final _answer = Completer<AssistantCode?>();
+
+  /// Whether the window is up. Until then it is not to be answered.
+  var onScreen = false;
+}
+
+/// One question at a time; the others wait for their turn.
+class Approvals extends ChangeNotifier {
+  Approvals(this._window);
+  final QuestionWindow _window;
+
+  static const time = Duration(seconds: 120);
+
+  /// How many can wait. Nobody should have to decline more than that.
+  static const most = 8;
+
+  final _line = <OpenQuestion>[];
+  Timer? _timer;
+
+  /// The one to show now.
+  OpenQuestion? get open => _line.firstOrNull;
+
+  /// Returns if the user allows it. Everything else is an [AssistantError].
+  Future<void> ask(Question question, CallStop stop) async {
+    if (stop.stopped) throw AssistantError(stop.why!);
+    if (_line.length >= most) throw const AssistantError(AssistantCode.busy);
+    final mine = OpenQuestion._(question);
+    _line.add(mine);
+    stop.asking.value = true;
+    if (open == mine) unawaited(_show(mine));
+    try {
+      final why = await Future.any([
+        mine._answer.future,
+        stop.whenStopped.then((_) => stop.why),
+      ]);
+      if (why != null) throw AssistantError(why);
+    } finally {
+      stop.asking.value = false;
+      _remove(mine);
+    }
+  }
+
+  void answer(OpenQuestion question, {required bool allow}) {
+    if (question._answer.isCompleted) return;
+    if (allow && !question.onScreen) return;
+    question._answer.complete(allow ? null : AssistantCode.approvalDeclined);
+  }
+
+  /// The window was closed. Answers whether that is all there is to it, because
+  /// it was up only for a question.
+  Future<bool> windowClosed() async {
+    final now = open;
+    if (now == null) return false;
+    // First, so that the next question brings it up again.
+    final small = await _window.endQuestion();
+    answer(now, allow: false);
+    return small;
+  }
+
+  Future<void> _show(OpenQuestion next) async {
+    // First, so that the window comes up with the question in it.
+    notifyListeners();
+    var up = false;
+    try {
+      up = await _window.showQuestion().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Then it is not up.
+    }
+    if (open != next || next._answer.isCompleted) return;
+    if (!up) return next._answer.complete(AssistantCode.noWindow);
+    next.onScreen = true;
+    _timer = Timer(time, () {
+      if (next._answer.isCompleted) return;
+      next._answer.complete(AssistantCode.approvalTimeout);
+    });
+    notifyListeners();
+  }
+
+  void _remove(OpenQuestion gone) {
+    final shown = gone == open;
+    _line.remove(gone);
+    if (!shown) return;
+    _timer?.cancel();
+    final next = open;
+    if (next != null) {
+      unawaited(_show(next));
+    } else {
+      notifyListeners();
+      unawaited(_window.endQuestion());
+    }
+  }
+}

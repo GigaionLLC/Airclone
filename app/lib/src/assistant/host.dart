@@ -32,6 +32,7 @@ import '../state/places.dart';
 import '../state/tray_controller.dart';
 import '../state/window_tabs.dart';
 import 'activity_log.dart';
+import 'approval.dart';
 import 'bridge.dart';
 import 'bridge_server.dart';
 import 'core.dart';
@@ -99,6 +100,19 @@ bool _followsLinks(Ref ref) =>
       (k) => k.toUpperCase().endsWith('COPY_LINKS'),
     );
 
+class _QuestionWindow implements QuestionWindow {
+  const _QuestionWindow();
+  @override
+  Future<bool> showQuestion() async =>
+      await DesktopWindow.showQuestion() != null;
+  @override
+  Future<bool> endQuestion() => DesktopWindow.endQuestion();
+}
+
+final approvalsProvider = Provider<Approvals>(
+  (_) => Approvals(const _QuestionWindow()),
+);
+
 class RealWindow implements AppWindow {
   RealWindow(this._ref);
   final Ref _ref;
@@ -143,6 +157,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     engineIsUp: () => ref.read(engineControllerProvider).isReady,
     followsLinks: () => _followsLinks(ref),
     window: RealWindow(ref),
+    approvals: ref.read(approvalsProvider),
     places: (client) async {
       await ref.read(userLocationsProvider.notifier).ready;
       return PlaceCatalog.read(
