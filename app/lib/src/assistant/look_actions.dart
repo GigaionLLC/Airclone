@@ -14,6 +14,7 @@ import '../state/pane_search.dart';
 import '../state/search_service.dart';
 import 'errors.dart';
 import 'gate.dart';
+import 'kept_listings.dart';
 
 /// Ends a call before it is done: the caller gave it up, or it took too long.
 class CallStop {
@@ -74,8 +75,6 @@ const kMaxAnswerChars = 50000;
 
 const lookActions = <String, Action>{
   'places': _places,
-  'list': _list,
-  'search': _search,
   'details': _details,
   'folder_size': _folderSize,
 };
@@ -127,7 +126,22 @@ Future<Answer> _places(AllowedCall call, CallStop _, Progress _) async {
   );
 }
 
-Future<Answer> _list(AllowedCall call, CallStop _, Progress _) async {
+Future<Answer> list(AllowedCall call, KeptListings kept) async {
+  final at = call.target!;
+  final all = (await kept.of(call, () => _read(call))).rows;
+  final from = int.parse(call.args['cursor'] as String? ?? '0');
+  final limit = call.args['limit'] as int? ?? 500;
+  final rows = fittingRows(all.skip(from).take(limit).map(_row));
+  final next = from + rows.length;
+  return Answer(
+    {'place': at.place.id, 'path': at.rel, 'entries': rows},
+    truncated: next < all.length,
+    cursor: next < all.length ? '$next' : null,
+    count: rows.length,
+  );
+}
+
+Future<Listing> _read(AllowedCall call) async {
   final at = call.target!;
   final all = await listFolder(call.client, at.fs, at.path);
   // How big a file is that a link leads to, and from when, is not told: it can
@@ -139,26 +153,41 @@ Future<Answer> _list(AllowedCall call, CallStop _, Progress _) async {
             f.name,
         };
   all.sort((a, b) => a.name.compareTo(b.name));
-  final from = int.parse(call.args['cursor'] as String? ?? '0');
-  final limit = call.args['limit'] as int? ?? 500;
-  final rows = fittingRows([
-    for (final f in all.skip(from).take(limit))
-      _row(
+  return (
+    rows: [
+      for (final f in all)
         own == null || own.contains(f.name)
             ? f
             : RcloneFile(name: f.name, path: f.path, isDir: f.isDir),
-      ),
+    ],
+    scanned: all.length,
+    cut: false,
+  );
+}
+
+Future<Answer> search(
+  AllowedCall call,
+  CallStop stop,
+  KeptListings kept,
+) async {
+  final all = await kept.of(call, () => _find(call, stop));
+  final from = int.parse(call.args['cursor'] as String? ?? '0');
+  final limit = call.args['limit'] as int? ?? 100;
+  final rows = fittingRows([
+    for (final f in all.rows.skip(from).take(limit))
+      {'name': f.name, 'path': f.path, 'isDir': f.isDir},
   ]);
   final next = from + rows.length;
+  final more = next < all.rows.length;
   return Answer(
-    {'place': at.place.id, 'path': at.rel, 'entries': rows},
-    truncated: next < all.length,
-    cursor: next < all.length ? '$next' : null,
+    {'hits': rows, 'scanned': all.scanned},
+    truncated: all.cut || more,
+    cursor: more ? '$next' : null,
     count: rows.length,
   );
 }
 
-Future<Answer> _search(AllowedCall call, CallStop stop, Progress _) async {
+Future<Listing> _find(AllowedCall call, CallStop stop) async {
   final at = call.target!;
   final job = SearchJob();
   unawaited(stop.whenStopped.then((_) => job.cancel()));
@@ -170,23 +199,14 @@ Future<Answer> _search(AllowedCall call, CallStop stop, Progress _) async {
     job: job,
   );
   if (found == null) throw AssistantError(stop.why ?? AssistantCode.cancelled);
-  final from = int.parse(call.args['cursor'] as String? ?? '0');
-  final limit = call.args['limit'] as int? ?? 100;
-  final rows = fittingRows([
-    for (final h in found.hits.skip(from).take(limit))
-      {
-        'name': h.entry.name,
-        'path': pathBelow(at.place.root, h.absPath),
-        'isDir': h.entry.isDir,
-      },
-  ]);
-  final next = from + rows.length;
-  final more = next < found.hits.length;
-  return Answer(
-    {'hits': rows, 'scanned': found.scanned},
-    truncated: found.truncated || more,
-    cursor: more ? '$next' : null,
-    count: rows.length,
+  return (
+    rows: [
+      for (final h in found.hits)
+        if (pathBelow(at.place.root, h.absPath) case final path?)
+          RcloneFile(name: h.entry.name, path: path, isDir: h.entry.isDir),
+    ],
+    scanned: found.scanned,
+    cut: found.truncated,
   );
 }
 

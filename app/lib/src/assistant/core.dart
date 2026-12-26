@@ -19,6 +19,7 @@ import 'commands.dart';
 import 'delete_action.dart';
 import 'errors.dart';
 import 'gate.dart';
+import 'kept_listings.dart';
 import 'look_actions.dart';
 import 'place_path.dart';
 import 'read_action.dart';
@@ -66,6 +67,7 @@ class AssistantCore {
   final startedByAssistants = <int>{};
 
   late final _budget = ReadBudget(_now);
+  late final _kept = KeptListings(_now);
   late final _changes = ChangeActions(
     read: read,
     window: window,
@@ -80,6 +82,8 @@ class AssistantCore {
   @visibleForTesting
   late final actions = <String, Action>{
     ...lookActions,
+    'list': (call, _, _) => list(call, _kept),
+    'search': (call, stop, _) => search(call, stop, _kept),
     'read_file': (call, stop, _) => readFile(call, stop, _budget),
     'open_in_airclone': (call, _, _) => openInAirclone(call, window),
     'transfers': (call, _, _) => transfers(call, window, startedByAssistants),
@@ -114,6 +118,8 @@ class AssistantCore {
   /// Those that change nothing, so they have a list of their own.
   static final _looks = {
     ...lookActions.keys,
+    'list',
+    'search',
     'read_file',
     'open_in_airclone',
     'transfers',
