@@ -84,7 +84,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path inside the place; empty for the top, no leading /',
+        ),
         'cursor': _stringProp('Cursor from the previous page'),
         'limit': _intProp(
           'Maximum entries to return (1-500)',
@@ -109,7 +111,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative folder path inside the place'),
+        'path': _stringProp(
+          'Relative folder path inside the place; empty for the top, no leading /',
+        ),
         'query': _stringProp('Words to look for in names and paths'),
         'limit': _intProp(
           'Maximum hits to return (1-100)',
@@ -133,7 +137,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path inside the place; empty for the top, no leading /',
+        ),
       },
       required: ['place', 'path'],
     ),
@@ -152,7 +158,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path inside the place; empty for the top, no leading /',
+        ),
         'timeout': _intProp(
           'Timeout in seconds (1-300)',
           minimum: 1,
@@ -176,7 +184,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path inside the place; empty for the top, no leading /',
+        ),
       },
       required: ['place', 'path'],
     ),
@@ -195,7 +205,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path inside the place; empty for the top, no leading /',
+        ),
         'maxBytes': _intProp(
           'Maximum bytes to read (1-262144)',
           minimum: 1,
@@ -218,7 +230,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'parent': _stringProp('Relative parent folder path'),
+        'parent': _stringProp(
+          'Relative parent folder path; empty for the top, no leading /',
+        ),
         'name': _stringProp('New folder name'),
       },
       required: ['place', 'parent', 'name'],
@@ -264,7 +278,9 @@ final List<McpToolDefinition> kMcpTools = [
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
-        'path': _stringProp('Relative path inside the place'),
+        'path': _stringProp(
+          'Relative path of the entry inside the place; no leading /',
+        ),
         'newName': _stringProp('New name for the entry'),
         'dryRun': _boolProp('Plan only; change nothing'),
       },
@@ -337,7 +353,10 @@ final List<McpToolDefinition> kMcpTools = [
           'type': 'array',
           'minItems': 1,
           'maxItems': 100,
-          'items': {'type': 'string', 'description': 'Relative path'},
+          'items': {
+            'type': 'string',
+            'description': 'Relative path; no leading /',
+          },
         },
         'dryRun': {
           'type': 'boolean',
@@ -358,9 +377,9 @@ final List<McpToolDefinition> kMcpTools = [
 Map<String, Object?> _copyMoveSchema() => _objectSchema(
   properties: {
     'srcPlace': _stringProp('Source place id from places'),
-    'srcPath': _stringProp('Relative path in the source place'),
+    'srcPath': _stringProp('Relative path in the source place; no leading /'),
     'dstPlace': _stringProp('Destination place id from places'),
-    'dstPath': _stringProp('Relative destination path'),
+    'dstPath': _stringProp('Relative destination path; no leading /'),
     'dryRun': _boolProp('Plan only; change nothing'),
   },
   required: ['srcPlace', 'srcPath', 'dstPlace', 'dstPath'],

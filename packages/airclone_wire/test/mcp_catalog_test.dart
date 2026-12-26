@@ -74,7 +74,10 @@ void main() {
           'type': 'array',
           'minItems': 1,
           'maxItems': 100,
-          'items': {'type': 'string', 'description': 'Relative path'},
+          'items': {
+            'type': 'string',
+            'description': 'Relative path; no leading /',
+          },
         },
         'dryRun': {
           'type': 'boolean',
@@ -114,6 +117,38 @@ void main() {
     expect(copy['required'], ['srcPlace', 'srcPath', 'dstPlace', 'dstPath']);
     final rename = findMcpTool('rename')!.inputSchema;
     expect(rename['required'], ['place', 'path', 'newName']);
+  });
+
+  test('path descriptions say empty for the top and no leading /', () {
+    for (final tool in kMcpTools) {
+      final props = tool.inputSchema['properties'];
+      if (props is! Map) continue;
+      for (final MapEntry(:key, :value) in props.entries) {
+        if (!const {'path', 'srcPath', 'dstPath'}.contains(key)) continue;
+        final desc = (value as Map)['description'] as String;
+        expect(
+          desc,
+          contains('no leading /'),
+          reason: '${tool.name}.$key: $desc',
+        );
+      }
+    }
+    for (final (tool, key) in const [
+      ('list', 'path'),
+      ('search', 'path'),
+      ('details', 'path'),
+      ('folder_size', 'path'),
+      ('open_in_airclone', 'path'),
+      ('read_file', 'path'),
+      ('new_folder', 'parent'),
+    ]) {
+      final props = findMcpTool(tool)!.inputSchema['properties'] as Map;
+      expect(
+        (props[key] as Map)['description'],
+        contains('empty for the top'),
+        reason: '$tool.$key',
+      );
+    }
   });
 
   test('instructions are exactly four static lines', () {
