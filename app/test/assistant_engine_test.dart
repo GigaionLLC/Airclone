@@ -98,6 +98,38 @@ pass = ${_obscured('hunter2')}
 
     const look = {Permission.look};
 
+    test('a folder of a place is ticked from a terminal', () async {
+      Future<List<Object?>> change(
+        String action,
+        String place, [
+        String? path,
+      ]) async =>
+          (await rig.core.changeSettings(terminal, action, {
+                'place': place,
+                'path': ?path,
+                if (action == 'mcp.allow') 'permissions': ['look'],
+              })).data['places']!
+              as List;
+
+      for (final (place, path, code) in [
+        ('Folder', '../private', AssistantCode.pathOutside),
+        ('Folder', 'out', AssistantCode.linkOutside),
+        ('Folder', 'none', AssistantCode.notFound),
+        ('Folder', 'a.txt', AssistantCode.notFound),
+        ('Other', 'sub', AssistantCode.notFound),
+      ]) {
+        await expectLater(
+          change('mcp.allow', place, path),
+          refused(code),
+          reason: '$place $path',
+        );
+      }
+      final now = (await change('mcp.allow', 'Folder', 'sub')).single! as Map;
+      expect(now['name'], 'Folder:sub');
+      expect(await names(now['id'] as String), ['b.txt']);
+      expect(await change('mcp.deny', 'Folder:sub'), isEmpty);
+    });
+
     for (final place in ['Folder', 'al']) {
       test('$place: looks at what is in it, and at nothing else', () async {
         final id = await rig.allow(place, look);
@@ -208,6 +240,30 @@ pass = ${_obscured('hunter2')}
         refused(AssistantCode.notFound),
       );
     });
+
+    for (final (place, root, code) in [
+      ('al', 'sub', AssistantCode.linkOutside),
+      ('both', 'one/sub', AssistantCode.notFound),
+    ]) {
+      test('$place: a shared folder that became a link is not used', () async {
+        final id = await rig.allow(place, look, root: root);
+        expect(await names(id), ['b.txt']);
+        Directory('${disk.path}/shared/sub').renameSync('${disk.path}/old');
+        link('shared/sub', '../private');
+        for (final (command, path) in [
+          ('list', ''),
+          ('list', 'deep'),
+          ('details', 'secret.txt'),
+          ('folder_size', ''),
+        ]) {
+          await expectLater(
+            rig.ask(command, {'place': id, 'path': path}),
+            refused(code),
+            reason: '$command $path',
+          );
+        }
+      });
+    }
 
     test('odd names work as they are listed', () async {
       const odd = [

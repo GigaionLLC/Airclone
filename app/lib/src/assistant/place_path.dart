@@ -76,9 +76,7 @@ Future<ResolvedPath> resolveInPlace(
     throw const AssistantError(AssistantCode.pathOutside);
   }
   final remote = place.remote;
-  String below(String rel) =>
-      [place.root, rel].where((p) => p.isNotEmpty).join('/');
-  final path = below(raw);
+  final path = [place.root, raw].where((p) => p.isNotEmpty).join('/');
 
   var noLinks = remote.fs;
   // Where the remote is on a disk of this computer, if that is known.
@@ -108,25 +106,29 @@ Future<ResolvedPath> resolveInPlace(
     noLinksFs: noLinks,
     mayHaveLinks: links,
   );
-  if (!links || raw.isEmpty) return resolved;
+  // The folder that the user has ticked can have become a link since.
+  if (!links || path.isEmpty) return resolved;
 
   if (disk != null && await _exists('$disk$path')) {
-    final top = await catalog.realPath('$disk${place.root}');
-    final real = await catalog.realPath('$disk$path');
-    if (top == null || real == null) {
-      throw const AssistantError(AssistantCode.notFound);
-    }
-    final inside = top.endsWith('/') ? top : '$top/';
-    if (real != top && !real.startsWith(inside)) {
-      throw const AssistantError(AssistantCode.linkOutside);
+    // The remote, the place in it, and the path in that.
+    String? outer;
+    for (final part in {'', place.root, path}) {
+      final real = await catalog.realPath('$disk$part');
+      if (real == null) throw const AssistantError(AssistantCode.notFound);
+      if (outer != null &&
+          real != outer &&
+          !real.startsWith(outer.endsWith('/') ? outer : '$outer/')) {
+        throw const AssistantError(AssistantCode.linkOutside);
+      }
+      outer = real;
     }
     return resolved;
   }
   // Nobody can say where a link leads here, so none may be on the way. It is
   // looked for in the folder it is in: asked by its name, the engine follows it.
-  final names = raw.split('/');
+  final names = path.split('/');
   for (var i = 0; i < names.length; i++) {
-    final folder = below(names.take(i).join('/'));
+    final folder = names.take(i).join('/');
     final own = await listNames(client, noLinks, folder);
     if (own.any((f) => f.name == names[i])) continue;
     final shown = await listNames(client, resolved.fs, folder);
