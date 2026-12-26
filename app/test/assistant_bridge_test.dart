@@ -1,0 +1,349 @@
+/// What a program outside may send, over a connection that is only in memory.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:airclone/src/assistant/bridge.dart';
+import 'package:airclone/src/assistant/bridge_server.dart';
+import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone_ipc/airclone_ipc.dart' show BridgeEndpoint;
+import 'package:flutter_test/flutter_test.dart';
+
+import 'assistant_rig.dart';
+
+class _Wire implements BridgeConnection {
+  final _in = StreamController<Map<String, Object?>>();
+  final said = <Map<String, Object?>>[];
+  var closed = false;
+
+  @override
+  Stream<Map<String, Object?>> get frames => _in.stream;
+  @override
+  Future<void> send(Map<String, Object?> frame) async => said.add(frame);
+  @override
+  Future<void> close() async => closed = true;
+
+  /// Sends [frame] and waits for the answer to it.
+  Future<void> put(Map<String, Object?> frame) async {
+    final before = said.length;
+    _in.add(frame);
+    await until(() => said.length > before || closed);
+    // For the close that can come with it.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+
+  /// Sends [frame], which has no answer now.
+  void tell(Map<String, Object?> frame) => _in.add(frame);
+}
+
+class _Door implements BridgeListener {
+  final _in = StreamController<BridgeConnection>();
+  @override
+  Stream<BridgeConnection> get connections => _in.stream;
+  @override
+  Future<void> close() async {}
+
+  Future<_Wire> open() async {
+    final wire = _Wire();
+    _in.add(wire);
+    await Future<void>.delayed(Duration.zero);
+    return wire;
+  }
+}
+
+/// Waits as long as a busy computer may need.
+Future<void> until(bool Function() done) async {
+  for (var i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(done(), true);
+}
+
+Map<String, Object?> _hello({String mode = 'mcp', Object? only}) => {
+  'v': 1,
+  'op': 'hello',
+  'client': {'name': 'robot', 'version': '1'},
+  'mode': mode,
+  'only': only,
+};
+
+void main() {
+  late AssistantRig rig;
+  late _Door door;
+  late BridgeServer server;
+
+  setUp(() async {
+    rig = AssistantRig(
+      FakeEngine(
+        config: {
+          'gd': {'type': 'drive'},
+        },
+        (method, _) => method == 'operations/list'
+            ? {'jobid': 7, 'list': <Object>[]}
+            : {'finished': false},
+      ),
+    );
+    door = _Door();
+    server = BridgeServer(
+      rig.core,
+      door,
+      version: '9.9',
+      helloTime: const Duration(milliseconds: 200),
+    );
+    addTearDown(server.close);
+  });
+
+  Future<_Wire> connected({String mode = 'mcp', Object? only}) async {
+    final wire = await door.open();
+    await wire.put(_hello(mode: mode, only: only));
+    expect(wire.said.removeAt(0)['op'], 'welcome');
+    return wire;
+  }
+
+  test('hello, a call, ping', () async {
+    final id = await rig.allow('gd', {Permission.look});
+    final wire = await door.open();
+    await wire.put(_hello());
+    expect(wire.said.single, {
+      'op': 'welcome',
+      'v': 1,
+      'app': '9.9',
+      'assistant': true,
+      'cli': false,
+    });
+    await wire.put({
+      'op': 'call',
+      'id': '1',
+      'command': 'list',
+      'args': {'place': id, 'path': ''},
+    });
+    expect(wire.said.last, {
+      'op': 'result',
+      'id': '1',
+      'data': {'place': id, 'path': '', 'entries': <Object>[]},
+      'truncated': false,
+      'cursor': null,
+    });
+    await wire.put({'op': 'ping'});
+    expect(wire.said.last, {'op': 'pong'});
+    expect((await rig.log.looks()).single.client, 'robot 1');
+  });
+
+  test('a hello that is not exactly one is refused, and that is it', () async {
+    final good = _hello();
+    for (final bad in <Map<String, Object?>>[
+      {},
+      {'op': 'ping'},
+      {
+        'op': 'call',
+        'id': '1',
+        'command': 'places',
+        'args': <String, Object?>{},
+      },
+      {...good, 'v': 2},
+      {...good, 'v': '1'},
+      {...good, 'mode': 'root'},
+      {...good, 'only': 'all'},
+      {...good, 'token': 'x'},
+      {...good, 'op': 'call'},
+      {...good}..remove('only'),
+      {...good, 'client': 'robot'},
+      {
+        ...good,
+        'client': {'name': 'robot'},
+      },
+    ]) {
+      final wire = await door.open();
+      await wire.put(bad);
+      expect(wire.said.single['op'], 'refused', reason: '$bad');
+      expect(wire.closed, true, reason: '$bad');
+      await wire.put(good);
+      expect(wire.said, hasLength(1), reason: '$bad');
+    }
+  });
+
+  test('a frame that is not as agreed ends the connection', () async {
+    final call = {
+      'op': 'call',
+      'id': '1',
+      'command': 'places',
+      'args': <String, Object?>{},
+    };
+    for (final bad in <Map<String, Object?>>[
+      {},
+      _hello(),
+      {'op': 'rpc', 'id': '1', 'method': 'config/dump'},
+      {'op': 'approve', 'id': '1'},
+      {'op': 'ping', 'id': '1'},
+      {'op': 'cancel'},
+      {...call, 'id': ''},
+      {...call, 'id': 'x' * 65},
+      {...call, 'id': 1},
+      {...call, 'fs': '/'},
+      {...call, 'mode': 'cli'},
+      {...call, 'args': <Object>[]},
+      {...call}..remove('args'),
+      // An assistant has no way to the settings.
+      {
+        'op': 'settings',
+        'id': '1',
+        'action': 'status',
+        'args': <String, Object?>{},
+      },
+    ]) {
+      final wire = await connected();
+      await wire.put(bad);
+      expect(wire.said.single['op'], 'error', reason: '$bad');
+      expect(wire.said.single['id'], null, reason: '$bad');
+      expect(wire.said.single['code'], 'bad_request', reason: '$bad');
+      expect(wire.closed, true, reason: '$bad');
+    }
+  });
+
+  test('the name of a program is cut and cleaned', () async {
+    expect(shownName('robot 1'), 'robot 1');
+    expect(shownName('a\n\r\t\x00\x1b[1mb\x7f\x85\u2028c'), 'a[1mbc');
+    expect(shownName('\u202eevil\u2066\u200b\ufeff'), 'evil');
+    expect(shownName('\u{1f600}' * 90).runes.length, 80);
+    // Also on the way into the list.
+    final wire = await door.open();
+    await wire.put({
+      ..._hello(),
+      'client': {'name': 'x\n${'y' * 500}', 'version': '1'},
+    });
+    expect(wire.said.single['op'], 'welcome');
+    await wire.put({
+      'op': 'call',
+      'id': '1',
+      'command': 'places',
+      'args': <String, Object?>{},
+    });
+    expect((await rig.log.changes()).single.client, 'x${'y' * 79}');
+  });
+
+  test('what cannot be read ends it too', () async {
+    final wire = await connected();
+    wire._in.addError(const FormatException('secret'));
+    await until(() => wire.closed);
+    expect('${wire.said}', isNot(contains('secret')));
+  });
+
+  test('settings from a terminal', () async {
+    final wire = await connected(mode: 'cli');
+    Map<String, Object?> frame(String action) => {
+      'op': 'settings',
+      'id': action,
+      'action': action,
+      'args': <String, Object?>{},
+    };
+    await wire.put(frame('status'));
+    expect((wire.said.last['data']! as Map)['cliEnabled'], false);
+    await wire.put(frame('cli.on'));
+    expect((wire.said.last['data']! as Map)['cliEnabled'], true);
+    expect((await rig.settings.load()).cliEnabled, true);
+    expect((await rig.log.changes()).single.action, 'cli.on');
+  });
+
+  test('cancel, and a program that goes away', () async {
+    final id = await rig.allow('gd', {Permission.look});
+    Map<String, Object?> search(String call) => {
+      'op': 'call',
+      'id': call,
+      'command': 'search',
+      'args': {'place': id, 'path': '', 'query': 'x'},
+    };
+    final wire = await connected();
+    wire.tell(search('1'));
+    await until(() => rig.core.running == 1);
+    await wire.put({'op': 'cancel', 'id': '1'});
+    expect(wire.said.last['code'], 'cancelled');
+    // Too late, which is no mistake.
+    wire.tell({'op': 'cancel', 'id': '1'});
+    await wire.put({'op': 'ping'});
+    expect(wire.closed, false);
+
+    final asked = (rig.engine as FakeEngine).asked;
+    asked.clear();
+    wire.tell(search('2'));
+    await until(() => asked.any((a) => a.$1 == 'operations/list'));
+    await wire._in.close();
+    await until(() => rig.core.running == 0);
+    await until(() => asked.any((a) => a.$1 == 'job/stop'));
+  });
+
+  test('one id twice at a time is not as agreed', () async {
+    final id = await rig.allow('gd', {Permission.look});
+    final wire = await connected();
+    final frame = {
+      'op': 'call',
+      'id': '1',
+      'command': 'search',
+      'args': {'place': id, 'path': '', 'query': 'x'},
+    };
+    wire.tell(frame);
+    await wire.put(frame);
+    await until(() => wire.closed);
+    await until(() => rig.core.running == 0);
+  });
+
+  test('over the real connection', () async {
+    final id = await rig.allow('gd', {Permission.look});
+    final home = Directory.systemTemp.createTempSync('airclone-ipc');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final endpoint = BridgeEndpoint.forThisUser(
+      environment: {
+        'XDG_RUNTIME_DIR': home.path,
+        'HOME': home.path,
+        'LOCALAPPDATA': home.path,
+      },
+    );
+    final real = BridgeServer(
+      rig.core,
+      await endpoint.listen(),
+      version: '9.9',
+    );
+    addTearDown(real.close);
+
+    final client = (await endpoint.connect())!;
+    final said = StreamIterator(client.frames);
+    Future<Map<String, Object?>> ask(Map<String, Object?> frame) async {
+      await client.send(frame);
+      expect(await said.moveNext(), true);
+      return said.current;
+    }
+
+    expect((await ask(_hello()))['op'], 'welcome');
+    final list = await ask({
+      'op': 'call',
+      'id': '1',
+      'command': 'list',
+      'args': {'place': id, 'path': ''},
+    });
+    expect((list['op'], list['id']), ('result', '1'));
+    final no = await ask({
+      'op': 'call',
+      'id': '2',
+      'command': 'list',
+      'args': {'place': 'p_x', 'path': ''},
+    });
+    expect((no['op'], no['code']), ('error', 'not_allowed_place'));
+    await real.close();
+    expect(await said.moveNext(), false);
+    expect(await endpoint.connect(), null);
+  });
+
+  test('silence and too many connections', () async {
+    final quiet = await door.open();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(quiet.closed, true);
+    final all = [
+      for (var i = 0; i < BridgeServer.mostConnections; i++) await connected(),
+    ];
+    final more = await door.open();
+    await until(() => more.closed);
+    expect(more.said.single['code'], 'busy');
+    expect(more.closed, true);
+    expect(all.any((w) => w.closed), false);
+  });
+}

@@ -1,0 +1,386 @@
+/// What answers a program outside Airclone. There is one, in the app that has the
+/// engine.
+library;
+
+import 'dart:async';
+
+import 'package:airclone_rc/airclone_rc.dart';
+
+import '../state/diagnostics.dart';
+import '../state/entry_details.dart';
+import '../state/places.dart';
+import 'activity_log.dart';
+import 'commands.dart';
+import 'errors.dart';
+import 'gate.dart';
+import 'look_actions.dart';
+import 'place_path.dart';
+import 'settings.dart';
+
+class AssistantCore {
+  AssistantCore({
+    required this.settings,
+    required this.log,
+    required this.engine,
+    required this.places,
+    required this.followsLinks,
+    this.engineIsUp = _yes,
+    this.callTime = const Duration(seconds: 120),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       lastUsed = (now ?? DateTime.now)();
+
+  static bool _yes() => true;
+
+  final AssistantSettingsFile settings;
+  final ActivityLog log;
+  final Future<RcloneClient> Function() engine;
+  final Future<PlaceCatalog> Function(RcloneClient client) places;
+  final bool Function() followsLinks;
+
+  /// Whether [engine] answers at once.
+  final bool Function() engineIsUp;
+
+  /// The most that a call may take. Counting has a time of its own.
+  final Duration callTime;
+  final DateTime Function() _now;
+
+  late final _gate = AssistantGate(
+    settings: settings,
+    engine: engine,
+    places: places,
+    followsLinks: followsLinks,
+    actions: {...lookActions.keys},
+    now: _now,
+  );
+
+  /// When somebody last asked for something, and how much is being done now.
+  DateTime lastUsed;
+  var running = 0;
+
+  static const _long = {'search', 'folder_size'};
+  static const mostLong = 2;
+  var _longRunning = 0;
+
+  Future<T> _using<T>(Future<T> Function() work) async {
+    running++;
+    try {
+      return await work();
+    } finally {
+      running--;
+      lastUsed = _now();
+    }
+  }
+
+  /// Does [command], or throws an [AssistantError] and nothing else.
+  Future<Answer> call(
+    Caller caller,
+    String command,
+    Args args, {
+    CallStop? stop,
+    Progress? progress,
+  }) => _using(() async {
+    final ending = stop ?? CallStop();
+    final trace = CallTrace();
+    // A name that is none of ours can be anything.
+    final known = isCommand(command) ? command : 'unknown';
+    return _logged(
+      caller,
+      known,
+      trace,
+      path: _text(args['path'] ?? args['srcPath']),
+      note: _text(args['query']),
+      looking: lookActions.containsKey(command),
+      () => _inTime(
+        command == 'folder_size' ? const Duration(minutes: 6) : callTime,
+        ending,
+        () async {
+          final long = _long.contains(command);
+          if (long && _longRunning >= mostLong) {
+            throw const AssistantError(AssistantCode.busy);
+          }
+          if (long) _longRunning++;
+          try {
+            final allowed = await _gate.check(caller, command, args, trace);
+            if (ending.stopped) throw AssistantError(ending.why!);
+            return await lookActions[command]!(
+              allowed,
+              ending,
+              progress ?? (_, _, _) {},
+            );
+          } finally {
+            if (long) _longRunning--;
+          }
+        },
+      ),
+    );
+  });
+
+  static String _text(Object? value) => value is String ? value : '';
+
+  /// Answers when [work] is done or [stop] ends it, whichever is first.
+  Future<Answer> _inTime(
+    Duration most,
+    CallStop stop,
+    Future<Answer> Function() work,
+  ) async {
+    final late = Timer(most, () => stop.stop(AssistantCode.limit));
+    try {
+      return await Future.any([
+        work(),
+        stop.whenStopped.then((_) => throw AssistantError(stop.why!)),
+      ]);
+    } finally {
+      late.cancel();
+    }
+  }
+
+  /// Writes down what [work] came to, and lets no other error out.
+  Future<Answer> _logged(
+    Caller caller,
+    String action,
+    CallTrace trace,
+    Future<Answer> Function() work, {
+    String path = '',
+    String note = '',
+    bool looking = false,
+  }) async {
+    final time = Stopwatch()..start();
+    Answer? answer;
+    AssistantError? error;
+    try {
+      answer = await work();
+      return answer;
+    } on AssistantError catch (e) {
+      error = e;
+      rethrow;
+    } catch (e) {
+      error = AssistantError(_codeOf(e));
+      // Only here, where sign-ins are taken out of it.
+      logDiagnostic(DiagLevel.error, 'assistant', '$action failed', detail: e);
+      throw error;
+    } finally {
+      final outcome = switch (error?.code) {
+        null => Outcome.done,
+        AssistantCode.cancelled => Outcome.cancelled,
+        AssistantCode.engine ||
+        AssistantCode.engineDown ||
+        AssistantCode.configLocked ||
+        AssistantCode.notFound => Outcome.failed,
+        _ => Outcome.refused,
+      };
+      await log.add(
+        ActivityEntry(
+          time: _now(),
+          client: caller.name,
+          action: action,
+          place: trace.place,
+          path: path,
+          note: note,
+          outcome: outcome,
+          error: error?.code.wire,
+          looking: looking && outcome != Outcome.refused,
+          count: answer?.count,
+          ms: time.elapsedMilliseconds,
+        ),
+      );
+    }
+  }
+
+  static AssistantCode _codeOf(Object error) {
+    if (error is! RcloneException) return AssistantCode.engine;
+    const missing = [
+      'directory not found',
+      'object not found',
+      'is a file not a directory',
+    ];
+    return missing.any(error.message.contains)
+        ? AssistantCode.notFound
+        : AssistantCode.engine;
+  }
+
+  /// What the switches and places are, and changes to them. For a command in a
+  /// terminal only.
+  ///
+  /// This is not counted like a call: somebody has to be able to turn an
+  /// assistant off that uses up all of them.
+  Future<Answer> changeSettings(Caller caller, String action, Args args) =>
+      _using(() async {
+        if (action == 'status') {
+          if (args.isNotEmpty) {
+            throw const AssistantError(AssistantCode.badRequest);
+          }
+          return Answer(await _status(await settings.load()));
+        }
+        final trace = CallTrace();
+        final names = args['permissions'];
+        return _logged(
+          caller,
+          _changes.contains(action) ? action : 'unknown',
+          trace,
+          path: _text(args['path']),
+          note: names is List ? names.join(', ') : '',
+          () async => Answer(await _status(await _change(action, args, trace))),
+        );
+      });
+
+  static const _changes = {
+    'mcp.allow',
+    'mcp.deny',
+    'mcp.off',
+    'cli.on',
+    'cli.off',
+  };
+
+  Future<AssistantSettings> _change(String action, Args args, CallTrace trace) {
+    const wrong = AssistantError(AssistantCode.badRequest);
+    final place = args['place'];
+    final path = args['path'];
+    final names = args['permissions'];
+    final takes = switch (action) {
+      'mcp.allow' => const {'place', 'path', 'permissions'},
+      'mcp.deny' => const {'place', 'permissions'},
+      _ => const <String>{},
+    };
+    if (!args.keys.every(takes.contains)) throw wrong;
+    final permissions = <Permission>{};
+    if (names != null) {
+      if (names is! List) throw wrong;
+      for (final name in names) {
+        permissions.add(Permission.values.asNameMap()[name] ?? (throw wrong));
+      }
+    }
+    switch (action) {
+      case 'cli.on' || 'cli.off':
+        return settings.change(
+          (now) async => now.copyWith(cliEnabled: action == 'cli.on'),
+        );
+      case 'mcp.off':
+        return settings.change((now) async => now.copyWith(enabled: false));
+      case 'mcp.allow'
+          when place is String &&
+              (path == null || path is String) &&
+              permissions.isNotEmpty:
+        return _allow(place, path as String? ?? '', permissions, trace);
+      case 'mcp.deny' when place is String:
+        return _deny(place, permissions, trace);
+    }
+    throw wrong;
+  }
+
+  Future<AssistantSettings> _allow(
+    String asked,
+    String path,
+    Set<Permission> more,
+    CallTrace trace,
+  ) => settings.change((before) async {
+    final client = await engine();
+    final catalog = await places(client);
+    final named = [
+      for (final p in catalog.all)
+        if (p.id == asked || p.label == asked) p,
+    ];
+    if (named.isEmpty) throw const AssistantError(AssistantCode.notFound);
+    if (named.length > 1) {
+      throw const AssistantError(AssistantCode.placeUnclear);
+    }
+    var place = named.single;
+    if (path.isNotEmpty) {
+      // It has to be there, and to be in the place that was named.
+      final at = await resolveInPlace(
+        client,
+        catalog,
+        place,
+        path,
+        followsLinks: followsLinks(),
+      );
+      final found = await detailsOf(client, at.fs, at.path);
+      if (found == null || !found.entry.isDir) {
+        throw const AssistantError(AssistantCode.notFound);
+      }
+      place = SavedPlace(
+        remote: place.remote,
+        root: at.path,
+        // As it is written in a terminal, so that the same words take it back.
+        label: '${place.label}:${at.path}',
+      );
+    }
+    trace.place = place.label;
+    final binding = await catalog.binding(place);
+    if (binding == null) throw const AssistantError(AssistantCode.notFound);
+
+    final now = before.asCustom;
+    final old = now.places.where((g) => g.id == place.id).firstOrNull;
+    final grant = PlaceGrant.of(
+      place,
+      binding: binding,
+      // What was allowed for a place that leads elsewhere by now is over.
+      allow: {if (old?.binding == binding) ...old!.allow, ...more},
+      shared: old?.shared ?? false,
+    );
+    return now.copyWith(
+      enabled: true,
+      places: [
+        for (final g in now.places)
+          if (g.id != grant.id) g,
+        grant,
+      ],
+    );
+  });
+
+  Future<AssistantSettings> _deny(
+    String asked,
+    Set<Permission> less,
+    CallTrace trace,
+  ) => settings.change((before) async {
+    final now = before.asCustom;
+    final named = [
+      for (final g in now.places)
+        if (g.id == asked || g.label == asked) g,
+    ];
+    if (named.isEmpty) throw const AssistantError(AssistantCode.notFound);
+    if (named.length > 1) {
+      throw const AssistantError(AssistantCode.placeUnclear);
+    }
+    trace.place = named.single.label;
+    final left = less.isEmpty
+        ? const <Permission>{}
+        : named.single.allow.difference(less);
+    return now.copyWith(
+      places: [
+        for (final g in now.places)
+          if (g.id != named.single.id)
+            g
+          else if (left.isNotEmpty)
+            g.allowing(left),
+      ],
+    );
+  });
+
+  Future<Map<String, Object?>> _status(AssistantSettings now) async {
+    PlaceCatalog? catalog;
+    if (now.places.isNotEmpty && engineIsUp()) {
+      try {
+        catalog = await places(await engine());
+      } catch (_) {
+        // Then it is not known which of them are paused.
+      }
+    }
+    return {
+      'enabled': now.enabled,
+      'cliEnabled': now.cliEnabled,
+      'damaged': now.damaged,
+      'set': now.set.name,
+      'places': [
+        for (final g in now.places)
+          {
+            'id': g.id,
+            'name': g.label,
+            'permissions': [for (final p in now.allowed(g)) p.name],
+            'shared': g.shared,
+            'paused': catalog == null ? null : await g.placeIn(catalog) == null,
+          },
+      ],
+    };
+  }
+}

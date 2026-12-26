@@ -18,6 +18,10 @@ UINT AircloneShowWindowMessage();
 // The sign-in launch flag. A launch with it starts hidden in the tray.
 inline constexpr char kTrayLaunchFlag[] = "--tray";
 
+// Started by another program that wants to ask Airclone something: hidden, but
+// not for the tray. Dart side: lib/src/assistant/host.dart.
+inline constexpr char kAssistantHostFlag[] = "--assistant-host";
+
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
@@ -27,7 +31,11 @@ class FlutterWindow : public Win32Window {
 
   // `--tray` (#54): never show the window on the first frame; it stays hidden
   // until Dart (the tray's "Open Airclone") or a second launch shows it.
-  void SetStartHidden(bool hidden) { start_hidden_ = hidden; }
+  // Only a launch for the tray tells Dart so.
+  void SetStartHidden(bool hidden, bool assistant_host) {
+    start_hidden_ = hidden;
+    assistant_host_ = assistant_host;
+  }
 
   // Brings the window back and to the front: from the tray, or because a
   // second launch asked this one to.
@@ -58,6 +66,10 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<TitleBar> title_bar_;
 
   bool start_hidden_ = false;
+  bool assistant_host_ = false;
+  // Whether the hidden window was ever shown, and who waits to hear of it.
+  bool shown_ = false;
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> until_shown_;
   bool minimize_to_tray_ = false;
   // Windows is logging off, or an installer is closing apps.
   bool session_ending_ = false;

@@ -1,8 +1,11 @@
+import 'dart:io' show exit;
+
 import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'src/assistant/host.dart';
 import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
 import 'src/state/android_native.dart';
@@ -60,6 +63,11 @@ Future<void> main(List<String> args) async {
   if (!HostPlatform.isWeb && isWebUiInvocation(args)) {
     return runWebUi(args);
   }
+  // Started by a program that wants to ask Airclone something: the ordinary app
+  // with its window not shown, see assistant/host.dart. The build that has no
+  // such access must not stay behind unseen.
+  final assistantHost = args.contains(kAssistantHostFlag);
+  if (assistantHost && !assistantPossibleHere) exit(4);
   // Desktop gets Airclone's own Interface size (issue #32): a binding that can
   // scale the whole window. It has to be the FIRST binding, so it replaces the
   // plain one here rather than wrapping it. The size is read before anything
@@ -155,8 +163,11 @@ Future<void> main(List<String> args) async {
         layoutPreferencesProvider.overrideWithValue(layoutPreferences),
         lookStartProvider.overrideWithValue(lookStart),
         settingsStartProvider.overrideWithValue(settingsStart),
+        if (assistantHost) hiddenTrayOverride,
       ],
-      child: const AircloneApp(),
+      child: assistantPossibleHere
+          ? AssistantHost(hidden: assistantHost, child: const AircloneApp())
+          : const AircloneApp(),
     ),
   );
 }

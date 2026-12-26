@@ -18,8 +18,15 @@ struct _MyApplication {
   // The main window, once built. A second activate (a second launch handed to
   // this primary instance) presents it instead of building another (#54).
   GtkWindow* window;
-  // `--tray`: keep the window hidden until the tray (Dart) shows it.
+  // `--tray` and `--assistant-host`: keep the window hidden until the tray
+  // (Dart) or a second launch shows it.
   gboolean start_hidden;
+  // `--assistant-host`: started by another program, not for the tray. Dart side:
+  // lib/src/assistant/host.dart.
+  gboolean assistant_host;
+  // Whether the hidden window was ever shown, and who waits to hear of it.
+  gboolean shown;
+  FlMethodCall* until_shown;
   // 'airclone/window' (#54). Dart side: lib/src/state/desktop_window.dart.
   FlMethodChannel* window_channel;
 };
@@ -128,6 +135,10 @@ static bool WantsWindowlessDart(char** args) {
   return false;
 }
 
+static bool WantsAssistantHost(char** args) {
+  return !WantsWindowlessDart(args) && HasArg(args, "--assistant-host");
+}
+
 // Whether the OpenGL ES library the Flutter engine loads is present.
 //
 // The reporter's machine (WSL) HAD a display - libEGL loaded and warned about
@@ -168,6 +179,11 @@ static void present_window(MyApplication* self) {
   if (self->window == nullptr) return;
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  self->shown = TRUE;
+  if (self->until_shown != nullptr) {
+    fl_method_call_respond_success(self->until_shown, nullptr, nullptr);
+    g_clear_object(&self->until_shown);
+  }
 }
 
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
@@ -175,6 +191,11 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   MyApplication* self = MY_APPLICATION(user_data);
   const gchar* method = fl_method_call_get_name(call);
   g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "untilShown") == 0 && !self->shown) {
+    // Answered by present_window.
+    g_set_object(&self->until_shown, call);
+    return;
+  }
   if (g_strcmp0(method, "hide") == 0) {
     if (self->window != nullptr) gtk_widget_hide(GTK_WIDGET(self->window));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -182,11 +203,14 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     present_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(method, "startedHidden") == 0) {
-    g_autoptr(FlValue) v = fl_value_new_bool(self->start_hidden);
+    g_autoptr(FlValue) v =
+        fl_value_new_bool(self->start_hidden && !self->assistant_host);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
   } else if (g_strcmp0(method, "trayHostAvailable") == 0) {
     g_autoptr(FlValue) v = fl_value_new_bool(TrayHostAvailable());
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
+  } else if (g_strcmp0(method, "untilShown") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(method, "setInterceptClose") == 0) {
     // The close button already reaches Dart as an exit request here.
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -405,8 +429,10 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  if (WantsWindowlessDart(self->dart_entrypoint_arguments) &&
-      !GlesAvailable()) {
+  self->assistant_host = WantsAssistantHost(self->dart_entrypoint_arguments);
+  const bool unseen = self->assistant_host ||
+                      WantsWindowlessDart(self->dart_entrypoint_arguments);
+  if (unseen && !GlesAvailable()) {
     g_printerr(
         "Airclone could not start: libGLESv2.so.2 (OpenGL ES) is not "
         "installed.\n"
@@ -428,8 +454,7 @@ static gboolean my_application_local_command_line(GApplication* application,
   // needs a GdkWindow, so GTK must be able to open a display even though
   // nothing is ever shown on it. Say so plainly: without this the user meets
   // GTK's own "cannot open display" and has no idea what to do about it.
-  if (WantsWindowlessDart(self->dart_entrypoint_arguments) &&
-      g_getenv("DISPLAY") == nullptr &&
+  if (unseen && g_getenv("DISPLAY") == nullptr &&
       g_getenv("WAYLAND_DISPLAY") == nullptr) {
     g_printerr(
         "Airclone could not start: no display.\n"
@@ -449,7 +474,8 @@ static gboolean my_application_local_command_line(GApplication* application,
   const gboolean windowless =
       WantsWindowlessDart(self->dart_entrypoint_arguments);
   self->start_hidden =
-      !windowless && HasArg(self->dart_entrypoint_arguments, "--tray");
+      self->assistant_host ||
+      (!windowless && HasArg(self->dart_entrypoint_arguments, "--tray"));
 
   // Single instance for the windowed app (#54), so "Start in the tray at sign
   // in" plus a launch from the app menu shows the running Airclone instead of
@@ -507,6 +533,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->window_channel);
+  g_clear_object(&self->until_shown);
   if (self->window != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->window),
                                  reinterpret_cast<gpointer*>(&self->window));
