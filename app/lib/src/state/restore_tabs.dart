@@ -139,7 +139,9 @@ class TabKeeper extends Notifier<void> {
     return ref.read(windowTabsProvider).enabled &&
         ref.read(engineControllerProvider).isReady &&
         !remotes.isLoading &&
-        remotes.hasValue;
+        // A list that failed counts: the clouds are then opened as they were
+        // saved, and say themselves why they cannot be listed.
+        (remotes.hasValue || remotes.hasError);
   }
 
   bool get _canRestore =>
