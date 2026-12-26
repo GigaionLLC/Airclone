@@ -28,6 +28,7 @@ class Caller {
 
 class AllowedCall {
   const AllowedCall._(
+    this.caller,
     this.command,
     this.args,
     this.client,
@@ -35,6 +36,7 @@ class AllowedCall {
     this.target,
   );
 
+  final Caller caller;
   final String command;
   final Args args;
   final RcloneClient client;
@@ -138,6 +140,7 @@ class AssistantGate {
 
     final path = args['path'];
     return AllowedCall._(
+      caller,
       command,
       args,
       client,

@@ -17,6 +17,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'assistant_rig.dart';
+
 class _Tray extends TrayController {
   _Tray(super.ref);
   var quits = 0;
@@ -48,6 +50,7 @@ void main() {
       engine: () => throw UnimplementedError(),
       places: (_) async => PlaceCatalog(const {}),
       followsLinks: () => false,
+      window: FakeWindow(),
     );
     shown = Completer();
     await tester.pumpWidget(

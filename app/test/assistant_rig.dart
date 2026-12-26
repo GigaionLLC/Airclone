@@ -9,6 +9,8 @@ import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/gate.dart';
 import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone/src/assistant/window_actions.dart';
+import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/places.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -43,8 +45,28 @@ class FakeEngine implements RcloneClient {
     return await answer(method, params);
   }
 
+  /// Where it gives files out.
+  String files = '';
+  @override
+  ObjectRef objectRef(String fs, String remote) =>
+      ObjectRef.network('$files/${Uri.encodeComponent(remote)}');
+
   @override
   Object? noSuchMethod(Invocation i) => throw UnimplementedError();
+}
+
+/// A window that is a list.
+class FakeWindow implements AppWindow {
+  @override
+  List<Job> transfers = [];
+  final stopped = <int>[];
+  final shown = <(String label, String folder, String? file)>[];
+
+  @override
+  Future<void> stopTransfer(int id) async => stopped.add(id);
+  @override
+  Future<void> show(SavedPlace place, String folder, {String? file}) async =>
+      shown.add((place.label, folder, file));
 }
 
 class AssistantRig {
@@ -65,6 +87,7 @@ class AssistantRig {
       engine: () async => engine,
       places: catalogOf,
       followsLinks: () => followsLinks,
+      window: window,
       callTime: callTime,
       now: now,
     );
@@ -73,6 +96,7 @@ class AssistantRig {
   final RcloneClient engine;
   List<Remote> local;
   bool followsLinks;
+  final window = FakeWindow();
   late final Directory home;
   late final AssistantSettingsFile settings;
   late final ActivityLog log;

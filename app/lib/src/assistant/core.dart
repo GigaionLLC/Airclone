@@ -15,7 +15,9 @@ import 'errors.dart';
 import 'gate.dart';
 import 'look_actions.dart';
 import 'place_path.dart';
+import 'read_action.dart';
 import 'settings.dart';
+import 'window_actions.dart';
 
 class AssistantCore {
   AssistantCore({
@@ -24,6 +26,7 @@ class AssistantCore {
     required this.engine,
     required this.places,
     required this.followsLinks,
+    required this.window,
     this.engineIsUp = _yes,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
@@ -37,6 +40,7 @@ class AssistantCore {
   final Future<RcloneClient> Function() engine;
   final Future<PlaceCatalog> Function(RcloneClient client) places;
   final bool Function() followsLinks;
+  final AppWindow window;
 
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
@@ -45,12 +49,23 @@ class AssistantCore {
   final Duration callTime;
   final DateTime Function() _now;
 
+  /// The transfers that assistants have started, by the number of the job.
+  final startedByAssistants = <int>{};
+
+  late final _budget = ReadBudget(_now);
+  late final _actions = <String, Action>{
+    ...lookActions,
+    'read_file': (call, stop, _) => readFile(call, stop, _budget),
+    'open_in_airclone': (call, _, _) => openInAirclone(call, window),
+    'transfers': (call, _, _) => transfers(call, window, startedByAssistants),
+  };
+
   late final _gate = AssistantGate(
     settings: settings,
     engine: engine,
     places: places,
     followsLinks: followsLinks,
-    actions: {...lookActions.keys},
+    actions: {..._actions.keys},
     now: _now,
   );
 
@@ -89,8 +104,10 @@ class AssistantCore {
       known,
       trace,
       path: _text(args['path'] ?? args['srcPath']),
-      note: _text(args['query']),
-      looking: lookActions.containsKey(command),
+      note: args['jobId'] is int
+          ? 'job ${args['jobId']}'
+          : _text(args['query']),
+      looking: _actions.containsKey(command) && args['action'] != 'stop',
       () => _inTime(
         command == 'folder_size' ? const Duration(minutes: 6) : callTime,
         ending,
@@ -103,7 +120,7 @@ class AssistantCore {
           try {
             final allowed = await _gate.check(caller, command, args, trace);
             if (ending.stopped) throw AssistantError(ending.why!);
-            return await lookActions[command]!(
+            return await _actions[command]!(
               allowed,
               ending,
               progress ?? (_, _, _) {},
@@ -176,7 +193,7 @@ class AssistantCore {
           action: action,
           place: trace.place,
           path: path,
-          note: note,
+          note: answer?.note ?? note,
           outcome: outcome,
           error: error?.code.wire,
           looking: looking && outcome != Outcome.refused,

@@ -16,7 +16,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../rclone/models/job.dart';
 import '../state/app_info.dart';
+import '../state/browser_controller.dart';
 import '../state/build_flavor.dart';
 import '../state/close_to_tray.dart';
 import '../state/desktop_window.dart';
@@ -28,12 +30,14 @@ import '../state/jobs_controller.dart';
 import '../state/local_locations.dart';
 import '../state/places.dart';
 import '../state/tray_controller.dart';
+import '../state/window_tabs.dart';
 import 'activity_log.dart';
 import 'bridge.dart';
 import 'bridge_server.dart';
 import 'core.dart';
 import 'errors.dart';
 import 'settings.dart';
+import 'window_actions.dart';
 
 const kAssistantHostFlag = '--assistant-host';
 
@@ -95,6 +99,40 @@ bool _followsLinks(Ref ref) =>
       (k) => k.toUpperCase().endsWith('COPY_LINKS'),
     );
 
+class RealWindow implements AppWindow {
+  RealWindow(this._ref);
+  final Ref _ref;
+
+  @override
+  List<Job> get transfers => _ref.read(jobsControllerProvider);
+
+  @override
+  Future<void> stopTransfer(int id) =>
+      _ref.read(jobsControllerProvider.notifier).stop(id);
+
+  @override
+  Future<void> show(SavedPlace place, String folder, {String? file}) async {
+    BrowserController pane() =>
+        _ref.read(paneProvider(_ref.read(activePaneProvider)).notifier);
+    final now = _ref.read(paneProvider(_ref.read(activePaneProvider)));
+    // Not another tab each time the same one is asked for.
+    if (now.activeIsConsole ||
+        now.remote != place.remote ||
+        now.openFolder != folder) {
+      if (_ref.read(windowTabsProvider).enabled) {
+        _ref
+            .read(windowTabsProvider.notifier)
+            .openNew(remote: place.remote, path: folder);
+      } else {
+        pane().newTab();
+        unawaited(pane().goTo(place.remote, folder));
+      }
+    }
+    if (file != null) unawaited(pane().showEntry(folder, file));
+    await DesktopWindow.show();
+  }
+}
+
 final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
   final folder = (await getApplicationSupportDirectory()).path;
   File file(String name) => File('$folder${Platform.pathSeparator}$name');
@@ -104,6 +142,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     engine: () => _engine(ref),
     engineIsUp: () => ref.read(engineControllerProvider).isReady,
     followsLinks: () => _followsLinks(ref),
+    window: RealWindow(ref),
     places: (client) async {
       await ref.read(userLocationsProvider.notifier).ready;
       return PlaceCatalog.read(

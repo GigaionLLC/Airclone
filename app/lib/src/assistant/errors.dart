@@ -39,7 +39,16 @@ enum AssistantCode {
     'That link leads outside the places shared with assistants.',
   ),
   notFound('not_found', 'There is nothing with that name.'),
+  notText('binary', 'That file is not text, so it was not read.'),
+  onlineOnly(
+    'online_only',
+    'That file is only online, so it was not read. Download it first.',
+  ),
   limit('limit', 'Too much was asked for in one call.'),
+  readEnough(
+    'limit',
+    'Too much was read from this place in the last hour. Try again later.',
+  ),
   tooMany('limit', 'Too many calls in a minute. Wait a little.'),
   busy('busy', 'Airclone is busy with other calls. Try again in a moment.'),
   configLocked(

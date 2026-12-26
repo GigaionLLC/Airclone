@@ -23,6 +23,7 @@ class ResolvedPath {
     required this.path,
     required this.noLinksFs,
     required this.mayHaveLinks,
+    this.onDisk,
   });
 
   final SavedPlace place;
@@ -42,6 +43,10 @@ class ResolvedPath {
 
   /// Whether [fs] can show more than [noLinksFs].
   final bool mayHaveLinks;
+
+  /// Where it really is on a disk of this computer, past every link. Null when
+  /// it is not on one, or that is not known.
+  final String? onDisk;
 }
 
 /// Whether [path] is names with `/` between them and stays below where it
@@ -99,15 +104,16 @@ Future<ResolvedPath> resolveInPlace(
       }
     }
   }
-  final resolved = ResolvedPath._(
+  ResolvedPath resolved([String? onDisk]) => ResolvedPath._(
     place: place,
     rel: raw,
     path: path,
     noLinksFs: noLinks,
     mayHaveLinks: links,
+    onDisk: onDisk,
   );
   // The folder that the user has ticked can have become a link since.
-  if (!links || path.isEmpty) return resolved;
+  if (!links || path.isEmpty) return resolved();
 
   if (disk != null && await _exists('$disk$path')) {
     // The remote, the place in it, and the path in that.
@@ -122,7 +128,7 @@ Future<ResolvedPath> resolveInPlace(
       }
       outer = real;
     }
-    return resolved;
+    return resolved(outer);
   }
   // Nobody can say where a link leads here, so none may be on the way. It is
   // looked for in the folder it is in: asked by its name, the engine follows it.
@@ -131,14 +137,14 @@ Future<ResolvedPath> resolveInPlace(
     final folder = names.take(i).join('/');
     final own = await listNames(client, noLinks, folder);
     if (own.any((f) => f.name == names[i])) continue;
-    final shown = await listNames(client, resolved.fs, folder);
+    final shown = await listNames(client, remote.listFs, folder);
     throw AssistantError(
       shown.any((f) => f.name == names[i])
           ? AssistantCode.linkOutside
           : AssistantCode.notFound,
     );
   }
-  return resolved;
+  return resolved();
 }
 
 /// By this very name. For a few odd ones the engine has another than the disk.
