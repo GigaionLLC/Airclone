@@ -14,6 +14,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26] - Startup review: first frame, commands, card and hints
+
+**Agent:** Claude (Opus 5.6)
+
+**Files Modified:** Home screen, engine gate, television and phone shells, command rules, engine
+controller, startup probe memory, startup listing, window tabs, tab restoring, startup trace and lab
+scripts, and their tests.
+
+**Summary:** The window is arranged before the first frame is drawn, so the saved folder is in it in
+every style instead of an empty pane. The classic layout and the phone start on Home again. Commands
+that only touch the window work before the engine, and the others say why they wait. The card for the
+password leaves the tabs, the status bar and the keyboard free, and on a television it is part of the
+page. Remembered answers of rclone are dropped when the engine does not start with them. Folders are
+read 32 entries at a time. Tabs are kept again while the list of clouds fails.
+
 ## [2026-12-26] - Paint the native home pane on the first frame
 
 **Agent:** Codex (GPT-6)
