@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../layout_kit/facts.dart' show countOf;
@@ -118,7 +119,7 @@ class MacSearchGaps extends StatelessWidget {
         children: [
           MacIcon(Glyph.warning, size: MacSizes.listIcon, color: s.app.warning),
           const SizedBox(width: MacSizes.listCellPadding),
-          Expanded(child: Text(text, style: s.text(12))),
+          Expanded(child: Text(displayText(text), style: s.text(12))),
         ],
       ),
     );

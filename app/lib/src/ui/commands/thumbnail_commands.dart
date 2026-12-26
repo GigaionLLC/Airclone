@@ -1,6 +1,7 @@
 /// Everything about thumbnails that a menu offers, and what "Load all" does.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -51,7 +52,7 @@ abstract final class ThumbnailCommands {
       }
       return rule.saving && !isOnThisMachine(remote)
           ? 'Saving mobile data'
-          : 'In ${remote.name}';
+          : 'In ${displayName(remote.name)}';
     },
     applies: (s) => _where(s) != null,
     blocked: (s) => s.ref.read(thumbnailPrefsProvider).never

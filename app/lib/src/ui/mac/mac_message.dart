@@ -1,6 +1,7 @@
 /// What stands in the place of files while there are none to show.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -120,7 +121,9 @@ class MacFolderMessage extends ConsumerWidget {
           : remote.isLocal
           ? Glyph.folderBlocked
           : Glyph.cloudOff,
-      title: stopped ? '$name was not loaded' : 'Cannot show $name',
+      title: stopped
+          ? '${displayName(name)} was not loaded'
+          : 'Cannot show ${displayName(name)}',
       text: folderFailureReason(
         error,
         remote: remote.name,

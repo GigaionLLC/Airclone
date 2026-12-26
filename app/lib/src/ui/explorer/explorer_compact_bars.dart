@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart';
@@ -139,7 +140,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                 onSelected: () => ctrl.goToSegment(i),
               ),
             KitMenuItem(
-              label: remote.name,
+              label: displayName(remote.name),
               icon: remote.isLocal ? FluentIcons.hard_drive_20_regular : null,
               art: remote.isLocal
                   ? null
@@ -558,7 +559,9 @@ class _SplitButton extends ConsumerWidget {
 }
 
 String _countOf(CommandScope s) => switch (s.files) {
-  [final one] => shownName(one, s.ref.watch(layoutOptionsProvider)),
+  [final one] => displayName(
+    shownName(one, s.ref.watch(layoutOptionsProvider)),
+  ),
   final many => '${many.length} items',
 };
 
@@ -609,7 +612,10 @@ class _TransfersButton extends ConsumerWidget {
             children: [
               icon,
               const SizedBox(width: 3),
-              Text(note, style: TextStyle(fontSize: 11, color: c.text)),
+              Text(
+                displayText(note),
+                style: TextStyle(fontSize: 11, color: c.text),
+              ),
             ],
           ),
         );

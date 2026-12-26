@@ -17,6 +17,8 @@ class RcloneFile {
     this.mimeType = '',
     this.modTime,
     this.onlineOnly,
+    this.id,
+    this.hashes = const {},
   });
 
   /// Leaf name, e.g. `report.pdf`.
@@ -33,6 +35,9 @@ class RcloneFile {
   final String mimeType;
 
   final DateTime? modTime;
+
+  final String? id;
+  final Map<String, String> hashes;
 
   /// Whether this entry's content is online-only (a cloud placeholder), as
   /// answered by the HOST - or null when nobody answered.
@@ -54,6 +59,7 @@ class RcloneFile {
     if (raw is String && raw.isNotEmpty) {
       mod = DateTime.tryParse(raw);
     }
+    final hashes = json['Hashes'];
     return RcloneFile(
       name: (json['Name'] ?? '') as String,
       path: (json['Path'] ?? '') as String,
@@ -61,6 +67,16 @@ class RcloneFile {
       size: (json['Size'] is num) ? (json['Size'] as num).toInt() : -1,
       mimeType: (json['MimeType'] ?? '') as String,
       modTime: mod,
+      id: json['ID'] is String ? json['ID'] as String : null,
+      hashes: hashes is Map
+          ? Map.unmodifiable({
+              for (final entry in hashes.entries)
+                if (entry.key is String &&
+                    entry.value is String &&
+                    (entry.value as String).isNotEmpty)
+                  entry.key as String: entry.value as String,
+            })
+          : const {},
       // Airclone's own annotation, not rclone's - see [onlineOnly]. Absent for
       // a desktop build talking to the engine directly, which is why this is
       // read as a nullable rather than defaulted to false.

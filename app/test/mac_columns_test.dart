@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:airclone/src/state/replacement_check.dart';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
@@ -42,7 +43,11 @@ class _Archives implements ArchiveService {
   final ran = <String>[];
 
   @override
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async {
     ran.add(cmd.args.join(' '));
     return ran.length;
   }

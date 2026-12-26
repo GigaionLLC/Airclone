@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'quick_connect_dialog.dart';
@@ -165,7 +166,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: localKindIcon(d.kind),
             iconColor: coloured ? localKindAccent(d.kind) : null,
-            title: d.remote.name,
+            title: displayName(d.remote.name),
             onTap: () => widget.onOpen(d.remote, ''),
           ),
       for (final l in locations)
@@ -173,7 +174,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: localKindIcon(l.kind),
             iconColor: coloured ? localKindAccent(l.kind) : null,
-            title: l.remote.name,
+            title: displayName(l.remote.name),
             onTap: () => widget.onOpen(l.remote, ''),
           ),
     ];
@@ -183,7 +184,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: Icons.cloud_outlined,
             remote: r,
-            title: r.name,
+            title: displayName(r.name),
             subtitle: chrome.tileShowsSubtitle ? serviceName(r.type) : null,
             onTap: () => widget.onOpen(r, ''),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/layout_options.dart';
 import '../layout_kit/text_size.dart';
@@ -85,7 +86,7 @@ class _ExplorerCompactSearchState extends ConsumerState<ExplorerCompactSearch> {
       );
     });
     final c = ExplorerStyle.of(context).c;
-    final hint = 'Search ${widget.title}';
+    final hint = 'Search ${displayName(widget.title)}';
     final style = TextStyle(fontSize: 15, color: c.text);
     final room = scaledHeight(context, ExplorerSizing.of(context).field);
     final line = MediaQuery.textScalerOf(context).scale(15) * 1.4;
@@ -319,7 +320,7 @@ class ExplorerCompactResults extends StatelessWidget {
             Builder(
               builder: (context) => ExplorerChromeButton(
                 icon: FluentIcons.more_vertical_20_regular,
-                tooltip: 'Menu of ${shownName(file, options)}',
+                tooltip: 'Menu of ${displayName(shownName(file, options))}',
                 iconSize: 20,
                 muted: true,
                 onPressed: () {

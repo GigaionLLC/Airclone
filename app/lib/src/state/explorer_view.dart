@@ -424,6 +424,7 @@ List<RcloneFile> explorerOrder(
   bool foldersFirst = true,
   bool unknownLast = false,
   bool Function(RcloneFile file)? isLast,
+  int? Function(RcloneFile)? folderBytes,
 }) {
   final types = byType != null || key == SortKey.type;
   final rows = [
@@ -433,7 +434,11 @@ List<RcloneFile> explorerOrder(
         name: NameKey(f.name),
         type: types ? NameKey(fileTypeLabel(f)) : null,
         last: isLast?.call(f) ?? false,
-        noSize: unknownLast && (f.isDir || f.size < 0),
+        bytes: f.isDir
+            ? folderBytes?.call(f)
+            : f.size >= 0
+            ? f.size
+            : null,
       ),
   ];
   final up = byType ?? ascending;
@@ -449,8 +454,12 @@ List<RcloneFile> explorerOrder(
       if (types) {
         by = order(a.type!.compareTo(b.type!));
       } else if (key == SortKey.size) {
-        if (a.noSize != b.noSize) return a.noSize ? 1 : -1;
-        if (!a.noSize && !(a.file.isDir && b.file.isDir)) {
+        final aSize = a.bytes;
+        final bSize = b.bytes;
+        if (unknownLast || folderBytes != null) {
+          if ((aSize == null) != (bSize == null)) return aSize == null ? 1 : -1;
+          if (aSize != null) by = order(aSize.compareTo(bSize!));
+        } else if (!(a.file.isDir && b.file.isDir)) {
           by = order(a.file.size.compareTo(b.file.size));
         }
       } else if (key == SortKey.modified) {

@@ -71,6 +71,9 @@ class _Session {
 
   static const mostCalls = 8;
 
+  /// So that the program knows that it is not forgotten.
+  static const askingEvery = Duration(seconds: 5);
+
   StreamSubscription<Map<String, Object?>>? _sub;
   Timer? _waiting;
   Caller? _caller;
@@ -245,6 +248,17 @@ class _Session {
       );
     }
 
+    Timer? asking;
+    void tell() {
+      asking?.cancel();
+      asking = null;
+      if (!stop.asking.value) return;
+      void say() => unawaited(_send({'op': 'asking', 'id': id}));
+      say();
+      asking = Timer.periodic(askingEvery, (_) => say());
+    }
+
+    stop.asking.addListener(tell);
     unawaited(() async {
       try {
         final answer = await work(stop, progress);

@@ -39,13 +39,38 @@ enum AssistantCode {
     'That link leads outside the places shared with assistants.',
   ),
   notFound('not_found', 'There is nothing with that name.'),
+  notText('binary', 'That file is not text, so it was not read.'),
+  onlineOnly(
+    'online_only',
+    'That file is only online, so it was not read. Download it first.',
+  ),
   limit('limit', 'Too much was asked for in one call.'),
+  readEnough(
+    'limit',
+    'Too much was read from this place in the last hour. Try again later.',
+  ),
   tooMany('limit', 'Too many calls in a minute. Wait a little.'),
   busy('busy', 'Airclone is busy with other calls. Try again in a moment.'),
   configLocked(
     'config_locked',
     'The rclone config is encrypted and no password is remembered, so Airclone '
         'cannot start.',
+  ),
+  approvalDeclined('approval_declined', 'The user did not allow this.'),
+  approvalTimeout(
+    'approval_timeout',
+    'Nobody answered the question in Airclone within 2 minutes, so nothing was '
+        'done.',
+  ),
+  approvalStale(
+    'approval_stale',
+    'Something changed after the question was asked, so nothing was done. Look '
+        'again before you repeat this.',
+  ),
+  noWindow(
+    'no_window',
+    'Airclone has to ask the user first and could not show its window, so '
+        'nothing was done.',
   ),
   cancelled('cancelled', 'Cancelled.'),
   engine('engine', 'Airclone could not do this.'),

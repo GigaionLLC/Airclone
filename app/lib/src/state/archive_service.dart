@@ -8,13 +8,16 @@ import '../rclone/models/job.dart';
 import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
+import 'archive_inventory.dart';
 import 'cache_crypto.dart';
 import 'disk_links.dart';
+import 'display_name.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'replacement_check.dart';
 import '../rclone/models/remote.dart';
 import 'same_place.dart';
 import 'set_aside.dart';
@@ -140,7 +143,11 @@ class ArchiveService {
   /// full disk would leave a file cut off where a whole one was. Only where the
   /// remote can neither move nor copy by itself, everything would be sent twice,
   /// and it is written over directly.
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async {
     // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
     // store build must not be able to reach a spawn even if a future caller
     // forgets the UI gate. rclone has no RC method for archives, so there is
@@ -190,6 +197,25 @@ class ArchiveService {
         error: kArchiveExtractNeedsUpdate,
       );
       return job.id;
+    }
+    int? extractBytes;
+    if (extracts) {
+      final checked = await _checkExtractNames(
+        cmd,
+        rclone,
+        first,
+        replaces: replaces,
+      );
+      final why = checked.problem;
+      extractBytes = checked.bytes;
+      if (why != null || stopped) {
+        jobs.markDone(
+          job.id,
+          stopped ? JobStatus.canceled : JobStatus.failed,
+          error: why,
+        );
+        return job.id;
+      }
     }
     final config = replaces ? await _configOf(first) : null;
     // The archive program goes on when the engine is changed meanwhile. This is
@@ -272,6 +298,10 @@ class ArchiveService {
 
     Future<String> discard(_Unpacking u) async =>
         await engineFor(u) == null ? _notDeleted(u) : _discard(u);
+    if (approval != null && !await approval.stillApproved(_client)) {
+      jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+      return job.id;
+    }
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -312,6 +342,13 @@ class ArchiveService {
       '--stats-one-line',
       '--stats-log-level',
       'NOTICE',
+      // Enforce the checked byte count on the stream, not just the listing.
+      if (extractBytes case final bytes?) ...[
+        '--max-transfer',
+        '${bytes == 0 ? 1 : bytes}B',
+        '--cutoff-mode',
+        'hard',
+      ],
       // Names every file it writes (see [ExtractedNames]).
       if (extracts) '-vv',
       ..._configArgs(),
@@ -415,14 +452,19 @@ class ArchiveService {
       String? error;
       if (code == 0) {
         final u = unpacking;
-        if (u != null && !await _putInPlace(u, job.id, () => engineFor(u))) {
+        if (u != null &&
+            !await _putInPlace(u, job.id, () => engineFor(u), approval)) {
           return await tidied();
         }
         error =
             await settle((o) => o.drop()) ?? await _lost(names, cmd.destLabel);
       } else {
         error = [
-          errTail.isNotEmpty ? errTail.last : 'rclone exited with code $code',
+          if (extracts) 'Unpacking stopped.',
+          if (errTail.isNotEmpty)
+            displayName(errTail.last)
+          else
+            'rclone exited with code $code',
           if (unpacking case final u?)
             await discard(u)
           else if (extracts)
@@ -460,7 +502,7 @@ class ArchiveService {
   /// What to say when extracting right into place was cut short.
   String _cutOff(ExtractedNames? names, {required bool replaces}) {
     final last = names?.last;
-    final file = last == null ? 'the last file' : '"$last"';
+    final file = last == null ? 'the last file' : '"${displayName(last)}"';
     return 'What was extracted is still there. '
         '${file[0].toUpperCase()}${file.substring(1)} may be cut off'
         '${replaces ? ', and an old file of that name is gone' : ''}.';
@@ -508,6 +550,7 @@ class ArchiveService {
     _Unpacking u,
     int jobId,
     Future<RcloneClient?> Function() engine,
+    ReplacementCheck? approval,
   ) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
     final ops = _ref.read(fileOpsProvider);
@@ -517,6 +560,10 @@ class ArchiveService {
       if (moving.cancelled) throw const ArchiveError('Stopped.');
       if (await engine() == null) {
         throw const ArchiveError('The engine was changed meanwhile.');
+      }
+      if (approval != null &&
+          !await approval.stillApproved(_client, ignoring: u.name)) {
+        throw const ArchiveError(replacementChanged);
       }
       await ops.moveUp(u.into, u.name, aside: u.aside, stop: moving);
       return true;
@@ -616,6 +663,112 @@ class ArchiveService {
     return names.outcome(ignoresCase: ignoresCase);
   }
 
+  /// Whether listing [source] first costs little: a zip has its index at the
+  /// end, and another archive on a disk here is read fast when it is not too
+  /// big. A tar has no index, so for a cloud one a list is the whole download.
+  Future<bool> _cheapToList(String source, int maxBytes) async {
+    if (source.toLowerCase().endsWith('.zip')) return true;
+    try {
+      final file = await FileStat.stat(source);
+      return file.type == FileSystemEntityType.file && file.size <= maxBytes;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// What is wrong with what would be unpacked, and how many bytes that is.
+  /// It refuses only for what it saw: what cannot be looked at in time is
+  /// unpacked without this check, and rclone itself keeps names inside the
+  /// folder.
+  Future<({String? problem, int? bytes})> _checkExtractNames(
+    ArchiveCommand cmd,
+    String binary,
+    RcloneClient? client, {
+    required bool replaces,
+  }) async {
+    const unchecked = (problem: null, bytes: null);
+    final limits = _ref.read(archiveCheckLimitsProvider);
+    if (!await _cheapToList(cmd.sourceLabel, limits.listedBytes)) {
+      return unchecked;
+    }
+    final inventory = ArchiveInventory(
+      freeBytes: await _spaceFor(client, cmd.destLabel, limits.time),
+      appends: ArchiveInventory.isTar(cmd.sourceLabel),
+    );
+    try {
+      await _readList(
+        buildArchiveCommand(op: ArchiveOp.list, source: cmd.sourceLabel),
+        inventory.read,
+        binary: binary,
+        stopWhen: () => inventory.over,
+        limit: limits.time,
+      );
+    } on ArchiveError {
+      // Extracting says what is wrong with an archive that cannot be read.
+      if (inventory.problem == null) return unchecked;
+    }
+    if (inventory.problem case final problem?) {
+      return (problem: problem, bytes: null);
+    }
+    if (inventory.unreadable) return unchecked;
+    var existing = const <RcloneFile>[];
+    var ignoresCase = false;
+    try {
+      if (replaces && client != null) {
+        existing =
+            await RcApi(client).operations
+                .listOrNull(
+                  cmd.destLabel,
+                  '',
+                  opt: const {
+                    'recurse': true,
+                    'noModTime': true,
+                    'noMimeType': true,
+                  },
+                )
+                .timeout(limits.time) ??
+            const [];
+      }
+      final remote = Remote(name: '', type: '', fs: cmd.destLabel);
+      ignoresCase = await _ref
+          .read(fileOpsProvider)
+          .ignoresCase(remote)
+          .timeout(limits.time);
+    } on RcloneException {
+      // The names in the archive are still checked among themselves.
+    } on TimeoutException {
+      // The same.
+    }
+    return (
+      problem: inventory.checkNames(
+        existing: existing.map((entry) => entry.path),
+        ignoreCase: ignoresCase,
+      ),
+      bytes: inventory.bytes,
+    );
+  }
+
+  Future<int?> _spaceFor(
+    RcloneClient? client,
+    String dest,
+    Duration limit,
+  ) async {
+    if (client == null) return null;
+    final ops = RcApi(client).operations;
+    final parent = splitPlace(dest).folder;
+    for (final fs in {dest, if (parent.isNotEmpty) parent}) {
+      try {
+        final free = (await ops.about(fs).timeout(limit))['free'];
+        if (free is int && free >= 0) return free;
+      } on RcloneException {
+        // Some backends do not report free space, and the destination may be new.
+      } on TimeoutException {
+        return null;
+      }
+    }
+    return null;
+  }
+
   /// Largest number of `archive list` lines kept in memory / rendered — a
   /// pathological archive (millions of entries) would otherwise buffer hundreds of
   /// MB and freeze the text layout. Beyond this we stop accumulating and note it.
@@ -626,14 +779,30 @@ class ArchiveService {
   /// child rather than orphan it holding the config + connections. Throws
   /// [ArchiveError] on a missing binary, timeout, or non-zero exit.
   Future<String> listContents(ArchiveCommand cmd) async {
-    // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
-    // store build must not be able to reach a spawn even if a future caller
-    // forgets the UI gate. rclone has no RC method for archives, so there is
-    // nothing to degrade to - refusing is the honest outcome.
+    final lines = <String>[];
+    var truncated = false;
+    await _readList(cmd, (line) {
+      if (lines.length < _listCap) {
+        lines.add(line);
+      } else {
+        truncated = true;
+      }
+    });
+    final out = lines.join('\n');
+    return truncated ? '$out\n… (truncated at $_listCap entries)' : out;
+  }
+
+  Future<void> _readList(
+    ArchiveCommand cmd,
+    void Function(String) onLine, {
+    String? binary,
+    bool Function()? stopWhen,
+    Duration limit = const Duration(seconds: 60),
+  }) async {
     if (!subprocessAllowedHere) {
       throw const ArchiveError('Archives are not available in this build.');
     }
-    final rclone = await _rclone();
+    final rclone = binary ?? await _rclone();
     if (rclone == null) {
       throw const ArchiveError('The rclone engine binary was not found.');
     }
@@ -650,39 +819,32 @@ class ArchiveService {
       throw ArchiveError('$e');
     }
     WindowsChildJob.adopt(proc.pid);
-    final lines = <String>[];
-    var truncated = false;
     final err = StringBuffer();
     final outDone = proc.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .forEach((l) {
-          if (lines.length < _listCap) {
-            lines.add(l);
-          } else {
-            truncated = true;
-          }
+        .forEach((line) {
+          onLine(line);
+          if (stopWhen?.call() ?? false) proc.kill();
         });
     final errDone = proc.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
         .forEach(err.write);
     final int code;
     try {
-      code = await proc.exitCode.timeout(const Duration(seconds: 60));
+      code = await proc.exitCode.timeout(limit);
     } on TimeoutException {
       proc.kill();
       throw const ArchiveError('Listing the archive timed out.');
     }
     await outDone.catchError((_) {});
     await errDone.catchError((_) {});
-    if (code != 0) {
+    if (code != 0 && !(stopWhen?.call() ?? false)) {
       final e = err.toString().trim();
       throw ArchiveError(
         e.isEmpty ? 'rclone exited with code $code' : e.split('\n').last,
       );
     }
-    final out = lines.join('\n');
-    return truncated ? '$out\n… (truncated at $_listCap entries)' : out;
   }
 }
 
@@ -698,6 +860,16 @@ class _Unpacking {
 
   String get fs => folderFs(into, name);
 }
+
+/// How far the check before unpacking goes: the largest archive other than a
+/// zip that is listed, and how long one look may take. A list of 1 GiB takes a
+/// second or two from a fast disk and about ten from one that reads 100 MB a
+/// second.
+typedef ArchiveCheckLimits = ({int listedBytes, Duration time});
+
+final archiveCheckLimitsProvider = Provider<ArchiveCheckLimits>(
+  (_) => (listedBytes: 1 << 30, time: const Duration(seconds: 20)),
+);
 
 final archiveServiceProvider = Provider<ArchiveService>(
   (ref) => ArchiveService(ref),

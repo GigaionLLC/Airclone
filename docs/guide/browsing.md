@@ -94,6 +94,12 @@ sides stand under `Layout`:
 `Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
 split each side is one, with its own folder, selection, view and back/forward history.
 
+## Visible marks in names
+
+Airclone shows hidden characters in names as marks like `⟦U+202E⟧`. Check the
+whole name before opening, deleting, or replacing it. Copying a path gives you
+the original characters, and the name on disk stays as it was.
+
 ## Tabs
 
 Each pane holds tabs. On the desktop, `New tab (Ctrl+T)` in the address row adds one and `Ctrl+W`
@@ -539,6 +545,14 @@ and on the platform, which is why the list is not identical everywhere:
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
 
+Where it can do so quickly, Airclone looks through an archive before unpacking
+it: a zip anywhere, and another archive up to 1 GiB on a disk of this computer.
+It stops on a name that would leave the folder, on names that would collide, and
+where there is not enough free space. Larger or slower ones are unpacked without
+this look; the engine still keeps every file inside the folder. A tar may name
+a file twice, and the later one is kept. If unpacking
+stops, the transfers list says why and whether anything was left in the folder.
+
 There is no `Download` item on Android. Android's folder picker hands back a kind of address that
 rclone's local backend cannot write to, so on a phone you copy the file and paste it into a local
 folder instead.
@@ -595,6 +609,21 @@ deleting them all together is safe.
 `Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
 behind. A link is no second copy.
 
+## Undo a rename or move
+
+Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move**
+from the folder menu. On a phone, tablet or TV, you can also use **Undo** in the
+notice after the action. When a text field has focus, the shortcut edits its text.
+
+Airclone remembers up to 20 actions while it is open. When you undo, it first checks that the item is
+still there, that the old folder is, and that the old name is free; a file must not have changed since.
+A folder moves back with whatever is in it by then. Airclone tells you about anything it could not put
+back. A file created by another program during the move can still race the engine.
+
+Only renames and ordinary moves that succeeded are remembered. A copy, delete, replaced
+file, merged folder or scheduled transfer has no Undo. Changing the engine or
+removing or renaming a remote clears the history.
+
 ## Open in Terminal
 
 On Windows, macOS and Linux, `Open in Terminal` opens a window of your system's own terminal in a folder.
@@ -644,6 +673,31 @@ On the desktop you can:
   has no path for the operating system to fetch, and the other program gets no more than its name as text.
 
 Dragging near the top or bottom of a list scrolls it.
+
+## Folder sizes in the list
+
+Use **Calculate size** in a folder's menu to fill in its size cell. With a mouse, you can also move the
+pointer over the empty size cell, or focus it, and press **Calculate**; press the cell again to stop. **Calculate sizes in this folder** counts the folders
+shown, one at a time; the same menu then has **Stop calculating folder sizes**.
+
+On a computer, Airclone also counts folders on your own disks by itself. To turn that off, choose
+**When I click** in **Settings → Appearance → Folder sizes on this computer**. It never does this for:
+
+- clouds, network drives and mounts, including Airclone's own
+- folders with files that are only online
+- the folders at the top of a disk
+- on a Mac: the folders of your home folder (Desktop, Documents, Downloads and the rest), anything in
+  Library, app and media libraries and removable disks, so that macOS does not ask you for permission
+  one folder after another
+- a folder that takes more than about a second, or holds more than 50,000 items
+- phones, tablets, TVs and the Web UI
+
+It waits while a transfer runs or the window is hidden, and stops when you go elsewhere. Those
+folders are counted when you ask.
+
+A size starting with **≥** is not complete: some of it could not be read, or has no size. Sizes are
+remembered while Airclone is open, and forgotten when the folder changes or you refresh. Rows do not
+move while sizes arrive; choose **Size** again to sort by them.
 
 ## Folder tools
 

@@ -3,6 +3,7 @@
 /// in the place of the toolbar.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -301,7 +302,7 @@ class MacPickActions extends ConsumerWidget {
 
 /// "report.pdf" or "3 items".
 String macWhat(CommandScope s) => switch (s.files) {
-  [final one] => '"${one.name}"',
+  [final one] => '"${displayName(one.name)}"',
   final many => '${many.length} items',
 };
 
@@ -352,7 +353,7 @@ class MacCompactButton extends StatelessWidget {
         if (blocked case final why?) {
           ScaffoldMessenger.maybeOf(context)
             ?..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(why)));
+            ..showSnackBar(SnackBar(content: Text(displayText(why))));
           return;
         }
         final box = context.findRenderObject()! as RenderBox;

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../state/display_name.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -29,6 +30,7 @@ import '../state/engine_flags.dart';
 import '../state/engine_mode.dart';
 import '../state/external_config_backup.dart';
 import '../state/host_platform.dart';
+import '../state/folder_sizes.dart';
 import '../state/ios_background.dart';
 import '../state/install_source.dart';
 import '../state/interface_scale.dart';
@@ -49,7 +51,9 @@ import '../state/look_preview.dart';
 import '../state/tray_controller.dart';
 import '../state/title_bar.dart';
 import '../state/window_backdrop.dart';
+import '../assistant/host.dart' show assistantPossibleHere;
 import 'about_section.dart';
+import 'assistant_section.dart';
 import 'beta_engine_section.dart';
 import 'commands/file_actions.dart' show revealInFiles;
 import 'config_encryption_dialog.dart';
@@ -143,6 +147,10 @@ class SettingsContent extends ConsumerWidget {
         const LayoutSettingsSection(),
         const SizedBox(height: Space.x4),
         _ThemeSection(),
+        if (desktop) ...[
+          const SizedBox(height: Space.x4),
+          const _FolderSizeSettings(),
+        ],
         // The rows of the layout in use.
         const SizedBox(height: Space.x4),
         ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
@@ -194,6 +202,13 @@ class SettingsContent extends ConsumerWidget {
           const SizedBox(height: Space.x5),
           const _GroupHeader('Remote access'),
           const WebUiSection(),
+        ],
+        // Assistant access: desktop only, never the Mac App Store build,
+        // phones, TV or a browser. Not gated on Advanced mode.
+        if (assistantPossibleHere) ...[
+          const SizedBox(height: Space.x5),
+          const _GroupHeader('Assistant access'),
+          const AssistantSection(),
         ],
         if (desktop || engineFlags) ...[
           const SizedBox(height: Space.x5),
@@ -1422,6 +1437,31 @@ class _ChooseLookButton extends StatelessWidget {
       label: const Text('Choose with pictures…'),
     ),
   );
+}
+
+class _FolderSizeSettings extends ConsumerWidget {
+  const _FolderSizeSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final automatic = ref.watch(automaticFolderSizesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionLabel('Folder sizes on this computer'),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('By themselves')),
+            ButtonSegment(value: false, label: Text('When I click')),
+          ],
+          selected: {automatic ?? true},
+          onSelectionChanged: (picked) => ref
+              .read(automaticFolderSizesProvider.notifier)
+              .set(picked.single),
+        ),
+      ],
+    );
+  }
 }
 
 class _ThemeSection extends ConsumerWidget {
@@ -3245,7 +3285,10 @@ class _InstallUpdateButton extends ConsumerWidget {
         ),
       ),
       UpdateFailed(:final message) => Flexible(
-        child: Text(message, style: TextStyle(color: c.error, fontSize: 13)),
+        child: Text(
+          displayText(message),
+          style: TextStyle(color: c.error, fontSize: 13),
+        ),
       ),
       UpdateIdle() => FilledButton(
         onPressed: () => ref

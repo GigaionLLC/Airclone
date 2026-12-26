@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../state/display_name.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -162,7 +163,7 @@ class _ExplorerTransfersButtonState
                     label: widget.named ? ExplorerTransfersButton.label : null,
                     note: note.isEmpty
                         ? null
-                        : Text(note, maxLines: 1, style: style),
+                        : Text(displayText(note), maxLines: 1, style: style),
                     on: open,
                     press: _toggle,
                   ),

@@ -27,6 +27,12 @@ struct _MyApplication {
   // Whether the hidden window was ever shown, and who waits to hear of it.
   gboolean shown;
   FlMethodCall* until_shown;
+  // The window has the small size of a question, until it is really opened. What
+  // it was like is kept when it is hidden, because only then GTK surely knows.
+  gboolean small;
+  gboolean placed;
+  gboolean maximized;
+  gint x, y, width, height;
   // 'airclone/window' (#54). Dart side: lib/src/state/desktop_window.dart.
   FlMethodChannel* window_channel;
 };
@@ -176,10 +182,69 @@ static gboolean TrayHostAvailable() {
   return owned;
 }
 
+static constexpr gint kWidth = 1280;
+static constexpr gint kHeight = 720;
+
+static void hide_window(MyApplication* self) {
+  if (self->window == nullptr) return;
+  if (!self->small && gtk_widget_get_visible(GTK_WIDGET(self->window))) {
+    self->maximized = gtk_window_is_maximized(self->window);
+    // The size below a maximized window cannot be asked for.
+    if (!self->maximized) {
+      gtk_window_get_size(self->window, &self->width, &self->height);
+      gtk_window_get_position(self->window, &self->x, &self->y);
+      self->placed = TRUE;
+    }
+  }
+  gtk_widget_hide(GTK_WIDGET(self->window));
+}
+
+// Shows a hidden window small, for a question. This is not opening Airclone, so
+// nobody who waits for that hears of it. Answers whether the window is small, or
+// null when it cannot be shown.
+static FlValue* show_question(MyApplication* self) {
+  if (self->window == nullptr) return nullptr;
+  GtkWidget* widget = GTK_WIDGET(self->window);
+  const gboolean hidden = !gtk_widget_get_visible(widget);
+  constexpr gint width = 480, height = 440;
+  if (hidden) {
+    self->small = TRUE;
+    gtk_window_unmaximize(self->window);
+    gtk_window_resize(self->window, width, height);
+    gtk_widget_show(widget);
+  }
+  gtk_window_present(self->window);
+  if (!gtk_widget_get_mapped(widget)) return nullptr;
+  if (hidden) {
+    // Many window managers place a window themselves when it comes up, so it is
+    // moved only then. On Wayland it cannot choose its place: nothing happens.
+    GdkDisplay* display = gtk_widget_get_display(widget);
+    GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+    if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+    if (monitor != nullptr) {
+      GdkRectangle area;
+      gdk_monitor_get_workarea(monitor, &area);
+      gtk_window_move(self->window, area.x + (area.width - width) / 2,
+                      area.y + (area.height - height) / 2);
+    }
+  }
+  return fl_value_new_bool(self->small);
+}
+
 static void present_window(MyApplication* self) {
   if (self->window == nullptr) return;
+  const gboolean was_small = self->small;
+  if (was_small) {
+    self->small = FALSE;
+    gtk_window_resize(self->window, self->width > 0 ? self->width : kWidth,
+                      self->height > 0 ? self->height : kHeight);
+  }
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  if (was_small) {
+    if (self->placed) gtk_window_move(self->window, self->x, self->y);
+    if (self->maximized) gtk_window_maximize(self->window);
+  }
   self->shown = TRUE;
   if (self->until_shown != nullptr) {
     fl_method_call_respond_success(self->until_shown, nullptr, nullptr);
@@ -198,8 +263,21 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     return;
   }
   if (g_strcmp0(method, "hide") == 0) {
-    if (self->window != nullptr) gtk_widget_hide(GTK_WIDGET(self->window));
+    hide_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "showQuestion") == 0) {
+    g_autoptr(FlValue) small = show_question(self);
+    response = small != nullptr
+                   ? FL_METHOD_RESPONSE(fl_method_success_response_new(small))
+                   : FL_METHOD_RESPONSE(fl_method_error_response_new(
+                         "no-window", "the window cannot be shown", nullptr));
+  } else if (g_strcmp0(method, "endQuestion") == 0) {
+    // Not one that was opened meanwhile.
+    const gboolean up = self->small && self->window != nullptr &&
+                        gtk_widget_get_visible(GTK_WIDGET(self->window));
+    if (up) hide_window(self);
+    g_autoptr(FlValue) v = fl_value_new_bool(up);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
   } else if (g_strcmp0(method, "show") == 0) {
     present_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -353,7 +431,7 @@ static void my_application_activate(GApplication* application) {
   // already-realized window has no effect.
   apply_window_chrome(window);
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, kWidth, kHeight);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

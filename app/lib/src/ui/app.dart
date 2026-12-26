@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../assistant/host.dart';
 import '../rclone/models/job.dart';
 import '../state/android_native.dart';
 import '../state/app_layout.dart';
@@ -30,6 +31,7 @@ import '../state/tray_status.dart';
 import '../state/window_backdrop.dart';
 import '../state/windows_disks.dart';
 import '../update/update_controller.dart';
+import 'assistant_question.dart';
 import 'close_to_tray_dialog.dart';
 import 'close_with_mounts_dialog.dart';
 import 'layouts/layout_spec.dart';
@@ -160,6 +162,8 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
   /// What the window's close button does now: hide, quit, or (null) nothing,
   /// when the user cancelled the one-time question.
   Future<CloseAction?> _resolveClose() async {
+    // Closing the window is a No to the question of an assistant that is in it.
+    if (await ref.read(approvalsProvider).windowClosed()) return null;
     await ref.read(closeToTrayProvider.notifier).ensureLoaded();
     final activity = _activityNow();
     final action = decideClose(
@@ -465,7 +469,10 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
               : media.copyWith(
                   textScaler: TvTextScaler(media.textScaler, letters),
                 ),
-          child: WindowButtons(routes: _routes, child: app),
+          child: WindowButtons(
+            routes: _routes,
+            child: assistantPossibleHere ? QuestionLayer(child: app) : app,
+          ),
         );
         final messageWidth = layoutSpec(layout).messageWidth?.call(form);
         final theme = Theme.of(context);
