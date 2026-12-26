@@ -423,7 +423,7 @@ remote = real:$d
       await kept(_remote('seen'), '');
       expect(File('${to.path}/dir/f').existsSync(), isTrue);
       expect(Link('${home.path}/d/dir/in').existsSync(), isTrue);
-    }, skip: other.existsSync() ? false : 'needs a second drive');
+    }, skip: other.existsSync() ? null : 'needs a second drive');
 
     test('a disk with a name of its own, moved away', () async {
       await start();
