@@ -189,6 +189,10 @@ class _QuestionCardState extends State<_QuestionCard> {
                       ),
                     ],
                     const SizedBox(height: Space.x3),
+                    if (asks.from.isNotEmpty) ...[
+                      Text('From ${_plain(asks.from)}'),
+                      const SizedBox(height: Space.x1),
+                    ],
                     // Before the list, whose end can be out of sight.
                     Text(
                       asks.paths.length == 1

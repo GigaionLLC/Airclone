@@ -21,7 +21,10 @@ class ActivityEntry {
     required this.action,
     this.place = '',
     this.path = '',
+    this.toPlace = '',
+    this.toPath = '',
     this.note = '',
+    this.allowed = false,
     required this.outcome,
     this.error,
     this.looking = false,
@@ -41,8 +44,16 @@ class ActivityEntry {
   final String place;
   final String path;
 
+  /// Where it went, or the new name.
+  final String toPlace;
+  final String toPath;
+
   /// What was searched for, or which permissions were changed.
   final String note;
+
+  /// The user was asked, and allowed it. When not, nobody was asked, unless
+  /// [error] says how the question ended.
+  final bool allowed;
   final Outcome outcome;
   final String? error;
 
@@ -53,8 +64,10 @@ class ActivityEntry {
   final int repeats;
 
   /// Two that are equal in this are one row.
-  String get _key =>
-      jsonEncode([client, action, place, path, note, outcome.name, error]);
+  String get _key => jsonEncode([
+    ...[client, action, place, path, toPlace, toPath, note],
+    ...[allowed, outcome.name, error],
+  ]);
 
   Map<String, Object?> toJson() => {
     'time': time.toUtc().toIso8601String(),
@@ -62,7 +75,10 @@ class ActivityEntry {
     'action': action,
     'place': place,
     'path': path,
+    if (toPlace.isNotEmpty) 'toPlace': toPlace,
+    if (toPath.isNotEmpty) 'toPath': toPath,
     'note': note,
+    if (allowed) 'allowed': true,
     'outcome': outcome.name,
     'error': ?error,
     'looking': looking,
@@ -77,7 +93,10 @@ class ActivityEntry {
     action: j['action'] as String,
     place: j['place'] as String,
     path: j['path'] as String,
+    toPlace: j['toPlace'] as String? ?? '',
+    toPath: j['toPath'] as String? ?? '',
     note: j['note'] as String,
+    allowed: j['allowed'] as bool? ?? false,
     outcome: Outcome.values.byName(j['outcome'] as String),
     error: j['error'] as String?,
     looking: j['looking'] as bool,
@@ -89,6 +108,7 @@ class ActivityEntry {
   ActivityEntry _with({
     String? client,
     String? path,
+    String? toPath,
     String? note,
     int? repeats,
   }) => ActivityEntry(
@@ -97,7 +117,10 @@ class ActivityEntry {
     action: action,
     place: place,
     path: path ?? this.path,
+    toPlace: toPlace,
+    toPath: toPath ?? this.toPath,
     note: note ?? this.note,
+    allowed: allowed,
     outcome: outcome,
     error: error,
     looking: looking,
@@ -172,6 +195,7 @@ class ActivityLog {
     final clean = entry._with(
       client: redacted(entry.client),
       path: redacted(entry.path),
+      toPath: redacted(entry.toPath),
       note: redacted(entry.note),
     );
     _put(clean);

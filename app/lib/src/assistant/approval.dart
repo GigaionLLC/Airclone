@@ -21,6 +21,7 @@ class Question {
     required this.title,
     required this.place,
     required this.paths,
+    this.from = '',
     this.warning = '',
     this.stamps = const [],
   });
@@ -33,12 +34,15 @@ class Question {
 
   /// All of them. The window shows the first ones and how many more there are.
   final List<String> paths;
+
+  /// Where it comes from, when that is somewhere else.
+  final String from;
   final String warning;
   final List<Object?> stamps;
 
   /// Another one is not what the user has allowed.
   bool sameAs(Question other) => _all == other._all;
-  String get _all => jsonEncode([title, place, paths, warning, stamps]);
+  String get _all => jsonEncode([title, place, paths, from, warning, stamps]);
 }
 
 /// The window a question comes up in.
