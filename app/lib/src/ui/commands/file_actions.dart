@@ -2,6 +2,7 @@
 /// pane's toolbar and menus and the command list (`app_commands.dart`).
 library;
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
@@ -61,6 +62,7 @@ Future<void> previewEntry(
   required WidgetRef ref,
   required int index,
 }) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final remote = state.remote;
   if (remote == null) return;
   // Taken now: a delete can finish after the pane, its `ref` or the overlay
@@ -290,10 +292,10 @@ Future<void> renameEntry(
   final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
   await runOrReport(
     context,
-    "Couldn't rename ${f.name}",
+    "Couldn't rename ${displayName(f.name)}",
     () => ref
         .read(fileOpsProvider)
-        .rename(remote, loc.path, name, isDir: f.isDir),
+        .rename(remote, loc.path, name, isDir: f.isDir, recordUndo: true),
     reason: !plain
         ? null
         : (e) => name.contains('/')
@@ -713,7 +715,9 @@ void markSyncSource(
   ref.read(syncSourceProvider.notifier).mark(remote, path);
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(
-      content: Text('Sync source: ${remote.name}:$path'),
+      content: Text(
+        'Sync source: ${displayName(remote.name)}:${displayName(path)}',
+      ),
       action: SnackBarAction(
         label: 'Clear',
         onPressed: () => ref.read(syncSourceProvider.notifier).clear(),
@@ -732,6 +736,7 @@ Future<void> dropOnto(
   String dstPath, {
   Iterable<String>? knownNames,
 }) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final sameRemote = data.remote == dstRemote;
   // No-op: dropping items back into the folder they already live in
   // (e.g. releasing a drag over the current pane) — avoids a copy-to-self.
@@ -772,6 +777,7 @@ Future<void> uploadLocal(
   Remote dst,
   String dstPath,
 ) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   // One drop can carry paths from several folders, and each gets its own
   // question. The ordinary case, a drag out of a single Explorer window, is one
   // folder and therefore one prompt.
@@ -890,9 +896,9 @@ Future<void> runAdvancedTransfer(
   final options = await showTransferOptionsDialog(
     context,
     fromLabel: whole
-        ? '${from.remote!.name}:${from.openFolder}  (whole folder)'
-        : '${from.remote!.name}:${from.openFolder}  (${selected.length} selected)',
-    toLabel: '${dstRemote.name}:$dstPath',
+        ? '${displayName(from.remote!.name)}:${displayName(from.openFolder)}  (whole folder)'
+        : '${displayName(from.remote!.name)}:${displayName(from.openFolder)}  (${selected.length} selected)',
+    toLabel: '${displayName(dstRemote.name)}:${displayName(dstPath)}',
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
     isRunNow: true,
@@ -908,8 +914,9 @@ Future<void> runAdvancedTransfer(
     if (!context.mounted) return;
     final choice = await showBisyncBaselineConfirm(
       context,
-      path1Label: '${from.remote!.name}:${from.openFolder}',
-      path2Label: '${dstRemote.name}:$dstPath',
+      path1Label:
+          '${displayName(from.remote!.name)}:${displayName(from.openFolder)}',
+      path2Label: '${displayName(dstRemote.name)}:${displayName(dstPath)}',
     );
     if (choice == null) return;
     await svc.transferAdvanced(
@@ -975,7 +982,9 @@ void findDuplicates(BuildContext context, WidgetRef ref, int index) {
     client: client,
     remote: remote,
     fs: remote.fs,
-    label: folder.isEmpty ? remote.name : '${remote.name}/$folder',
+    label: folder.isEmpty
+        ? remote.name
+        : '${displayName(remote.name)}/${displayName(folder)}',
     basePath: folder,
     onChanged: () => ref.read(paneProvider(index).notifier).refresh(),
     deleteLocal: usesBin(remote) && ref.read(recycleBinProvider) is! NoBin

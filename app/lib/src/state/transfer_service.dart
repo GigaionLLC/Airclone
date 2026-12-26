@@ -8,12 +8,15 @@ import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'bucket_folders.dart';
 import 'disk_identity.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
+import 'file_undo.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'replacement_check.dart';
 import 'same_place.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -30,6 +33,35 @@ class TransferService {
   TransferService(this._ref);
 
   final Ref _ref;
+
+  Future<String?> undoMove(
+    UndoItem item, {
+    required bool Function() valid,
+    FileUndoChecks? checks,
+  }) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null || !valid()) return 'The location or engine changed.';
+    final result = Completer<Job>();
+    await transfer(
+      srcRemote: item.arrived.remote,
+      srcPath: item.arrived.path,
+      dstRemote: item.old.remote,
+      dstPath: item.old.path,
+      type: JobType.move,
+      restore: item,
+      validRestore: valid,
+      undoChecks: checks,
+      finished: result.complete,
+    );
+    final job = await result.future;
+    if (job.status == JobStatus.success) return null;
+    if (!valid()) return 'The location or engine changed.';
+    if (job.status == JobStatus.canceled) {
+      final where = await FileUndoChecks(client).result(item, rename: false);
+      return where == null ? null : 'Stopped. $where';
+    }
+    return job.error ?? 'The item could not be put back.';
+  }
 
   /// Copy or move [srcPath] within [srcRemote] to [dstPath] within [dstRemote].
   ///
@@ -64,6 +96,12 @@ class TransferService {
     required String dstPath,
     required JobType type,
     bool replaces = false,
+    void Function(UndoItem?)? onArrival,
+    UndoItem? restore,
+    bool Function()? validRestore,
+    FileUndoChecks? undoChecks,
+    void Function(Job)? finished,
+    ReplacementCheck? approval,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
@@ -73,6 +111,14 @@ class TransferService {
       dest: '${dstRemote.name}:$dstPath',
       status: JobStatus.queued,
     );
+
+    UndoItem? arrival;
+    if (onArrival != null || finished != null) {
+      jobs.whenTerminal(job.id, (terminal) {
+        onArrival?.call(arrival);
+        finished?.call(terminal);
+      });
+    }
 
     if (_ref.read(engineControllerProvider).client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
@@ -133,7 +179,7 @@ class TransferService {
         return;
       }
       if (isDir && isMove) {
-        await _lookAgain(client, srcRemote.fs, to);
+        if (restore == null) await _lookAgain(client, srcRemote.fs, to);
         final link = await _linkInTheWay(
           client,
           jobs,
@@ -162,10 +208,35 @@ class TransferService {
           // The transfer will say what is wrong with it.
         }
       }
+      final links = _diskLinks(client);
+      // The engine has no word for a link that is to be moved.
+      final linked = isMove && !isDir && item == null
+          ? await links.isAt(from)
+                ? await links.moving(from, to)
+                : null
+          : null;
+      final inTheWay = !isDir && await links.isAt(to);
+      if (inTheWay && !replaces) {
+        jobs.markDone(job.id, JobStatus.failed, error: _thereByNow(isMove));
+        return;
+      }
+      if (linked != null) {
+        if (await links.onlyCase(from, to) case final why?) {
+          jobs.markDone(job.id, JobStatus.failed, error: why);
+          return;
+        }
+      }
       final keepsOld =
           replaces &&
           isMove &&
-          await _movesByItself(client, srcRemote, dstRemote);
+          (linked != null ||
+              await _movesByItself(client, srcRemote, dstRemote));
+      // The engine sets only a file aside, and only for another file.
+      if (approval != null && !await approval.stillApproved(client)) {
+        jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+        return;
+      }
+      final asideFirst = keepsOld && (linked != null || inTheWay);
       _Replacing? old;
       if (keepsOld) {
         old = isDir
@@ -180,11 +251,26 @@ class TransferService {
                 SetAside(client, dstRemote.fs, dstPath, tag),
                 srcRemote.fs,
                 srcPath,
+                asLink: linked != null,
               );
         // Of an attempt that was cut off. Another one could go over it.
         if (attempt > 1 && !await _tidied(job.id, old)) return;
         jobs.sayWhenCut(job.id, _cut(old));
         await old.begin(_ref.read(leftoverStoreProvider), tag);
+        if (asideFirst && old is _ReplacingFile) {
+          try {
+            await old.take();
+          } catch (e) {
+            final left = await old.putBack();
+            final why = e is RcloneException ? e.message : '$e';
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error: left == null ? why : '$why${Job.note}$left',
+            );
+            return;
+          }
+        }
       }
       // Where nothing is kept, a failed upload may have taken the old file along.
       final mayLose = replaces && old == null;
@@ -195,7 +281,49 @@ class TransferService {
               !await _hasTimes(client, [srcRemote, dstRemote]));
       final before = mayLose && !isDir ? await _look(client, to) : null;
       // Stopped meanwhile.
-      if (!jobs.isUnderWay(job.id, attempt)) return;
+      if (!jobs.isUnderWay(job.id, attempt)) {
+        if (asideFirst) await old?.putBack();
+        return;
+      }
+
+      final UndoPlace source = (remote: srcRemote, path: srcPath);
+      final UndoPlace target = (remote: dstRemote, path: dstPath);
+      final checks = undoChecks ?? FileUndoChecks(client, links: links);
+      // A move that replaces nothing has proof of its arrival in its success, so
+      // nothing is listed here. Only a folder that is already there has to be
+      // known: the move would go into it.
+      var records = restore == null && onArrival != null && isMove && !replaces;
+      var wasLink = false;
+      if (records) {
+        try {
+          wasLink = await checks.isLink(source);
+          if (isDir && await checks.current(target) != null) records = false;
+        } catch (_) {
+          // The move can still go ahead. There is no proof for undo in this case.
+          records = false;
+        }
+      }
+
+      void onEnded(Future<String?> Function(String? error) settle) {
+        jobs.onEnded(job.id, (error) async {
+          final why = await settle(error);
+          if (restore != null) {
+            if (why == null) return null;
+            final where = await checks.result(restore, rename: false);
+            return where == null ? null : [why, where].join(' ');
+          }
+          if (why == null && records) {
+            arrival = await checks.arrival(
+              source,
+              target,
+              isDir: isDir,
+              size: item?.size,
+              link: wasLink,
+            );
+          }
+          return why;
+        });
+      }
 
       final Map<String, dynamic> params;
       final String method;
@@ -219,8 +347,7 @@ class TransferService {
           if (config.isNotEmpty) '_config': config,
           '_async': true,
         };
-        jobs.onEnded(
-          job.id,
+        onEnded(
           (error) => _settled(old, error, () async {
             final said = await _folderEnded(
               client,
@@ -251,13 +378,16 @@ class TransferService {
         );
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
-        params = {...where, '_config': config, '_async': true};
+        params = {
+          ...linked ?? where,
+          '_config': {...config, if (linked != null) ...DiskLinks.renameOnly},
+          '_async': true,
+        };
         Future<String?> reason(String? error) async => error == null || !isMove
             ? error
             : await _orLink(client, srcRemote, srcPath, error);
         if (replaces) {
-          jobs.onEnded(
-            job.id,
+          onEnded(
             (error) async => old != null
                 ? _settled(
                     old,
@@ -270,7 +400,7 @@ class TransferService {
         if (!replaces) {
           final sent = _sent;
           final crowded = jobs.runningCount > _crowd;
-          jobs.onEnded(job.id, (error) async {
+          onEnded((error) async {
             if (error != null) {
               return _orBoth(client, job.id, await reason(error));
             }
@@ -283,18 +413,43 @@ class TransferService {
             }
             // Without a number the files have to say it.
             return !forgotten && files != null ||
-                    await _notThere(client, where, isMove: isMove)
-                ? 'There is a file with this name there by now. It was not '
-                      'replaced. ${isMove ? 'Move' : 'Copy'} it again to choose '
-                      'what to do.'
+                    await _notThere(client, linked ?? where, isMove: isMove)
+                ? _thereByNow(isMove)
                 : null;
           });
         }
       }
+      if (!asideFirst && approval != null) {
+        final approved = await approval.stillApproved(client);
+        if (!jobs.isUnderWay(job.id, attempt) || !approved) {
+          await old?.putBack();
+          if (!approved) {
+            jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+          }
+          return;
+        }
+      }
+      if (restore != null) {
+        final why = validRestore?.call() != true
+            ? 'The location or engine changed.'
+            : await checks.canRestore(restore);
+        if (!jobs.isUnderWay(job.id, attempt)) return;
+        if (why != null || validRestore?.call() != true) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error: why ?? 'The location or engine changed.',
+          );
+          return;
+        }
+      }
+      if (!jobs.isUnderWay(job.id, attempt)) return;
       final sending = _dispatchResolved(jobs, client, job.id, method, params);
       jobs.registerCancel(
         job.id,
-        () => old != null
+        () => restore != null
+            ? _stopUndo(jobs, client, job.id, attempt, sending)
+            : old != null
             ? _stopReplacing(jobs, client, job.id, sending, old)
             : _stopAndLook(jobs, client, write, sending, () async {
                 if (!replaces) {
@@ -318,6 +473,23 @@ class TransferService {
     }, many: true);
   }
 
+  Future<void> _stopUndo(
+    JobsController jobs,
+    RcloneClient client,
+    int id,
+    int attempt,
+    Future<int?> sending,
+  ) async {
+    final halt = await _halt(client, sending);
+    if (!jobs.isUnderWay(id, attempt)) return;
+    if (halt == _Halt.done) return jobs.wasDone(id, attempt);
+    jobs.markDone(id, JobStatus.canceled);
+  }
+
+  static String _thereByNow(bool isMove) =>
+      'There is a file with this name there by now. It was not replaced. '
+      '${isMove ? 'Move' : 'Copy'} it again to choose what to do.';
+
   static String _cut(_Replacing old) =>
       'If an old file is missing in the destination, it is in "${old.aside}". '
       'Retry puts it back first.';
@@ -340,6 +512,12 @@ class TransferService {
         ? known
         : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
   }
+
+  DiskLinks _diskLinks(RcloneClient client) => DiskLinks(
+    client,
+    places: _places(client),
+    isLink: _ref.read(linkCheckProvider),
+  );
 
   /// What [path] on [disk] leads to, when it is a link. Null when it is none, or
   /// one that leads nowhere or around in a circle: the engine refuses those.
@@ -373,19 +551,20 @@ class TransferService {
     String error,
   ) async {
     final shown = await _linkedAt(client, disk, path, null);
-    if (shown == null) return error;
-    if (!shown.isDir) {
-      final at = await _places(client).diskPath((fs: disk.fs, path: path));
-      if (at.path == null || !await isLinkAt(at.path!)) return error;
+    if (!(shown?.isDir ?? false) &&
+        !await _diskLinks(client).isAt((fs: disk.fs, path: path))) {
+      return error;
     }
     final what = [
-      shown.isDir
-          ? 'This is a link, or a folder that OneDrive looks after,'
-          : 'This is a link,',
-      'and it was left where it is. A link can only be moved within one disk. '
-          'Copy it instead: you get what it leads to.',
-    ].join(' ');
+      shown?.isDir ?? false
+          ? 'This is a link, or a folder that OneDrive looks after, '
+          : 'This is a link, ',
+      'and it was left where it is. A link can only be moved within one disk',
+      HostPlatform.isWeb ? ', and not from the Web UI.' : '.',
+      if (shown != null) ' Copy it instead: you get what it leads to.',
+    ].join();
     return error.contains('source file is being updated') ||
+            DiskLinks.isOtherDisk(error) ||
             error.contains('object not found')
         ? what
         : '$error${Job.note}$what';
@@ -1998,11 +2177,22 @@ abstract class _Replacing {
 }
 
 class _ReplacingFile extends _Replacing {
-  _ReplacingFile(this._client, this._old, this._srcFs, this._srcPath);
+  _ReplacingFile(
+    this._client,
+    this._old,
+    this._srcFs,
+    this._srcPath, {
+    this.asLink = false,
+  });
   final RcloneClient _client;
   final SetAside _old;
   final String _srcFs;
   final String _srcPath;
+
+  /// What takes its place is a link.
+  final bool asLink;
+
+  Future<void> take() => _old.take();
 
   @override
   Map<String, dynamic> get config => {'Suffix': _old.suffix};
@@ -2023,7 +2213,9 @@ class _ReplacingFile extends _Replacing {
   /// not be deleted.
   @override
   Future<String?> putBackNow() => _old.putBack(
+    asLink: asLink,
     arrived: (now) async {
+      if (asLink) return false; // What the engine sees is no link.
       final from = await RcApi(_client).operations.stat(_srcFs, _srcPath);
       return from == null || from.size >= 0 && from.size == now.size;
     },

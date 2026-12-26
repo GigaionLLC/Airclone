@@ -49,7 +49,7 @@ permissions:
 
 jobs:
   screenshots:
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
+    runs-on: ${{ github.event_name != 'pull_request' && vars.IOS_RUNNER || 'macos-latest' }}
     # 120 is generous for the four-shot run, which takes about 50. It was
     # raised to 180 while chasing grid and gallery captures; that run hung and
     # burned the full three hours writing nothing, so the ceiling is back down

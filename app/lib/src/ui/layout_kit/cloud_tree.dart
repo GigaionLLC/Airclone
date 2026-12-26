@@ -2,6 +2,7 @@
 /// style draws the same rows.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,12 +69,14 @@ class CloudRow {
 }
 
 /// [clouds] in the [folders] they are in. Until the user moved something the
-/// folders come first, by name. [unfolded]: as if none were folded.
+/// folders come first, by name. [unfolded]: as if none were folded; [forNow]:
+/// as if these were not.
 List<CloudRow> cloudRowsOf(
   List<KitPlace> clouds,
   CloudFolders folders,
   SideBarOrder order, {
   bool unfolded = false,
+  Set<String> forNow = const {},
 }) {
   String of(KitPlace p) => folders.of(p.remote.name, p.remote.folder);
   final all = {
@@ -108,7 +111,10 @@ List<CloudRow> cloudRowsOf(
         continue;
       }
       final folder = key.substring('folder:'.length);
-      final open = unfolded || !folders.folded.contains(folder);
+      final open =
+          unfolded ||
+          forNow.contains(folder) ||
+          !folders.folded.contains(folder);
       final at = rows.length;
       if (open) add(folder, depth + 1);
       rows.insert(
@@ -155,20 +161,33 @@ List<CloudRow> placeRowsOf(SideBarList? list, List<KitPlace> places) => [
 List<CloudRow> quickRows(List<Remote> remotes) => placeRowsOf(null, [
   for (final r in remotes)
     if (r.temporary)
-      KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
+      KitPlace(
+        kind: KitPlaceKind.remote,
+        remote: r,
+        label: displayName(r.name),
+      ),
 ]);
 
 /// Folds [row], or unfolds it.
-void foldCloudRow(WidgetRef ref, CloudRow row, {bool? open}) => ref
-    .read(cloudFoldersProvider.notifier)
-    .fold(row.folder, !(open ?? !row.open));
+void foldCloudRow(WidgetRef ref, CloudRow row, {bool? open}) {
+  ref
+      .read(cloudFoldersOpenForNowProvider.notifier)
+      .update((all) => all.difference({row.folder}));
+  ref
+      .read(cloudFoldersProvider.notifier)
+      .fold(row.folder, !(open ?? !row.open));
+}
 
 /// All rows there are now, also those in folded folders.
 List<CloudRow> cloudRowsRead(WidgetRef ref) => cloudRowsOf(
   [
     for (final r in savedOnly(ref.read(remotesProvider).valueOrNull))
       if (!r.isLocal)
-        KitPlace(kind: KitPlaceKind.remote, remote: r, label: r.name),
+        KitPlace(
+          kind: KitPlaceKind.remote,
+          remote: r,
+          label: displayName(r.name),
+        ),
   ],
   ref.read(cloudFoldersProvider),
   ref.read(sideBarOrderProvider),

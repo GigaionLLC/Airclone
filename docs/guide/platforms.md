@@ -51,6 +51,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Calculate folder sizes in the list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Automatic sizes for eligible local folders | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -106,11 +108,16 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and font size instead, and the Web UI has the browser's zoom, so they have nothing to add (❌ is
   "not needed", not "not built").
 
+- **Folder sizes** are on request in the Web UI and on mobile and TV. See
+  [Folder sizes in the list](browsing.md#folder-sizes-in-the-list) for when a
+  computer can calculate them by itself.
+
 ## Copying, syncing and transfers
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Copy, Move and Sync, with filters and dry run | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Undo a verified rename or move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Two-way sync (bisync) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Set as sync source, then Sync … into this folder | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Transfer concurrency | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |

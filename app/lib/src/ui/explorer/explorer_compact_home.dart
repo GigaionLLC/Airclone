@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
@@ -99,7 +100,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
         ),
         ExplorerChromeButton(
           icon: FluentIcons.more_vertical_20_regular,
-          tooltip: 'Menu of ${p.label}',
+          tooltip: 'Menu of ${displayName(p.label)}',
           iconSize: 20,
           muted: true,
           onPressed: () => menu(p),
@@ -115,6 +116,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
           List<KitPlace> places, [
           List<Widget> extra = const [],
           List<Widget> folders = const [],
+          String? note,
         ]) => [
           if (places.isNotEmpty || extra.isNotEmpty || folders.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -138,6 +140,16 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                 ),
               ),
             ),
+            if (note != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.x3,
+                    vertical: Space.x2,
+                  ),
+                  child: Text(note, style: TextStyle(color: s.c.textMuted)),
+                ),
+              ),
             ...folders,
             ExplorerTileRows(
               context,
@@ -226,6 +238,7 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
                     ),
                 ],
                 folders,
+                ref.watch(cloudsNoteProvider),
               ),
             },
         ];
@@ -319,7 +332,7 @@ class ExplorerFolderTile extends StatelessWidget {
         ),
         ExplorerChromeButton(
           icon: FluentIcons.more_vertical_20_regular,
-          tooltip: 'Menu of ${row.name}',
+          tooltip: 'Menu of ${displayName(row.name)}',
           iconSize: 20,
           muted: true,
           onPressed: onMenu,

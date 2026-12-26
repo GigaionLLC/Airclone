@@ -18,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.3.0+173
+version: 1.3.1+174
 
 environment:
   sdk: ^3.12.0
@@ -82,6 +82,7 @@ dependencies:
   # alpha.3: app version (update check), open links, settings store.
   # (OS→app file drop moved to super_drag_and_drop's DropRegion in alpha.35.)
   package_info_plus: ^8.0.0
+  path: ^1.9.1
   url_launcher: ^6.3.0
   shared_preferences: ^2.3.0
   # Native folder picker for adding custom sidebar Locations.
@@ -157,7 +158,9 @@ dependencies:
   # Draws the logos of the cloud services (assets/service_logos/svg), which the
   # compiler below makes from SVG files when the app is built.
   vector_graphics: ^1.3.2
+  unorm_dart: ^0.3.4
 
+  shared_preferences_platform_interface: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -201,7 +202,7 @@ class _KitTvDetailsState extends ConsumerState<KitTvDetails> {
                                     style: look.font(look.body),
                                   ),
                                   if (f.note case final note?)
-                                    Text(note, style: muted),
+                                    Text(displayText(note), style: muted),
                                 ],
                               ),
                             ),

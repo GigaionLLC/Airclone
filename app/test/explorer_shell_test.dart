@@ -47,6 +47,7 @@ import 'package:airclone/src/state/engine_controller.dart' show EnginePhase;
 
 import 'support/explorer_shot.dart';
 import 'support/shell_harness.dart';
+import 'support/side_open.dart';
 
 const _on = <String, Object>{
   'layout_desktop': 'explorer',
@@ -635,7 +636,7 @@ void main() {
       expect(offered(t), [...styles, 'Airclone with Windows colors']);
       expect(find.text('Airclone with Windows colors'), findsOneWidget);
       final p = await SharedPreferences.getInstance();
-      expect({for (final k in p.getKeys()) k: p.get(k)}, prefs);
+      expect(storedIn(p), prefs);
       await shell.click(picker);
       await shell.choose('Linux Style (like Nautilus)');
       expect(p.getString('layout_desktop'), 'linux');

@@ -34,8 +34,8 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
   /// method after Initialize. Null lets rclone use its default location.
   final String? configPath;
 
-  /// Config-encryption password (set on the process env before Initialize, then
-  /// cleared). Null for unencrypted configs.
+  /// Config-encryption password (handed over by `config/unlock`, which does not
+  /// check it: the first read of the config does). Null for unencrypted configs.
   final String? configPassword;
 
   /// Writable dir for the preview byte bridge ([LibrcloneObjectServer]). When

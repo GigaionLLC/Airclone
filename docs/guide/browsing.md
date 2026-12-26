@@ -7,6 +7,14 @@ listing you see is fetched from the remote when you open the folder.
 
 If you have not connected anything yet, start with [getting started](getting-started.md).
 
+## When Airclone opens
+
+The sidebar and your device folders are available while the engine starts.
+Actions that change files and connections are available after the engine starts.
+A saved cloud folder shows a loading indicator until its connection can be
+read. If your config is locked, the unlock card appears and cloud names stay
+hidden until it is unlocked. Your device folders can be used beside the card.
+
 ## Which design this page is about
 
 Airclone has three styles, and you pick one the first time you open it: [Windows Style](#windows-style),
@@ -85,6 +93,12 @@ sides stand under `Layout`:
 
 `Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
 split each side is one, with its own folder, selection, view and back/forward history.
+
+## Visible marks in names
+
+Airclone shows hidden characters in names as marks like `⟦U+202E⟧`. Check the
+whole name before opening, deleting, or replacing it. Copying a path gives you
+the original characters, and the name on disk stays as it was.
 
 ## Tabs
 
@@ -531,6 +545,14 @@ and on the platform, which is why the list is not identical everywhere:
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
 
+Where it can do so quickly, Airclone looks through an archive before unpacking
+it: a zip anywhere, and another archive up to 1 GiB on a disk of this computer.
+It stops on a name that would leave the folder, on names that would collide, and
+where there is not enough free space. Larger or slower ones are unpacked without
+this look; the engine still keeps every file inside the folder. A tar may name
+a file twice, and the later one is kept. If unpacking
+stops, the transfers list says why and whether anything was left in the folder.
+
 There is no `Download` item on Android. Android's folder picker hands back a kind of address that
 rclone's local backend cannot write to, so on a phone you copy the file and paste it into a local
 folder instead.
@@ -587,6 +609,21 @@ deleting them all together is safe.
 `Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
 behind. A link is no second copy.
 
+## Undo a rename or move
+
+Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move**
+from the folder menu. On a phone, tablet or TV, you can also use **Undo** in the
+notice after the action. When a text field has focus, the shortcut edits its text.
+
+Airclone remembers up to 20 actions while it is open. When you undo, it first checks that the item is
+still there, that the old folder is, and that the old name is free; a file must not have changed since.
+A folder moves back with whatever is in it by then. Airclone tells you about anything it could not put
+back. A file created by another program during the move can still race the engine.
+
+Only renames and ordinary moves that succeeded are remembered. A copy, delete, replaced
+file, merged folder or scheduled transfer has no Undo. Changing the engine or
+removing or renaming a remote clears the history.
+
 ## Open in Terminal
 
 On Windows, macOS and Linux, `Open in Terminal` opens a window of your system's own terminal in a folder.
@@ -636,6 +673,31 @@ On the desktop you can:
   has no path for the operating system to fetch, and the other program gets no more than its name as text.
 
 Dragging near the top or bottom of a list scrolls it.
+
+## Folder sizes in the list
+
+Use **Calculate size** in a folder's menu to fill in its size cell. With a mouse, you can also move the
+pointer over the empty size cell, or focus it, and press **Calculate**; press the cell again to stop. **Calculate sizes in this folder** counts the folders
+shown, one at a time; the same menu then has **Stop calculating folder sizes**.
+
+On a computer, Airclone also counts folders on your own disks by itself. To turn that off, choose
+**When I click** in **Settings → Appearance → Folder sizes on this computer**. It never does this for:
+
+- clouds, network drives and mounts, including Airclone's own
+- folders with files that are only online
+- the folders at the top of a disk
+- on a Mac: the folders of your home folder (Desktop, Documents, Downloads and the rest), anything in
+  Library, app and media libraries and removable disks, so that macOS does not ask you for permission
+  one folder after another
+- a folder that takes more than about a second, or holds more than 50,000 items
+- phones, tablets, TVs and the Web UI
+
+It waits while a transfer runs or the window is hidden, and stops when you go elsewhere. Those
+folders are counted when you ask.
+
+A size starting with **≥** is not complete: some of it could not be read, or has no size. Sizes are
+remembered while Airclone is open, and forgotten when the folder changes or you refresh. Rows do not
+move while sizes arrive; choose **Size** again to sort by them.
 
 ## Folder tools
 
@@ -793,7 +855,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   On Windows they stand in the title bar, and the empty part beside them moves the window. **Settings →
   Appearance → Use the Windows title bar** puts them below an ordinary one. In a narrow or very low
   window, and with a Windows contrast theme, the title bar is always the ordinary one.
-  **Settings → Appearance → Restore tabs when Airclone starts** opens the folders and split tabs of last
+  **Settings → Appearance → Continue where I left off** opens the folders and split tabs of last
   time again. It is on for phones and tablets and off on a computer until you turn it on; switched off,
   Airclone keeps no list of them.
 - **The address row** has back, forward, up, refresh, the path and the search box. Above the top folder
@@ -814,6 +876,12 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   does **Settings → Transfers**. `Show all` in the list opens the full transfers panel.
 - **The navigation pane** on the left has your pinned folders under `Quick access`, This PC and your
   remotes. A folder is listed only when you open or expand it. Drag its edge to resize it.
+  `From Explorer` and This PC start closed. What you open or close there, down to the last folder, is the
+  same the next time you start Airclone. Remotes that were open are listed again one after the other, and one that
+  cannot be reached is closed until you open it.
+- **Settings → Appearance → Show the open folder in the side bar** opens the navigation pane down to the
+  folder you are in, wherever you go. It is off until you turn it on. What you opened there yourself stays
+  open.
   [What is in it and in which order](#pinned-folders-and-the-order-of-the-side-bar) is up to you.
 - **The preview pane** on the right shows the selected file itself: `Alt+P`, or **View → Show → Preview
   pane**. It takes the place of Details, needs a window at least 960 pixels wide, and is not there on a

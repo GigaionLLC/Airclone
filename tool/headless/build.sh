@@ -6,6 +6,8 @@
 # NAME (default "main") keeps builds apart; run.sh --build NAME runs it. A new NAME
 # with --from starts as a copy of another build, which saves the native compile.
 source "$(dirname "$0")/common.sh"
+mode="${LAB_BUILD_MODE:-release}"
+[[ "$mode" = release || "$mode" = profile ]] || die "LAB_BUILD_MODE must be release or profile"
 
 checkout="" name="" from=""
 while [ $# -gt 0 ]; do
@@ -38,8 +40,9 @@ fi
 
 # Only app/ and packages/, read only: the rest of a checkout can hold secrets.
 docker run --rm --init --name "$PREFIX-building-$name" "${limit[@]}" \
+  --memory "$(memory 12g)" \
   --cap-drop ALL --security-opt no-new-privileges \
-  -e PUB_CACHE=/cache/pub -e CARGO_HOME=/cache/cargo \
+  -e LAB_BUILD_MODE="$mode" -e PUB_CACHE=/cache/pub -e CARGO_HOME=/cache/cargo \
   -v "$(hostpath "$checkout/app"):/src/app:ro" \
   -v "$(hostpath "$checkout/packages"):/src/packages:ro" \
   -v "$PREFIX-cache:/cache" -v "$PREFIX-build-$name:/work" "${seed[@]}" \

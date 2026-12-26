@@ -30,6 +30,7 @@ import 'dart:math';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../state/closed_folder.dart';
 import '../state/cloud_placeholder.dart';
+import '../state/disk_links.dart';
 import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
 import 'webui_bin.dart';
@@ -530,7 +531,15 @@ class WebUiServer {
     }
 
     try {
-      final answer = engineClient().rpc(method, params);
+      final engine = engineClient();
+      // Ours, not the engine's: taken out whatever the method is.
+      final checkUndoLink =
+          method == 'operations/stat' && params['aircloneUndoLink'] == true;
+      // A request without parameters comes with a map that cannot be changed.
+      if (params.containsKey('aircloneUndoLink')) {
+        params.remove('aircloneUndoLink');
+      }
+      final answer = engine.rpc(method, params);
       final result = method == 'operations/list'
           ? await closedFolders.check(
               '${params['fs']}',
@@ -542,7 +551,19 @@ class WebUiServer {
       return await _json(
         request,
         HttpStatus.ok,
-        annotatePlaceholders(method, params, result),
+        annotatePlaceholders(
+          method,
+          params,
+          checkUndoLink
+              ? {
+                  ...result,
+                  'AircloneUndoLink': await DiskLinks(engine).hasName((
+                    fs: params['fs'] as String,
+                    path: params['remote'] as String,
+                  )),
+                }
+              : result,
+        ),
       );
     } on ClosedFolder catch (e) {
       return _json(request, HttpStatus.forbidden, {

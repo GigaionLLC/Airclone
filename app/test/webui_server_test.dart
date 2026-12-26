@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Records what the server forwards, and answers without an engine.
 class _FakeClient implements RcloneClient {
   final List<String> calls = [];
+  final List<Map<String, dynamic>> sent = [];
   Object? nextError;
 
   /// Answer to return instead of the echo, for a test that needs a real
@@ -34,6 +35,7 @@ class _FakeClient implements RcloneClient {
     Map<String, dynamic> params = const {},
   ]) async {
     calls.add(method);
+    sent.add({...params});
     final err = nextError;
     if (err != null) {
       nextError = null;
@@ -226,6 +228,31 @@ void main() {
   });
 
   group('signed in', () {
+    test('the mark asking about a link never reaches the engine', () async {
+      final cookie = await signIn();
+      for (final method in ['operations/stat', 'operations/list']) {
+        final res = await send(
+          'POST',
+          kRcPath,
+          cookie: cookie,
+          json: {
+            'method': method,
+            'params': {
+              'fs': tlsDir.path,
+              'remote': 'y',
+              'aircloneUndoLink': true,
+            },
+          },
+        );
+        expect(res.statusCode, 200);
+        await res.drain<void>();
+      }
+      expect(engine.calls, containsAll(['operations/stat', 'operations/list']));
+      for (final params in engine.sent) {
+        expect(params.keys, isNot(contains('aircloneUndoLink')));
+      }
+    });
+
     test('an allowed method reaches the engine', () async {
       final cookie = await signIn();
       final res = await send(

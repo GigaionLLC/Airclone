@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_placeholder.dart';
@@ -186,7 +187,7 @@ class _FilePreviewState extends ConsumerState<_FilePreview> {
     if (plan.ask && !_agreed) {
       return _Says(
         plan.cost,
-        title: shownName(_file, ref.watch(layoutOptionsProvider)),
+        title: displayName(shownName(_file, ref.watch(layoutOptionsProvider))),
         action: _plays ? 'Play' : 'Show preview',
         icon: _plays ? FluentIcons.play_16_filled : null,
         onAction: () => setState(() => _agreed = true),

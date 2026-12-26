@@ -1,4 +1,5 @@
 import '../../rclone/models/remote.dart';
+import '../../state/display_name.dart';
 import '../layout_kit/address.dart';
 import '../layout_kit/service_name.dart';
 
@@ -29,20 +30,24 @@ String explorerNameBeside(
       path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
   if (path.isEmpty) {
     if (remote == otherRemote) return name;
-    if (!remote.isLocal) return '$name (${serviceName(remote.type)})';
+    if (!remote.isLocal) {
+      return '${displayName(name)} (${serviceName(remote.type)})';
+    }
     // The user's own folders, such as Music, are places of their own.
-    if (!otherRemote.isLocal) return '$name ($home)';
+    if (!otherRemote.isLocal) return '${displayName(name)} ($home)';
     final where = above(remote.fs.replaceFirst(RegExp(r'/+$'), ''));
-    return where.isEmpty ? name : '$name ($where)';
+    return where.isEmpty
+        ? name
+        : '${displayName(name)} (${displayName(where)})';
   }
   if (remote != otherRemote && remote.name != otherRemote.name) {
-    return '$name (${remote.name})';
+    return '${displayName(name)} (${displayName(remote.name)})';
   }
   final here = above(path);
   final leaf = here.split('/').last;
   // The folder above may have the same name too.
   final said = leaf == above(otherPath).split('/').last ? here : leaf;
-  return '$name (${said.isEmpty ? remote.name : said})';
+  return '${displayName(name)} (${displayName(said.isEmpty ? remote.name : said)})';
 }
 
 /// The address is larger than the rest of the bars.

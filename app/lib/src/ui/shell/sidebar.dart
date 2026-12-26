@@ -368,9 +368,13 @@ class _ShellSidebarState extends ConsumerState<ShellSidebar> {
             .watch(remotesProvider)
             .when(
               data: (list) {
+                if (ref.watch(cloudsNoteProvider) case final note?) {
+                  return [_hint(c, note)];
+                }
                 if (list.isEmpty) {
                   return [
-                    _hint(c, 'No cloud remotes yet — click + to add one.'),
+                    if (ref.watch(engineControllerProvider).isReady)
+                      _hint(c, 'No cloud remotes yet — click + to add one.'),
                   ];
                 }
                 final rows =

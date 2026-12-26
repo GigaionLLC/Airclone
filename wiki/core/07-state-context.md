@@ -87,6 +87,8 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `splitSidesProvider` | [state/split_sides.dart](../../app/lib/src/state/split_sides.dart) | `Provider<SplitSides>` | The only place that splits and closes a split, for the button, its key, the x of a side and the system's Back, in every layout. With window tabs a closed side is kept in its tab until that closes (`bringBack()`); in the Airclone layout its pane just stays out of sight. |
 | `singlePaneProvider` | [state/pane_layout.dart](../../app/lib/src/state/pane_layout.dart) | `StateProvider<bool>` | One side or two (default `true`: one), also on phones. Follows the window tab in front while `windowTabsProvider` is on. |
 | `windowTabsProvider` | [state/window_tabs.dart](../../app/lib/src/state/window_tabs.dart) | `NotifierProvider<WindowTabs, WindowTabsState>` | One tab row for the whole window, each tab one or two panes. On exactly while the Explorer layout is shown (`explorerSessionProvider`); **off, it listens to nothing and changes nothing**, so it is also how shared code asks which layout is up. After `enter()` it keeps the tab lists of both panes in step (tab *i* of A with tab *i* of B) and accepts what other code does to a pane directly by comparing afterwards; `leave()` gives the panes their own tabs back. Closed tabs are remembered as remote and path only, in memory. |
+| `restoreTabsProvider` | [state/restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart) | `NotifierProvider<RestoreTabs, bool>` | The setting **Continue where I left off** (formerly "Restore tabs when Airclone starts"), persisted as `restore_tabs`. On by default for phones and tablets, off on a desktop; `ready` completes when the stored choice is known; `set()` stores it. The switch is in Windows Style's Settings → Appearance. |
+| `tabKeeperProvider` | [state/restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart) | `NotifierProvider<TabKeeper, void>` | Side-effect provider started when a layout with `windowTabs` enters ([layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart)). Restores `window_tabs_v1` once the engine, remotes and (where needed) `foldersNeedGrantProvider` are ready, then writes the open places and split sides back; switched off, it removes the key. Skips preview looks (`lookPreviewProvider`) and temporary Quick Connect remotes. |
 | `sidebarVisibleProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<bool>` | |
 | `sidebarWidthProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<double>` | Default 240. |
 | `jobsDockExpandedProvider` | [state/shell_layout.dart](../../app/lib/src/state/shell_layout.dart) | `StateProvider<bool>` | Transfers dock open (default `true`); session only. |
@@ -103,7 +105,8 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `shownLayoutProvider` | [state/look_preview.dart](../../app/lib/src/state/look_preview.dart) | `Provider<AppLayout>` | The chosen layout, or the one being tried on. |
 | `layoutSessionProvider(layout)` | [ui/layouts/layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart) | `NotifierProvider.family<LayoutSession, bool, AppLayout>` | Which panes and bars a layout shows and how wide they are, stored as `<layout>_sidebar`, `<layout>_nav_width` ... Explorer has `explorerSessionProvider` instead. |
 | `sidePanesProvider` | [ui/commands/side_panes.dart](../../app/lib/src/ui/commands/side_panes.dart) | `NotifierProvider<SidePanes, SidePanesState>` | The switch for the navigation and details panes in every size. Beside the files it is `sidebarVisibleProvider` / `inspectorVisibleProvider`; where a pane comes over the files it is open for a moment only and those are left alone. Only layouts with floating panes call `arrange()`; Windows Style floats the details on phones and televisions only. Also says how two sides of a split fit (`sides`), as `KitSides` measured it. |
-| `layoutOptionsProvider` | [state/layout_options.dart](../../app/lib/src/state/layout_options.dart) | `NotifierProvider<LayoutOptionsController, LayoutOptions>` | Hidden items, extensions, check boxes and the compact view, for every layout with its own file views (persisted, `layout_options_v1`). `shownName` is the name to show for a file, `hiddenEnd` what that leaves out. A layout offers a switch in its menus by naming its `LayoutPart`. |
+| `layoutOptionsProvider` | [state/layout_options.dart](../../app/lib/src/state/layout_options.dart) | `NotifierProvider<LayoutOptionsController, LayoutOptions>` | Hidden items, extensions, check boxes, the compact view, `explorerPlaces` (show the group from this computer's file manager) and `showOpenFolder` (Windows Style: open the side bar tree down to the active folder), for every layout with its own file views (persisted, `layout_options_v1`). `shownName` is the name to show for a file, `hiddenEnd` what that leaves out. A layout offers a switch in its menus by naming its `LayoutPart`; the rows in Settings → Appearance come from `LayoutSpec.settings`. `explorerPlacesFolded` is gone: the tree remembers open rows in `sideTreeMemoryProvider`. |
+| `cloudFoldersOpenForNowProvider` | [state/cloud_folders.dart](../../app/lib/src/state/cloud_folders.dart) | `StateProvider<Set<String>>` | Cloud folders shown open for this run only because `showOpenFolder` unfolded them. The user's own choice in `cloudFoldersProvider` (`cloud_folders_v1`) stays untouched. |
 | `hiddenModeProvider` | [state/hidden_files.dart](../../app/lib/src/state/hidden_files.dart) | `Provider<HiddenMode>` | What the layout in use does with hidden items: `ignore` (it knows nothing of them, as Airclone), `show` (paler) or `leaveOut`. A layout takes part once it is in `kLayoutsThatHide`, and then has to say how many it leaves out. The panes apply it: `BrowserState.visibleEntries`, `treeRows`, the selection and search results are without them; draw or count any other listing through `shownIn(folder, files)`. The columns (`ColumnView`) do so in their `rows`; `files` has every one. The navigation pane and `KnownFolders` (address menus) apply it themselves. `knownNamesIn` still has every name. |
 | `explorerSessionProvider` | [ui/explorer/explorer_session.dart](../../app/lib/src/ui/explorer/explorer_session.dart) | `NotifierProvider<ExplorerSession, bool>` | Whether the window is arranged for the Explorer layout. `HomeScreen` calls `enter()` and `leave()` after the frame that changed the shell. It turns window tabs on and off, puts the classic views back, and keeps this layout's own details pane (persisted, `explorer_details`), transfers dock (session) and navigation pane width (persisted, `explorer_nav_width`). |
 | `titleBarProvider` | [state/title_bar.dart](../../app/lib/src/state/title_bar.dart) | `NotifierProvider<TitleBar, TitleBarState>` | Whether Airclone draws the title bar NOW, as the Windows runner last said, and whether the window is maximized, active or full screen. Whoever shows tabs that belong in the bar calls `hold()` / `release()`; `useWindowsTitleBarProvider` (persisted, `windows_title_bar`) and `titleBarSupportedProvider` (Windows only, override seam) can say no. |
@@ -142,9 +145,11 @@ Paths are relative to `app/lib/src/`. Line numbers are the declaration site at t
 | `drivesProvider` | [state/local_locations.dart:224](../../app/lib/src/state/local_locations.dart) | `Provider<List<LocalLocation>>` | Auto-detected local disks — synchronous, no engine needed. On Windows from `windowsDisksProvider`. |
 | `windowsDisksProvider` | [state/windows_disks.dart](../../app/lib/src/state/windows_disks.dart) | `NotifierProvider<WindowsDisks, String>` | The letters of the disks that answer. Looked at again on window focus, when a letter comes or goes, on refresh and on the start page. Asks each letter asynchronously, never on the UI thread: a dead network drive can hang. A tab on a letter that goes drops its rows and selection, is listed again and says so. A card reader keeps its letter, so the volume serial number is compared too: another one counts as gone and back, which every listener sees as two changes. |
 | `userLocationsProvider` | [state/local_locations.dart:374](../../app/lib/src/state/local_locations.dart) | `NotifierProvider<UserLocations, List<LocalLocation>>` | Persisted, seeded with defaults on first run. |
-| `collapsedSectionsProvider` | [state/local_locations.dart:418](../../app/lib/src/state/local_locations.dart) | `NotifierProvider<CollapsedSections, Set<String>>` | Persisted sidebar section collapse. |
+| `collapsedSectionsProvider` | [state/local_locations.dart](../../app/lib/src/state/local_locations.dart) | `NotifierProvider<CollapsedSections, Set<String>>` | Collapsed sections of the Airclone design's side bar (`locations`, `explorer`, `disks`, `cloud`), persisted as `collapsed_sidebar_sections`. Until the first choice, `explorer` (From Explorer / From the file manager) and `disks` start closed. |
 | `bookmarksProvider` | [state/bookmarks_controller.dart:120](../../app/lib/src/state/bookmarks_controller.dart) | `NotifierProvider<BookmarksController, List<Bookmark>>` | Persisted pinned folders, the newest last. A change is made to what is stored then ([stored_change.dart](../../app/lib/src/state/stored_change.dart)), so two windows do not lose each other's pins. |
 | `sideBarOrderProvider` | [state/side_bar_order.dart](../../app/lib/src/state/side_bar_order.dart) | `NotifierProvider<SideBarOrderController, SideBarOrder>` | The order of groups, pins and clouds in the side bar, for all layouts. An empty list means it was never changed, and the layout's own order counts. |
+| `sideTreeMemoryProvider` | [state/side_tree_memory.dart](../../app/lib/src/state/side_tree_memory.dart) | `NotifierProvider<SideTreeMemoryController, SideTreeMemory>` | What the user opened or closed in the Windows Style navigation tree, kept for the next start (`side_tree_v1`): `groups` (`head:pins`, `head:explorer`, `head:pc`, `head:cloud` → open) and `rows` (open disks, clouds and folders; the oldest drop past 300, the last opened is last). `ExplorerNavTree` restores it with `openAtFirst = {pinsHead, cloudHead}`; `unfoldQuietly` opens rows for the app itself without remembering them, one listing at a time with a 20 s timeout, and a quiet failure folds silently. A temporary Quick Connect remote is never written; removing a cloud forgets its rows. Unreadable JSON is empty. |
+| `macFoldedProvider` | [ui/mac/mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart) | `NotifierProvider<MacFolded, Set<String>?>` | Folded titles of the macOS Style side bar, persisted as `mac_folded_sections` (a list). `null` until a choice shows `MacFolded.atFirst` (`From Finder` / `From the file manager` and `Locations` closed); the compact Browse page treats `null` as all open. |
 | `allFilesAccessProvider` | [state/android_native.dart:49](../../app/lib/src/state/android_native.dart) | `FutureProvider<bool>` | Android all-files-access permission state. |
 
 ### Mount, serve & policy kill-switches
@@ -333,7 +338,7 @@ Explorer-level design intent for these panes lives in [20-explorer-design.md](20
 
 Three backing stores, plus rclone's own config which this layer does **not** own.
 
-### SharedPreferences (39 keys)
+### SharedPreferences (52 keys)
 
 | Key | Provider | Encoding |
 | :--- | :--- | :--- |
@@ -346,7 +351,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `cache_memory_only` | `cacheMemoryOnlyProvider` | bool |
 | `col_w_size`, `col_w_modified` | `columnWidthsProvider` | double |
 | `column_view_widths_v1` | `columnWidthsProvider` in `state/column_widths.dart`: the columns of the column view, by remote | JSON string |
-| `collapsed_sidebar_sections` | `collapsedSectionsProvider` | JSON string |
+| `collapsed_sidebar_sections` | `collapsedSectionsProvider` | JSON string — until the first choice `explorer` and `disks` are closed |
 | `configPath` | `settingsControllerProvider` | string; **removed** when cleared |
 | `download_dir` | `downloadDirProvider` | string |
 | `download_always_prompt` | `downloadAlwaysPromptProvider` | bool |
@@ -355,6 +360,8 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `external_backup_mode` | `externalBackupProvider` | enum name (`off`/`encrypted`/`plaintext`) |
 | `external_backup_digest` | `externalBackupProvider` | string — SHA-256 of the last config written, so an unchanged config is not re-sealed |
 | `jobs_dock_height` | `jobsDockHeightProvider` | double — stored unclamped; the widget clamps against the live layout |
+| `layout_options_v1` | `layoutOptionsProvider` | JSON string: `hiddenItems`, `extensions`, `checkBoxes`, `compact`, `explorerPlaces`, `showOpenFolder` |
+| `mac_folded_sections` | `macFoldedProvider` | list of section titles |
 | `console_height` | `consoleHeightProvider` | double — the console below the files, one for all tabs of a layout. Stored as it was dragged; `clampConsoleHeight` where it is drawn |
 | `media_repeat` | `repeatPlaybackProvider` | bool |
 | `mount_letters_v1` | `mountLettersProvider` | JSON string — fs → mount point |
@@ -364,12 +371,14 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `rclonePath` | `settingsControllerProvider` | string |
 | `recents_enabled` | `recentsEnabledProvider` | bool — the opt-in switch only; the trail itself is never persisted |
 | `remember_config_password` | `rememberConfigPasswordProvider` | bool |
+| `restore_tabs` | `restoreTabsProvider` | bool — "Continue where I left off"; default on for phones and tablets, off on a desktop |
 | `scheduler_paused` | `schedulerPausedProvider` | JSON string — the tripped circuit breaker, persisted so a restart does not quietly resume it |
 | `scheduler_poll_minutes` | `pollCadenceProvider` | int — clamped, because the OS registration built from it outlives the process |
 | `settings_damaged_copy` | `settingsStartProvider` | string - where a damaged settings file was kept, until the user has been told |
 | `settings_earlier_copy` | `settingsStartProvider` | string - an older Airclone went on with defaults: the time of the copy from before, a `\|`, and where it is kept |
 | `settings_put_back` | `settingsStartProvider` | string - the same when the last good copy took its place: the time of that copy, a `\|`, and the path |
 | `side_bar_order_v1` | `sideBarOrderProvider` | JSON string: `groups` by name, `pins` and `clouds` by address |
+| `side_tree_v1` | `sideTreeMemoryProvider` | JSON string: `groups` by head id → bool, `rows` list of open row ids (most 300, last opened last) |
 | `skin` | `savedSkinProvider` | enum name |
 | `themeMode` | `settingsControllerProvider` | enum name |
 | `thumb_disabled` | `thumbnailPrefsProvider` | JSON string (list of places that are off; older versions read it too) |
@@ -382,6 +391,7 @@ Three backing stores, plus rclone's own config which this layer does **not** own
 | `user_locations` | `userLocationsProvider` | JSON string |
 | `view_memory_v1` | `viewMemoryProvider` | JSON string |
 | `window_backdrop` | `windowBackdropProvider` | enum name |
+| `window_tabs_v1` | `tabKeeperProvider` | JSON string: current tab and tabs with remote, path and split side; removed when "Continue where I left off" is off |
 
 `openSettings()` runs in `main()` before anything reads a key. On Windows and Linux it checks the plugin's JSON file
 first: a damaged one is kept under another name, and the last good copy takes its place; one that cannot be opened is

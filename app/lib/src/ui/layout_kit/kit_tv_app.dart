@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
 import '../console_pane.dart';
@@ -111,7 +112,7 @@ class _Waiting extends ConsumerWidget {
     );
     return KitTvLarger(
       by: KitTvLook.of(context).otherText,
-      child: engine.phase != EnginePhase.ready
+      child: HostPlatform.isWeb && engine.phase != EnginePhase.ready
           ? EngineGate(engine: engine)
           : !ready || console == null
           ? const SizedBox.expand()

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../state/display_name.dart';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart' show MountInfo;
@@ -24,6 +25,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/side_order.dart';
 import '../overflow_name.dart';
+import '../theme/tokens.dart' show Space;
 import 'mac_button.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
@@ -305,12 +307,18 @@ class _PlacesState extends ConsumerState<_Places> {
       context,
       kitCloudFolderRows(ref, macSide, row.folder),
       at: at,
-      title: row.name,
+      title: displayName(row.name),
     ),
   );
 
   void _fold(String section, bool folded) {
-    ref.read(macFoldedProvider.notifier).fold(section, folded);
+    ref
+        .read(macFoldedProvider.notifier)
+        .fold(
+          section,
+          folded,
+          shown: ref.read(macFoldedProvider) ?? MacFolded.atFirst,
+        );
     if (folded && _lineAt(_focused)?.section == section) {
       _go('title $section');
     }
@@ -421,7 +429,7 @@ class _PlacesState extends ConsumerState<_Places> {
     );
     final remotes = ref.watch(remotePlacesProvider);
     final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
-    final folded = ref.watch(macFoldedProvider);
+    final folded = ref.watch(macFoldedProvider) ?? MacFolded.atFirst;
     final mounts = macMountsOf(context, ref);
     final needsGrant = ref.watch(foldersNeedGrantProvider);
     final sections = [
@@ -542,7 +550,7 @@ class _PlacesState extends ConsumerState<_Places> {
             id,
             MacSidebarRow(
               glyph: line.open && !line.empty ? Glyph.folderOpen : Glyph.folder,
-              label: line.name,
+              label: displayName(line.name),
               depth: line.depth,
               expanded: line.empty ? null : line.open,
               selected: current == null && here != null && line.hides(here),
@@ -576,7 +584,7 @@ class _PlacesState extends ConsumerState<_Places> {
             focusNode: _node(id),
             tooltip: p.path.isEmpty || p.remote.isLocal
                 ? null
-                : '${p.remote.name}:${p.path}',
+                : '${displayName(p.remote.name)}:${displayName(p.path)}',
             onTap: () => _open(p),
             onNewTab: () => openPlaceInTab(ref, p),
             onMenu: (at) => _menu(p, at),
@@ -625,7 +633,25 @@ class _PlacesState extends ConsumerState<_Places> {
         );
       }
       if (!cloud) continue;
-      if (remotes.hasError && clouds.isEmpty) {
+      if (ref.watch(cloudsNoteProvider) case final note?) {
+        // Only to be read, so no line for the arrow keys.
+        rows.add(
+          KitSideRow(
+            key: const ValueKey('clouds note'),
+            group: group,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.x4,
+                vertical: Space.x1,
+              ),
+              child: Text(
+                displayText(note),
+                style: s.text(12, color: s.detail),
+              ),
+            ),
+          ),
+        );
+      } else if (remotes.hasError && clouds.isEmpty) {
         add(
           'retry',
           MacSidebarRow(

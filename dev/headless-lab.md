@@ -4,7 +4,9 @@
 on a virtual display with sample data. A script clicks and types like a person, saves numbered
 pictures, and checks the files on disk. It needs only Docker: no desktop, no installed Flutter, and
 nothing of yours. Several runs can go at the same time. While somebody works on the PC, put `LAB_CPUS=3` in
-front of a command: its containers then use no more than that many processors.
+front of a command: its containers then use no more than that many processors. Every container that builds or runs
+the app has a memory cap too: 12g for a build and 6g for a run. `LAB_MEMORY` overrides that cap for a command
+(for example `LAB_CPUS=6 LAB_MEMORY=6g ./readme.sh readme`).
 
 **When to use it:** to see a change on screen, to repeat a bug, or to check a whole flow (copy, name
 conflict, rename, delete) when nobody is at a desktop. For logic, `flutter test` is faster.
@@ -84,7 +86,32 @@ If somebody else is using another version of the lab on this PC, run both comman
 - **To add one,** add a `picture` line to `readme.sh`, and a script in `readme/` if it has to do something.
   The last picture a script takes is the one that is saved, with 256 colors to keep it small. Above
   250 KB `readme.sh` fails.
+- The Linux lab maps the Segoe UI font requests to Open Sans for the Windows Style pictures.
+  The image installs its fontconfig file with mode 644 so the `lab` user can read it on
+  builds from restrictive checkouts. Run `fc-match 'Segoe UI'` as `lab` to verify the alias.
 - The free space shown is that of the Docker disk, so it differs a little each time.
+
+## Web UI and website pictures
+
+For the Web UI, run the matching Airclone build with `--webui` on loopback
+with demo credentials and files. Use
+[`capture-screenshots.py`](webui/capture-screenshots.py) with `--only desktop` for
+the wide guide picture. Set `--chrome` or `AIRCLONE_CHROME` for a different
+Chromium executable, `--prefs` for the browser's initial settings, and
+`--settle` if remote thumbnails need longer to finish drawing. The script
+resizes each picture to the guide's dimensions.
+
+For the browser-and-phone picture, capture the desktop and phone in each
+theme. Save the raw PNGs in `light/` and `dark/` under one capture directory,
+then run [`compose-any-browser.py`](webui/compose-any-browser.py) with the
+capture directory and a separate output directory. The frames use a demo
+address and the picture has a transparent background.
+
+After reviewing the originals, run `node website/tools/pictures.mjs` with
+FFmpeg for the guide's WebP copies. For the home page, run
+`python website/tools/home-pictures.py style-windows two-folders any-browser`
+with Pillow. The home-page script accepts `--source` and `--out` for staging
+candidates before copying them into the website. See the [1.3.1 picture refresh](plans/screenshots-1.3.1.md).
 
 ## What is in it
 
@@ -98,6 +125,40 @@ If somebody else is using another version of the lab on this PC, run both comman
 - **Isolation:** a run has no network but its own loopback, and mounts only its output folder and the
   lab's own volumes. A build reads `app/` and `packages/` of the checkout, read only, and has network
   for packages. The rest of the checkout, where secrets can be, is not mounted.
+
+## Startup timing
+
+Use a profile build with the same instrumentation on both revisions. A run
+pairs a fresh container and home with a second launch in the same container.
+It seeds a saved local folder and both a bundled and a managed rclone. This
+does not clear the host's filesystem cache.
+
+```sh
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup LAB_BUILD_MODE=profile \
+  tool/headless/build.sh . startup-base
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup \
+  tool/headless/startup.sh startup-base 10 > startup-base.log
+```
+
+Each line gives the pair, cold or warm, and a monotonic microsecond timestamp
+for a startup milestone. Subtract the run's `main` timestamp. `content frame`
+is the first frame that was built with Home or with rows of the open folder in
+it, `content shown` is when that frame was on the screen. `frame N` gives the
+time to build and to draw each of the first 20 frames. Compare median and worst
+values separately for cold and warm, and count the `rclone` start marks per run.
+Release builds do not emit the marks.
+
+The lab draws without a GPU. The first frame with something new in it can take
+2 to 4 seconds, all of it drawing, while the shaders are made. They are kept for
+later launches in the same container.
+
+To inspect a warm launch, set `LAB_STARTUP_CAPTURE` to an output folder.
+The lab captures the window 250, 500 and 900 ms after Dart enters `main()`, or
+at the times in `LAB_STARTUP_TIMES`. It launches once more in between, so that
+the pictures do not wait for shaders.
+Set `LAB_STARTUP_LAYOUT` to `explorer`, `mac`, `linux` or `airclone` and
+`LAB_STARTUP_SIZE` to a window size such as `390x800` for the phone layout.
+Keep capture off when comparing timings.
 
 ## Time and space
 

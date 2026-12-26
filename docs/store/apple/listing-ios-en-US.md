@@ -173,13 +173,9 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 
 To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
-NEW IN 1.3.0
-- Split: the "Split" button shows two folders at once, side by side, or one above the other when the screen is narrow. On an iPhone it is in the bar at the bottom, on an iPad at the top.
-- Pinned folders and clouds can be moved with "Move up" and "Move down" in their menu.
-- Quick Connect, below "Add a remote", opens a server (such as SFTP) without saving it.
-- Clouds can be sorted into folders ("Move to folder").
+NEW IN 1.3.1
+- "Continue where I left off" is the new name of the setting "Restore tabs when Airclone starts". It opens the folders, tabs and split views of last time, and is on for phones and tablets.
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
-- Each cloud shows the logo of its service, to tell them apart. iCloud Drive has our own icon.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider.
 
@@ -198,7 +194,7 @@ REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated indu
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
 
-**NEW IN 1.3.0 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+**NEW IN 1.3.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 

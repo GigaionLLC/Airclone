@@ -36,6 +36,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'look_intro_test.dart' show allFinished, finishedOnDesktop, futureRows;
 import 'support/shell_harness.dart';
+import 'support/side_open.dart';
 
 const _new = LookStart(isNew: true, seen: 0);
 const _existing = LookStart(isNew: false, seen: 0);
@@ -94,7 +95,7 @@ ProviderContainer _app(WidgetTester tester) =>
 
 Future<Map<String, Object?>> _stored() async {
   final p = await SharedPreferences.getInstance();
-  return {for (final k in p.getKeys()) k: p.get(k)};
+  return storedIn(p);
 }
 
 Finder _card(String name) =>
@@ -908,7 +909,11 @@ void main() {
         phase: EnginePhase.needsPassword,
       );
       expect(_page, findsOneWidget);
-      final field = find.byType(EditableText, skipOffstage: false);
+      // Home, behind it as well, has a field to filter with.
+      final field = find.byWidgetPredicate(
+        (w) => w is EditableText && w.obscureText,
+        skipOffstage: false,
+      );
       expect(field, findsOneWidget);
       bool typing() =>
           tester.widget<EditableText>(field).focusNode.hasPrimaryFocus;

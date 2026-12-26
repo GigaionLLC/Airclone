@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -590,7 +591,7 @@ class _DestinationPickerDialogState
           const SizedBox(width: Space.x3),
           Expanded(
             child: Text(
-              dir.name,
+              displayName(dir.name),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: c.text, fontSize: 14),
@@ -629,7 +630,10 @@ class _DestinationPickerDialogState
       children: [
         Icon(Icons.folder_off_outlined, size: 32, color: c.textFaint),
         const SizedBox(height: Space.x2),
-        Text(message, style: TextStyle(color: c.textMuted, fontSize: 13)),
+        Text(
+          displayText(message),
+          style: TextStyle(color: c.textMuted, fontSize: 13),
+        ),
       ],
     ),
   );

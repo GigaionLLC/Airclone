@@ -6,6 +6,7 @@
 /// list and the sign-in step were the same shape as a two-line question.
 library;
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -210,7 +211,7 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
             child: OverflowName(
               switch (state) {
                 AddRemoteState(reconnect: true) =>
-                  'Sign in again · ${state.editName ?? state.providerLabel}',
+                  'Sign in again · ${displayName(state.editName ?? state.providerLabel)}',
                 AddRemoteState(isEdit: true) => 'Edit ${state.providerLabel}',
                 _ => state.providerLabel,
               },

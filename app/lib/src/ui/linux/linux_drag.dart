@@ -1,6 +1,7 @@
 /// What goes along with the pointer while files are dragged.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 
 import '../layout_kit/drag.dart';
@@ -33,7 +34,7 @@ class LinuxDropLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LinuxDragLabel(
     glyph: target.moves ? Glyph.moveTo : Glyph.copyTo,
-    text: target.label,
+    text: displayName(target.label),
     ring: opensIn == null
         ? null
         : TweenAnimationBuilder<double>(
@@ -88,7 +89,7 @@ class LinuxDragLabel extends StatelessWidget {
           const SizedBox(width: LinuxSizes.tabInset),
           Flexible(
             child: sentence
-                ? Text(text, style: s.body)
+                ? Text(displayText(text), style: s.body)
                 : OverflowName(text, style: s.body),
           ),
         ],

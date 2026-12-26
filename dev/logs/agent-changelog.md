@@ -13,6 +13,291 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 13:00] - Unpack over the other spelling of a name, and appended tars
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive inventory and service, their tests, the browsing guide.
+
+**Database/API Changes:** None
+
+**Summary:** An accent spelled another way than in a present file no longer refuses unpacking, and a tar that names a file twice is unpacked, the last one staying.
+
+## [2026-12-26 12:30] - Find what tests leave behind
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tool/check_test_leftovers.py`, `tool/test_check_test_leftovers.py`, `app/test/quick_connections_test.dart`, `.github/workflows/ci.yml`
+
+**Database/API Changes:** None
+
+**Summary:** A tool runs tests with empty home, config and temp folders and lists what is left; the Quick Connect tests clean up now, and one thumbnail test still leaves a folder, so CI does not run the tool over the suite yet.
+
+## [2026-12-26] - Show folder sizes in the file list
+
+**Agent:** Codex (GPT-6), finished by Claude Sonnet 5.6
+
+**Files Modified:** The classic, Windows, macOS, Linux and TV file lists and
+menus, Appearance settings, folder size state and its local worker, and the
+browser and platform guides.
+
+**Database/API Changes:** New saved Appearance preference; folder sizes are kept
+only in memory.
+
+**Summary:** Calculate one folder or the folders in a view, with Stop. Eligible
+local folders on desktop can be counted one at a time off the UI isolate. The
+list keeps its place as numbers arrive and uses them the next time it is sorted.
+
+## [2026-12-26] - Undo file renames and ordinary moves
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** File operation and transfer state, browser command menus and
+keyboard handling, rclone file metadata, and the browser and transfer guides.
+
+**Database/API Changes:** None.
+
+**Summary:** The file browser remembers verified renames and ordinary moves in
+memory. Undo checks each item and its old name, uses the usual move protection,
+then reports where the item ended up.
+
+## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive extraction and inventory, the replacement check, the Replace question, the transfer service, their tests, and the guide.
+
+**Database/API Changes:** None
+
+**Summary:** Only archives that are quick to list are checked first, a folder is compared one level deep while the question is up, two spellings of an accent no longer block replacing a folder, and a look that fails or takes too long stops nothing.
+
+## [2026-12-26 10:20] - Mark hidden signs in names everywhere and test for it
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Views in `app/lib/src/ui/`, `app/lib/src/state/display_name.dart`, `app/test/display_name_source_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Names in notices, titles, tooltips, lists and messages are shown through the shared function, and a test reads the view sources for places that skip it.
+
+## [2026-12-26 09:50] - Tie each security promise to a test
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `wiki/core/15-security.md`, `tool/check-docs.py`
+
+**Database/API Changes:** None
+
+**Summary:** The security page lists each protection with its test, and the docs check fails when a named test or test file is gone.
+
+## [2026-12-26 09:30] - Unpack ordinary tarballs again and test hostile archives with the engine
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/archive_inventory.dart`, `app/test/archive_inventory_test.dart`, `app/test/write_safety_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** A tarball whose names start with `./` was refused and is unpacked again; climbing, absolute, through-a-link, lying and oversized archives now have tests with the real engine.
+
+## [2026-12-26 09:10] - Test the update request and redirected downloads
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/test/update_request_test.dart`, `app/test/update_controller_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Tests hold the update check to a plain release request and hold a download redirected to another host to the signature and hash checks.
+
+## [2026-12-26 08:45] - Check archives before opening the destination
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Archive inventory and extraction service, archive regression tests, and browsing docs.
+
+**Database/API Changes:** None
+
+**Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
+
+
+## [2026-12-26 08:43] - Keep both when accents are written in different ways
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Name conflict checks, rename, paste, archive preflight, regression tests, and the macOS test workflow.
+
+**Database/API Changes:** None
+
+**Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
+
+
+## [2026-12-26 08:40] - Check the agreed destination again before replacing
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Replacement check, paste and archive dispatch, regression tests, and the transfer guide.
+
+**Database/API Changes:** None
+
+**Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
+
+
+## [2026-12-26 08:32] - Check file operations with replayable random trees
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** `app/test/write_safety_test.dart`.
+
+**Database/API Changes:** None
+
+**Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
+
+
+## [2026-12-26 08:25] - Make hidden signs in names visible
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Shared display formatter, file and remote views, breadcrumbs, tabs, dialogs, notices, transfers, and browsing docs.
+
+**Database/API Changes:** None
+
+**Plan:** [1.3.1-rc3 safety](../plans/safety-rc3.md)
+
+**Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
+
+
+## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** new `app/lib/src/state/disk_links.dart`; `transfer_service.dart`, `file_ops.dart`, `set_aside.dart` and `archive_service.dart` next to it; `copy_links_test.dart`, `write_safety_test.dart`; the transfer guide and the file browser page.
+
+**Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
+
+
+## [2026-12-26 09:00] - A wrong config password is asked for again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `engine_gate.dart`, `librclone_ffi_io.dart`, `troubleshooting.md`; `wrong_config_password_test.dart` (new), `engine_gate_card_test.dart`, `librclone_integration_test.dart`.
+
+**Summary:** rclone starts with any config password and only fails when it reads the config, so a wrong one counted as right: the card went away, the lists failed, and the password was kept if that was on. Now the config is read before the engine counts as ready, and the card says "Wrong password, try again" with an empty field. The in-process engine never saw the password at all and waited for one on a terminal; it now gets it by `config/unlock`, not through the environment, never asks, and drops the key before a config without a password. Tested with rclone 1.73.5 and 1.76.1 and with the real library.
+
+## [2026-12-26 08:30] - No list says "no clouds" before that is known
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `remotes_provider.dart`, the side bars and start pages of every style, the television page, Settings and the pane's first-run page; `engine_gate_card_test.dart`.
+
+**Summary:** With a locked config, or without an engine, the classic side bar, the phone and TV list and the Linux page said that there are no clouds, and Settings counted 0. Now every list says "Unlock your config to see your clouds" or "Your clouds show here once the engine runs", and nothing while the engine starts. "Connect your first remote" no longer shows for a moment after unlocking. Tested in every phase, style and form.
+
+## [2026-12-26] - Startup review: first frame, commands, card and hints
+
+**Agent:** Claude (Opus 5.6)
+
+**Files Modified:** Home screen, engine gate, television and phone shells, command rules, engine
+controller, startup probe memory, startup listing, window tabs, tab restoring, startup trace and lab
+scripts, and their tests.
+
+**Summary:** The window is arranged before the first frame is drawn, so the saved folder is in it in
+every style instead of an empty pane. The classic layout and the phone start on Home again. Commands
+that only touch the window work before the engine, and the others say why they wait. The card for the
+password leaves the tabs, the status bar and the keyboard free, and on a television it is part of the
+page. Remembered answers of rclone are dropped when the engine does not start with them. Folders are
+read 32 entries at a time. Tabs are kept again while the list of clouds fails.
+
+## [2026-12-26] - Paint the native home pane on the first frame
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Layout session and native content widgets, status rows,
+and startup regression tests.
+
+**Summary:** Shows the browsing surface on the first frame before the layout
+session is installed. Keeps ordinary startup status quiet until it runs long.
+
+## [2026-12-26] - Prepare the first frame concurrently
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** The app entry point.
+
+**Summary:** Prepared layout, scale, device paths and backdrop concurrently
+after settings recovery. Native media setup now runs after the first frame
+is built.
+
+## [2026-12-26] - Open the browser before rclone is ready
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Browse state and startup listing reader, shell and
+command surfaces, restoration preferences and startup widget coverage.
+
+**Summary:** Shows device folders while rclone starts, defers cloud identities
+and engine-dependent commands, and keeps the gate for user actions.
+
+## [2026-12-26] - Faster rclone startup probes
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Engine discovery, startup probe memory, RC readiness
+polling, and probe regression tests.
+
+**Summary:** Parallelized version probes, reused validated startup hints and
+checked RC readiness sooner after spawn.
+
+## [2026-12-26] - Airclone startup baseline
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Startup trace points in the app and rclone package, plus the
+[headless lab](../headless-lab.md).
+
+**Summary:** Added opt-in debug and profile startup milestones and a repeatable
+Linux cold-launch and restart benchmark.
+
+## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/lib/src/state/quick/server_check.dart` and its test.
+
+**Summary:** A server that closed the connection while Airclone was still sending left an error that nobody caught, next to the one that was shown. Found through a check of the pull request that failed now and then. 750 of 3,000 cut connections did it before, none do now, and a test keeps it so.
+
+## [2026-12-25 18:28] - Google Play tablet pictures of 1.3.1
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** [Tablet capture script](../store/play/shots.sh) and its notes, tablet pictures 01, 02, 03, 05 and 06 of both sizes, and the Play picture manifest.
+
+**Summary:** Ran the script on the emulator and fixed what the runs showed: adb reading the scene list, a dropped `adb root`, the Wi-Fi and doubled status icons, the side-bar scroll, the active Split pane, the folder labels, the notification prompt and the transfer timing. The 7-inch density is 180, which matches the earlier pictures.
+
+## [2026-12-25 17:40] - Google Play tablet capture script
+
+**Agent:** Codex
+
+**Files Modified:** [Tablet capture tooling](../store/play/README.md), the emulator check harness, and the Play picture manifest.
+
+**Summary:** Added independently sized tablet captures and the existing Play captions. The capture job reuses the emulator harness and loads invented connections and scene preferences into the installed release APK on a disposable AVD.
+
+## [2026-12-25 17:25] - 1.3.1 screenshot review fixes
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab Dockerfile, browser composite script, guide and website images, and [capture notes](../headless-lab.md)
+
+**Summary:** Made the fontconfig aliases readable in restrictive checkouts so Windows Style filenames match the original line breaks. Regenerated the guide pictures and their website copies, and refined both browser composites with rounded phone screens, even bezels, and the example LAN address.
+
+## [2026-12-25 17:14] - 1.3.1 screenshot refresh
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab and browser capture tools, guide PNGs, website WebPs, and [capture notes](../headless-lab.md)
+
+**Summary:** Captured the 1.3.1 layouts with collapsed navigation groups, refreshed the desktop Web UI and browser-and-phone pictures from the demo kit, and scripted the home-page WebP crops. The [1.3.1 plan](../plans/screenshots-1.3.1.md) also tracks the separate Windows capture workflow.
+
 ## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
 
 **Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
@@ -21,6 +306,13 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 - `dev/android-emulator.md`, `dev/logs/agent-changelog.md`
 **Database/API Changes:** None
 **Summary:** The check, soak and TV probe scripts accept a local APK with `--apk FILE --apk-sha256 HEX` (both required; the file is hashed before an emulator starts and a mismatch exits 2) and otherwise keep using the published release checked against `SHA256SUMS`. Local APKs uninstall the existing app first on the test AVD (a hand-started build may use another signing key), the wrapper hashes and copies the APK to the VM and passes the options through, and every summary records the APK path/hash plus the installed `versionName`/`versionCode` from `dumpsys package`. The scripts were checked against the `release/v1.3.1` `app/lib` diff: home detection and Settings/TV focus now tolerate the closed `From Explorer`/`This PC` sections, the renamed restore-tabs row and the new open-folder Settings row, while still working on 1.3.0; `dev/android-emulator.md` lists each dependency.
+
+## [2026-12-25 06:40] - 1.3.1: the side bar at first start, remembered rows, and the release texts
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/pubspec.yaml`, `app/lib/src/state/side_tree_memory.dart` (new), `layout_options.dart`, `cloud_folders.dart`, `local_locations.dart`, `app/lib/src/ui/explorer/explorer_nav_pane*.dart`, `explorer_spec.dart`, `app/lib/src/ui/mac/mac_sidebar*.dart`, `mac_compact_browse.dart`, `app/lib/src/ui/layout_kit/show_open_folder_row.dart` (new), `cloud_tree.dart`, `places.dart`, `restore_tabs_row.dart`, `app/lib/src/state/restore_tabs.dart`, tests, `docs/guide/browsing.md`, `dev/releases/v1.3.1.md`, `docs/store/store-release-notes.txt`, `store-release-notes-windows.txt`, `store-release-notes-mac.txt` (deleted `store-release-notes-ios.txt`), `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`, `website/pages/corrections.json`, `wiki/core/05-app-structure.md`, `wiki/core/07-state-context.md`, `wiki/core/20-explorer-design.md`, `wiki/features/feat-file-browser.md`, this changelog
+**Database/API Changes:** New SharedPreferences `side_tree_v1` (groups and rows of the Windows Style navigation tree) and layout option `showOpenFolder`; `explorerPlacesFolded` is gone, and `mac_folded_sections` and `collapsed_sidebar_sections` now start with the two long groups closed. No rclone config change.
+**Summary:** The 1.3.1 branch makes the side bar shorter at the first start: `From Explorer`/`From Finder`/`From the file manager` and `This PC`/`Locations`/`DISKS` start closed, while pins and clouds stay open, in Windows Style, macOS Style and the Airclone design. Windows Style remembers every group, disk, cloud and folder opened or closed in `side_tree_memory.dart` (`side_tree_v1`), lists rows open at the start one at a time in the background, closes an unreachable cloud without a message, and forgets removed clouds; the new Settings → Appearance switch `Show the open folder in the side bar` (`LayoutOptions.showOpenFolder`) follows the active folder down the tree without remembering those automatic rows. `Restore tabs when Airclone starts` is now `Continue where I left off` (`restoreTabsProvider`, `TabKeeper`), on for phones and tablets and off on a desktop until turned on. The version is 1.3.1+174; the store "What's new" texts are written for 1.3.1 (common, Windows and Mac; the iOS file is deleted), the Apple review notes say `NEW IN 1.3.1`, the website corrections list is empty because every correction is in the docs, and the wiki matches the code. No code was changed by this wrap-up commit beyond the version.
 
 ## [2026-12-25 11:30] - Android emulator scripts and host/Xvfb testing
 

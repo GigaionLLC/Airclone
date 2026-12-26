@@ -53,7 +53,7 @@ extension _Drawing on _MacFileAreaState {
                         explicitChildNodes: true,
                         label:
                             '${results ? 'Search results' : 'Files'} in '
-                            '${s.path.isEmpty ? remote.name : s.path.split('/').last}',
+                            '${displayName(s.path.isEmpty ? remote.name : s.path.split('/').last)}',
                         focusable: true,
                         focused:
                             _node.hasPrimaryFocus && !_at.containsKey(_focus),

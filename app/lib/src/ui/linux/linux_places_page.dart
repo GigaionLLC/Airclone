@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
+import '../../state/engine_controller.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
@@ -51,8 +53,8 @@ int? linuxFree(RemoteAbout? about) => switch (about) {
 /// it somewhere.
 KitPlace? linuxPlaceNamed(List<KitPlace> places, String typed) {
   final t = typed.toLowerCase();
-  return places.where((p) => p.label.toLowerCase().startsWith(t)).firstOrNull ??
-      places.where((p) => p.label.toLowerCase().contains(t)).firstOrNull;
+  return places.where((p) => p.name.toLowerCase().startsWith(t)).firstOrNull ??
+      places.where((p) => p.name.toLowerCase().contains(t)).firstOrNull;
 }
 
 /// What stands on the page: a title, a card, or something said about a group.
@@ -307,7 +309,13 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     }
     final disks = ref.watch(drivePlacesProvider);
     final failed = remotes.hasError && !remotes.hasValue;
-    final none = others.isEmpty && mounted.isEmpty && !remotes.isLoading;
+    final note = ref.watch(cloudsNoteProvider);
+    final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
+    final none =
+        others.isEmpty &&
+        mounted.isEmpty &&
+        !remotes.isLoading &&
+        (ready || failed || note != null);
     final groups = [
       ('Mounted', mounted),
       ('Remotes', others),
@@ -369,10 +377,11 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
               height: s.size.cardRow,
               place: null,
               build: (_) => _Said(
-                failed
-                    ? 'The remotes could not be read.'
-                    : 'No remotes yet. Add one to see its files here.',
-                action: failed ? 'Try again' : null,
+                note ??
+                    (failed
+                        ? 'The remotes could not be read.'
+                        : 'No remotes yet. Add one to see its files here.'),
+                action: failed && note == null ? 'Try again' : null,
                 onAction: () => ref.invalidate(remotesProvider),
               ),
             ),
@@ -381,7 +390,9 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
     final Widget page;
     if (none && disks.isEmpty) {
       _rows = const [];
-      page = failed
+      page = note != null
+          ? LinuxMessage(glyph: Glyph.cloud, title: note)
+          : failed
           ? LinuxMessage(
               glyph: Glyph.warning,
               title: 'The remotes could not be read',
@@ -451,13 +462,17 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
                       label: 'Add a remote\u2026',
                       height: s.size.button,
                       action: none ? LinuxAction.main : LinuxAction.other,
-                      onPressed: _add,
+                      onPressed: ref.watch(engineControllerProvider).isReady
+                          ? _add
+                          : null,
                     ),
                     if (ref.watch(quickConnectAllowedProvider))
                       LinuxTextButton(
                         label: 'Quick Connect\u2026',
                         height: s.size.button,
-                        onPressed: () => showQuickConnect(context),
+                        onPressed: ref.watch(engineControllerProvider).isReady
+                            ? () => showQuickConnect(context)
+                            : null,
                       ),
                   ],
                 ),
@@ -593,7 +608,7 @@ class _Card extends ConsumerWidget {
           container: true,
           button: true,
           selected: keys,
-          label: [place.label, facts, ?left].join(', '),
+          label: [place.label, facts, ?left].map(displayName).join(', '),
           onTap: onOpen,
           child: GestureDetector(
             // It would be a second button in this one, with no name.

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../state/display_name.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -158,10 +159,10 @@ Set<ExplorerStatusPart> explorerStatusDropped(
 /// What the engine is doing, or null when it is ready.
 (String text, bool problem)? explorerEngineText(EnginePhase phase) =>
     switch (phase) {
-      EnginePhase.ready => null,
+      EnginePhase.ready ||
       EnginePhase.idle ||
       EnginePhase.locating ||
-      EnginePhase.starting => ('Engine starting...', false),
+      EnginePhase.starting => null,
       EnginePhase.provisioning => ('Setting up the engine...', false),
       EnginePhase.needsPassword => ('Engine needs your password', true),
       EnginePhase.notInstalled => ('Engine not installed', true),
@@ -334,7 +335,7 @@ class ExplorerStatusBar extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 1),
                     child: StatusIconButton(
                       icon: icon,
-                      tooltip: name,
+                      tooltip: displayName(name),
                       on: view == to,
                       onPressed: () => views.choose(side, to),
                       width: viewWidth,

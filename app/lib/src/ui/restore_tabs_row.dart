@@ -22,11 +22,12 @@ class RestoreTabsSettingsRow extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Restore tabs when Airclone starts',
+                    'Continue where I left off',
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   Text(
-                    'The folders you had open, and which tabs were split.',
+                    'When Airclone starts, open the folders, tabs and split views '
+                    'of last time.',
                     style: TextStyle(color: c.textFaint, fontSize: 11),
                   ),
                 ],

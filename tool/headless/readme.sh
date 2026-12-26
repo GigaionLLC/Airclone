@@ -32,7 +32,7 @@ rm -rf "$runs"; mkdir -p "$runs"
 # Other runs share the lab, so everything here has "readme" and this number in its name.
 sample="$PREFIX-readme-sample-$$"
 trap 'docker volume rm -f "$sample" >/dev/null 2>&1 || true' EXIT
-in_lab() { docker run --rm "${limit[@]}" --network none --cap-drop ALL --security-opt no-new-privileges "$@"; }
+in_lab() { docker run --rm "${limit[@]}" --memory "$(memory 6g)" --network none --cap-drop ALL --security-opt no-new-privileges "$@"; }
 
 echo "== the sample data"
 docker volume create "$sample" >/dev/null

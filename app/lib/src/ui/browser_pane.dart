@@ -17,6 +17,10 @@ import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
+import 'folder_size_cell.dart';
+import 'undo_action.dart';
 import '../state/host_platform.dart';
 import '../state/remote_features.dart';
 import '../state/remotes_provider.dart';
@@ -268,8 +272,15 @@ class BrowserPane extends ConsumerWidget {
     // Only show first-run onboarding once we KNOW there are zero configured
     // remotes (loaded + empty) — never flash it while the list is still loading.
     final remotesAsync = ref.watch(remotesProvider);
+    final engineReady = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
     final noRemotes =
-        remotesAsync.hasValue && (remotesAsync.value?.isEmpty ?? true);
+        engineReady &&
+        // Not the empty list from before the engine ran.
+        !remotesAsync.isReloading &&
+        remotesAsync.hasValue &&
+        (remotesAsync.value?.isEmpty ?? true);
     if (!noRemotes) {
       // The pane's Home (Explorer Home / Finder Recents): favorites, recents,
       // drives, and cloud remotes as quick-access tiles.
@@ -691,6 +702,14 @@ class BrowserPane extends ConsumerWidget {
       context,
       pos,
       isDir: file.isDir,
+      folderSizeLabel: !file.isDir
+          ? null
+          : ref.read(folderSizeBusyProvider).contains((
+              remote: state.remote!,
+              path: loc.path,
+            ))
+          ? 'Stop calculating size'
+          : 'Calculate size',
       canPaste: clip.isNotEmpty,
       canPublicLink: feats?['PublicLink'] == true,
       isLocal: state.remote!.isLocal,
@@ -710,6 +729,13 @@ class BrowserPane extends ConsumerWidget {
     final groups = targetGroups(state, loc);
     final ctrl = ref.read(paneProvider(index).notifier);
     switch (action) {
+      case FileMenuAction.folderSize:
+        if (context.mounted) {
+          ref.read(folderSizesProvider.notifier).calculate((
+            remote: state.remote!,
+            path: loc.path,
+          ));
+        }
       case FileMenuAction.showInFolder:
         if (context.mounted) {
           await showInFolder(context, ref, index, loc, rowHeight: rowHeight);
@@ -883,10 +909,21 @@ class BrowserPane extends ConsumerWidget {
     final ctrl = ref.read(paneProvider(index).notifier);
     final clip = ref.read(clipboardControllerProvider);
     final src = ref.read(syncSourceProvider);
+    final undo = ref.read(undoRunningProvider)
+        ? null
+        : ref.read(undoHistoryProvider).firstOrNull;
+    final folders = shownFolders(state);
+    final parent = (remote: state.remote!, path: state.openFolder);
     final action = await showEmptyContextMenu(
       context,
       pos,
       canPaste: clip.isNotEmpty,
+      undoLabel: undo?.label,
+      sizesLabel: folders.isEmpty
+          ? null
+          : ref.read(folderSizeBatchesProvider).containsKey(parent)
+          ? 'Stop calculating folder sizes'
+          : 'Calculate sizes in this folder',
       canOpenTerminal: canOpenTerminal(ref, (
         remote: state.remote!,
         path: state.path,
@@ -899,6 +936,16 @@ class BrowserPane extends ConsumerWidget {
     );
     if (action == null) return;
     switch (action) {
+      case EmptyMenuAction.calculateSizes:
+        if (context.mounted) {
+          await ref
+              .read(folderSizesProvider.notifier)
+              .calculateAll(parent, folders);
+        }
+      case EmptyMenuAction.undo:
+        if (context.mounted && undo != null) {
+          await undoFileAction(context, ref, expected: undo);
+        }
       case EmptyMenuAction.paste:
         if (context.mounted) {
           await pasteInto(
@@ -1266,10 +1313,13 @@ class _PaneToolbar extends ConsumerWidget {
   // ── Row 2: command bar (file verbs + Sort/View menus) ────────────────────
   Widget _commandRow(BuildContext context, WidgetRef ref, AircloneColors c) {
     final ctrl = ref.read(paneProvider(index).notifier);
-    final hasRemote = state.remote != null;
-    final hasSel = state.hasSelection;
-    final oneSel = state.selectionCount == 1;
-    final clipFull = ref.watch(clipboardControllerProvider).isNotEmpty;
+    final ready = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
+    final hasRemote = ready && state.remote != null;
+    final hasSel = ready && state.hasSelection;
+    final oneSel = ready && state.selectionCount == 1;
+    final clipFull = ready && ref.watch(clipboardControllerProvider).isNotEmpty;
     final other = ref.watch(paneProvider(index == 0 ? 1 : 0));
     final chrome = AircloneTheme.chromeOf(context);
 

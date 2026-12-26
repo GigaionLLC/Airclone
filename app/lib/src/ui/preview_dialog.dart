@@ -1,4 +1,5 @@
 import 'delete_action.dart';
+import '../state/display_name.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/host_platform.dart';
 import '../state/media_formats.dart';
@@ -412,7 +413,7 @@ class PreviewContent extends ConsumerWidget {
           onControls: onControls,
           // Only the television now-playing screen renders this; every other
           // media surface sits under a host that already names the file.
-          title: file.name,
+          title: displayName(file.name),
         );
       case _PreviewKind.unsupported:
         return _UnsupportedBody(file: file, onOpenExternally: openExternally);
@@ -484,7 +485,7 @@ class _Header extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  file.name,
+                  displayName(file.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -787,7 +788,7 @@ class _UnsupportedBody extends StatelessWidget {
       icon: Icons.visibility_off_outlined,
       title: 'No preview available',
       detail:
-          '${file.name}\n'
+          '${displayName(file.name)}\n'
           '${humanSize(file.size)} · $mime',
       color: c.textMuted,
       action: onOpenExternally == null
@@ -826,7 +827,7 @@ class _BrowserCannotPlayBody extends StatelessWidget {
       icon: Icons.download_for_offline_outlined,
       title: 'Your browser can’t play .$ext files',
       detail:
-          '${file.name}\n'
+          '${displayName(file.name)}\n'
           '${humanSize(file.size)}\n\n'
           'Browsers only play a few formats — MP4, WebM and Ogg. Download '
           'this file and open it in a media player, or open it in the Airclone '
@@ -881,7 +882,7 @@ class _OnlineOnlyGateState extends State<_OnlineOnlyGate> {
       icon: Icons.cloud_download_outlined,
       title: 'This file is stored online only',
       detail:
-          '${widget.file.name}\n'
+          '${displayName(widget.file.name)}\n'
           '${humanSize(widget.file.size)}\n\n'
           'Only a placeholder is on this device. Previewing it downloads the '
           'whole file first — which takes time on a slow connection and counts '

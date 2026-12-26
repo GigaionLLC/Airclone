@@ -27,6 +27,7 @@ import '../state/build_flavor.dart';
 import '../state/host_platform.dart';
 import 'rclone_engine.dart';
 import 'rclone_version.dart';
+import 'startup_probe_memory.dart';
 
 /// Where betas can be offered at all: only where Airclone may bring a program
 /// of its own. A store or a Flatpak delivers the engine with the app, a phone
@@ -208,9 +209,15 @@ class BetaEngines {
   }
 
   /// Whether the program is there, runs, and is [version].
-  Future<bool> works(String version) async =>
-      await askVersion(programPath(version), timeout: _patience) ==
-      'rclone $version';
+  Future<bool> works(
+    String version, {
+    StartupProbeMemory? startupMemory,
+  }) async {
+    final path = programPath(version);
+    Future<String?> probe() => askVersion(path, timeout: _patience);
+    final reported = await (startupMemory?.version(path, probe) ?? probe());
+    return reported == 'rclone $version';
+  }
 
   // --- The download ----------------------------------------------------------
 

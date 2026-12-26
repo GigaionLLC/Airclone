@@ -2,6 +2,7 @@
 /// the side bar has in a larger window, and Recents.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 import 'dart:math' show min;
 
@@ -55,7 +56,8 @@ class MacCompactBrowse extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remotes = ref.watch(remotePlacesProvider);
-    final folded = ref.watch(macFoldedProvider);
+    // This page is where a phone shows its places, so here all start open.
+    final folded = ref.watch(macFoldedProvider) ?? const <String>{};
     final mounts = macMountsOf(context, ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
     final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
@@ -106,7 +108,7 @@ class MacCompactBrowse extends ConsumerWidget {
       expanded: r.empty ? null : r.open,
       child: MacPlaceLine(
         glyph: r.open && !r.empty ? Glyph.folderOpen : Glyph.folder,
-        label: r.name,
+        label: displayName(r.name),
         about: r.says,
         accent: false,
         leads: false,
@@ -116,7 +118,7 @@ class MacCompactBrowse extends ConsumerWidget {
             context,
             kitCloudFolderRows(ref, macCompactSide, r.folder),
             at: at,
-            title: r.name,
+            title: displayName(r.name),
           ),
         ),
         trailing: r.empty
@@ -170,7 +172,7 @@ class MacCompactBrowse extends ConsumerWidget {
               folded: folded.contains(title),
               onFold: () => ref
                   .read(macFoldedProvider.notifier)
-                  .fold(title, !folded.contains(title)),
+                  .fold(title, !folded.contains(title), shown: folded),
             ),
             if (!folded.contains(title))
               _Card(
@@ -202,7 +204,18 @@ class MacCompactBrowse extends ConsumerWidget {
                       ),
                     ),
                   if (title == 'Cloud') ...[
-                    if (remotes.hasError && places.isEmpty)
+                    if (ref.watch(cloudsNoteProvider) case final note?)
+                      Padding(
+                        key: const ValueKey('note'),
+                        padding: const EdgeInsets.all(Space.x4),
+                        child: Text(
+                          note,
+                          style: MacStyle.of(
+                            context,
+                          ).text(15, color: MacStyle.of(context).detail),
+                        ),
+                      )
+                    else if (remotes.hasError && places.isEmpty)
                       MacPlaceLine(
                         key: const ValueKey('retry'),
                         glyph: Glyph.warning,

@@ -25,8 +25,10 @@ import 'jobs_controller.dart';
 import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
+import 'folder_sizes.dart';
 import 'pane_search.dart';
 import 'remote_about.dart';
+import 'startup_browsing.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
@@ -128,6 +130,7 @@ class BrowserState {
     this.search = const PaneSearch(),
     this.hidden = const HiddenItems(),
     this.order = const ListingOrder.classic(),
+    this.orderedFolderSizes = const {},
   });
 
   final Remote? remote;
@@ -203,12 +206,20 @@ class BrowserState {
   /// How the layout in use orders [entries] and the listings in [tree].
   final ListingOrder order;
 
+  /// Captured only when the user sorts. Amounts arriving while scrolling do
+  /// not move the rows. Sorting again picks up newly calculated amounts.
+  final Map<String, int> orderedFolderSizes;
+
+  int? folderBytesAt(String parent, RcloneFile file) =>
+      orderedFolderSizes[parent.isEmpty ? file.name : '$parent/${file.name}'];
+
   /// [files] of [folder] in the order of this pane.
   List<RcloneFile> ordered(String folder, List<RcloneFile> files) => order.of(
     files,
     key: sortKey,
     ascending: ascending,
     isHidden: (f) => isHidden(folder, f),
+    folderBytes: (f) => folderBytesAt(folder, f),
   );
 
   List<String> get segments => path.isEmpty
@@ -440,6 +451,7 @@ class BrowserState {
     PaneSearch? search,
     HiddenItems? hidden,
     ListingOrder? order,
+    Map<String, int>? orderedFolderSizes,
   }) => BrowserState(
     remote: remote ?? this.remote,
     path: path ?? this.path,
@@ -463,6 +475,11 @@ class BrowserState {
     search: search ?? this.search,
     hidden: hidden ?? this.hidden,
     order: order ?? this.order,
+    orderedFolderSizes:
+        orderedFolderSizes ??
+        (remote == null || remote == this.remote
+            ? this.orderedFolderSizes
+            : const {}),
   );
 }
 
@@ -540,6 +557,9 @@ class _Session {
   /// its number is higher, so an older one never replaces a newer one.
   int loadShown = 0;
 
+  /// Refresh startup rows in place once the normal listing backend is ready.
+  bool listedBeforeEngine = false;
+
   /// Forget every listing still in flight: this tab went somewhere else, or
   /// the engine that was asked is gone.
   void dropLoads() {
@@ -552,6 +572,7 @@ class _Session {
   /// paths on ONE remote, and forgetting their generations strands any listing
   /// still in flight for it.
   void leaveRemote() {
+    listedBeforeEngine = false;
     dropColumns();
     treeGen.clear();
     dropLoads();
@@ -693,15 +714,20 @@ class BrowserController extends Notifier<BrowserState> {
   /// waiting.
   void _retryUnfinished() {
     for (final ses in [..._sessions]) {
+      if (ses.state.remote == startupCloudFolder) continue;
       if (ses.columns case final view?) {
-        view.engineChanged();
+        view.engineChanged(refreshDevice: ses.state.remote?.isLocal == true);
         continue;
       }
       final s = ses.state;
+      final fromDevice = ses.listedBeforeEngine;
+      ses.listedBeforeEngine = false;
       final treeUnfinished =
           s.viewMode.byPath &&
           (s.tree.loading.isNotEmpty || s.tree.errors.isNotEmpty);
-      if (!s.loading && s.error == null && !treeUnfinished) continue;
+      if (!fromDevice && !s.loading && s.error == null && !treeUnfinished) {
+        continue;
+      }
       // Whatever the old engine still answers is about the old engine.
       ses.dropLoads();
       unawaited(refresh(tab: ses));
@@ -1281,6 +1307,15 @@ class BrowserController extends Notifier<BrowserState> {
   /// Files may have come or gone where [ses] is, or the user wants to know how it
   /// is now. Jobs say for themselves where they were.
   void _storageChanged(_Session ses) {
+    if (ses.state.remote case final remote?
+        when ref.exists(folderSizesProvider)) {
+      ref
+          .read(folderSizesProvider.notifier)
+          .invalidate(remote.fs, ses.state.openFolder);
+      if (ses.state.orderedFolderSizes.isNotEmpty) {
+        ses.state = ses.state.copyWith(orderedFolderSizes: const {});
+      }
+    }
     // Without anybody who shows how full it is there is nothing to tell.
     if (ref.exists(storageBookProvider)) {
       ref.read(storageBookProvider.notifier).changed(ses.state.remote);
@@ -1890,7 +1925,12 @@ class BrowserController extends Notifier<BrowserState> {
   /// With [ascending] the direction is that, whatever it was.
   void setSort(SortKey key, {bool? ascending}) {
     final asc = ascending ?? (key != state.sortKey || !state.ascending);
-    _set(_sorted(state, key, asc));
+    final remote = state.remote;
+    final sizes =
+        key == SortKey.size && remote != null && ref.exists(folderSizesProvider)
+        ? ref.read(folderSizesProvider.notifier).known(remote)
+        : const <String, int>{};
+    _set(_sorted(state.copyWith(orderedFolderSizes: sizes), key, asc));
     _s.columns?.setOrder(PaneColumns._orderOf(_s));
     _rememberView();
   }
@@ -2026,14 +2066,16 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = of ?? _s;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
-    if (remote == null) return;
-    if (client == null) {
+    if (remote == null || remote == startupCloudFolder) return;
+    final local = client == null ? listBeforeEngine(remote, folder) : null;
+    if (client == null && local == null) {
       _setTree(
         ses,
         (t) => t.copyWith(errors: {...t.errors, folder: 'Engine not ready'}),
       );
       return;
     }
+    if (local != null) ses.listedBeforeEngine = true;
     final gen = ++ses.treeSeq;
     ses.treeGen[folder] = gen;
     _setTree(
@@ -2055,9 +2097,10 @@ class BrowserController extends Notifier<BrowserState> {
           .listing(
             remote,
             folder,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
+            local ??
+                RcApi(
+                  client!,
+                ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
           );
       final flagged = flags == null ? null : await flags;
       if (superseded()) return;
@@ -2133,12 +2176,17 @@ class BrowserController extends Notifier<BrowserState> {
     bool outdated() => gen <= ses.loadShown;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
-    if (remote == null || client == null) {
+    if (remote == startupCloudFolder) return;
+    final path = ses.state.path;
+    final local = remote != null && client == null
+        ? listBeforeEngine(remote, path)
+        : null;
+    if (remote == null || (client == null && local == null)) {
       ses.loadShown = gen;
       fail('Engine not ready');
       return;
     }
-    final path = ses.state.path;
+    if (local != null) ses.listedBeforeEngine = true;
     // Sample the undecryptable-name counter across the request. rclone answers
     // 200 with the surviving entries and says nothing about the ones it dropped,
     // so the count of notices the engine emitted WHILE this listing ran is the
@@ -2151,17 +2199,20 @@ class BrowserController extends Notifier<BrowserState> {
           .listing(
             remote,
             path,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+            local ??
+                RcApi(
+                  client!,
+                ).operations.list(remote.listFs, path, opt: Remote.listOpt),
           );
       final flagged = flags == null ? null : await flags;
       if (outdated()) return;
       ses.loadShown = gen;
       ses.listedAt = changes;
-      ref
-          .read(folderPreviewServiceProvider)
-          .folderListed(remote, path, entries);
+      if (local == null) {
+        ref
+            .read(folderPreviewServiceProvider)
+            .folderListed(remote, path, entries);
+      }
       final list = _knowing(ses, flagged).ordered(path, entries);
       final names = {for (final f in list) f.name};
       commit(

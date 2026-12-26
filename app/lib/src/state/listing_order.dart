@@ -36,12 +36,14 @@ class ListingOrder {
     required SortKey key,
     required bool ascending,
     required bool Function(RcloneFile file) isHidden,
+    int? Function(RcloneFile)? folderBytes,
   }) {
     final rows = _sorted(
       files,
       key: key,
       ascending: ascending,
       isHidden: isHidden,
+      folderBytes: folderBytes,
     );
     for (var i = 0; i < rows.length; i++) {
       if (!identical(rows[i], files[i])) return rows;
@@ -54,6 +56,7 @@ class ListingOrder {
     required SortKey key,
     required bool ascending,
     required bool Function(RcloneFile file) isHidden,
+    int? Function(RcloneFile)? folderBytes,
   }) => _own
       ? explorerOrder(
           files,
@@ -62,8 +65,17 @@ class ListingOrder {
           foldersFirst: foldersFirst,
           unknownLast: true,
           isLast: isHidden,
+          folderBytes: folderBytes,
         )
-      : ([...files]..sort((a, b) => compareRcloneFiles(a, b, key, ascending)));
+      : ([...files]..sort(
+          (a, b) => compareRcloneFiles(
+            a,
+            b,
+            key,
+            ascending,
+            folderBytes: folderBytes,
+          ),
+        ));
 
   @override
   bool operator ==(Object other) =>

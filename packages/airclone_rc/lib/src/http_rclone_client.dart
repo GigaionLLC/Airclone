@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart' show visibleForTesting;
 
+import '../startup_trace.dart';
 import 'engine_exit.dart';
 import 'oauth_flow.dart';
 import 'platform.dart';
@@ -548,6 +549,7 @@ class HttpRcloneClient
       if (configPassword != null && configPassword!.isNotEmpty)
         'RCLONE_CONFIG_PASS': configPassword!,
     };
+    startupMark('rclone rcd');
     _process = await Process.start(
       rclonePath,
       args,
@@ -759,15 +761,20 @@ class HttpRcloneClient
   }
 
   Future<void> _awaitReady() async {
-    final deadline = DateTime.now().add(const Duration(seconds: 15));
-    while (DateTime.now().isBefore(deadline)) {
+    final elapsed = Stopwatch()..start();
+    while (elapsed.elapsed < const Duration(seconds: 15)) {
       if (_process == null) break;
       try {
         final res = await rpc('core/version');
         _version = res['version'] as String?;
         return;
       } catch (_) {
-        await Future.delayed(const Duration(milliseconds: 250));
+        final wait = switch (elapsed.elapsedMilliseconds) {
+          < 250 => 25,
+          < 1000 => 75,
+          _ => 250,
+        };
+        await Future<void>.delayed(Duration(milliseconds: wait));
       }
     }
     throw RcloneException('start', 'rclone rcd did not become ready in time');
