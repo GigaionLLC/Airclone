@@ -693,6 +693,7 @@ class ArchiveService {
     }
     final inventory = ArchiveInventory(
       freeBytes: await _spaceFor(client, cmd.destLabel, limits.time),
+      appends: ArchiveInventory.isTar(cmd.sourceLabel),
     );
     try {
       await _readList(
