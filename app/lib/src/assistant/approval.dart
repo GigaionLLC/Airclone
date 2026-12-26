@@ -22,6 +22,8 @@ class Question {
     required this.place,
     required this.paths,
     this.from = '',
+    this.about = const [],
+    this.total = '',
     this.warning = '',
     this.stamps = const [],
   });
@@ -34,6 +36,12 @@ class Question {
 
   /// All of them. The window shows the first ones and how many more there are.
   final List<String> paths;
+
+  /// What each of them is, as far as there is something to say, such as a
+  /// folder and how much is in it; and all of them together. Counting is not the
+  /// same each time, so what counts of these is in [stamps] too.
+  final List<String> about;
+  final String total;
 
   /// Where it comes from, when that is somewhere else.
   final String from;

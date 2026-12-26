@@ -23,6 +23,7 @@ class ActivityEntry {
     this.path = '',
     this.toPlace = '',
     this.toPath = '',
+    this.others = const [],
     this.note = '',
     this.allowed = false,
     required this.outcome,
@@ -48,6 +49,9 @@ class ActivityEntry {
   final String toPlace;
   final String toPath;
 
+  /// The paths after [path], when it was done to several.
+  final List<String> others;
+
   /// What was searched for, or which permissions were changed.
   final String note;
 
@@ -65,7 +69,7 @@ class ActivityEntry {
 
   /// Two that are equal in this are one row.
   String get _key => jsonEncode([
-    ...[client, action, place, path, toPlace, toPath, note],
+    ...[client, action, place, path, toPlace, toPath, others, note],
     ...[allowed, outcome.name, error],
   ]);
 
@@ -77,6 +81,7 @@ class ActivityEntry {
     'path': path,
     if (toPlace.isNotEmpty) 'toPlace': toPlace,
     if (toPath.isNotEmpty) 'toPath': toPath,
+    if (others.isNotEmpty) 'others': others,
     'note': note,
     if (allowed) 'allowed': true,
     'outcome': outcome.name,
@@ -95,6 +100,7 @@ class ActivityEntry {
     path: j['path'] as String,
     toPlace: j['toPlace'] as String? ?? '',
     toPath: j['toPath'] as String? ?? '',
+    others: [...j['others'] as List? ?? const []],
     note: j['note'] as String,
     allowed: j['allowed'] as bool? ?? false,
     outcome: Outcome.values.byName(j['outcome'] as String),
@@ -109,6 +115,7 @@ class ActivityEntry {
     String? client,
     String? path,
     String? toPath,
+    List<String>? others,
     String? note,
     int? repeats,
   }) => ActivityEntry(
@@ -119,6 +126,7 @@ class ActivityEntry {
     path: path ?? this.path,
     toPlace: toPlace,
     toPath: toPath ?? this.toPath,
+    others: others ?? this.others,
     note: note ?? this.note,
     allowed: allowed,
     outcome: outcome,
@@ -196,6 +204,7 @@ class ActivityLog {
       client: redacted(entry.client),
       path: redacted(entry.path),
       toPath: redacted(entry.toPath),
+      others: [for (final path in entry.others) redacted(path)],
       note: redacted(entry.note),
     );
     _put(clean);

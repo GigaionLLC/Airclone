@@ -16,6 +16,7 @@ import 'activity_log.dart';
 import 'approval.dart';
 import 'change_actions.dart';
 import 'commands.dart';
+import 'delete_action.dart';
 import 'errors.dart';
 import 'gate.dart';
 import 'look_actions.dart';
@@ -82,6 +83,7 @@ class AssistantCore {
     'rename': changing((call, _) => _changes.rename(call)),
     'copy': changing((call, _) => _changes.send(call)),
     'move': changing((call, _) => _changes.send(call)),
+    'delete': changing((call, stop) => delete(call, stop, read, window)),
   };
 
   late final _gate = AssistantGate(
@@ -137,6 +139,7 @@ class AssistantCore {
       trace,
       path: _pathOf(args),
       toPath: _toPathOf(args),
+      others: _othersOf(args),
       note: args['jobId'] is int
           ? _job(args['jobId'] as int)
           : _text(args['query']),
@@ -202,8 +205,29 @@ class AssistantCore {
             : value
       : '';
 
+  static List<Object?> _paths(Args args) => switch (args['paths']) {
+    final List all => all,
+    _ => const [],
+  };
+
+  /// So many that nobody can fill the list with what is no path.
+  static List<String> _othersOf(Args args) {
+    final some = <String>[];
+    var left = 64 * 1024;
+    for (final path in _paths(args).skip(1)) {
+      final text = _text(path);
+      if ((left -= text.length) < 0) {
+        some.add('…');
+        break;
+      }
+      some.add(text);
+    }
+    return some;
+  }
+
   static String _pathOf(Args args) => _text(
     args['path'] ??
+        _paths(args).firstOrNull ??
         args['srcPath'] ??
         [
           for (final part in [args['parent'], args['name']])
@@ -281,6 +305,7 @@ class AssistantCore {
     Future<Answer> Function() work, {
     String path = '',
     String toPath = '',
+    List<String> others = const [],
     String note = '',
     bool looking = false,
   }) async {
@@ -300,7 +325,7 @@ class AssistantCore {
       throw error;
     } finally {
       final outcome = switch (error?.code) {
-        null => Outcome.done,
+        null => answer?.partly ?? false ? Outcome.failed : Outcome.done,
         AssistantCode.cancelled => Outcome.cancelled,
         AssistantCode.engine ||
         AssistantCode.engineDown ||
@@ -317,6 +342,7 @@ class AssistantCore {
           path: path,
           toPlace: trace.toPlace,
           toPath: toPath,
+          others: others,
           note: answer?.note ?? note,
           allowed: trace.allowed,
           outcome: outcome,

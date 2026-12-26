@@ -44,6 +44,7 @@ class Answer {
     this.cursor,
     this.count,
     this.note,
+    this.partly = false,
   });
 
   final Map<String, Object?> data;
@@ -59,6 +60,9 @@ class Answer {
 
   /// What else that list says about it.
   final String? note;
+
+  /// Some of it did not work.
+  final bool partly;
 }
 
 typedef Progress = void Function(int done, int? total, String message);
@@ -204,26 +208,34 @@ Future<Answer> _details(AllowedCall call, CallStop _, Progress _) async {
   }, count: 1);
 }
 
+/// What is in a folder; [complete] when that is all of it.
+typedef FolderCount = ({int files, int bytes, int sizeless, bool complete});
+
+/// Counts what is in [path] on [fs], for [most] or until there are more than
+/// [mostFiles].
+///
 /// Folder by folder. The engine can do it in one call, but only for an `fs`, and
 /// the path was typed by somebody. It also gives no part of an answer when the
 /// time is up.
-Future<Answer> _folderSize(
-  AllowedCall call,
-  CallStop stop,
-  Progress progress,
-) async {
-  final at = call.target!;
+Future<FolderCount> countFiles(
+  RcloneClient client,
+  String fs,
+  String path, {
+  required CallStop stop,
+  required Duration most,
+  int? mostFiles,
+  void Function(int files)? progress,
+}) async {
   final time = Stopwatch()..start();
-  final most = Duration(seconds: call.args['timeout'] as int? ?? 300);
   var (files, bytes, sizeless) = (0, 0, 0);
   var unread = false;
-  final todo = [at.path];
+  final todo = [path];
   Future<void> look(String folder) async {
     final List<RcloneFile> inside;
     try {
-      inside = await listNames(call.client, at.noLinksFs, folder);
+      inside = await listNames(client, fs, folder);
     } on RcloneException {
-      if (folder == at.path) rethrow;
+      if (folder == path) rethrow;
       unread = true; // Gone meanwhile, or not for this account.
       return;
     }
@@ -237,19 +249,43 @@ Future<Answer> _folderSize(
     }
   }
 
-  while (todo.isNotEmpty && time.elapsed < most) {
+  while (todo.isNotEmpty &&
+      time.elapsed < most &&
+      (mostFiles == null || files <= mostFiles)) {
     if (stop.stopped) throw AssistantError(stop.why!);
     // The last ones first: that keeps the list short.
     final next = todo.length > 4 ? todo.length - 4 : 0;
     final now = todo.sublist(next);
     todo.length = next;
     await Future.wait(now.map(look));
-    progress(files, null, 'Counting files');
+    progress?.call(files);
   }
+  return (
+    files: files,
+    bytes: bytes,
+    sizeless: sizeless,
+    complete: todo.isEmpty && !unread,
+  );
+}
+
+Future<Answer> _folderSize(
+  AllowedCall call,
+  CallStop stop,
+  Progress progress,
+) async {
+  final at = call.target!;
+  final all = await countFiles(
+    call.client,
+    at.noLinksFs,
+    at.path,
+    stop: stop,
+    most: Duration(seconds: call.args['timeout'] as int? ?? 300),
+    progress: (files) => progress(files, null, 'Counting files'),
+  );
   return Answer({
-    'files': files,
-    'bytes': bytes,
-    'sizeless': sizeless,
-    'complete': todo.isEmpty && !unread,
-  }, count: files);
+    'files': all.files,
+    'bytes': all.bytes,
+    'sizeless': all.sizeless,
+    'complete': all.complete,
+  }, count: all.files);
 }

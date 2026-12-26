@@ -198,6 +198,28 @@ void main() {
       'b\nbox/in/n\nsecret',
     );
 
+    // What the link in a folder leads to stays when that folder goes.
+    await expectLater(
+      rig.ask('delete', {
+        'place': id,
+        'paths': ['door'],
+      }),
+      refused(AssistantCode.linkOutside),
+    );
+    final gone = await rig.askAllowed(
+      'delete',
+      {
+        'place': id,
+        'paths': ['sub', 'in/n', 'B.txt'],
+      },
+      meanwhile: (q) {
+        expect(q.title, 'Delete 3 items for good?');
+        expect(q.about.first, 'Folder with 1 file, 2 B');
+      },
+    );
+    expect(gone['report'], containsPair('deleted', 3));
+    expect(sh('ls box; cat real/s.txt'), 'big\ndoor\nfile\nin\nsecret');
+
     // The disk is full: nothing half stays, and the source is still there.
     final full = await rig.ask('move', fromTo('big', 'big', small));
     expect((await ended(full)).status, JobStatus.failed);

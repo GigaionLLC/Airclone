@@ -395,6 +395,7 @@ void main() {
           'rename',
           'copy',
           'move',
+          'delete',
         }.contains(e.key)) {
           continue;
         }
