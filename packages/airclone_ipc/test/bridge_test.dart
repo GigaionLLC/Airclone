@@ -413,7 +413,7 @@ void main() {
       // probed the live socket, so one short-lived probe connection is
       // emitted first and is ignored here.
       final connections = StreamIterator<BridgeConnection>(first.connections);
-      await nextConnection(connections);
+      if (!Platform.isWindows) await nextConnection(connections);
       final client = (await ep.connect())!;
       trackConnection(client);
       final server = await nextConnection(connections);

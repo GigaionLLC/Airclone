@@ -870,7 +870,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
         break;
       }
     }
-    if (_closing) _maybeAdvanceClose();
+    if (_closing && !_writePending) _maybeAdvanceClose();
   }
 
   bool _issueWriteOnce(_WindowsWrite op) {
@@ -968,7 +968,8 @@ class _WindowsBridgeConnection implements BridgeConnection {
         return;
       }
     } else {
-      if (_current != null || _queue.isNotEmpty || _writePending) {
+      if (_writePending) return;
+      if (_current != null || _queue.isNotEmpty) {
         _pumpWrites();
         return;
       }

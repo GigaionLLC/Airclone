@@ -32,7 +32,12 @@ final class WinSecurityAttributes extends Struct {
 /// The Win32 calls the named-pipe endpoint needs, resolved lazily so importing
 /// this package on Linux or macOS never loads kernel32/advapi32.
 class Win32 {
-  Win32._(this._kernel32, this._advapi32);
+  Win32._(this._kernel32, this._advapi32) {
+    // Resolve GetLastError before any failing call: its lazy lookup would
+    // otherwise run after CreateNamedPipe/ConnectNamedPipe and clear errno-like
+    // last-error state on Windows.
+    getLastError;
+  }
 
   static Win32? _instance;
 
@@ -355,6 +360,7 @@ class UserSecurityDescriptor {
       w.localFree(sidString.value.address);
       return value;
     } finally {
+      if (token.value != 0) Win32.instance.closeHandle(token.value);
       if (buffer != null) calloc.free(buffer);
       if (sidString != null) calloc.free(sidString);
       calloc.free(size);
