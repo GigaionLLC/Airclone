@@ -730,6 +730,72 @@ exec python3 "\$FAKE_SERVER" "\$SOCKET_PATH"
     },
   );
 
+  test(
+    'inside an AppImage mount it starts the AppImage file, not the sibling binary',
+    () async {
+      if (Platform.isWindows) return;
+      final temp = await Directory.systemTemp.createTemp('airclone_appimage_');
+      addTearDown(() => temp.delete(recursive: true));
+      final mount = Directory('${temp.path}/mount')..createSync();
+      final binDir = Directory('${mount.path}/usr/bin')
+        ..createSync(recursive: true);
+      final helper = '${binDir.path}/airclone-cli';
+      await File(binary).copy(helper);
+      await File(
+        '${binDir.path}/airclone',
+      ).writeAsString('#!/bin/sh\ntouch "\$SIBLING_FILE"\nexit 0\n');
+      await Process.run('chmod', ['+x', '${binDir.path}/airclone']);
+      final image = File('${temp.path}/Airclone-x86_64.AppImage');
+      await image.writeAsString('''#!/bin/sh
+printf "%s" "\$*" > "\$ARGS_FILE"
+exec python3 "\$FAKE_SERVER" "\$SOCKET_PATH"
+''');
+      await Process.run('chmod', ['+x', image.path]);
+      final script = File('${temp.path}/fake_server.py');
+      await script.writeAsString('''
+import socket, os, sys, json
+path = sys.argv[1]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+try: os.unlink(path)
+except FileNotFoundError: pass
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.bind(path); s.listen(1)
+os.chmod(os.path.dirname(path), 0o700)
+os.chmod(path, 0o600)
+c, _ = s.accept()
+f = c.makefile("rwb")
+try:
+    for line in f:
+        msg = json.loads(line)
+        if msg.get("op") == "hello":
+            res = {"op":"welcome","v":1,"app":"1.4.0","assistant":True,"cli":True}
+        elif msg.get("op") == "call":
+            res = {"op":"result","id":msg["id"],"data":{"places":[{"id":"p_1","name":"FromAppImage","kind":"cloud","type":"drive","roots":[]}]},"truncated":False,"cursor":None}
+        else:
+            continue
+        f.write((json.dumps(res)+"\\n").encode()); f.flush()
+except Exception:
+    pass
+''');
+      final env = await baseEnv(temp);
+      env['APPIMAGE'] = image.path;
+      env['APPDIR'] = mount.path;
+      env['ARGS_FILE'] = '${temp.path}/args.txt';
+      env['SIBLING_FILE'] = '${temp.path}/sibling.txt';
+      env['FAKE_SERVER'] = script.path;
+      env['SOCKET_PATH'] = '${env['XDG_RUNTIME_DIR']}/airclone/bridge.sock';
+
+      final result = await runCliBinary(helper, ['places'], environment: env);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, 'FromAppImage  cloud drive  p_1\n');
+      expect(
+        File('${temp.path}/args.txt').readAsStringSync(),
+        '--assistant-host',
+      );
+      expect(File('${temp.path}/sibling.txt').existsSync(), isFalse);
+    },
+  );
+
   test('CLI --timeout sends a typed cancel and exits 1', () async {
     final seen = <Map<String, Object?>>[];
     final ctx = await startApp((session, frame) async {
