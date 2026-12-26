@@ -632,7 +632,7 @@ remote = odd:${disk.path}/a
       for (final hidden in [disk.path, 'permission denied', 'Exception']) {
         expect(said.join('\n'), isNot(contains(hidden)), reason: hidden);
       }
-    }, skip: Platform.isWindows ? 'chmod' : false);
+    }, skip: Platform.isWindows ? 'chmod' : null);
 
     test('without its engine nothing is begun', () async {
       await mayReplace();

@@ -329,7 +329,7 @@ pass = ${_obscured('hunter2')}
       final dev = await rig.allow('Dev', read);
       await expectLater(text(dev, 'zero'), refused(AssistantCode.notFound));
       expect(rig.log.file.readAsStringSync(), isNot(contains('hello')));
-    }, skip: Platform.isWindows ? 'mkfifo' : false);
+    }, skip: Platform.isWindows ? 'mkfifo' : null);
 
     test('odd names work as they are listed', () async {
       const odd = [
@@ -369,7 +369,7 @@ pass = ${_obscured('hunter2')}
         });
         expect((size['files'], size['bytes']), (1, 5), reason: name);
       }
-    }, skip: Platform.isWindows ? 'Windows has no such names' : false);
+    }, skip: Platform.isWindows ? 'Windows has no such names' : null);
 
     test('pages go on where the last one ended', () async {
       for (var i = 0; i < 7; i++) {
