@@ -29,6 +29,7 @@ class ActivityEntry {
     required this.outcome,
     this.error,
     this.looking = false,
+    this.dryRun = false,
     this.count,
     this.ms = 0,
     this.repeats = 1,
@@ -63,6 +64,9 @@ class ActivityEntry {
 
   /// It only looked at names, and was allowed to.
   final bool looking;
+
+  /// Nothing was changed: the place is set to dry run only.
+  final bool dryRun;
   final int? count;
   final int ms;
   final int repeats;
@@ -70,7 +74,7 @@ class ActivityEntry {
   /// Two that are equal in this are one row.
   String get _key => jsonEncode([
     ...[client, action, place, path, toPlace, toPath, others, note],
-    ...[allowed, outcome.name, error],
+    ...[allowed, outcome.name, error, looking, dryRun],
   ]);
 
   Map<String, Object?> toJson() => {
@@ -87,6 +91,7 @@ class ActivityEntry {
     'outcome': outcome.name,
     'error': ?error,
     'looking': looking,
+    if (dryRun) 'dryRun': true,
     'count': ?count,
     'ms': ms,
     'repeats': repeats,
@@ -106,6 +111,7 @@ class ActivityEntry {
     outcome: Outcome.values.byName(j['outcome'] as String),
     error: j['error'] as String?,
     looking: j['looking'] as bool,
+    dryRun: j['dryRun'] as bool? ?? false,
     count: j['count'] as int?,
     ms: j['ms'] as int,
     repeats: j['repeats'] as int,
@@ -132,6 +138,7 @@ class ActivityEntry {
     outcome: outcome,
     error: error,
     looking: looking,
+    dryRun: dryRun,
     count: count,
     ms: ms,
     repeats: repeats ?? this.repeats,

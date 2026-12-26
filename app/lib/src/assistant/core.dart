@@ -66,6 +66,9 @@ class AssistantCore {
   /// The transfers that assistants have started, by the number of the job.
   final startedByAssistants = <int>{};
 
+  /// Those of them that only plan, because the place is set to dry run only.
+  final dryRunJobs = <int>{};
+
   late final _budget = ReadBudget(_now);
   late final _kept = KeptListings(_now);
   late final _changes = ChangeActions(
@@ -78,6 +81,8 @@ class AssistantCore {
     if (!caller.cli) startedByAssistants.add(job);
   }
 
+  void _dryStarted(int job) => dryRunJobs.add(job);
+
   static const _tryOutTime = Duration(minutes: 5);
   @visibleForTesting
   late final actions = <String, Action>{
@@ -86,7 +91,8 @@ class AssistantCore {
     'search': (call, stop, _) => search(call, stop, _kept),
     'read_file': (call, stop, _) => readFile(call, stop, _budget),
     'open_in_airclone': (call, _, _) => openInAirclone(call, window),
-    'transfers': (call, _, _) => transfers(call, window, startedByAssistants),
+    'transfers': (call, _, _) =>
+        transfers(call, window, startedByAssistants, dryRunJobs),
     'new_folder': changing((call, _) => _changes.newFolder(call)),
     'rename': changing((call, _) => _changes.rename(call)),
     'copy': changing((call, _) => _changes.send(call)),
@@ -97,8 +103,14 @@ class AssistantCore {
         // To compare two folders can take minutes, the second time too.
         : changing(
             again: _tryOutTime,
-            (call, stop) =>
-                runTask(call, stop, read, started: _started, ended: _jobEnded),
+            (call, stop) => runTask(
+              call,
+              stop,
+              read,
+              started: _started,
+              ended: _jobEnded,
+              dryStarted: _dryStarted,
+            ),
           )(call, stop, progress),
   };
 
@@ -258,6 +270,7 @@ class AssistantCore {
 
   /// That it was started is in the list already.
   void _jobEnded(AllowedCall call, Job job) {
+    final dry = dryRunJobs.contains(job.id);
     if (job.status == JobStatus.success) return;
     unawaited(
       log.add(
@@ -277,6 +290,7 @@ class AssistantCore {
           error: job.status == JobStatus.canceled
               ? AssistantCode.cancelled.wire
               : AssistantCode.engine.wire,
+          dryRun: dry,
         ),
       ),
     );
@@ -340,6 +354,7 @@ class AssistantCore {
       logDiagnostic(DiagLevel.error, 'assistant', '$action failed', detail: e);
       throw error;
     } finally {
+      final dry = answer?.dryRun == true || trace.dryRun;
       final outcome = switch (error?.code) {
         null => answer?.partly ?? false ? Outcome.failed : Outcome.done,
         AssistantCode.cancelled => Outcome.cancelled,
@@ -363,7 +378,8 @@ class AssistantCore {
           allowed: trace.allowed,
           outcome: outcome,
           error: error?.code.inList,
-          looking: looking && outcome != Outcome.refused,
+          looking: (looking || dry) && outcome != Outcome.refused,
+          dryRun: dry,
           count: answer?.count,
           ms: time.elapsedMilliseconds,
         ),
@@ -508,6 +524,7 @@ class AssistantCore {
       // What was allowed for a place that leads elsewhere by now is over.
       allow: {if (old?.binding == binding) ...old!.allow, ...more},
       shared: old?.shared ?? false,
+      dryRunOnly: old?.binding == binding ? old!.dryRunOnly : false,
     );
     return now.copyWith(
       enabled: true,
@@ -572,6 +589,7 @@ class AssistantCore {
                 if (now.allowed(g).contains(p)) p.name,
             ],
             'shared': g.shared,
+            'dryRunOnly': g.dryRunOnly,
             'paused': catalog == null ? null : await g.placeIn(catalog) == null,
           },
       ],

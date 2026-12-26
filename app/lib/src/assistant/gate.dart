@@ -14,6 +14,82 @@ import 'errors.dart';
 import 'place_path.dart';
 import 'settings.dart';
 
+/// What a result says when a place is set to dry run only.
+const kDryRunOnlyNote =
+    'Nothing was changed: this place is set to dry run only. '
+    'Tell the user what would happen.';
+
+/// What a waiting transfer says when its place became dry run only.
+const kDryRunOnlyStopped =
+    'This place is set to dry run only now, so nothing was started.';
+
+/// A place and a path from the top of its remote that a call would change.
+typedef ChangeTarget = ({SavedPlace place, String path});
+
+/// Whether any ticked place with [PlaceGrant.dryRunOnly] covers one of
+/// [changed]. The one rule for every command that changes something.
+Future<bool> wouldBeDryRunOnly(
+  AssistantSettings now,
+  PlaceCatalog catalog,
+  Iterable<ChangeTarget> changed,
+) async {
+  final grants = [
+    for (final g in now.places)
+      if (g.dryRunOnly) g,
+  ];
+  if (grants.isEmpty) return false;
+
+  String joined(String fs, String path) {
+    if (path.isEmpty) return fs;
+    if (fs.endsWith('/') || fs.endsWith(':')) return '$fs$path';
+    return '$fs/$path';
+  }
+
+  Future<List<List<String>>> ways(
+    String namedFs,
+    String namedPath, {
+    String? disk,
+  }) async {
+    final out = <List<String>>[placeOf(namedFs, namedPath)];
+    if (disk != null) {
+      final real = await catalog.realPath(disk);
+      if (real != null) out.add(placeOf(real));
+    }
+    return out;
+  }
+
+  final targets = <List<List<String>>>[];
+  for (final c in changed) {
+    targets.add(
+      await ways(
+        c.place.remote.fs,
+        c.path,
+        disk: c.place.remote.isLocal
+            ? joined(c.place.remote.fs, c.path)
+            : null,
+      ),
+    );
+  }
+  for (final grant in grants) {
+    if (await grant.placeIn(catalog) == null) continue;
+    final marked = await ways(
+      grant.disk ?? '${grant.remote}:',
+      grant.root,
+      disk: grant.disk == null ? null : joined(grant.disk!, grant.root),
+    );
+    for (final target in targets) {
+      for (final way in target) {
+        for (final mark in marked) {
+          Future<bool> same(List<String> a, List<String> b) =>
+              isWithin(a, b, () async => true);
+          if (await same(way, mark) || await same(mark, way)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /// Who asks. Nothing in here is proven: whoever may connect is the user, or a
 /// program that runs as the user.
 class Caller {
@@ -41,6 +117,11 @@ class AllowedCall {
     this.resolve,
     this.othersSee,
     this.again,
+    this.wouldBeDry,
+    this.dryRun,
+    this.dryRunOnly,
+    this.dryRunPlaces,
+    this.recheck,
   );
 
   final Caller caller;
@@ -69,6 +150,22 @@ class AllowedCall {
   /// The same call with everything checked anew, for what is done later. Throws
   /// when it is not allowed any more.
   final Future<AllowedCall> Function() again;
+
+  /// Whether any of [changed] is in a ticked dry-run-only place, by the same
+  /// rule as the gate itself.
+  final Future<bool> Function(Iterable<ChangeTarget> changed) wouldBeDry;
+
+  /// Whether this call plans only and changes nothing.
+  final bool dryRun;
+
+  /// Whether the place it changes is set to dry run only.
+  final bool dryRunOnly;
+
+  /// The ids of the open places that are set to dry run only.
+  final Set<String> dryRunPlaces;
+
+  /// This call is the second check of one that was made before.
+  final bool recheck;
 }
 
 /// What the list of what was done says beside the answer. The label of a place is
@@ -81,6 +178,7 @@ class CallTrace {
   String? path;
   String? toPath;
   bool allowed = false;
+  bool dryRun = false;
 }
 
 class AssistantGate {
@@ -149,6 +247,7 @@ class AssistantGate {
     Args args,
     CallTrace trace, {
     bool again = false,
+    bool wasDryOnly = false,
   }) async {
     if (!again) _count(caller);
     final fixed = _withTopPaths(args);
@@ -200,6 +299,28 @@ class AssistantGate {
     final follows = followsLinks();
     Future<ResolvedPath> resolve(SavedPlace place, String raw) =>
         resolveInPlace(client, catalog, place, raw, followsLinks: follows);
+
+    final changed = _changedBy(command, fixed, one, src, dst);
+    final dryNow =
+        !caller.cli &&
+        changed.isNotEmpty &&
+        await wouldBeDryRunOnly(now, catalog, changed);
+    if (again && !wasDryOnly && dryNow) {
+      throw const AssistantError(AssistantCode.dryRunOnly);
+    }
+    final forcedDry = !caller.cli && (dryNow || (again && wasDryOnly));
+    final dryRun = forcedDry || fixed['dryRun'] == true;
+    if (dryRun) trace.dryRun = true;
+    final dryPlaces = <String>{};
+    if (!caller.cli) {
+      for (final grant in now.places) {
+        if (!grant.dryRunOnly) continue;
+        if (await grant.placeIn(catalog) case final place?) {
+          dryPlaces.add(place.id);
+        }
+      }
+    }
+
     return AllowedCall._(
       caller,
       command,
@@ -211,8 +332,77 @@ class AssistantGate {
       at,
       resolve,
       (folder, [name]) => _othersSee(now, catalog, folder, name),
-      () => check(caller, command, fixed, trace, again: true),
+      () => check(
+        caller,
+        command,
+        fixed,
+        trace,
+        again: true,
+        wasDryOnly: forcedDry,
+      ),
+      (changed) async =>
+          caller.cli ? false : wouldBeDryRunOnly(now, catalog, changed),
+      dryRun,
+      forcedDry,
+      dryPlaces,
+      again,
     );
+  }
+
+  static String _fullPath(SavedPlace place, String path) => path.isEmpty
+      ? place.root
+      : place.root.isEmpty
+      ? path
+      : '${place.root}/$path';
+
+  static List<ChangeTarget> _changedBy(
+    String command,
+    Args args,
+    (SavedPlace, Set<Permission>)? one,
+    (SavedPlace, Set<Permission>)? src,
+    (SavedPlace, Set<Permission>)? dst,
+  ) {
+    final out = <ChangeTarget>[];
+    if (command == 'new_folder') {
+      if (one != null) {
+        final parent = args['parent'] as String? ?? '';
+        final name = args['name'] as String? ?? '';
+        final rel = parent.isEmpty ? name : '$parent/$name';
+        out.add((place: one.$1, path: _fullPath(one.$1, rel)));
+      }
+    } else if (command == 'rename') {
+      if (one != null) {
+        out.add((
+          place: one.$1,
+          path: _fullPath(one.$1, args['path'] as String? ?? ''),
+        ));
+      }
+    } else if (command == 'delete') {
+      if (one != null) {
+        final paths = args['paths'];
+        if (paths is List) {
+          for (final p in paths) {
+            if (p is String) {
+              out.add((place: one.$1, path: _fullPath(one.$1, p)));
+            }
+          }
+        }
+      }
+    } else if (command == 'copy' || command == 'move') {
+      if (dst != null) {
+        out.add((
+          place: dst.$1,
+          path: _fullPath(dst.$1, args['dstPath'] as String? ?? ''),
+        ));
+      }
+      if (command == 'move' && src != null) {
+        out.add((
+          place: src.$1,
+          path: _fullPath(src.$1, args['srcPath'] as String? ?? ''),
+        ));
+      }
+    }
+    return out;
   }
 
   /// Asked of every place that is marked so, not of the one the caller names: it

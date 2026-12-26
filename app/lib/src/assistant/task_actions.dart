@@ -109,6 +109,7 @@ Future<Found> runTask(
   Reader read, {
   required void Function(Caller caller, int job) started,
   required void Function(AllowedCall call, Job job) ended,
+  void Function(int job)? dryStarted,
 }) async {
   final id = call.args['taskId'];
   if (id == null) throw const AssistantError(AssistantCode.badRequest);
@@ -150,6 +151,23 @@ Future<Found> runTask(
   if (empty == null) throw const AssistantError(AssistantCode.notFound);
   if (empty && mode == TransferMode.sync) throw _nothingThere;
 
+  String fullPath(SavedPlace place, String rel) => rel.isEmpty
+      ? place.root
+      : place.root.isEmpty
+      ? rel
+      : '${place.root}/$rel';
+  final changed = <ChangeTarget>[
+    if (mode == TransferMode.move || mode == TransferMode.bisync)
+      (place: src.place, path: fullPath(src.place, src.rel)),
+    (place: dst.place, path: fullPath(dst.place, dst.rel)),
+  ];
+  final dryNow = await call.wouldBeDry(changed);
+  if (call.recheck && dryNow) {
+    throw const AssistantError(AssistantCode.dryRunOnly);
+  }
+  final forcedDry = dryNow;
+  if (forcedDry) options = options.copyWith(dryRun: true);
+
   final deletes = mode != TransferMode.copy;
   final replaces =
       !leavesExisting(options) && !options.keepReplaced && !options.immutable;
@@ -167,19 +185,36 @@ Future<Found> runTask(
     }
   }
 
+  int? jobNumber;
+  var beforeJobs = const <int>{};
   Future<bool> still() async {
-    final now = await call.again();
-    final same = (await _tasksOf(now, read)).any(
-      (t) =>
-          t.task.id == id &&
-          t.task.srcFs == task.srcFs &&
-          t.task.dstFs == task.dstFs,
-    );
-    if (!same) return false;
-    final (target, gone) = await _targetOf(now, dst);
-    return (await now.resolve(src.place, src.rel)).onDisk == source.onDisk &&
-        target.onDisk == folder.onDisk &&
-        (shared || options.dryRun || !await now.othersSee(target, gone));
+    try {
+      final now = await call.again();
+      if (!options.dryRun) {
+        final dryNow = await now.wouldBeDry(changed);
+        if (dryNow) {
+          _stopForDryRunOnly(read, beforeJobs, jobNumber);
+          return false;
+        }
+      }
+      final same = (await _tasksOf(now, read)).any(
+        (t) =>
+            t.task.id == id &&
+            t.task.srcFs == task.srcFs &&
+            t.task.dstFs == task.dstFs,
+      );
+      if (!same) return false;
+      final (target, gone) = await _targetOf(now, dst);
+      return (await now.resolve(src.place, src.rel)).onDisk == source.onDisk &&
+          target.onDisk == folder.onDisk &&
+          (shared || options.dryRun || !await now.othersSee(target, gone));
+    } on AssistantError catch (e) {
+      if (e.code == AssistantCode.dryRunOnly) {
+        _stopForDryRunOnly(read, beforeJobs, jobNumber);
+        return false;
+      }
+      rethrow;
+    }
   }
 
   return Found(question: question, () async {
@@ -188,6 +223,7 @@ Future<Found> runTask(
     }
     final gate = read(taskRunGateProvider.notifier);
     if (await gate.tryClaim(task.id) != TaskClaim.claimed) throw busy;
+    beforeJobs = {for (final j in read(jobsControllerProvider)) j.id};
     final job = await startClaimedTask(
       read,
       task,
@@ -200,13 +236,37 @@ Future<Found> runTask(
         if (job != null) ended(call, job);
       },
     );
+    jobNumber = job;
     started(call.caller, job);
+    if (forcedDry) dryStarted?.call(job);
     return Answer(
-      {'jobId': job + 1, 'status': JobStatus.queued.name},
+      {
+        'jobId': job + 1,
+        'status': JobStatus.queued.name,
+        if (forcedDry) 'dryRun': true,
+        if (forcedDry) 'note': kDryRunOnlyNote,
+      },
       count: 1,
-      note: 'task “${task.name}”, job ${job + 1}',
+      note: forcedDry
+          ? kDryRunOnlyNote
+          : 'task “${task.name}”, job ${job + 1}',
+      dryRun: options.dryRun,
     );
   });
+}
+
+void _stopForDryRunOnly(Reader read, Set<int> before, int? jobNumber) {
+  final jobs = read(jobsControllerProvider);
+  final id =
+      jobNumber ??
+      jobs
+          .where((j) => j.isActive && !before.contains(j.id))
+          .lastOrNull
+          ?.id;
+  if (id == null) return;
+  read(
+    jobsControllerProvider.notifier,
+  ).markDone(id, JobStatus.failed, error: kDryRunOnlyStopped);
 }
 
 const _nothingThere = AssistantError(

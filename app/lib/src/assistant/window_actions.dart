@@ -47,8 +47,9 @@ Future<Answer> openInAirclone(AllowedCall call, AppWindow window) async {
 Future<Answer> transfers(
   AllowedCall call,
   AppWindow window,
-  Set<int> started,
-) async {
+  Set<int> started, [
+  Set<int> dryRunJobs = const {},
+]) async {
   final mine = [
     for (final j in window.transfers.reversed)
       if (call.caller.cli || started.contains(j.id)) j,
@@ -69,6 +70,8 @@ Future<Answer> transfers(
           'error': j.status == JobStatus.failed
               ? AssistantCode.engine.text
               : null,
+          if (dryRunJobs.contains(j.id)) 'dryRun': true,
+          if (dryRunJobs.contains(j.id)) 'note': kDryRunOnlyNote,
         },
     ]);
     return Answer(

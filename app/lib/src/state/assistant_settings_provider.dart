@@ -131,6 +131,9 @@ class AssistantSettingsUi {
   }
 
   bool sharedFor(AssistantPlaceRow row) => row.grant?.shared ?? false;
+
+  bool dryRunOnlyFor(AssistantPlaceRow row) =>
+      row.grant?.dryRunOnly ?? false;
 }
 
 class AssistantSettingsController
@@ -413,6 +416,7 @@ class AssistantSettingsController
               ? const {Permission.look}
               : const <Permission>{},
           shared: before?.shared ?? false,
+          dryRunOnly: before?.dryRunOnly ?? false,
         );
         return now.copyWith(
           places: [
@@ -481,6 +485,36 @@ class AssistantSettingsController
                   binding: g.binding,
                   allow: g.allow,
                   shared: on,
+                  dryRunOnly: g.dryRunOnly,
+                ),
+          ],
+        );
+      });
+    });
+  }
+
+  Future<void> setDryRunOnly(String id, bool on) async {
+    if (state.busy) return;
+    final row = state.rows.where((r) => r.id == id).firstOrNull;
+    if (row == null) return;
+    if (row.grant == null || row.paused) return;
+    await _change((core) {
+      return core.settings.change((now) async {
+        return now.copyWith(
+          places: [
+            for (final g in now.places)
+              if (g.id != id)
+                g
+              else
+                PlaceGrant(
+                  label: g.label,
+                  remote: g.remote,
+                  disk: g.disk,
+                  root: g.root,
+                  binding: g.binding,
+                  allow: g.allow,
+                  shared: g.shared,
+                  dryRunOnly: on,
                 ),
           ],
         );
@@ -552,6 +586,7 @@ class AssistantSettingsController
                     ? const {Permission.look}
                     : const <Permission>{}),
           shared: sameBinding ? old.shared : false,
+          dryRunOnly: sameBinding ? old.dryRunOnly : false,
         );
         return now.copyWith(
           places: [

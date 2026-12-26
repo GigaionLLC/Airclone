@@ -69,7 +69,7 @@ Future<Found> delete(
   final counts = await _count(call, stop, all);
   final question = _question(call, all, counts, plan);
   final (:files, :bytes, sizeless: _, :complete) = _sum(all, counts);
-  if (call.args['dryRun'] == true) {
+  if (call.dryRun) {
     return Found(
       () async => Answer(
         {
@@ -82,9 +82,14 @@ Future<Found> delete(
             'asks': true,
           },
           'report': _report(items.length, plan.toBin.length),
+          if (call.dryRunOnly) 'dryRun': true,
+          if (call.dryRunOnly) 'note': kDryRunOnlyNote,
         },
         count: items.length,
-        note: 'Only tried out. Nothing was changed.',
+        note: call.dryRunOnly
+            ? kDryRunOnlyNote
+            : 'Only tried out. Nothing was changed.',
+        dryRun: true,
       ),
     );
   }

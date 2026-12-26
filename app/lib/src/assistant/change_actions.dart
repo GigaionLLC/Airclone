@@ -15,6 +15,7 @@ import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/file_undo.dart';
 import '../state/hidden_files.dart' show isWindowsDisk;
+import '../state/jobs_controller.dart';
 import '../state/name_conflict.dart';
 import '../state/name_rules.dart';
 import '../state/paste_flow.dart';
@@ -43,6 +44,20 @@ Future<bool> orNot(Future<bool> Function() still) async {
   } on Exception {
     return false;
   }
+}
+
+void _stopForDryRunOnly(Reader read, Set<int> before, int? jobNumber) {
+  final jobs = read(jobsControllerProvider);
+  final id =
+      jobNumber ??
+      jobs
+          .where((j) => j.isActive && !before.contains(j.id))
+          .lastOrNull
+          ?.id;
+  if (id == null) return;
+  read(
+    jobsControllerProvider.notifier,
+  ).markDone(id, JobStatus.failed, error: kDryRunOnlyStopped);
 }
 
 /// One thing, and where it is.
@@ -197,10 +212,18 @@ class ChangeActions {
     }
   }
 
-  static Answer _planned(Map<String, Object?> plan) => Answer(
-    {'planned': plan},
+  static Answer _planned(
+    Map<String, Object?> plan, {
+    bool dryRunOnly = false,
+  }) => Answer(
+    {
+      'planned': plan,
+      if (dryRunOnly) 'dryRun': true,
+      if (dryRunOnly) 'note': kDryRunOnlyNote,
+    },
     count: 1,
-    note: 'Only tried out. Nothing was changed.',
+    note: dryRunOnly ? kDryRunOnlyNote : 'Only tried out. Nothing was changed.',
+    dryRun: true,
   );
 
   // ---- What is done -----------------------------------------------------------
@@ -211,6 +234,14 @@ class ChangeActions {
     if (name.contains('/')) throw _wrong('A name cannot contain "/".');
     final to = await _goal(call, 'place', join(parent, name));
     if (await _isTaken(to)) throw _exists(name, 'Use another name.');
+    if (call.dryRun) {
+      return Found(
+        () async => _planned({
+          'path': to.rel,
+          'isDir': true,
+        }, dryRunOnly: call.dryRunOnly),
+      );
+    }
     return Found(() async {
       _sameEngine(call);
       final remote = to.folder.place.remote;
@@ -239,10 +270,13 @@ class ChangeActions {
     if (!ownName && await _isTaken(to)) {
       return _send(call, what, 'place', to, move: true, waits: true);
     }
-    if (call.args['dryRun'] == true) {
+    if (call.dryRun) {
       return Found(
-        () async =>
-            _planned({'path': rel, 'newPath': to.rel, ..._about(what.file)}),
+        () async => _planned({
+          'path': rel,
+          'newPath': to.rel,
+          ..._about(what.file),
+        }, dryRunOnly: call.dryRunOnly),
       );
     }
     return Found(() async {
@@ -339,7 +373,7 @@ class ChangeActions {
               check?.seen,
             ],
           );
-    if (call.args['dryRun'] == true) {
+    if (call.dryRun) {
       return Found(
         () async => _planned({
           'path': src.rel,
@@ -347,18 +381,28 @@ class ChangeActions {
           ..._about(file),
           'replaces': check != null,
           'asks': question != null,
-        }),
+        }, dryRunOnly: call.dryRunOnly),
       );
     }
 
     /// It can wait for hours. Then all of this has to be as it was.
+    int? jobNumber;
+    var beforeJobs = const <int>{};
     Future<bool> still() async {
-      final now = await call.again();
-      final source = await now.resolve(src.place, src.rel);
-      final target = await now.resolve(folder.place, folder.rel);
-      return source.onDisk == src.onDisk &&
-          target.onDisk == folder.onDisk &&
-          (shared || waits || !await now.othersSee(target, name));
+      try {
+        final now = await call.again();
+        final source = await now.resolve(src.place, src.rel);
+        final target = await now.resolve(folder.place, folder.rel);
+        return source.onDisk == src.onDisk &&
+            target.onDisk == folder.onDisk &&
+            (shared || waits || !await now.othersSee(target, name));
+      } on AssistantError catch (e) {
+        if (e.code == AssistantCode.dryRunOnly) {
+          _stopForDryRunOnly(read, beforeJobs, jobNumber);
+          return false;
+        }
+        rethrow;
+      }
     }
 
     return Found(question: question, () async {
@@ -367,6 +411,7 @@ class ChangeActions {
       final history = read(undoHistoryProvider.notifier);
       final generation = history.generation;
       final over = Completer<Job>();
+      beforeJobs = {for (final j in read(jobsControllerProvider)) j.id};
       final job = await read(transferServiceProvider).transfer(
         srcRemote: from?.$1 ?? src.place.remote,
         srcPath: from?.$2 ?? src.path,
@@ -387,6 +432,7 @@ class ChangeActions {
               },
         finished: over.complete,
       );
+      jobNumber = job;
       started(call.caller, job);
       final number = job + 1;
       if (!waits) {
