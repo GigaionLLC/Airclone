@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone_ipc/airclone_ipc.dart';
+import 'package:airclone_ipc/src/win32.dart';
+import 'package:ffi/ffi.dart';
 import 'package:test/test.dart';
 
 import 'support/test_support.dart';
@@ -401,6 +403,42 @@ void main() {
       );
     },
   );
+
+  test('a pipe that is not of this user is refused (Windows)', () async {
+    if (!Platform.isWindows) return;
+    final ep = endpoint();
+    Directory(ep.folderPath).createSync(recursive: true);
+    // Anybody may connect to these. The runner is an administrator, so it can
+    // make one that belongs to that group.
+    for (final (owner, isOurs) in [
+      (UserSecurityDescriptor.currentUserSid(), true),
+      ('BA', false),
+    ]) {
+      final name = '\\\\.\\pipe\\airclone-test-$pid-$isOurs';
+      final sd = UserSecurityDescriptor.fromText('O:${owner}D:(A;;GA;;;WD)');
+      final namePtr = name.toNativeUtf16();
+      final handle = Win32.instance.createNamedPipeW(
+        namePtr,
+        3, // PIPE_ACCESS_DUPLEX
+        0,
+        1,
+        4096,
+        4096,
+        0,
+        sd.attributes,
+      );
+      malloc.free(namePtr);
+      expect(handle, isNot(-1), reason: owner);
+      File(ep.addressPath).writeAsStringSync(name);
+      if (isOurs) {
+        trackConnection((await ep.connect())!);
+      } else {
+        await expectLater(ep.connect(), throwsA(isA<BridgeException>()));
+      }
+      Win32.instance.closeHandle(handle);
+      sd.dispose();
+    }
+  });
 
   test(
     'two listeners at once: one wins, the other gets a clear answer',
