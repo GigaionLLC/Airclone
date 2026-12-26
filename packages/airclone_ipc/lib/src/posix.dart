@@ -524,9 +524,17 @@ class PosixBridgeConnection implements BridgeConnection {
   bool _readPaused = false;
   late final StreamController<Map<String, Object?>> _frames =
       StreamController<Map<String, Object?>>(
-        onPause: () => _readPaused = true,
+        onPause: () {
+          _readPaused = true;
+          try {
+            _socket.readEventsEnabled = false;
+          } catch (_) {}
+        },
         onResume: () {
           _readPaused = false;
+          try {
+            _socket.readEventsEnabled = true;
+          } catch (_) {}
           _drainRead();
         },
       );

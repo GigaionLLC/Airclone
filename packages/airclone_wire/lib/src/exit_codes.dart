@@ -8,6 +8,7 @@ abstract final class CliExit {
   static const int notApproved = 3;
   static const int refused = 4;
   static const int interrupted = 130;
+  static const int brokenPipe = 141;
 }
 
 const String kBadArgumentsCode = 'bad_arguments';

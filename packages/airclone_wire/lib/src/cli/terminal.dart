@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,31 @@ abstract class CliTerminal {
 }
 
 class StdCliTerminal implements CliTerminal {
+  final _outputFailures = StreamController<Object>.broadcast();
+
+  StdCliTerminal() {
+    // A closed pipe can fail asynchronously on done, after flush has returned.
+    unawaited(
+      stdout.done.then(
+        (_) {},
+        onError: (Object e) {
+          if (!_outputFailures.isClosed) _outputFailures.add(e);
+        },
+      ),
+    );
+    unawaited(
+      stderr.done.then(
+        (_) {},
+        onError: (Object e) {
+          if (!_outputFailures.isClosed) _outputFailures.add(e);
+        },
+      ),
+    );
+  }
+
+  /// Errors of stdout or stderr that arrive after a write (broken pipe).
+  Stream<Object> get outputFailures => _outputFailures.stream;
+
   @override
   void writeOut(String text) => stdout.write(text);
 
@@ -40,6 +66,8 @@ class StdCliTerminal implements CliTerminal {
 
   @override
   bool get stdoutHasTerminal => stdout.hasTerminal;
+
+  bool get stderrHasTerminal => stderr.hasTerminal;
 
   @override
   Future<String?> readLine() async {

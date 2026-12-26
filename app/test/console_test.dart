@@ -164,6 +164,14 @@ void main() {
     await refusedWith(['config', 'show'], 'Blocked');
     await refusedWith(['frobnicate', 'x:'], 'Unknown command');
     await refusedWith(['ls', 'x:', '--rc-no-auth'], 'Blocked');
+    try {
+      await run(['config', '--rc-pass', 'secret']);
+      fail('accepted blocked verb with refused engine flag');
+    } on AssistantError catch (e) {
+      expect(e.code, AssistantCode.consoleRefused);
+      expect(e.message, contains('--rc-pass'));
+      expect(e.message, isNot(contains('not permitted in the console')));
+    }
     await refusedWith(['ls', 'x:', '-vv'], 'Refused');
     await refusedWith(['ls', 'x:', '--log-level=DEBUG'], 'Refused');
     await refusedWith(['rcat', 'x:file'], 'standard input');
@@ -399,5 +407,59 @@ void main() {
       'words': ['ls', 'x:'],
       'cwd': '/work',
     });
+  });
+
+  test('callTime never ends a console command', () async {
+    final tight = AssistantRig(
+      engine,
+      consoleJobs: jobs,
+      consoleRuns: runs,
+      callTime: const Duration(milliseconds: 40),
+    );
+    await tight.consoleOn();
+    final child = _Child();
+    engine.next = () => child;
+    final answer = tight.core.call(terminal, 'console', {
+      'words': ['ls', 'x:'],
+      'cwd': work.path,
+    });
+    while (engine.starts.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await child.finish(0);
+    final result = await answer;
+    expect(result.data['exitCode'], 0);
+    expect(jobs.finished.last.$2, JobStatus.success);
+  });
+
+  test('failing output sink or child output stream ends the child', () async {
+    await rig.consoleOn();
+    // The reader fails while the child is still running.
+    final child = _Child();
+    engine.next = () => child;
+    Future<void> brokenSink(String stream, List<int> bytes) async {
+      throw StateError('reader gone');
+    }
+
+    final answer = run(['cat', 'x:'], output: brokenSink);
+    while (engine.starts.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    child.out.add([1, 2, 3]);
+    await expectLater(answer, refused(AssistantCode.cancelled));
+    expect(child.stops, 1);
+    expect(jobs.finished.last.$2, JobStatus.canceled);
+
+    // The child's own stdout stream errors while exitCode is still pending.
+    final second = _Child();
+    engine.next = () => second;
+    final answer2 = run(['cat', 'x:'], output: _Sink().call);
+    while (engine.starts.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    second.out.addError(StateError('broken read'));
+    await expectLater(answer2, refused(AssistantCode.cancelled));
+    expect(second.stops, 1);
   });
 }

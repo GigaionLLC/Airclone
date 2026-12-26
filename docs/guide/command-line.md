@@ -134,6 +134,7 @@ another program is not driven by a name.
 | 3 | Airclone asked in its window and the answer was no, nobody answered within 2 minutes, or something changed before the answer. |
 | 4 | Refused by a switch or a rule: the place or action is not allowed, a path or link leads outside a place, a limit was hit, the file is binary or too large, no window could be shown, the switch for this kind of request is off, Airclone closed while working or waiting, or Airclone is busy. A settings change without a real terminal and a typed `yes` also exits 4. |
 | 130 | Stopped with Ctrl-C while waiting for pages or a job. What was printed stays; a running job keeps going, and when a job was waiting the message says how to stop it. |
+| 141 | For `console`: the program reading standard output or standard error closed the pipe (for example `| head`). The rclone command was ended; nothing is printed. |
 
 ## What Airclone always asks
 
@@ -187,7 +188,9 @@ terminal, control characters other than newline, tab and carriage return are sho
 The exit code is rclone's own: 0 done, 1 failed, 2 usage or other error, 3 directory not found, and
 so on. Airclone's own refusals print a line beginning `airclone: ...` on standard error and use the
 exit codes below (`4` for a refusal, `2` for bad arguments). If you see no `airclone:` line, the
-code and message are rclone's.
+code and message are rclone's. If the program reading the output goes away (for example
+`airclone-cli console cat work:big.bin | head -c 10`), the rclone command is ended at once and
+`airclone-cli` exits quietly with code 141, as a program stopped by a closed pipe does.
 
 While a console command runs, it is a row of type `command` in the transfers list, and **Stop**
 there ends it. At most four run at once. Ctrl-C in the terminal, closing the terminal, losing the

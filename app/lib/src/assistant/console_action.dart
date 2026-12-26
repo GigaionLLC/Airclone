@@ -1,7 +1,7 @@
 /// Runs one rclone command from a terminal (`airclone-cli console ...`).
 ///
-/// The app checks the words itself, asks before a destructive command, starts
-/// the engine's own rclone program as a child and streams its output.
+/// The app checks the words itself, starts the engine's own rclone program as a
+/// child and streams its output. Nothing is asked, like rclone itself.
 library;
 
 import 'dart:async';
@@ -72,6 +72,16 @@ Future<Answer> runConsole(
   final words = [for (final w in call.args['words'] as List) w as String];
   final cmd = ConsoleCommand(words);
   final flags = cmd.flags;
+  for (final flag in flags) {
+    final name = flagName(flag);
+    if (kRefusedEngineFlags.contains(name)) {
+      throw AssistantError(
+        AssistantCode.consoleRefused,
+        'Blocked: "$name" cannot be used in the console — it can expose '
+        'credentials or start a server. Remove it and run "${cmd.verb}" again.',
+      );
+    }
+  }
   final tier = classifyTier(cmd.verb, flags);
   if (tier == CommandTier.blocked) {
     throw AssistantError(
@@ -92,14 +102,6 @@ Future<Answer> runConsole(
       'Refused: "rcat" reads its input from standard input, and commands in the '
       'terminal cannot send input to rclone.',
     );
-  }
-  for (final flag in flags) {
-    if (kRefusedEngineFlags.contains(flagName(flag))) {
-      throw AssistantError(
-        AssistantCode.consoleRefused,
-        blockedMessage(cmd.verb, flags),
-      );
-    }
   }
   final cwd = call.args['cwd'] as String;
   if (!p.isAbsolute(cwd) || !FileSystemEntity.isDirectorySync(cwd)) {
@@ -156,14 +158,23 @@ Future<Answer> runConsole(
 
     unawaited(stop.whenStopped.then((_) => endIt()));
     if (stopRequested || stop.stopped) endIt();
-    final outDone = _pumpStdout(child.stdout, stop.output);
-    final errDone = _pumpStderr(child.stderr, stop.output);
-    final code = await child.exitCode;
-    try {
-      await Future.wait([outDone, errDone]);
-    } catch (_) {
-      // Output that could not be sent ends in the caller closing the bridge.
+    var outputFailed = false;
+    void outputEnded() {
+      if (outputFailed) return;
+      outputFailed = true;
+      unawaited(child.stop());
     }
+
+    final outDone = _pumpStdout(
+      child.stdout,
+      stop.output,
+    ).catchError((Object _) => outputEnded());
+    final errDone = _pumpStderr(
+      child.stderr,
+      stop.output,
+    ).catchError((Object _) => outputEnded());
+    final code = await child.exitCode;
+    await Future.wait([outDone, errDone]);
     if (stop.stopped) {
       status = JobStatus.canceled;
       jobError = stop.why!.wire;
@@ -174,7 +185,7 @@ Future<Answer> runConsole(
       jobError = AssistantCode.cancelled.wire;
       throw const AssistantError(AssistantCode.cancelled);
     }
-    if (killedByStop) {
+    if (killedByStop || outputFailed) {
       status = JobStatus.canceled;
       jobError = AssistantCode.cancelled.wire;
       throw const AssistantError(AssistantCode.cancelled);

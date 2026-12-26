@@ -7,16 +7,16 @@ import 'dart:async';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/foundation.dart' show Listenable, visibleForTesting;
 
-import '../state/diagnostics.dart';
 import '../rclone/models/job.dart';
+import '../state/console/console_command.dart';
+import '../state/console/console_redaction.dart';
+import '../state/diagnostics.dart';
 import '../state/entry_details.dart';
 import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
 import 'activity_log.dart';
 import 'approval.dart';
 import 'change_actions.dart';
-import '../state/console/console_command.dart';
-import '../state/console/console_redaction.dart';
 import 'commands.dart';
 import 'console_action.dart';
 import 'delete_action.dart';
@@ -185,7 +185,9 @@ class AssistantCore {
           _looks.contains(command) &&
               !const {'stop', 'run'}.contains(args['action']),
       () => _inTime(
-        command == 'folder_size' || args['action'] == 'run'
+        command == 'console'
+            ? null
+            : command == 'folder_size' || args['action'] == 'run'
             ? const Duration(minutes: 6)
             : callTime,
         ending,
@@ -313,14 +315,14 @@ class AssistantCore {
 
   /// Answers when [work] is done or [stop] ends it, whichever is first.
   Future<Answer> _inTime(
-    Duration most,
+    Duration? most,
     CallStop stop,
     Future<Answer> Function() work,
   ) async {
     Timer? late;
     void count() {
       late?.cancel();
-      late = stop.asking.value || stop.acting.value
+      late = most == null || stop.asking.value || stop.acting.value
           ? null
           : Timer(most, () => stop.stop(AssistantCode.limit));
     }

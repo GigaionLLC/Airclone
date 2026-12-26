@@ -10,11 +10,12 @@ import 'support/binary.dart';
 import 'support/fake_bridge.dart';
 
 class _Term implements CliTerminal {
-  _Term({this.stdoutHasTerminal = false});
+  _Term({this.stdoutHasTerminal = false, this.stderrHasTerminal = false});
   @override
   bool stdinHasTerminal = false;
   @override
   bool stdoutHasTerminal;
+  bool stderrHasTerminal;
   final out = <int>[];
   final err = <int>[];
   @override
@@ -183,10 +184,146 @@ void main() {
       expect(code, 0);
       expect(
         utf8.decode(term.out),
-        'a\tb\r\nc\u27E6U+001B\u27E7[31m\u27E6U+0007\u27E7\u27E6U+009B\u27E7',
+        'a\tb\r\nc\x1b[31m\u27E6U+0007\u27E7\u27E6U+009B\u27E7',
       );
     },
   );
+
+  test(
+    'terminal filter keeps only cursor/erase/colour CSI, even split, and no OSC/private modes',
+    () async {
+      final temp = await Directory.systemTemp.createTemp(
+        'airclone_console_test_',
+      );
+      final env = await baseEnv(temp);
+      final app = FakeBridgeApp(Directory(env['XDG_RUNTIME_DIR']!));
+      await app.start();
+      addTearDown(() async {
+        await app.close();
+        await temp.delete(recursive: true);
+      });
+      app.onCall = (session, frame) async {
+        final id = '${frame['id']}';
+        // rclone -P style sequences, split over frames, plus things a name
+        // could carry that must not reach the terminal as controls.
+        final parts = <String>[
+          '\x1b[2',
+          'K\x1b[1',
+          'G\x1b[38;5;',
+          '196mred\x1b[0m\x1b]0;title\x07\x1b[?25l\x1b[10J',
+        ];
+        for (final part in parts) {
+          await session.sendOutput(id, 'out', utf8.encode(part));
+        }
+        await session.sendResult(id, {'exitCode': 0});
+      };
+      final term = _Term(stdoutHasTerminal: true);
+      final code = await runAircloneCli(
+        ['console', 'copy', 'a', 'b', '-P'],
+        environment: CliEnvironment(
+          terminal: term,
+          bridgeEnvironment: env,
+          currentDirectory: '/work',
+        ),
+      );
+      expect(code, 0);
+      final text = utf8.decode(term.out);
+      expect(text, contains('\x1b[2K\x1b[1G\x1b[38;5;196mred\x1b[0m'));
+      expect(text, isNot(contains('\x1b]')));
+      expect(text, isNot(contains('\x1b[?25l')));
+      expect(text, contains('\u27E6U+001B\u27E7]0;title\u27E6U+0007\u27E7'));
+      expect(text, contains('\u27E6U+001B\u27E7[?25l'));
+      expect(text, contains('\x1b[10J'));
+    },
+  );
+
+  test('stderr terminal filter is its own check, not stdout', () async {
+    final temp = await Directory.systemTemp.createTemp(
+      'airclone_console_test_',
+    );
+    final env = await baseEnv(temp);
+    final app = FakeBridgeApp(Directory(env['XDG_RUNTIME_DIR']!));
+    await app.start();
+    addTearDown(() async {
+      await app.close();
+      await temp.delete(recursive: true);
+    });
+    app.onCall = (session, frame) async {
+      final id = '${frame['id']}';
+      await session.sendOutput(
+        id,
+        'err',
+        utf8.encode('bad\x1b[31m.txt\x1b[2K\x1b]0;x\x07\n'),
+      );
+      await session.sendResult(id, {'exitCode': 1});
+    };
+    // stderr is a terminal, stdout is a pipe/indexed file.
+    final term = _Term(stdoutHasTerminal: false, stderrHasTerminal: true);
+    final code = await runAircloneCli(
+      ['console', 'ls', 'work:'],
+      environment: CliEnvironment(
+        terminal: term,
+        bridgeEnvironment: env,
+        currentDirectory: '/work',
+      ),
+    );
+    expect(code, 1);
+    expect(term.out, isEmpty);
+    final err = utf8.decode(term.err);
+    expect(err, contains('bad\x1b[31m.txt\x1b[2K'));
+    expect(err, isNot(contains('\x1b]0;x')));
+    expect(err, contains('\u27E6U+001B\u27E7]0;x\u27E6U+0007\u27E7\n'));
+
+    // stdout terminal, stderr pipe: stderr is left byte for byte.
+    final term2 = _Term(stdoutHasTerminal: true, stderrHasTerminal: false);
+    app.onCall = (session, frame) async {
+      final id = '${frame['id']}';
+      await session.sendOutput(id, 'err', utf8.encode('raw\x1b]x\n'));
+      await session.sendResult(id, {'exitCode': 0});
+    };
+    final code2 = await runAircloneCli(
+      ['console', 'ls', 'work:'],
+      environment: CliEnvironment(
+        terminal: term2,
+        bridgeEnvironment: env,
+        currentDirectory: '/work',
+      ),
+    );
+    expect(code2, 0);
+    expect(utf8.decode(term2.err), 'raw\x1b]x\n');
+  });
+
+  test('console ignores a --timeout word; the client has no timeout', () async {
+    final temp = await Directory.systemTemp.createTemp(
+      'airclone_console_test_',
+    );
+    final env = await baseEnv(temp);
+    final app = FakeBridgeApp(Directory(env['XDG_RUNTIME_DIR']!));
+    await app.start();
+    addTearDown(() async {
+      await app.close();
+      await temp.delete(recursive: true);
+    });
+    List<String>? words;
+    app.onCall = (session, frame) async {
+      words = ((frame['args'] as Map)['words'] as List).cast<String>();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await session.sendResult('${frame['id']}', {'exitCode': 0});
+    };
+    final term = _Term();
+    final watch = Stopwatch()..start();
+    final code = await runAircloneCli(
+      ['console', 'ls', 'x:', '--timeout', '1'],
+      environment: CliEnvironment(
+        terminal: term,
+        bridgeEnvironment: env,
+        currentDirectory: '/work',
+      ),
+    );
+    expect(code, 0);
+    expect(watch.elapsedMilliseconds, greaterThanOrEqualTo(1000));
+    expect(words, ['ls', 'x:', '--timeout', '1']);
+  });
 
   test('slow output reader pauses the connection before the result', () async {
     final temp = await Directory.systemTemp.createTemp(

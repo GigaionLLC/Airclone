@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 void main() {
   test(
-    'startCommand: config last, no parent RCLONE_*, password by env, stdin closed, cwd',
+    'startCommand: config first, no parent RCLONE_*, password by env, stdin closed, cwd',
     () async {
       final dir = await Directory.systemTemp.createTemp('airclone_cmd_env_');
       addTearDown(() => dir.delete(recursive: true));
@@ -49,7 +49,7 @@ if read line; then echo "stdin:got"; else echo "stdin:eof"; fi
       expect(await child.exitCode, 0, reason: err);
       expect(
         out,
-        contains('argv:copy ./a work:b --checksum --config /tmp/own.conf\n'),
+        contains('argv:--config /tmp/own.conf copy ./a work:b --checksum\n'),
       );
       expect(out, contains('RCLONE_CONFIG=unset\n'));
       expect(out, contains('RCLONE_CONFIG_PASS=secret-pass\n'));

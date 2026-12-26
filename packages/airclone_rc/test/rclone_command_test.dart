@@ -7,14 +7,17 @@ import 'package:test/test.dart';
 void main() {
   final rclone = Platform.environment['AIRCLONE_RCLONE'];
   test(
-    'startCommand: same program and config pinned last, cwd, stdin closed, exit code',
+    'startCommand: same program and config first, cwd, stdin closed, exit code',
     () async {
       final dir = await Directory.systemTemp.createTemp('airclone_cmd_test_');
       addTearDown(() => dir.delete(recursive: true));
       final work = Directory('${dir.path}/work')..createSync();
       File('${work.path}/a.txt').writeAsStringSync('hello\n');
+      final remotePath = work.path.replaceAll('\\', '/');
       final config = File('${dir.path}/rclone.conf')
-        ..writeAsStringSync('[local]\ntype = local\n');
+        ..writeAsStringSync(
+          '[local]\ntype = local\n\n[x]\ntype = alias\nremote = $remotePath\n',
+        );
       final client = HttpRcloneClient(
         instanceTag: 'airclone-test',
         rclonePath: rclone!,
@@ -36,6 +39,16 @@ void main() {
       final bytes = await cat.stdout.expand((c) => c).toList();
       expect(await cat.exitCode, 0);
       expect(utf8.decode(bytes), 'hello\n');
+
+      final afterEnd = await client.startCommand([
+        'ls',
+        '--',
+        'x:',
+      ], workingDirectory: work.path);
+      final afterOut = await afterEnd.stdout.transform(utf8.decoder).join();
+      final afterErr = await afterEnd.stderr.transform(utf8.decoder).join();
+      expect(await afterEnd.exitCode, 0, reason: afterErr);
+      expect(afterOut, contains('a.txt'));
 
       final missing = await client.startCommand([
         'ls',

@@ -242,76 +242,117 @@ Future<int> _runConsole(
   BridgeClient bridge,
 ) async {
   final interrupt = _SigintWatcher()..start();
-  final filter = _TerminalStdoutFilter(terminal: terminal.stdoutHasTerminal);
+  final outFilter = _TerminalFilter(terminal: terminal.stdoutHasTerminal);
+  final errFilter = _TerminalFilter(terminal: _stderrHasTerminal(terminal));
   var interrupted = false;
+  var outputClosed = false;
+  BridgeCall? call;
+  StreamSubscription<Object>? failureSub;
+  void outputEnded() {
+    if (outputClosed) return;
+    outputClosed = true;
+    try {
+      call?.cancel('Output closed.');
+    } catch (_) {}
+  }
+
+  if (terminal is StdCliTerminal) {
+    failureSub = terminal.outputFailures.listen((_) => outputEnded());
+  }
   try {
-    final call = await bridge.startCall(
+    final active = await bridge.startCall(
       action.command,
       action.args,
       onOutput: (stream, bytes) async {
-        if (interrupted) return;
-        if (stream == 'out') {
-          terminal.writeOutBytes(filter.add(bytes));
-        } else {
-          terminal.writeErrBytes(bytes);
+        if (interrupted || outputClosed) return;
+        try {
+          if (stream == 'out') {
+            terminal.writeOutBytes(outFilter.add(bytes));
+          } else {
+            terminal.writeErrBytes(errFilter.add(bytes));
+          }
+          await terminal.flush();
+        } catch (_) {
+          outputEnded();
         }
-        await terminal.flush();
       },
     );
+    call = active;
+    if (outputClosed) active.cancel('Output closed.');
     void stop() {
       if (interrupted) return;
       interrupted = true;
-      call.cancel('Interrupted.');
+      call?.cancel('Interrupted.');
     }
 
     unawaited(interrupt.future.then((_) => stop()));
     if (interrupt.isInterrupted) stop();
     try {
-      final result = await call.result;
-      final extra = filter.finish();
-      if (extra.isNotEmpty) terminal.writeOutBytes(extra);
-      await terminal.flush();
+      final result = await active.result;
+      if (!outputClosed) {
+        try {
+          final extraOut = outFilter.finish();
+          final extraErr = errFilter.finish();
+          if (extraOut.isNotEmpty) terminal.writeOutBytes(extraOut);
+          if (extraErr.isNotEmpty) terminal.writeErrBytes(extraErr);
+          await terminal.flush();
+        } catch (_) {
+          outputClosed = true;
+        }
+      }
+      if (outputClosed) return CliExit.brokenPipe;
       final code = result.data['exitCode'];
       return code is int ? code : 0;
     } on WireError {
-      final extra = filter.finish();
-      if (extra.isNotEmpty) terminal.writeOutBytes(extra);
-      await terminal.flush();
+      if (!outputClosed) {
+        try {
+          final extraOut = outFilter.finish();
+          final extraErr = errFilter.finish();
+          if (extraOut.isNotEmpty) terminal.writeOutBytes(extraOut);
+          if (extraErr.isNotEmpty) terminal.writeErrBytes(extraErr);
+          await terminal.flush();
+        } catch (_) {
+          outputClosed = true;
+        }
+      }
+      if (outputClosed) return CliExit.brokenPipe;
       if (interrupted) return CliExit.interrupted;
       rethrow;
     }
   } finally {
+    await failureSub?.cancel();
     await interrupt.cancel();
     await bridge.close();
   }
 }
 
-String _escapeTerminalText(String text) {
-  final out = StringBuffer();
-  for (final rune in text.runes) {
-    if (rune == 0x0A || rune == 0x09 || rune == 0x0D) {
-      out.writeCharCode(rune);
-    } else if (rune < 0x20 || (rune >= 0x7F && rune <= 0x9F)) {
-      final hex = rune.toRadixString(16).toUpperCase().padLeft(4, '0');
-      out.write('⟦U+$hex⟧');
-    } else {
-      out.writeCharCode(rune);
-    }
+bool _stderrHasTerminal(CliTerminal terminal) {
+  if (terminal is StdCliTerminal) return terminal.stderrHasTerminal;
+  try {
+    final dynamic dynamicTerminal = terminal;
+    final value = dynamicTerminal.stderrHasTerminal;
+    if (value is bool) return value;
+  } catch (_) {
+    // A terminal that does not say counts as a pipe.
   }
-  return out.toString();
+  return false;
 }
 
-/// Makes control signs visible when stdout is a terminal, and leaves every
-/// byte alone when it is a pipe or a file.
-class _TerminalStdoutFilter {
-  _TerminalStdoutFilter({required this.terminal});
+/// Terminal output: newline, tab and return pass; valid cursor/erase/colour
+/// CSI sequences pass; every other control sign is shown as a mark.
+class _TerminalFilter {
+  _TerminalFilter({required this.terminal});
   final bool terminal;
-  final List<int> _pending = [];
+  final List<int> _pendingBytes = [];
+  _FilterState _state = _FilterState.normal;
+  final StringBuffer _params = StringBuffer();
+
+  static const int _maxParams = 64;
 
   List<int> add(List<int> chunk) {
     if (!terminal) return chunk;
-    final all = <int>[..._pending, ...chunk];
-    _pending.clear();
+    final all = <int>[..._pendingBytes, ...chunk];
+    _pendingBytes.clear();
     var end = all.length;
     var i = all.length - 1;
     var continuation = 0;
@@ -331,20 +372,93 @@ class _TerminalStdoutFilter {
       }
       if (need > 0 && all.length - i < need) end = i;
     }
-    if (end < all.length) _pending.addAll(all.sublist(end));
+    if (end < all.length) _pendingBytes.addAll(all.sublist(end));
     final text = utf8.decode(all.sublist(0, end), allowMalformed: true);
-    return utf8.encode(_escapeTerminalText(text));
+    return utf8.encode(_feed(text));
   }
 
   List<int> finish() {
-    if (!terminal || _pending.isEmpty) return const [];
-    final bytes = <int>[..._pending];
-    _pending.clear();
-    return utf8.encode(
-      _escapeTerminalText(utf8.decode(bytes, allowMalformed: true)),
-    );
+    if (!terminal) return const [];
+    final out = StringBuffer();
+    if (_pendingBytes.isNotEmpty) {
+      final bytes = <int>[..._pendingBytes];
+      _pendingBytes.clear();
+      out.write(_feed(utf8.decode(bytes, allowMalformed: true)));
+    }
+    if (_state == _FilterState.esc) {
+      out.write(_mark(0x1B));
+    } else if (_state == _FilterState.csi) {
+      out.write(_mark(0x1B));
+      out.write('[');
+      out.write(_params.toString());
+    }
+    _state = _FilterState.normal;
+    _params.clear();
+    return utf8.encode(out.toString());
   }
+
+  String _feed(String text) {
+    final out = StringBuffer();
+    for (final rune in text.runes) {
+      var again = true;
+      while (again) {
+        again = false;
+        switch (_state) {
+          case _FilterState.normal:
+            if (rune == 0x1B) {
+              _state = _FilterState.esc;
+            } else if (rune == 0x0A || rune == 0x09 || rune == 0x0D) {
+              out.writeCharCode(rune);
+            } else if (rune < 0x20 || (rune >= 0x7F && rune <= 0x9F)) {
+              out.write(_mark(rune));
+            } else {
+              out.writeCharCode(rune);
+            }
+          case _FilterState.esc:
+            if (rune == 0x5B) {
+              _state = _FilterState.csi;
+              _params.clear();
+            } else {
+              out.write(_mark(0x1B));
+              _state = _FilterState.normal;
+              again = true;
+            }
+          case _FilterState.csi:
+            if ((rune >= 0x30 && rune <= 0x39) || rune == 0x3B) {
+              _params.writeCharCode(rune);
+              if (_params.length > _maxParams) {
+                out.write(_mark(0x1B));
+                out.write('[');
+                out.write(_params.toString());
+                _params.clear();
+                _state = _FilterState.normal;
+              }
+            } else if ((rune >= 0x41 && rune <= 0x4B) || rune == 0x6D) {
+              out.writeCharCode(0x1B);
+              out.write('[');
+              out.write(_params.toString());
+              out.writeCharCode(rune);
+              _params.clear();
+              _state = _FilterState.normal;
+            } else {
+              out.write(_mark(0x1B));
+              out.write('[');
+              out.write(_params.toString());
+              _params.clear();
+              _state = _FilterState.normal;
+              again = true;
+            }
+        }
+      }
+    }
+    return out.toString();
+  }
+
+  static String _mark(int rune) =>
+      '⟦U+${rune.toRadixString(16).toUpperCase().padLeft(4, '0')}⟧';
 }
+
+enum _FilterState { normal, esc, csi }
 
 bool _mayWait(CallAction action) =>
     action.renderKind == 'copy' ||

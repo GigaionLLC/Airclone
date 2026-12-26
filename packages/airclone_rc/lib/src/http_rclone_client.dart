@@ -644,18 +644,20 @@ class HttpRcloneClient
   };
 
   /// Starts the engine's own program for one command: same binary, same config
-  /// file pinned last, same config password by environment only, no shell,
-  /// stdin closed, in [workingDirectory]. Parent RCLONE_* variables are left
-  /// out (only this config's password is put back).
+  /// file first (before the verb), same config password by environment only, no
+  /// shell, stdin closed, in [workingDirectory]. Parent RCLONE_* variables are
+  /// left out (only this config's password is put back).
   @override
   Future<RcloneCommand> startCommand(
     List<String> args, {
     String? workingDirectory,
   }) async {
     final config = await engineConfigPath();
+    // Before the verb: after a user's `--` rclone would take `--config` and its
+    // path as two more positional paths.
     final fullArgs = <String>[
-      ...args,
       if (config != null && config.isNotEmpty) ...['--config', config],
+      ...args,
     ];
     final env = <String, String>{
       for (final e in (parentEnvironment ?? Platform.environment).entries)
