@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:airclone_ipc/airclone_ipc.dart';
+import 'package:airclone_ipc/src/win32.dart';
 import 'package:ffi/ffi.dart';
 
 Map<String, String> environmentForRoot(String root) {
@@ -330,4 +331,29 @@ Future<List<Map<String, Object?>>> rawPosixExchange(
     } catch (_) {}
   }
   return frames;
+}
+
+int? openRawWindowsPipeClient(String pipeFilePath) {
+  final pipeName = File(pipeFilePath).readAsStringSync().trim();
+  final w = Win32.instance;
+  final namePtr = pipeName.toNativeUtf16();
+  try {
+    final handle = w.createFileW(
+      namePtr,
+      0xC0000000, // GENERIC_READ | GENERIC_WRITE
+      0,
+      nullptr,
+      3, // OPEN_EXISTING
+      0,
+      0,
+    );
+    if (handle == -1 || handle == 0) return null;
+    return handle;
+  } finally {
+    malloc.free(namePtr);
+  }
+}
+
+void closeRawWindowsPipeClient(int handle) {
+  Win32.instance.closeHandle(handle);
 }

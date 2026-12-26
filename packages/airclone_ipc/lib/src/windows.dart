@@ -21,6 +21,8 @@ const int _genericWrite = 0x40000000;
 const int _openExisting = 3;
 const int _openAlways = 4;
 const int _fileAttributeNormal = 0x80;
+const int _securitySqosPresent = 0x00100000;
+const int _securityIdentification = 0x00010000;
 const int _invalidHandle = -1;
 const int _errorFileNotFound = 2;
 const int _errorAccessDenied = 5;
@@ -41,6 +43,30 @@ bool _isPipeClosedError(int error) =>
     error == _errorBrokenPipe ||
     error == _errorNoData ||
     error == _errorPipeNotConnected;
+
+/// Cancels one pending overlapped request and waits up to about one second
+/// for the kernel to finish with its OVERLAPPED/buffer/event. Returns true
+/// only when Windows confirmed the request ended.
+bool _cancelAndWaitOverlapped(
+  int handle,
+  int event,
+  Pointer<WinOverlapped> overlapped,
+) {
+  final w = Win32.instance;
+  try {
+    w.cancelIoEx(handle, overlapped);
+  } catch (_) {}
+  final wait = w.waitForSingleObject(event, 1000);
+  if (wait != _waitObject0) return false;
+  final count = calloc<Uint32>();
+  try {
+    w.getOverlappedResult(handle, overlapped, count, 0);
+  } catch (_) {
+  } finally {
+    calloc.free(count);
+  }
+  return true;
+}
 
 void _resetOverlapped(Pointer<WinOverlapped> ov, int event) {
   final ref = ov.ref;
@@ -142,9 +168,15 @@ class _PipeSlot {
     final w = Win32.instance;
     final ov = overlapped;
     if (pending && handle != 0 && handle != _invalidHandle && ov != null) {
-      try {
-        w.cancelIoEx(handle, ov);
-      } catch (_) {}
+      if (event == 0 || !_cancelAndWaitOverlapped(handle, event, ov)) {
+        // Windows may still write into OVERLAPPED/event and still owns the
+        // handle: leak them on purpose instead of freeing live memory.
+        handle = 0;
+        event = 0;
+        overlapped = null;
+        pending = false;
+        return;
+      }
     }
     if (handle != 0 && handle != _invalidHandle) {
       w.closeHandle(handle);
@@ -326,8 +358,8 @@ class _WindowsBridgeListener implements BridgeListener {
       if (_closed) break;
       if (activity) {
         idleMs = 1;
-      } else {
-        idleMs = idleMs >= 20 ? 20 : idleMs * 2;
+      } else if (idleMs < 250) {
+        idleMs = idleMs * 2 > 250 ? 250 : idleMs * 2;
       }
       await Future<void>.delayed(Duration(milliseconds: idleMs));
     }
@@ -412,27 +444,6 @@ class _WindowsBridgeListener implements BridgeListener {
     } catch (_) {}
     final w = Win32.instance;
     for (final slot in _slots) {
-      final ov = slot.overlapped;
-      if (slot.pending && slot.handle != 0 && ov != null) {
-        try {
-          w.cancelIoEx(slot.handle, ov);
-        } catch (_) {}
-      }
-    }
-    final deadline = DateTime.now().add(const Duration(milliseconds: 500));
-    while (DateTime.now().isBefore(deadline)) {
-      var waiting = false;
-      for (final slot in _slots) {
-        if (slot.pending &&
-            slot.event != 0 &&
-            w.waitForSingleObject(slot.event, 0) != _waitObject0) {
-          waiting = true;
-        }
-      }
-      if (!waiting) break;
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    for (final slot in _slots) {
       slot.dispose();
     }
     _slots.clear();
@@ -498,7 +509,7 @@ Future<BridgeConnection?> connectWindows(String folder, String pipeFile) async {
         0,
         nullptr,
         _openExisting,
-        _fileFlagOverlapped,
+        _fileFlagOverlapped | _securitySqosPresent | _securityIdentification,
         0,
       );
     } finally {
@@ -609,6 +620,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
   bool _abortWrites = false;
   bool _finalized = false;
   DateTime? _closeDeadline;
+  DateTime _lastIo = DateTime.now();
   Future<void>? _closeFuture;
   final Completer<void> _done = Completer<void>();
 
@@ -616,7 +628,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
   Stream<Map<String, Object?>> get frames => _frames.stream;
 
   Future<void> _runPoll() async {
-    var delayMs = 1;
+    var delayMs = 20;
     while (!_finalized) {
       var activity = false;
       try {
@@ -630,10 +642,13 @@ class _WindowsBridgeConnection implements BridgeConnection {
         _finalize();
         break;
       }
-      if (activity) {
-        delayMs = 1;
-      } else {
-        delayMs = delayMs >= 20 ? 20 : delayMs * 2;
+      final writeBusy = _writePending || _current != null || _queue.isNotEmpty;
+      final recent =
+          DateTime.now().difference(_lastIo) < const Duration(seconds: 2);
+      if (activity || writeBusy || recent || _closing) {
+        delayMs = 20;
+      } else if (delayMs < 100) {
+        delayMs = delayMs * 2 > 100 ? 100 : delayMs * 2;
       }
       await Future<void>.delayed(Duration(milliseconds: delayMs));
     }
@@ -756,6 +771,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
       _onPipeClosed();
       return;
     }
+    _lastIo = DateTime.now();
     final chunk = Uint8List.fromList(_readBuffer!.asTypedList(count));
     _feed(chunk);
     if (!_finalized && !_closing) _startRead();
@@ -838,6 +854,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
       final line = encodeFrameLine(frame, maxBytes: _outgoingLimit);
       final op = _WindowsWrite(line);
       _queue.add(op);
+      _lastIo = DateTime.now();
       _pumpWrites();
       return op.completer.future;
     } on BridgeFrameException catch (error, stack) {
@@ -990,15 +1007,30 @@ class _WindowsBridgeConnection implements BridgeConnection {
     if (_finalized) return;
     _finalized = true;
     final w = Win32.instance;
-    if (_readPending && _readOv != null) {
-      try {
-        w.cancelIoEx(_handle, _readOv!);
-      } catch (_) {}
+
+    var readEnded = true;
+    if (_readPending) {
+      final ov = _readOv;
+      if (ov == null ||
+          _handle == _invalidHandle ||
+          _handle == 0 ||
+          _readEvent == 0) {
+        readEnded = false;
+      } else {
+        readEnded = _cancelAndWaitOverlapped(_handle, _readEvent, ov);
+      }
     }
-    if (_writePending && _writeOv != null) {
-      try {
-        w.cancelIoEx(_handle, _writeOv!);
-      } catch (_) {}
+    var writeEnded = true;
+    if (_writePending) {
+      final ov = _writeOv;
+      if (ov == null ||
+          _handle == _invalidHandle ||
+          _handle == 0 ||
+          _writeEvent == 0) {
+        writeEnded = false;
+      } else {
+        writeEnded = _cancelAndWaitOverlapped(_handle, _writeEvent, ov);
+      }
     }
     _readPending = false;
     _writePending = false;
@@ -1014,10 +1046,30 @@ class _WindowsBridgeConnection implements BridgeConnection {
         op.completer.completeError(StateError('bridge connection is closed'));
       }
     }
-    if (_handle != _invalidHandle && _handle != 0) {
-      w.closeHandle(_handle);
+    // Close and free only after Windows confirmed every cancelled/pending
+    // request ended; otherwise leave the live memory (and handle) allocated
+    // on purpose rather than let the kernel write into freed memory.
+    if (readEnded && writeEnded) {
+      if (_handle != _invalidHandle && _handle != 0) {
+        w.closeHandle(_handle);
+      }
     }
-    _freeNative();
+    if (readEnded) {
+      _freeReadNative(w);
+    } else {
+      _readEvent = 0;
+      _readOv = null;
+      _readBuffer = null;
+      _bytesRead = null;
+    }
+    if (writeEnded) {
+      _freeWriteNative(w);
+    } else {
+      _writeEvent = 0;
+      _writeOv = null;
+      _writeResult = null;
+      _pendingWriteBuffer = null;
+    }
     _onClosed?.call();
     if (!_frames.isClosed) unawaited(_frames.close());
     if (!_done.isCompleted) _done.complete();
@@ -1025,28 +1077,19 @@ class _WindowsBridgeConnection implements BridgeConnection {
 
   void _freeNative() {
     final w = Win32.instance;
-    final buffer = _pendingWriteBuffer;
-    if (buffer != null) {
-      _pendingWriteBuffer = null;
-      calloc.free(buffer);
-    }
+    _freeReadNative(w);
+    _freeWriteNative(w);
+  }
+
+  void _freeReadNative(Win32 w) {
     if (_readEvent != 0) {
       w.closeHandle(_readEvent);
       _readEvent = 0;
-    }
-    if (_writeEvent != 0) {
-      w.closeHandle(_writeEvent);
-      _writeEvent = 0;
     }
     final readOv = _readOv;
     if (readOv != null) {
       _readOv = null;
       calloc.free(readOv);
-    }
-    final writeOv = _writeOv;
-    if (writeOv != null) {
-      _writeOv = null;
-      calloc.free(writeOv);
     }
     final readBuffer = _readBuffer;
     if (readBuffer != null) {
@@ -1057,6 +1100,23 @@ class _WindowsBridgeConnection implements BridgeConnection {
     if (bytesRead != null) {
       _bytesRead = null;
       calloc.free(bytesRead);
+    }
+  }
+
+  void _freeWriteNative(Win32 w) {
+    final buffer = _pendingWriteBuffer;
+    if (buffer != null) {
+      _pendingWriteBuffer = null;
+      calloc.free(buffer);
+    }
+    if (_writeEvent != 0) {
+      w.closeHandle(_writeEvent);
+      _writeEvent = 0;
+    }
+    final writeOv = _writeOv;
+    if (writeOv != null) {
+      _writeOv = null;
+      calloc.free(writeOv);
     }
     final writeResult = _writeResult;
     if (writeResult != null) {
