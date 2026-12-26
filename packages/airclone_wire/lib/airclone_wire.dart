@@ -13,4 +13,6 @@ export 'src/exit_codes.dart';
 export 'src/format.dart';
 export 'src/help.dart';
 export 'src/json_safe.dart';
+export 'src/mcp/mcp_wire.dart';
+export 'src/mcp/tool_catalog.dart';
 export 'src/wire_error.dart';

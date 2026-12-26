@@ -35,11 +35,7 @@ class _PendingCall {
   final void Function()? onAsking;
   Timer? timer;
 
-  _PendingCall({
-    required this.completer,
-    this.onProgress,
-    this.onAsking,
-  });
+  _PendingCall({required this.completer, this.onProgress, this.onAsking});
 }
 
 class BridgeClient {
@@ -151,7 +147,9 @@ class BridgeClient {
       final first = await welcome.future.timeout(welcomeTimeout);
       final op = first['op'];
       if (op == 'refused') {
-        final code = first['code'] is String ? first['code'] as String : 'refused';
+        final code = first['code'] is String
+            ? first['code'] as String
+            : 'refused';
         final message = first['message'] is String
             ? first['message'] as String
             : 'Airclone refused the connection.';
@@ -214,7 +212,8 @@ class BridgeClient {
             ? dataValue.cast<String, Object?>()
             : <String, Object?>{};
         final truncated = frame['truncated'] == true;
-        final cursor = frame['cursor'] is String && (frame['cursor'] as String).isNotEmpty
+        final cursor =
+            frame['cursor'] is String && (frame['cursor'] as String).isNotEmpty
             ? frame['cursor'] as String
             : null;
         if (!pending.completer.isCompleted) {
@@ -225,7 +224,9 @@ class BridgeClient {
       case 'error':
         _pending.remove(id);
         pending.timer?.cancel();
-        final code = frame['code'] is String ? frame['code'] as String : 'engine';
+        final code = frame['code'] is String
+            ? frame['code'] as String
+            : 'engine';
         final message = frame['message'] is String
             ? frame['message'] as String
             : 'Airclone reported an error.';
@@ -306,10 +307,7 @@ class BridgeClient {
       _pending.remove(id);
       if (!completer.isCompleted) {
         completer.completeError(
-          const WireError(
-            'host_unavailable',
-            'Airclone is no longer running.',
-          ),
+          const WireError('host_unavailable', 'Airclone is no longer running.'),
         );
       }
       _onClosed();
@@ -414,6 +412,8 @@ class BridgeClient {
 }
 
 String _formatSeconds(Duration duration) {
-  if (duration.inMilliseconds % 1000 == 0) return '${duration.inSeconds} seconds';
+  if (duration.inMilliseconds % 1000 == 0) {
+    return '${duration.inSeconds} seconds';
+  }
   return '${duration.inMilliseconds} milliseconds';
 }

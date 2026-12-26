@@ -20,7 +20,9 @@ String humanBytes(num? bytes) {
 
 String formatDate(Object? value) {
   if (value is! String || value.isEmpty) return '-';
-  final match = RegExp(r'^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})').firstMatch(value);
+  final match = RegExp(
+    r'^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})',
+  ).firstMatch(value);
   if (match != null) return '${match.group(1)} ${match.group(2)}';
   return value;
 }

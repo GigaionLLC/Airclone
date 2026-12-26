@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'bridge_contract.dart';
 
@@ -19,7 +20,8 @@ class UnixBridgeEndpoint implements BridgeEndpoint {
       final local = env('LOCALAPPDATA');
       return '$local\\Gigaion\\Airclone\\run';
     }
-    if (operatingSystem == 'macos' || operatingSystem == 'macos_x64' ||
+    if (operatingSystem == 'macos' ||
+        operatingSystem == 'macos_x64' ||
         operatingSystem == 'macos_arm64') {
       final home = env('HOME');
       return '$home/Library/Caches/com.gigaionllc.airclone/run';
@@ -76,13 +78,15 @@ class SocketBridgeConnection implements BridgeConnection {
       StreamController<Map<String, Object?>>.broadcast();
   final List<int> _buffer = <int>[];
   Future<void> _writes = Future<void>.value();
+  StreamSubscription<Uint8List>? _subscription;
   bool _closed = false;
+  bool _shutDown = false;
 
   SocketBridgeConnection(this._socket) {
-    _socket.listen(
+    _subscription = _socket.listen(
       _onData,
       onError: (Object error, StackTrace stackTrace) {
-        _frames.addError(error, stackTrace);
+        if (!_frames.isClosed) _frames.addError(error, stackTrace);
         _shutdown();
       },
       onDone: _shutdown,
@@ -118,9 +122,7 @@ class SocketBridgeConnection implements BridgeConnection {
   @override
   Future<void> send(Map<String, Object?> frame) {
     if (_closed) {
-      return Future<void>.error(
-        StateError('Bridge connection is closed'),
-      );
+      return Future<void>.error(StateError('Bridge connection is closed'));
     }
     final line = '${jsonEncode(frame)}\n';
     final next = _writes.then((_) async {
@@ -134,10 +136,17 @@ class SocketBridgeConnection implements BridgeConnection {
 
   @override
   Future<void> close() async {
-    if (_closed) return;
+    if (_closed && _shutDown) return;
     _closed = true;
+    final subscription = _subscription;
+    _subscription = null;
     try {
-      await _socket.close();
+      await subscription?.cancel();
+    } catch (_) {
+      // Already gone.
+    }
+    try {
+      _socket.destroy();
     } catch (_) {
       // Already gone.
     }
@@ -145,8 +154,17 @@ class SocketBridgeConnection implements BridgeConnection {
   }
 
   Future<void> _shutdown() async {
-    if (_closed && _frames.isClosed) return;
+    if (_shutDown) return;
+    _shutDown = true;
     _closed = true;
+    final subscription = _subscription;
+    _subscription = null;
+    try {
+      await subscription?.cancel();
+    } catch (_) {}
+    try {
+      _socket.destroy();
+    } catch (_) {}
     if (!_frames.isClosed) await _frames.close();
   }
 }

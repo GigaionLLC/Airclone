@@ -35,13 +35,18 @@ const Set<String> _refusedCodes = {
   'host_unavailable',
   'busy',
   'handover',
+  'settings_damaged',
 };
 
 int exitCodeForErrorCode(String code) {
   if (_notApprovedCodes.contains(code)) return CliExit.notApproved;
   if (_refusedCodes.contains(code)) return CliExit.refused;
-  if (code == 'config_locked') return CliExit.usage;
-  if (code == kBadArgumentsCode || code == kCouldNotStartCode) {
+  if (code == 'config_locked' ||
+      code == 'engine' ||
+      code == 'bad_request' ||
+      code == 'place_unclear' ||
+      code == kBadArgumentsCode ||
+      code == kCouldNotStartCode) {
     return CliExit.usage;
   }
   if (code == kTerminalRequiredCode || code == kNotConfirmedCode) {

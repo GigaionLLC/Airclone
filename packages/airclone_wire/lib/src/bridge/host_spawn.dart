@@ -8,10 +8,8 @@ class HostLauncher {
   final String executablePath;
   final String? operatingSystem;
 
-  HostLauncher({
-    String? executablePath,
-    this.operatingSystem,
-  }) : executablePath = executablePath ?? Platform.resolvedExecutable;
+  HostLauncher({String? executablePath, this.operatingSystem})
+    : executablePath = executablePath ?? Platform.resolvedExecutable;
 
   String get appFileName {
     final os = operatingSystem ?? Platform.operatingSystem;

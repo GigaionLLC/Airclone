@@ -76,7 +76,8 @@ class SettingsAction extends CliAction {
   final String action;
   final Map<String, Object?> args;
   final GlobalOptions options;
-  final String kind; // cliStatus, cliOn, cliOff, mcpStatus, mcpAllow, mcpDeny, mcpOff
+  final String
+  kind; // cliStatus, cliOn, cliOff, mcpStatus, mcpAllow, mcpDeny, mcpOff
 
   SettingsAction({
     required this.action,
@@ -99,12 +100,13 @@ class SettingsAction extends CliAction {
           warning,
         ];
       case 'cliOff':
-        return [
-          'This will turn commands in a terminal off.',
-          warning,
-        ];
+        return ['This will turn commands in a terminal off.', warning];
       case 'mcpAllow':
-        final place = _displayArg(args['place']);
+        final placeText = _displayArg(args['place']);
+        final path = args['path'];
+        final place = path is String && path.isNotEmpty
+            ? '$placeText:$path'
+            : placeText;
         final permissions = (args['permissions'] as List?)?.join(', ') ?? '';
         return [
           'This will allow the assistant to use "$place" for: $permissions.',
@@ -155,15 +157,14 @@ class ParsedArgs {
   });
 }
 
-WireError _bad(String message) => WireError(
-  kBadArgumentsCode,
-  message,
-  exitCodeOverride: CliExit.usage,
-);
+WireError _bad(String message) =>
+    WireError(kBadArgumentsCode, message, exitCodeOverride: CliExit.usage);
 
 CliAction parseCliArguments(List<String> argv) {
   if (argv.isEmpty) {
-    throw _bad('No command given. Run airclone --help for the list of commands.');
+    throw _bad(
+      'No command given. Run airclone --help for the list of commands.',
+    );
   }
 
   if (_wantsHelp(argv)) {
@@ -186,7 +187,9 @@ CliAction parseCliArguments(List<String> argv) {
   }
   final args = parsed.positional;
   if (args.isEmpty) {
-    throw _bad('No command given. Run airclone --help for the list of commands.');
+    throw _bad(
+      'No command given. Run airclone --help for the list of commands.',
+    );
   }
   final command = args.first;
   final rest = args.sublist(1);
@@ -424,7 +427,7 @@ CliAction parseCliArguments(List<String> argv) {
     case 'stop':
       _expectCount(command, rest, 1);
       final jobId = int.tryParse(rest[0]);
-      if (jobId == null || jobId < 0) {
+      if (jobId == null || jobId <= 0) {
         throw _bad('stop needs a numeric job id.');
       }
       return CallAction(
@@ -505,15 +508,26 @@ SettingsAction _parseMcpSettings(List<String> rest, GlobalOptions o) {
   }
   if (sub == 'allow') {
     _expectCount('mcp allow', tail, 2);
-    final place = tail[0];
-    if (place.isEmpty) throw _bad('mcp allow needs a place.');
+    final rawPlace = tail[0];
+    if (rawPlace.isEmpty) throw _bad('mcp allow needs a place.');
     final permissions = _parsePermissions(tail[1], allowAll: true);
     if (permissions.isEmpty) {
       throw _bad('mcp allow needs at least one permission.');
     }
+    final colon = rawPlace.indexOf(':');
+    final String place;
+    final String? path;
+    if (colon >= 0) {
+      place = rawPlace.substring(0, colon);
+      path = rawPlace.substring(colon + 1);
+      if (place.isEmpty) throw _bad('Missing place before ":" in "$rawPlace".');
+    } else {
+      place = rawPlace;
+      path = null;
+    }
     return SettingsAction(
       action: 'mcp.allow',
-      args: {'place': place, 'permissions': permissions},
+      args: {'place': place, 'path': ?path, 'permissions': permissions},
       options: o,
       kind: 'mcpAllow',
     );
@@ -529,7 +543,10 @@ SettingsAction _parseMcpSettings(List<String> rest, GlobalOptions o) {
         : <String>[];
     return SettingsAction(
       action: 'mcp.deny',
-      args: {'place': place, 'permissions': permissions},
+      args: {
+        'place': place,
+        if (permissions.isNotEmpty) 'permissions': permissions,
+      },
       options: o,
       kind: 'mcpDeny',
     );
@@ -705,9 +722,7 @@ String _helpFor(List<String> argv) {
       bare.add('--mcp');
       continue;
     }
-    if (token == '--limit' ||
-        token == '--timeout' ||
-        token == '--only') {
+    if (token == '--limit' || token == '--timeout' || token == '--only') {
       i++;
       continue;
     }

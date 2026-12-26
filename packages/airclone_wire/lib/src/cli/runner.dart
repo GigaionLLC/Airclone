@@ -45,7 +45,9 @@ Future<int> runAircloneCli(
   try {
     final action = parseCliArguments(args);
     if (action is HelpAction) {
-      final text = action.text.endsWith('\n') ? action.text : '${action.text}\n';
+      final text = action.text.endsWith('\n')
+          ? action.text
+          : '${action.text}\n';
       terminal.writeOut(text);
       await terminal.flush();
       return CliExit.ok;
@@ -163,9 +165,7 @@ Future<int> _runSettings(
       final message =
           'Changing settings needs a real terminal and a typed yes.';
       if (json) {
-        terminal.writeOut(
-          '${jsonError(kTerminalRequiredCode, message)}\n',
-        );
+        terminal.writeOut('${jsonError(kTerminalRequiredCode, message)}\n');
       } else {
         terminal.writeErr('airclone: $message\n');
       }

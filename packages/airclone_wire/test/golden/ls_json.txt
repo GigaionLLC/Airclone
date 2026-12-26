@@ -1,0 +1,1 @@
+{"ok":true,"data":{"place":"p_3fa9c2d18a01","path":"Backups","entries":[{"name":"Photos","isDir":true,"size":0,"modTime":"2026-12-20T12:00:00Z","mime":""},{"name":"bad\u001b[31m.txt","isDir":false,"size":12,"modTime":"2026-12-20T12:00:00Z","mime":"text/plain","shown":"badU+001B[31m.txt"}],"truncated":false}}

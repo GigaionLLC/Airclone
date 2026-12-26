@@ -65,7 +65,8 @@ void _writeJsonString(String value, StringBuffer out) {
     } else if (_isDangerousInvisible(unit)) {
       _writeUnicodeEscape(unit, out);
     } else if (unit >= 0xD800 && unit <= 0xDBFF) {
-      final hasLow = i + 1 < value.length &&
+      final hasLow =
+          i + 1 < value.length &&
           value.codeUnitAt(i + 1) >= 0xDC00 &&
           value.codeUnitAt(i + 1) <= 0xDFFF;
       if (hasLow) {

@@ -1,0 +1,25 @@
+Airclone command line.
+
+Usage: airclone <command> [options]
+       airclone --mcp [--only look|read]
+
+Commands:
+  places [--json]                          List places (all saved places for the terminal switch)
+  ls <place>[:<path>] [--limit N] [--json] List a folder
+  find <place>[:<path>] <words...>         Search names below a folder
+  stat <place>:<path>                      File or folder details
+  size <place>:<path>                      Count files and bytes (may take minutes)
+  cat <place>:<path>                       Print a text file
+  mkdir <place>:<path>                     Make one folder
+  copy|move <src> <dst>                    Copy or move between places (never replaces unasked)
+  rename <place>:<path> <newName>          Rename one entry
+  delete <place>:<path>...                 Always asks in an Airclone window
+  task list | task run <id> [--wait]       Saved tasks
+  transfers | stop <jobId>                 Running transfers
+  cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
+  mcp status|allow|deny|off                Assistant access for MCP (typed yes)
+Global: --json  --dry-run  --limit N  --timeout SEC  --wait
+Exit: 0 ok, 1 failed, 2 bad args/could not start, 3 asked and not approved, 4 refused by settings/permission
+
+Commands and settings changes that ask need a real terminal and a typed yes.
+Run airclone <command> --help for details of one command.

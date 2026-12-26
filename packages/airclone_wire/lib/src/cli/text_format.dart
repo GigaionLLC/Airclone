@@ -15,8 +15,15 @@ Map<String, Object?> normalizedCallData(
   } else if (result.truncated) {
     data['truncated'] = true;
   }
-  if (result.cursor != null && !data.containsKey('nextCursor')) {
-    data['nextCursor'] = result.cursor;
+  if (kind == 'places' && data['places'] is List) {
+    data['places'] = [
+      for (final raw in data['places'] as List)
+        if (raw is Map)
+          (Map<String, Object?>.from(raw.cast<String, Object?>())
+            ..remove('permissions'))
+        else
+          raw,
+    ];
   }
   if (action.options.dryRun &&
       (kind == 'mkdir' ||
@@ -127,11 +134,10 @@ String _placeKindText(String kind, String type) {
     return type.isEmpty ? 'cloud' : 'cloud $type';
   }
   if (kind == 'localFolder' || kind == 'local' || kind == 'folder') {
-    if (type.isEmpty || type == 'folder') return 'folder';
-    return 'folder $type';
+    return 'folder';
   }
   if (kind == 'disk' || kind == 'drive') {
-    return type.isEmpty ? 'drive' : 'drive $type';
+    return 'drive';
   }
   return type.isEmpty ? kind : '$kind $type';
 }
@@ -164,7 +170,7 @@ String _renderList(Map<String, Object?> data) {
     final name = e['name'] is String ? e['name'] as String : '';
     var display = displayName(name, shown: e['shown']);
     if (isDir && !display.endsWith('/')) display = '$display/';
-    final date = formatDate(e['modTime']);
+    final date = displayName(formatDate(e['modTime']));
     final size = e['size'];
     final sizeText = size is num ? '${size.round()}' : '-';
     final flag = isDir ? 'd' : '-';
@@ -198,10 +204,10 @@ String _renderStat(Map<String, Object?> data) {
     isDir && (data['size'] == null || data['size'] == 0)
         ? '-'
         : humanBytes(data['size'] is num ? data['size'] as num : null),
-    formatDate(data['modTime']),
+    displayName(formatDate(data['modTime'])),
   ];
   final mime = data['mime'];
-  if (mime is String && mime.isNotEmpty) parts.add(mime);
+  if (mime is String && mime.isNotEmpty) parts.add(displayName(mime));
   return parts.join('  ');
 }
 
@@ -223,9 +229,10 @@ String _renderSize(Map<String, Object?> data) {
 }
 
 String _renderMkdir(CallAction action, Map<String, Object?> data) {
-  final path = data['path'] is String
+  final rawPath = data['path'] is String
       ? data['path'] as String
       : (action.context.pathArg ?? '');
+  final path = displayName(rawPath, shown: data['shown']);
   if (data['dryRun'] == true) return 'Would create $path';
   if (data['created'] == false) return 'Nothing to do: $path';
   return 'Created $path';
@@ -322,15 +329,17 @@ String _renderTaskList(Map<String, Object?> data) {
     final schedule = t['schedule'] is String ? t['schedule'] as String : '';
     final lastRun = t['lastRun'];
     final last = lastRun is String && lastRun.isNotEmpty
-        ? 'last ${formatDate(lastRun)}'
+        ? 'last ${displayName(formatDate(lastRun))}'
         : 'never';
-    lines.add([
-      displayName(id),
-      displayName(name),
-      displayName(mode),
-      displayName(schedule),
-      last,
-    ].join('  '));
+    lines.add(
+      [
+        displayName(id),
+        displayName(name),
+        displayName(mode),
+        displayName(schedule),
+        last,
+      ].join('  '),
+    );
   }
   return lines.join('\n');
 }
@@ -342,7 +351,7 @@ String _renderTaskRun(CallAction action, Map<String, Object?> data) {
   if (status is String && status.isNotEmpty && status != 'done') {
     final jobId = data['jobId'];
     final job = jobId == null ? '' : ' (job $jobId)';
-    return 'Started task $id$job: $status';
+    return 'Started task $id$job: ${displayName(status)}';
   }
   if (status == 'done') return 'Finished task $id';
   final jobId = data['jobId'];
@@ -393,10 +402,13 @@ String _renderStop(CallAction action, Map<String, Object?> data) {
   return 'Could not stop job $id';
 }
 
-String renderSettingsStatusText(SettingsAction action, Map<String, Object?> data) {
+String renderSettingsStatusText(
+  SettingsAction action,
+  Map<String, Object?> data,
+) {
   final damaged = data['damaged'] == true || data['unknownVersion'] == true;
   if (action.kind == 'cliStatus') {
-    final on = data['cliEnabled'] == true || data['cli'] == true;
+    final on = data['cli'] == true || data['cliEnabled'] == true;
     final lines = <String>[];
     if (damaged) {
       lines.add(
@@ -406,7 +418,8 @@ String renderSettingsStatusText(SettingsAction action, Map<String, Object?> data
     lines.add('Commands in a terminal: ${on && !damaged ? 'on' : 'off'}');
     return lines.join('\n');
   }
-  final enabled = data['enabled'] == true && !damaged;
+  final enabled =
+      (data['assistant'] == true || data['enabled'] == true) && !damaged;
   final lines = <String>[];
   if (damaged) {
     lines.add(
@@ -445,7 +458,10 @@ String renderSettingsStatusText(SettingsAction action, Map<String, Object?> data
   return lines.join('\n');
 }
 
-String renderSettingsChangeText(SettingsAction action, Map<String, Object?> data) {
+String renderSettingsChangeText(
+  SettingsAction action,
+  Map<String, Object?> data,
+) {
   final message = data['message'];
   if (message is String && message.isNotEmpty) return message;
   switch (action.kind) {
@@ -470,8 +486,7 @@ String renderSettingsChangeText(SettingsAction action, Map<String, Object?> data
   }
 }
 
-String jsonSuccess(Object? data) =>
-    encodeJsonSafe({'ok': true, 'data': data});
+String jsonSuccess(Object? data) => encodeJsonSafe({'ok': true, 'data': data});
 
 String jsonError(String code, String message, {String? approval}) {
   final error = <String, Object?>{'code': code, 'message': message};

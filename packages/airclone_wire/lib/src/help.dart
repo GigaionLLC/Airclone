@@ -25,7 +25,8 @@ const String kExitLine =
 const String kAlwaysAskNote =
     'Delete, replace and sync always ask in an Airclone window; a program that can run commands can use the terminal switch too.';
 
-String rootHelpText() => '''
+String rootHelpText() =>
+    '''
 Airclone command line.
 
 Usage: airclone <command> [options]
@@ -38,7 +39,8 @@ Run airclone <command> --help for details of one command.
 ''';
 
 const Map<String, String> _commandHelp = {
-  'places': '''Usage: airclone places [--json]
+  'places':
+      '''Usage: airclone places [--json]
 Lists the saved places commands in a terminal may use.
 Options: --json prints one JSON envelope. --limit and --timeout do not apply.
 Example: airclone places
@@ -46,7 +48,8 @@ Example: airclone places --json
 Shows no credentials or secrets, only names and kinds.
 $kAlwaysAskNote
 $kExitLine''',
-  'ls': '''Usage: airclone ls <place>[:<path>] [--limit N] [--json]
+  'ls':
+      '''Usage: airclone ls <place>[:<path>] [--limit N] [--json]
 Lists the entries in one folder inside a saved place. Prints names and details
 only; it cannot read file contents. Limit: 500 entries per call.
 Options: --limit N (1..500); --json prints one JSON envelope.
@@ -55,7 +58,8 @@ Example: airclone ls "Google Drive:Backups/Photos"
 Names with control signs are shown with U+XXXX in text; --json keeps exact escaped names.
 $kAlwaysAskNote
 $kExitLine''',
-  'find': '''Usage: airclone find <place>[:<path>] <words...> [--limit N] [--timeout SEC] [--json]
+  'find':
+      '''Usage: airclone find <place>[:<path>] <words...> [--limit N] [--timeout SEC] [--json]
 Searches file and folder names below a folder inside a saved place.
 Options: --limit N (1..100); --timeout SEC; --json.
 Limit: 100 hits over at most 250000 scanned entries.
@@ -63,14 +67,17 @@ Example: airclone find "Google Drive:Backups" invoice
 Example: airclone find "NAS:Archive" 2026 --limit 20 --json
 $kAlwaysAskNote
 $kExitLine''',
-  'stat': '''Usage: airclone stat <place>:<path> [--json]
+  'stat':
+      '''Usage: airclone stat <place>:<path> [--json]
 Shows details of one file or folder inside a saved place.
 Options: --json prints one JSON envelope; no file contents are read.
+Prints type, name, size, modification time and MIME type when known.
 Example: airclone stat "Google Drive:Docs/report.pdf"
 Example: airclone stat "Google Drive:Docs/report.pdf" --json
 $kAlwaysAskNote
 $kExitLine''',
-  'size': '''Usage: airclone size <place>:<path> [--timeout SEC] [--json]
+  'size':
+      '''Usage: airclone size <place>:<path> [--timeout SEC] [--json]
 Counts files and bytes below a folder inside a saved place. May take minutes.
 Options: --timeout SEC (up to 300); --json prints one JSON envelope.
 Example: airclone size "Google Drive:Backups"
@@ -78,7 +85,8 @@ Example: airclone size "Google Drive:Backups" --timeout 60 --json
 Unknown sizes are reported as sizeless; an incomplete scan exits 1.
 $kAlwaysAskNote
 $kExitLine''',
-  'cat': '''Usage: airclone cat <place>:<path> [--json]
+  'cat':
+      '''Usage: airclone cat <place>:<path> [--json]
 Prints the text of one file inside a saved place as raw UTF-8 on stdout.
 Options: --json returns the text inside a JSON envelope instead.
 Limit: 262144 bytes per file; binary files are refused.
@@ -86,7 +94,8 @@ Example: airclone cat "Google Drive:Notes/todo.txt"
 Example: airclone cat "Google Drive:Notes/todo.txt" --json
 $kAlwaysAskNote
 $kExitLine''',
-  'mkdir': '''Usage: airclone mkdir <place>:<path> [--dry-run] [--json]
+  'mkdir':
+      '''Usage: airclone mkdir <place>:<path> [--dry-run] [--json]
 Makes one new folder inside a saved place; never replaces anything.
 Options: --dry-run plans only; --json prints one JSON envelope.
 Example: airclone mkdir "Google Drive:Backups/New"
@@ -94,7 +103,8 @@ Example: airclone mkdir "Google Drive:Backups/New" --dry-run --json
 Names are checked for the target system; an existing name is refused.
 $kAlwaysAskNote
 $kExitLine''',
-  'copy': '''Usage: airclone copy <src> <dst> [--dry-run] [--json]
+  'copy':
+      '''Usage: airclone copy <src> <dst> [--dry-run] [--json]
 Copies a file or folder between saved places (cloud or local). Never replaces unasked.
 Options: --dry-run plans only; --json prints one JSON envelope.
 Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos"
@@ -102,7 +112,8 @@ Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --jso
 Replacing an existing name always asks in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
-  'move': '''Usage: airclone move <src> <dst> [--dry-run] [--json]
+  'move':
+      '''Usage: airclone move <src> <dst> [--dry-run] [--json]
 Moves a file or folder between saved places (cloud or local). Never replaces unasked.
 Options: --dry-run plans only; --json prints one JSON envelope.
 Example: airclone move "Google Drive:Photos" "NAS:Backup/Photos"
@@ -110,7 +121,8 @@ Example: airclone move "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --jso
 Replacing an existing name always asks in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
-  'rename': '''Usage: airclone rename <place>:<path> <newName> [--dry-run] [--json]
+  'rename':
+      '''Usage: airclone rename <place>:<path> <newName> [--dry-run] [--json]
 Renames one entry inside a saved place. Never replaces unasked.
 Options: --dry-run plans only; --json prints one JSON envelope.
 Example: airclone rename "Google Drive:Docs/report.pdf" report-2026.pdf
@@ -118,7 +130,8 @@ Example: airclone rename "Google Drive:Docs/report.pdf" report-2026.pdf --dry-ru
 Names are checked for the target system; an existing target asks in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
-  'delete': '''Usage: airclone delete <place>:<path>... [--dry-run] [--json]
+  'delete':
+      '''Usage: airclone delete <place>:<path>... [--dry-run] [--json]
 Deletes entries inside one saved place. Always asks in an Airclone window.
 Options: --dry-run plans only; --json prints one JSON envelope.
 Limit: 100 paths per call; local disks move items to the bin.
@@ -126,7 +139,8 @@ Example: airclone delete "Google Drive:Temp/a.txt" "Google Drive:Temp/b.txt"
 Example: airclone delete "Google Drive:Temp/a.txt" --dry-run --json
 $kAlwaysAskNote
 $kExitLine''',
-  'task list': '''Usage: airclone task list [--json]
+  'task list':
+      '''Usage: airclone task list [--json]
 Lists saved tasks. Only tasks whose places are allowed for MCP are listed there;
 commands in a terminal list all saved tasks.
 Options: --json prints one JSON envelope.
@@ -135,7 +149,8 @@ Example: airclone task list --json
 Running a task is done with: airclone task run <id>
 $kAlwaysAskNote
 $kExitLine''',
-  'task run': '''Usage: airclone task run <id> [--wait] [--timeout SEC] [--json]
+  'task run':
+      '''Usage: airclone task run <id> [--wait] [--timeout SEC] [--json]
 Runs one saved task and waits for its result by default.
 Options: --wait is accepted (waiting is the default); --timeout SEC; --json.
 Example: airclone task run t_ab12
@@ -143,14 +158,17 @@ Example: airclone task run t_ab12 --wait --json
 Tasks that sync, move or can delete always ask in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
-  'task': '''Usage: airclone task list [--json] | airclone task run <id> [--wait] [--json]
+  'task':
+      '''Usage: airclone task list [--json] | airclone task run <id> [--wait] [--json]
 Lists saved tasks or runs one by id.
 Options: --wait (waiting is the default for run); --timeout SEC; --json.
+Running a task waits for its result by default.
 Example: airclone task list
 Example: airclone task run t_ab12 --wait
 $kAlwaysAskNote
 $kExitLine''',
-  'transfers': '''Usage: airclone transfers [--json]
+  'transfers':
+      '''Usage: airclone transfers [--json]
 Lists running and recent transfers with their state and progress.
 Options: --json prints one JSON envelope.
 Example: airclone transfers
@@ -158,9 +176,11 @@ Example: airclone transfers --json
 Stop one transfer with: airclone stop <jobId>
 $kAlwaysAskNote
 $kExitLine''',
-  'stop': '''Usage: airclone stop <jobId> [--json]
+  'stop':
+      '''Usage: airclone stop <jobId> [--json]
 Stops one running transfer by its job id.
 Options: --json prints one JSON envelope.
+Prints whether the transfer was stopped; a refusal or failure exits 1.
 Example: airclone stop 12
 Example: airclone stop 12 --json
 $kAlwaysAskNote
@@ -171,6 +191,7 @@ Options: --json prints one JSON envelope.
 Example: airclone cli status
 Example: airclone cli status --json
 Changes are made with: airclone cli on | airclone cli off
+Also warns when assistant settings could not be read.
 $kExitLine''',
   'cli on': '''Usage: airclone cli on [--json]
 Turns on "Commands in a terminal": all saved places and all actions become available.
@@ -185,6 +206,7 @@ $kExitLine''',
 Turns off "Commands in a terminal". New terminal commands are refused at once.
 Needs a real terminal and a typed yes; any other answer changes nothing (exit 4).
 A program that controls your whole computer can change any setting; this cannot stop that.
+Keeps saved places and assistant settings; only this terminal switch turns off.
 Example: airclone cli off
 Example: airclone cli off --json
 $kExitLine''',
@@ -227,6 +249,7 @@ $kExitLine''',
 Turns Assistant access for MCP off; grants are kept for later but unusable while off.
 Needs a real terminal and a typed yes; any other answer changes nothing (exit 4).
 A program that controls your whole computer can change any setting; this cannot stop that.
+Turning this off stops new MCP requests at once.
 Example: airclone mcp off
 Example: airclone mcp off --json
 $kExitLine''',
