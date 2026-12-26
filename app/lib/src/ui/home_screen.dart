@@ -19,6 +19,8 @@ import '../state/bw_schedule_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/device_form.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import 'undo_action.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
 import '../state/host_platform.dart';
@@ -204,6 +206,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The user is typing: every key belongs to the text field.
     if (textEditingHasFocus()) return KeyEventResult.ignored;
 
+    if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+      return runCommandKey(event, () => CommandScope(context, ref));
+    }
     final hk = HardwareKeyboard.instance;
     final ctrl = hk.isControlPressed;
     final noMods =
@@ -383,7 +388,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       "Couldn't rename ${f.name}",
       () => ref
           .read(fileOpsProvider)
-          .rename(st.remote!, f.path, name, isDir: f.isDir),
+          .rename(st.remote!, f.path, name, isDir: f.isDir, recordUndo: true),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.refresh(tab: tab);
@@ -699,6 +704,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       paletteRequestProvider,
       (_, _) => showCommandPalette(context, _paletteActions(context)),
     );
+    ref.listen(undoHistoryProvider, (previous, next) {
+      final action = next.firstOrNull;
+      final form = ref.read(deviceFormProvider);
+      if (action == null ||
+          (previous ?? const []).contains(action) ||
+          form == DeviceForm.desktop ||
+          form == DeviceForm.web) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !identical(ref.read(undoHistoryProvider).firstOrNull, action)) {
+          return;
+        }
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                action.rename
+                    ? 'Renamed to "${action.items.single.name}".'
+                    : '${action.items.length} moved.',
+              ),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => undoFileAction(context, ref, expected: action),
+              ),
+            ),
+          );
+      });
+    });
     ref.listen(browserAProvider, _recordNav);
     ref.listen(browserBProvider, _recordNav);
     ref.listen(jobsControllerProvider, (prev, next) {

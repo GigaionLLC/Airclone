@@ -282,7 +282,13 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     try {
       await ref
           .read(fileOpsProvider)
-          .rename(widget.remote, path, name, isDir: file.isDir);
+          .rename(
+            widget.remote,
+            path,
+            name,
+            isDir: file.isDir,
+            recordUndo: true,
+          );
     } catch (e) {
       if (!mounted) return;
       await showOpFailed(

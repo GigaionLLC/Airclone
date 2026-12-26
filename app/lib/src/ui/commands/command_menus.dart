@@ -22,6 +22,7 @@ abstract final class CommandMenus {
 
   /// "See more", after what did not fit on the bar.
   static final overflow = [
+    [AppCommands.undo],
     [
       AppCommands.selectAll,
       AppCommands.selectNone,
@@ -112,7 +113,7 @@ abstract final class CommandMenus {
       AppCommands.groupBy,
       AppCommands.refresh,
     ],
-    [AppCommands.paste],
+    [AppCommands.paste, AppCommands.undo],
     [AppCommands.newMenu],
     [AppCommands.transfer],
     [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],

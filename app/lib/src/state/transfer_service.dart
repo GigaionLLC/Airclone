@@ -10,6 +10,7 @@ import 'bucket_folders.dart';
 import 'disk_identity.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
+import 'file_undo.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
@@ -31,6 +32,33 @@ class TransferService {
   TransferService(this._ref);
 
   final Ref _ref;
+
+  Future<String?> undoMove(
+    UndoItem item, {
+    required bool Function() valid,
+  }) async {
+    final client = _ref.read(engineControllerProvider).client;
+    if (client == null || !valid()) return 'The location or engine changed.';
+    final result = Completer<Job>();
+    await transfer(
+      srcRemote: item.arrived.remote,
+      srcPath: item.arrived.path,
+      dstRemote: item.old.remote,
+      dstPath: item.old.path,
+      type: JobType.move,
+      restore: item,
+      validRestore: valid,
+      finished: result.complete,
+    );
+    final job = await result.future;
+    if (job.status == JobStatus.success) return null;
+    if (!valid()) return 'The location or engine changed.';
+    if (job.status == JobStatus.canceled) {
+      final where = await FileUndoChecks(client).result(item, rename: false);
+      return where == null ? null : 'Stopped. $where';
+    }
+    return job.error ?? 'The item could not be put back.';
+  }
 
   /// Copy or move [srcPath] within [srcRemote] to [dstPath] within [dstRemote].
   ///
@@ -65,6 +93,10 @@ class TransferService {
     required String dstPath,
     required JobType type,
     bool replaces = false,
+    void Function(UndoItem?)? onArrival,
+    UndoItem? restore,
+    bool Function()? validRestore,
+    void Function(Job)? finished,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
@@ -74,6 +106,14 @@ class TransferService {
       dest: '${dstRemote.name}:$dstPath',
       status: JobStatus.queued,
     );
+
+    UndoItem? arrival;
+    if (onArrival != null || finished != null) {
+      jobs.whenTerminal(job.id, (terminal) {
+        onArrival?.call(arrival);
+        finished?.call(terminal);
+      });
+    }
 
     if (_ref.read(engineControllerProvider).client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
@@ -134,7 +174,7 @@ class TransferService {
         return;
       }
       if (isDir && isMove) {
-        await _lookAgain(client, srcRemote.fs, to);
+        if (restore == null) await _lookAgain(client, srcRemote.fs, to);
         final link = await _linkInTheWay(
           client,
           jobs,
@@ -237,6 +277,38 @@ class TransferService {
         return;
       }
 
+      final UndoPlace source = (remote: srcRemote, path: srcPath);
+      final UndoPlace target = (remote: dstRemote, path: dstPath);
+      final checks = FileUndoChecks(client);
+      UndoSnapshot? undoBefore;
+      if (restore == null && onArrival != null && isMove && !replaces) {
+        try {
+          if (await checks.free(target))
+            undoBefore = await checks.snapshot(source);
+        } catch (_) {
+          // The move can still go ahead. There is no proof for undo in this case.
+        }
+      }
+
+      void onEnded(Future<String?> Function(String? error) settle) {
+        jobs.onEnded(job.id, (error) async {
+          final why = await settle(error);
+          if (restore != null) {
+            final where = await checks.result(restore, rename: false);
+            return where == null ? null : [?why, where].join(' ');
+          }
+          if (why == null && undoBefore != null) {
+            arrival = await checks.arrival(
+              source,
+              target,
+              undoBefore,
+              rename: false,
+            );
+          }
+          return why;
+        });
+      }
+
       final Map<String, dynamic> params;
       final String method;
       final config = {
@@ -259,8 +331,7 @@ class TransferService {
           if (config.isNotEmpty) '_config': config,
           '_async': true,
         };
-        jobs.onEnded(
-          job.id,
+        onEnded(
           (error) => _settled(old, error, () async {
             final said = await _folderEnded(
               client,
@@ -300,8 +371,7 @@ class TransferService {
             ? error
             : await _orLink(client, srcRemote, srcPath, error);
         if (replaces) {
-          jobs.onEnded(
-            job.id,
+          onEnded(
             (error) async => old != null
                 ? _settled(
                     old,
@@ -314,7 +384,7 @@ class TransferService {
         if (!replaces) {
           final sent = _sent;
           final crowded = jobs.runningCount > _crowd;
-          jobs.onEnded(job.id, (error) async {
+          onEnded((error) async {
             if (error != null) {
               return _orBoth(client, job.id, await reason(error));
             }
@@ -333,10 +403,27 @@ class TransferService {
           });
         }
       }
+      if (restore != null) {
+        final why = validRestore?.call() != true
+            ? 'The location or engine changed.'
+            : await checks.canRestore(restore);
+        if (!jobs.isUnderWay(job.id, attempt)) return;
+        if (why != null || validRestore?.call() != true) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error: why ?? 'The location or engine changed.',
+          );
+          return;
+        }
+      }
+      if (!jobs.isUnderWay(job.id, attempt)) return;
       final sending = _dispatchResolved(jobs, client, job.id, method, params);
       jobs.registerCancel(
         job.id,
-        () => old != null
+        () => restore != null
+            ? _stopUndo(jobs, client, job.id, attempt, sending)
+            : old != null
             ? _stopReplacing(jobs, client, job.id, sending, old)
             : _stopAndLook(jobs, client, write, sending, () async {
                 if (!replaces) {
@@ -358,6 +445,19 @@ class TransferService {
       );
       await sending;
     }, many: true);
+  }
+
+  Future<void> _stopUndo(
+    JobsController jobs,
+    RcloneClient client,
+    int id,
+    int attempt,
+    Future<int?> sending,
+  ) async {
+    final halt = await _halt(client, sending);
+    if (!jobs.isUnderWay(id, attempt)) return;
+    if (halt == _Halt.done) return jobs.wasDone(id, attempt);
+    jobs.markDone(id, JobStatus.canceled);
   }
 
   static String _thereByNow(bool isMove) =>

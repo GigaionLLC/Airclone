@@ -14,6 +14,7 @@ import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_undo.dart';
 import '../state/folder_outcome.dart';
 import '../state/name_conflict.dart';
 import '../state/transfer_service.dart';
@@ -235,6 +236,20 @@ Future<bool> transferSourcesInto(
       // The next source may have a file of the same name.
       plan.map((step) => step.dst).forEach(dest.takeForThis);
     }
+    final history = move ? w.ref.read(undoHistoryProvider.notifier) : null;
+    final generation = history?.generation;
+    final arrivals = <UndoItem>[];
+    var pending = move ? todo.where((entry) => !entry.replaces).length : 0;
+    void finishMove(UndoItem? arrival) {
+      if (arrival != null) arrivals.add(arrival);
+      if (--pending == 0 && arrivals.isNotEmpty && generation != null) {
+        history?.remember(
+          UndoAction(rename: false, items: arrivals),
+          generation,
+        );
+      }
+    }
+
     for (final (i, (:from, :step, :replaces)) in todo.indexed) {
       await svc.transfer(
         srcRemote: from.remote,
@@ -243,6 +258,7 @@ Future<bool> transferSourcesInto(
         dstPath: joinPath(destPath, step.dst),
         type: type,
         replaces: replaces,
+        onArrival: move && !replaces ? finishMove : null,
       );
       sent.add(step.dst);
       ran = true;

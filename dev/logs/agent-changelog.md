@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26] - Undo file renames and ordinary moves
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** File operation and transfer state, browser command menus and
+keyboard handling, rclone file metadata, and the browser and transfer guides.
+
+**Database/API Changes:** None.
+
+**Summary:** The file browser remembers verified renames and ordinary moves in
+memory. Undo checks each item and its old name, uses the usual move protection,
+then reports where the item ended up.
+
 ## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -19,6 +19,8 @@ import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/device_form.dart';
+import '../../state/file_undo.dart';
+import '../undo_action.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
@@ -196,6 +198,16 @@ abstract final class AppCommands {
       s.clicked,
       cut: false,
     ),
+  );
+
+  static final undo = AppCommand(
+    id: 'undo',
+    label: (s) => s.ref.read(undoHistoryProvider).firstOrNull?.label ?? 'Undo',
+    icon: (_) => Icons.undo,
+    applies: (s) =>
+        s.ref.read(undoHistoryProvider).isNotEmpty &&
+        !s.ref.read(undoRunningProvider),
+    run: (s) => undoFileAction(s.context, s.ref),
   );
 
   static final paste = AppCommand(
@@ -1694,7 +1706,7 @@ abstract final class AppCommands {
   static final all = <AppCommand>[
     ...[newMenu, newFolder, uploadFile, uploadUrl],
     ...[addRemote, quickConnect, importRemotes, encryptRemote, addLocation],
-    ...[cut, copy, paste, moveHere, pasteInto],
+    ...[cut, copy, paste, moveHere, pasteInto, undo],
     ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],
     ...[

@@ -96,7 +96,7 @@ abstract class KitTvMenus {
   /// shown, the tabs and the tools.
   List<KitMenuEntry> folder(CommandScope s, {VoidCallback? onSearch}) => [
     ...rows(s, [
-      [AppCommands.paste],
+      [AppCommands.paste, AppCommands.undo],
     ]),
     if (onSearch != null) search(s, onSearch),
     ...rows(s, [

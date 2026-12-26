@@ -104,6 +104,11 @@ in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and,
 the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
+Rename and ordinary browser moves can enter [Undo history](../../docs/guide/browsing.md#undo-a-rename-or-move)
+once the new address and the disappearance of the old name are verified. Folder
+records include the contents. A reverse move is a regular transfer with a final
+check at dispatch and a readback at completion.
+
 ## 5. The transfer engine (stat-then-dispatch)
 
 1. **Stat the source** (`operations/stat` / list metadata) to learn `IsDir`.

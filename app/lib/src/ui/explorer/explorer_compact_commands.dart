@@ -70,7 +70,7 @@ abstract final class ExplorerCompactCommands {
   static ExplorerCommandGroups create(CommandScope s) => [
     if (s.remote != null) ...[
       if (s.ref.read(clipboardControllerProvider).isNotEmpty)
-        [AppCommands.paste],
+        [AppCommands.paste, AppCommands.undo],
       [AppCommands.newFolder, AppCommands.uploadFile, AppCommands.uploadUrl],
     ],
     [AppCommands.networkStream],
@@ -129,6 +129,7 @@ abstract final class ExplorerCompactCommands {
   /// "More": about the selection when there is one, or else about the folder,
   /// and then about the app. It has every row "See more" has.
   static ExplorerCommandGroups more(CommandScope s) => [
+    [AppCommands.undo],
     if (s.files.isNotEmpty) ...[
       [
         AppCommands.selectAll,

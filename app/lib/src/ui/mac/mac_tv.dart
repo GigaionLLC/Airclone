@@ -304,7 +304,7 @@ class _Menus extends KitTvMenus {
   List<KitMenuEntry> folder(CommandScope s, {VoidCallback? onSearch}) => [
     ...rows(s, [
       if (s.remote != null) [AppCommands.newFolder],
-      [AppCommands.paste, AppCommands.moveHere],
+      [AppCommands.paste, AppCommands.moveHere, AppCommands.undo],
     ]),
     _line,
     if (s.remote != null) ...[

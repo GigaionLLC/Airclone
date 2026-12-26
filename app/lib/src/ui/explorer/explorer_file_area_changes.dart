@@ -110,6 +110,7 @@ extension _Changing on _ExplorerFileAreaState {
         joinPath(s.path, file.name),
         name,
         isDir: file.isDir,
+        recordUndo: true,
       ),
       reason: (e) => changeFailureReason(
         '$e',

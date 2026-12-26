@@ -202,6 +202,7 @@ final _more = [
         AppCommands.cut,
         AppCommands.copy,
         AppCommands.paste,
+        AppCommands.undo,
         AppCommands.moveHere,
       ],
       [
@@ -285,7 +286,7 @@ final _item = [
 final _folder = [
   [AppCommands.newFolder],
   [AppCommands.getInfo],
-  [AppCommands.paste, AppCommands.moveHere],
+  [AppCommands.paste, AppCommands.moveHere, AppCommands.undo],
   [_submenu('folderView', 'View', _view), AppCommands.sort],
   [
     _submenu('folderMore', 'More', [

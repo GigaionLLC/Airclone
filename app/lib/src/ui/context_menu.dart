@@ -43,6 +43,7 @@ enum FileMenuAction {
 /// Actions offered when right-clicking empty space in a pane.
 enum EmptyMenuAction {
   paste,
+  undo,
   setSyncSource,
   syncToHere,
   newFolder,
@@ -268,6 +269,7 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   BuildContext context,
   Offset globalPosition, {
   required bool canPaste,
+  String? undoLabel,
   bool canOpenTerminal = false,
   bool advanced = false,
   String syncSourceLabel = '',
@@ -275,6 +277,7 @@ Future<EmptyMenuAction?> showEmptyContextMenu(
   final entries = <_Entry<EmptyMenuAction>>[
     if (canPaste)
       _item(EmptyMenuAction.paste, Icons.content_paste_outlined, 'Paste'),
+    if (undoLabel != null) _item(EmptyMenuAction.undo, Icons.undo, undoLabel),
     if (advanced) ...[
       const _Entry.divider(),
       _item(

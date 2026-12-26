@@ -17,6 +17,8 @@ import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import 'undo_action.dart';
 import '../state/host_platform.dart';
 import '../state/remote_features.dart';
 import '../state/remotes_provider.dart';
@@ -890,10 +892,14 @@ class BrowserPane extends ConsumerWidget {
     final ctrl = ref.read(paneProvider(index).notifier);
     final clip = ref.read(clipboardControllerProvider);
     final src = ref.read(syncSourceProvider);
+    final undo = ref.read(undoRunningProvider)
+        ? null
+        : ref.read(undoHistoryProvider).firstOrNull;
     final action = await showEmptyContextMenu(
       context,
       pos,
       canPaste: clip.isNotEmpty,
+      undoLabel: undo?.label,
       canOpenTerminal: canOpenTerminal(ref, (
         remote: state.remote!,
         path: state.path,
@@ -906,6 +912,10 @@ class BrowserPane extends ConsumerWidget {
     );
     if (action == null) return;
     switch (action) {
+      case EmptyMenuAction.undo:
+        if (context.mounted && undo != null) {
+          await undoFileAction(context, ref, expected: undo);
+        }
       case EmptyMenuAction.paste:
         if (context.mounted) {
           await pasteInto(

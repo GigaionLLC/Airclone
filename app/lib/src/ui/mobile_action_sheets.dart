@@ -9,6 +9,8 @@ import '../state/cloud_folders.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import 'undo_action.dart';
 import '../state/pane_layout.dart';
 import '../state/reconnect.dart';
 import '../state/remotes_provider.dart';
@@ -189,6 +191,8 @@ Future<void> showMobileActionsSheet(
   builder: (sheetCtx) => Consumer(
     builder: (_, wref, _) {
       final c = AircloneTheme.of(sheetCtx);
+      final undo = wref.watch(undoHistoryProvider).firstOrNull;
+      final undoRunning = wref.watch(undoRunningProvider);
       final state = wref.watch(paneProvider(index));
       final ctrl = wref.read(paneProvider(index).notifier);
       final remote = state.remote;
@@ -237,6 +241,11 @@ Future<void> showMobileActionsSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (undo != null && !undoRunning)
+                _tile(c, Icons.undo, undo.label, () {
+                  close();
+                  undoFileAction(context, ref, expected: undo);
+                }),
               if (hasRemote) ...[
                 _tile(c, Icons.refresh, 'Refresh', () {
                   close();

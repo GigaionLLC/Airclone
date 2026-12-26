@@ -249,6 +249,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [AppCommands.newMenu, AppCommands.uploadFile],
     [
       AppCommands.paste,
+      AppCommands.undo,
       AppCommands.moveHere,
       linuxSelectItems,
       AppCommands.selectAll,
@@ -270,6 +271,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     ],
     [
       AppCommands.paste,
+      AppCommands.undo,
       AppCommands.moveHere,
       linuxSelectItems,
       AppCommands.selectAll,
