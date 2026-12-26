@@ -96,6 +96,7 @@ void main() {
       await pumpApp(
         tester,
         size: size,
+        likeRunApp: true,
         prefs: {
           'layout_${form.name}': layout,
           'show_experimental_layouts': true,

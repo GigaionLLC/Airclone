@@ -17,27 +17,12 @@ import '../commands/side_panes.dart';
 import '../inspector_panel.dart' show inspectorVisibleProvider;
 import 'layout_spec.dart';
 
-/// Distinguishes the first layout from a later switch whose outgoing pane
-/// state must be kept out of the incoming layout for one frame.
-final windowArrangedOnceProvider = StateProvider<bool>((_) => false);
-
-/// While a layout is being arranged, wait if a previous layout owns the panes
-/// or if the saved startup folder is about to replace the default Home view.
-final waitForLayoutContentProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(windowArrangedOnceProvider) ||
-      ref.watch(startingWithSavedFolderProvider),
-);
-
 /// Arranges the window for [to]. Tabs, folders, selections and transfers stay:
 /// between two layouts with window tabs the tabs are not even touched. Not
 /// during a build, because it changes providers.
 void arrangeWindow(WidgetRef ref, AppLayout to) {
   final from = ref.read(arrangedLayoutProvider);
-  if (from == to) {
-    ref.read(windowArrangedOnceProvider.notifier).state = true;
-    return;
-  }
+  if (from == to) return;
   final keepTabs = layoutSpec(from).windowTabs && layoutSpec(to).windowTabs;
   layoutSpec(from).leave?.call(ref, keepTabs: keepTabs);
   ref.read(arrangedLayoutProvider.notifier).state = to;
@@ -48,7 +33,6 @@ void arrangeWindow(WidgetRef ref, AppLayout to) {
   }
   layoutSpec(to).enter?.call(ref, keepTabs: keepTabs);
   if (layoutSpec(to).windowTabs) ref.read(tabKeeperProvider.notifier).start();
-  ref.read(windowArrangedOnceProvider.notifier).state = true;
 }
 
 /// Gives every tab the views of a [narrow] form of the layout in use, or takes

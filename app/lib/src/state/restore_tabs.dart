@@ -70,17 +70,6 @@ final restoreTabsProvider = NotifierProvider<RestoreTabs, bool>(
   RestoreTabs.new,
 );
 
-/// A saved folder can replace Home during the first layout setup. Avoid
-/// painting a whole Home view just to replace it on the next frame.
-final startingWithSavedFolderProvider = Provider<bool>((ref) {
-  if (!ref.watch(restoreTabsProvider)) return false;
-  final prefs = ref.watch(layoutPreferencesProvider);
-  final saved = TabKeeper._parse(prefs?.get(TabKeeper._key));
-  if (saved == null || saved.tabs.isEmpty) return false;
-  final current = saved.tabs[saved.current.clamp(0, saved.tabs.length - 1)];
-  return current.a != null || current.b != null;
-});
-
 /// Brings back device folders immediately and holds saved cloud names until
 /// the engine can read the config. Until then nothing is written: a start that
 /// gets no further must not lose the tabs of the one before.
