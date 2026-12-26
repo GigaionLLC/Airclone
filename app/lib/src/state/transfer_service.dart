@@ -283,8 +283,9 @@ class TransferService {
       UndoSnapshot? undoBefore;
       if (restore == null && onArrival != null && isMove && !replaces) {
         try {
-          if (await checks.free(target))
+          if (await checks.free(target)) {
             undoBefore = await checks.snapshot(source);
+          }
         } catch (_) {
           // The move can still go ahead. There is no proof for undo in this case.
         }

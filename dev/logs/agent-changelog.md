@@ -13,6 +13,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26] - Show folder sizes in the file list
+
+**Agent:** Codex (GPT-6), finished by Claude Sonnet 5.6
+
+**Files Modified:** The classic, Windows, macOS, Linux and TV file lists and
+menus, Appearance settings, folder size state and its local worker, and the
+browser and platform guides.
+
+**Database/API Changes:** New saved Appearance preference; folder sizes are kept
+only in memory.
+
+**Summary:** Calculate one folder or the folders in a view, with Stop. Eligible
+local folders on desktop can be counted one at a time off the UI isolate. The
+list keeps its place as numbers arrive and uses them the next time it is sorted.
+
 ## [2026-12-26] - Undo file renames and ordinary moves
 
 **Agent:** Codex (GPT-6)

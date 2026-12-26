@@ -37,6 +37,7 @@ abstract final class CommandMenus {
     [AppCommands.download, AppCommands.extractHere, AppCommands.extractTo],
     [
       AppCommands.folderSize,
+      AppCommands.calculateFolderSizes,
       AppCommands.storageBreakdown,
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
@@ -101,6 +102,7 @@ abstract final class CommandMenus {
       AppCommands.checksums,
       AppCommands.showThumbnail,
       AppCommands.properties,
+      AppCommands.calculateFolder,
     ],
     [AppCommands.openTerminal],
   ];
@@ -115,6 +117,7 @@ abstract final class CommandMenus {
     ],
     [AppCommands.paste, AppCommands.undo],
     [AppCommands.newMenu],
+    [AppCommands.calculateFolderSizes],
     [AppCommands.transfer],
     [AppCommands.pin, AppCommands.copyPath, AppCommands.properties],
     [AppCommands.openTerminal],

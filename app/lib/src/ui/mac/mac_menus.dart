@@ -192,6 +192,7 @@ final _more = [
       [AppCommands.delete, AppCommands.deleteForGood],
       [
         AppCommands.folderSize,
+        AppCommands.calculateFolderSizes,
         AppCommands.storageBreakdown,
         AppCommands.findDuplicates,
       ],
@@ -263,7 +264,12 @@ final _item = [
     AppCommands.duplicate,
     AppCommands.preview,
   ],
-  [AppCommands.copy, AppCommands.pasteInto, AppCommands.share],
+  [
+    AppCommands.copy,
+    AppCommands.pasteInto,
+    AppCommands.share,
+    AppCommands.calculateFolder,
+  ],
   [
     _submenu('itemMore', 'More', [
       [AppCommands.cut, AppCommands.transfer, AppCommands.download],
@@ -286,7 +292,12 @@ final _item = [
 final _folder = [
   [AppCommands.newFolder],
   [AppCommands.getInfo],
-  [AppCommands.paste, AppCommands.moveHere, AppCommands.undo],
+  [
+    AppCommands.paste,
+    AppCommands.moveHere,
+    AppCommands.undo,
+    AppCommands.calculateFolderSizes,
+  ],
   [_submenu('folderView', 'View', _view), AppCommands.sort],
   [
     _submenu('folderMore', 'More', [

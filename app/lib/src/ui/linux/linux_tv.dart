@@ -325,6 +325,7 @@ class _Menus extends KitTvMenus {
         ],
         [
           AppCommands.rename,
+          AppCommands.calculateFolder,
           AppCommands.duplicate,
           AppCommands.compress,
           AppCommands.extractHere,

@@ -24,6 +24,8 @@ import '../commands/file_actions.dart';
 import '../commands/side_panes.dart';
 import '../commands/window_scope.dart';
 import '../format.dart';
+import '../folder_size_cell.dart';
+import '../pane_drag.dart' show joinPath;
 import 'folder_failed.dart' show folderFailureReason, kEditRemote;
 import 'service_name.dart';
 import '../listing_notices.dart';
@@ -835,12 +837,24 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                       ),
                     SizedBox(
                       width: 84,
-                      child: Text(
-                        size,
-                        maxLines: 1,
-                        textAlign: TextAlign.right,
-                        style: style.font(style.small, muted: true),
-                      ),
+                      child: f.isDir
+                          ? FolderSizeCell(
+                              at: (
+                                remote: s.remote!,
+                                path: joinPath(
+                                  r.hit?.parentPath ?? s.path,
+                                  f.name,
+                                ),
+                              ),
+                              style: style.font(style.small, muted: true),
+                              menuOnly: true,
+                            )
+                          : Text(
+                              size,
+                              maxLines: 1,
+                              textAlign: TextAlign.right,
+                              style: style.font(style.small, muted: true),
+                            ),
                     ),
                   ],
                 ],

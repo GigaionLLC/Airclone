@@ -105,6 +105,7 @@ void main() {
         history.remember(_action, history.generation);
         await t.pump();
         await t.pump(const Duration(milliseconds: 400));
+        await t.pump(const Duration(milliseconds: 350));
         expect(AppCommands.undo.label(scope), label);
         expect(AppCommands.undo.applies(scope), isTrue);
         expect(scope.spec.keys.wordsOf('undo').join(' '), contains('Z'));

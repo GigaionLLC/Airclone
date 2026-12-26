@@ -109,6 +109,12 @@ once the new address and the disappearance of the old name are verified. Folder
 records include the contents. A reverse move is a regular transfer with a final
 check at dispatch and a readback at completion.
 
+Folder sizes use a memory-only cache and one count queue. Manual counts use the
+existing cancellable engine job. Desktop local counts read metadata in an isolate
+with a one-second and 50,000-entry limit, and only publish the result after the
+walk. The sort order takes a snapshot when requested, so cells can update without
+moving the list.
+
 ## 5. The transfer engine (stat-then-dispatch)
 
 1. **Stat the source** (`operations/stat` / list metadata) to learn `IsDir`.

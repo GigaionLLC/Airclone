@@ -90,8 +90,9 @@ class UndoSnapshot {
   bool get isDir => entries['']!.isDir;
 
   bool matches(UndoSnapshot other, {bool traveled = false}) {
-    if (link != other.link || entries.length != other.entries.length)
+    if (link != other.link || entries.length != other.entries.length) {
       return false;
+    }
     for (final MapEntry(:key, :value) in entries.entries) {
       final after = other.entries[key];
       if (after == null ||
@@ -196,7 +197,7 @@ class FileUndoChecks {
 
   Future<bool> free(UndoPlace place, {UndoPlace? caseOf}) async {
     final name = place.path.split('/').last;
-    final caseName = caseOf == null ? null : caseOf.path.split('/').last;
+    final caseName = caseOf?.path.split('/').last;
     final entries = await _parent(place);
     if (entries.any(
       (e) => e.name != caseName && e.name.toLowerCase() == name.toLowerCase(),

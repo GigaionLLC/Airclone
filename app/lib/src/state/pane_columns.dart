@@ -119,6 +119,7 @@ extension PaneColumns on BrowserController {
         files,
         key: ses.state.sortKey,
         ascending: ses.state.ascending,
+        folderBytes: (file) => ses.state.orderedFolderSizes[file.path],
       );
 
   /// The one place where the pane learns what its columns are.

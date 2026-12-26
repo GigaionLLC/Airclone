@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'quick_connect_dialog.dart';
 import '../state/quick/quick_connections.dart';
 import 'network_stream_dialog.dart';
@@ -10,6 +12,8 @@ import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
+import 'folder_size_cell.dart';
 import 'undo_action.dart';
 import '../state/pane_layout.dart';
 import '../state/reconnect.dart';
@@ -331,6 +335,26 @@ Future<void> showMobileActionsSheet(
               ],
               if (hasRemote) ...[
                 _sectionLabel(c, 'Tools'),
+                if (shownFolders(state).isNotEmpty)
+                  _tile(
+                    c,
+                    Icons.straighten,
+                    wref.watch(folderSizeBatchesProvider).containsKey((
+                          remote: remote,
+                          path: state.openFolder,
+                        ))
+                        ? 'Stop calculating folder sizes'
+                        : 'Calculate sizes in this folder',
+                    () {
+                      close();
+                      unawaited(
+                        ref.read(folderSizesProvider.notifier).calculateAll((
+                          remote: remote,
+                          path: state.openFolder,
+                        ), shownFolders(state)),
+                      );
+                    },
+                  ),
                 _tile(c, Icons.straighten, 'Folder size', () {
                   close();
                   showFolderSizeDialog(context, ref, index);

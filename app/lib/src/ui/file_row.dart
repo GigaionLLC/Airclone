@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'column_header.dart';
 import 'file_icon.dart';
+import 'folder_size_cell.dart';
 import 'file_tap.dart';
 import 'format.dart';
 import 'native_drag.dart';
@@ -233,11 +234,22 @@ class _FileRowState extends ConsumerState<FileRow> {
                   const SizedBox(width: Space.x2),
                   SizedBox(
                     width: widths.size,
-                    child: Text(
-                      file.isDir ? '' : humanSize(file.size),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(color: c.textFaint, fontSize: 12),
-                    ),
+                    child: file.isDir
+                        ? FolderSizeCell(
+                            at: (
+                              remote: widget.dragData.remote,
+                              path: joinPath(
+                                widget.dragData.parentPath,
+                                file.name,
+                              ),
+                            ),
+                            style: TextStyle(color: c.textFaint, fontSize: 12),
+                          )
+                        : Text(
+                            humanSize(file.size),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: c.textFaint, fontSize: 12),
+                          ),
                   ),
                   if (widget.showModified) ...[
                     const SizedBox(width: Space.x2),

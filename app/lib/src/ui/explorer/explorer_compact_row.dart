@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../../state/file_type_label.dart';
 import '../format.dart';
+import '../folder_size_cell.dart';
+import '../../state/folder_sizes.dart';
 import '../theme/tokens.dart';
 import 'explorer_file_area_details.dart' show explorerDate;
 import 'explorer_style.dart';
@@ -21,8 +23,10 @@ class ExplorerCompactRow extends StatelessWidget {
     this.editor,
     this.faded = false,
     this.where,
+    this.sizeAt,
   });
   final RcloneFile file;
+  final FolderSizeAddress? sizeAt;
 
   /// The name to show, which is the new one while a rename is under way.
   final String name;
@@ -91,6 +95,13 @@ class ExplorerCompactRow extends StatelessWidget {
               ],
             ),
           ),
+          if (file.isDir && sizeAt != null) ...[
+            const SizedBox(width: Space.x1),
+            FolderSizeCell(
+              at: sizeAt!,
+              style: TextStyle(fontSize: _facts, color: c.textMuted),
+            ),
+          ],
         ],
       ),
     );

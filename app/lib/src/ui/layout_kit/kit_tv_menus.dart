@@ -129,6 +129,7 @@ abstract class KitTvMenus {
   static final tools = [
     [
       AppCommands.folderSize,
+      AppCommands.calculateFolderSizes,
       AppCommands.storageBreakdown,
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
@@ -232,6 +233,7 @@ abstract class KitTvMenus {
         AppCommands.cut,
         AppCommands.pasteInto,
         AppCommands.rename,
+        AppCommands.calculateFolder,
         AppCommands.delete,
       ],
     ]),

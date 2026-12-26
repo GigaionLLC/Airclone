@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../folder_size_cell.dart';
+import '../pane_drag.dart' show joinPath;
 import 'mac_entries.dart';
 import 'mac_icons.dart';
 import 'mac_item.dart';
@@ -103,6 +105,17 @@ class MacCompactRow extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (f.isDir)
+                        FolderSizeCell(
+                          at: (
+                            remote: item.remote,
+                            path: joinPath(item.row.parentPath, f.name),
+                          ),
+                          style: TextStyle(
+                            color: s.detail,
+                            fontSize: MacSizes.compactFact,
+                          ),
+                        ),
                       if (f.isDir && ticked == null) ...[
                         const SizedBox(width: 6),
                         MacIcon(

@@ -29,6 +29,7 @@ import '../state/engine_flags.dart';
 import '../state/engine_mode.dart';
 import '../state/external_config_backup.dart';
 import '../state/host_platform.dart';
+import '../state/folder_sizes.dart';
 import '../state/ios_background.dart';
 import '../state/install_source.dart';
 import '../state/interface_scale.dart';
@@ -143,6 +144,10 @@ class SettingsContent extends ConsumerWidget {
         const LayoutSettingsSection(),
         const SizedBox(height: Space.x4),
         _ThemeSection(),
+        if (desktop) ...[
+          const SizedBox(height: Space.x4),
+          const _FolderSizeSettings(),
+        ],
         // The rows of the layout in use.
         const SizedBox(height: Space.x4),
         ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
@@ -1422,6 +1427,31 @@ class _ChooseLookButton extends StatelessWidget {
       label: const Text('Choose with pictures…'),
     ),
   );
+}
+
+class _FolderSizeSettings extends ConsumerWidget {
+  const _FolderSizeSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final automatic = ref.watch(automaticFolderSizesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionLabel('Folder sizes on this computer'),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('By themselves')),
+            ButtonSegment(value: false, label: Text('When I click')),
+          ],
+          selected: {automatic ?? true},
+          onSelectionChanged: (picked) => ref
+              .read(automaticFolderSizesProvider.notifier)
+              .set(picked.single),
+        ),
+      ],
+    );
+  }
 }
 
 class _ThemeSection extends ConsumerWidget {

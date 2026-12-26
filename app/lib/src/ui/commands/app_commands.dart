@@ -20,6 +20,8 @@ import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/file_undo.dart';
+import '../../state/folder_sizes.dart';
+import '../folder_size_cell.dart';
 import '../undo_action.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
@@ -1453,6 +1455,42 @@ abstract final class AppCommands {
     run: (s) => showFolderSizeDialog(s.context, s.ref, s.pane),
   );
 
+  static final calculateFolder = AppCommand(
+    id: 'calculateFolder',
+    label: (s) {
+      final at = (remote: s.remote, path: s.one?.path);
+      return s.ref.read(folderSizeBusyProvider).contains(at)
+          ? 'Stop calculating size'
+          : 'Calculate size';
+    },
+    icon: (_) => Icons.straighten,
+    applies: (s) => s.remote != null && s.one?.file.isDir == true,
+    run: (s) => s.ref.read(folderSizesProvider.notifier).calculate((
+      remote: s.remote!,
+      path: s.one!.path,
+    )),
+  );
+
+  static final calculateFolderSizes = AppCommand(
+    id: 'calculateFolderSizes',
+    label: (s) =>
+        s.ref.read(folderSizeBatchesProvider).containsKey((
+          remote: s.remote,
+          path: s.state.openFolder,
+        ))
+        ? 'Stop calculating folder sizes'
+        : 'Calculate sizes in this folder',
+    icon: (_) => Icons.straighten,
+    applies: (s) =>
+        s.remote != null &&
+        !s.state.search.inSubfolders &&
+        shownFolders(s.state).isNotEmpty,
+    run: (s) => s.ref.read(folderSizesProvider.notifier).calculateAll((
+      remote: s.remote!,
+      path: s.state.openFolder,
+    ), shownFolders(s.state)),
+  );
+
   static final storageBreakdown = AppCommand(
     id: 'storageBreakdown',
     label: (_) => 'Storage breakdown…',
@@ -1735,7 +1773,14 @@ abstract final class AppCommands {
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
-    ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
+    ...[
+      folderSize,
+      calculateFolder,
+      calculateFolderSizes,
+      storageBreakdown,
+      findDuplicates,
+      emptyTrash,
+    ],
     ...[networkStream, console, consoleTab],
     ...[mount, serve, savedTasks, backupWizard],
     ...[bandwidth, showTransfers, transfersPanel],

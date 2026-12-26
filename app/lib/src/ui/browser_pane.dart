@@ -18,6 +18,8 @@ import '../state/clipboard_controller.dart';
 import '../state/cloud_placeholder.dart';
 import '../state/engine_controller.dart';
 import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
+import 'folder_size_cell.dart';
 import 'undo_action.dart';
 import '../state/host_platform.dart';
 import '../state/remote_features.dart';
@@ -700,6 +702,14 @@ class BrowserPane extends ConsumerWidget {
       context,
       pos,
       isDir: file.isDir,
+      folderSizeLabel: !file.isDir
+          ? null
+          : ref.read(folderSizeBusyProvider).contains((
+              remote: state.remote!,
+              path: loc.path,
+            ))
+          ? 'Stop calculating size'
+          : 'Calculate size',
       canPaste: clip.isNotEmpty,
       canPublicLink: feats?['PublicLink'] == true,
       isLocal: state.remote!.isLocal,
@@ -719,6 +729,13 @@ class BrowserPane extends ConsumerWidget {
     final groups = targetGroups(state, loc);
     final ctrl = ref.read(paneProvider(index).notifier);
     switch (action) {
+      case FileMenuAction.folderSize:
+        if (context.mounted) {
+          ref.read(folderSizesProvider.notifier).calculate((
+            remote: state.remote!,
+            path: loc.path,
+          ));
+        }
       case FileMenuAction.showInFolder:
         if (context.mounted) {
           await showInFolder(context, ref, index, loc, rowHeight: rowHeight);
@@ -895,11 +912,18 @@ class BrowserPane extends ConsumerWidget {
     final undo = ref.read(undoRunningProvider)
         ? null
         : ref.read(undoHistoryProvider).firstOrNull;
+    final folders = shownFolders(state);
+    final parent = (remote: state.remote!, path: state.openFolder);
     final action = await showEmptyContextMenu(
       context,
       pos,
       canPaste: clip.isNotEmpty,
       undoLabel: undo?.label,
+      sizesLabel: folders.isEmpty
+          ? null
+          : ref.read(folderSizeBatchesProvider).containsKey(parent)
+          ? 'Stop calculating folder sizes'
+          : 'Calculate sizes in this folder',
       canOpenTerminal: canOpenTerminal(ref, (
         remote: state.remote!,
         path: state.path,
@@ -912,6 +936,12 @@ class BrowserPane extends ConsumerWidget {
     );
     if (action == null) return;
     switch (action) {
+      case EmptyMenuAction.calculateSizes:
+        if (context.mounted) {
+          await ref
+              .read(folderSizesProvider.notifier)
+              .calculateAll(parent, folders);
+        }
       case EmptyMenuAction.undo:
         if (context.mounted && undo != null) {
           await undoFileAction(context, ref, expected: undo);

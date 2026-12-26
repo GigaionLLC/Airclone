@@ -660,6 +660,29 @@ On the desktop you can:
 
 Dragging near the top or bottom of a list scrolls it.
 
+## Folder sizes in the list
+
+Use **Calculate size** in a folder's menu to fill in its size cell. With a mouse, you can also move the
+pointer over the empty size cell, or focus it, and press **Calculate**. On a phone or tablet the cell
+always shows it. Press the cell again to stop. **Calculate sizes in this folder** counts the folders
+shown, one at a time; the same menu then has **Stop calculating folder sizes**.
+
+On a computer, Airclone also counts folders on your own disks by itself. To turn that off, choose
+**When I click** in **Settings → Appearance → Folder sizes on this computer**. It never does this for:
+
+- clouds, network drives and mounts, including Airclone's own
+- folders with files that are only online
+- the folders at the top of a disk
+- a folder that takes more than about a second, or holds more than 50,000 items
+- phones, tablets, TVs and the Web UI
+
+It waits while a transfer runs or the window is hidden, and stops when you go elsewhere. Those
+folders are counted when you ask.
+
+A size starting with **≥** is not complete: some of it could not be read, or has no size. Sizes are
+remembered while Airclone is open, and forgotten when the folder changes or you refresh. Rows do not
+move while sizes arrive; choose **Size** again to sort by them.
+
 ## Folder tools
 
 The desktop `Tools` menu, and the phone's `⋯` sheet, carry the things that act on the whole folder:

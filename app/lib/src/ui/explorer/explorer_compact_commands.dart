@@ -181,6 +181,7 @@ abstract final class ExplorerCompactCommands {
 
   static final _tools = [
     AppCommands.folderSize,
+    AppCommands.calculateFolderSizes,
     AppCommands.storageBreakdown,
     AppCommands.findDuplicates,
     AppCommands.emptyTrash,

@@ -11,7 +11,7 @@ On desktop, also measure eligible local folders in the background when enabled.
   Compare the current item and the recorded item before restoring it. Check the
   old parent and name, use the existing guarded move, and verify the result.
   Wire shared commands into all layouts and test with rclone and widget tests.
-- [ ] B. Extend the size display and folder menus. Count eligible local folders
+- [~] B. Extend the size display and folder menus. Count eligible local folders
   with a cancellable budget off the UI isolate. Cancel and invalidate across
   navigation, transfers and changes. Measure scroll frames, listing time and
   memory with the setting on and off.

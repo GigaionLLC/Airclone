@@ -20,6 +20,7 @@ import '../state/clipboard_controller.dart';
 import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
 import 'undo_action.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
@@ -744,6 +745,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (j.isFinished && was[j.id] != j.status) j,
       ];
       if (justDone.isNotEmpty) {
+        if (ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).exists(folderSizesProvider)) {
+          ref.read(folderSizesProvider.notifier).jobsChanged(justDone);
+        }
         ref.read(storageBookProvider.notifier).jobsEnded(justDone);
         ref.read(browserAProvider.notifier).refresh();
         ref.read(browserBProvider.notifier).refresh();
