@@ -288,7 +288,7 @@ class TransferService {
 
       final UndoPlace source = (remote: srcRemote, path: srcPath);
       final UndoPlace target = (remote: dstRemote, path: dstPath);
-      final checks = undoChecks ?? FileUndoChecks(client);
+      final checks = undoChecks ?? FileUndoChecks(client, links: links);
       // A move that replaces nothing has proof of its arrival in its success, so
       // nothing is listed here. Only a folder that is already there has to be
       // known: the move would go into it.
