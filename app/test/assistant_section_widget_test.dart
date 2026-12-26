@@ -3,6 +3,8 @@
 /// full list, the paused place starts over, displayName, four styles.
 library;
 
+import 'dart:io';
+
 import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/client_snippets.dart';
@@ -28,30 +30,64 @@ Finder switchOf(String key) => find.descendant(
 );
 
 const assistantShort =
-    'A program you start on this computer can ask Airclone to look at and '
-    'change files.';
+    'AI apps on this computer (Claude Desktop, opencode and others) can use '
+    'Airclone.';
 const cliShort =
     'Commands you type can use all your clouds and folders. Airclone still '
     'asks before it deletes, replaces or syncs.';
 const assistantLong =
-    'A program you start on this computer (for example an AI chat app) can ask '
-    'Airclone to look at and change files through MCP. Airclone opens no '
-    'network port for this; the program talks to Airclone on this computer '
-    'only. Off until you turn it on.';
+    'AI apps on this computer can ask Airclone to look at and change files. '
+    'Airclone opens no network port; the app talks to Airclone on this '
+    'computer only. Off until you turn it on.';
 const cliLong =
-    'Airclone commands you type in a terminal can use all saved places and '
-    'actions. Delete, replace and sync still ask in an Airclone window. Any '
-    'program that can run commands on this computer can use this switch too.';
+    'Commands you type in a terminal can use all saved places and actions. '
+    'Delete, replace and sync still ask in an Airclone window.';
 const alwaysAsk =
     'Always ask me in an Airclone window: Delete · Replace · Sync';
 const honest =
-    'Command line changes (airclone-cli mcp status|allow|deny|off, '
-    'airclone-cli cli status|on|off) need a real terminal and a typed yes. A '
-    'program that controls your whole computer can change any setting; '
-    'Airclone cannot stop that.';
+    'Settings changes need a real terminal and a typed yes. A program that '
+    'controls your whole computer can change any setting; Airclone cannot '
+    'stop that.';
 
 void main() {
   setUpAll(loadExplorerFonts);
+
+  test('guide and page share the plain first line, names and limit wording', () {
+    final guide = File('../docs/guide/ai-assistants.md').readAsStringSync();
+    expect(
+      guide,
+      contains(
+        'AI apps on this computer (Claude Desktop, opencode and others) can '
+        'use Airclone',
+      ),
+    );
+    expect(guide, contains("Airclone limits only Airclone's own tools"));
+    expect(guide, contains('config password'));
+    expect(
+      guide,
+      contains("Airclone's tools cannot see or use a place you did not tick."),
+    );
+    expect(
+      guide,
+      contains(
+        "Airclone's tools cannot leave a ticked place by a path or a link they "
+        'can see.',
+      ),
+    );
+    expect(
+      guide,
+      isNot(contains('It cannot see or use a place you did not tick')),
+    );
+    expect(guide, isNot(contains('It cannot leave a ticked place')));
+    const command = AssistantCommand(
+      program: 'airclone-cli',
+      arguments: ['--mcp'],
+    );
+    for (final snippet in assistantSnippets(command)) {
+      expect(guide, contains(snippet.name), reason: snippet.name);
+    }
+    expect(guide, contains('Another program'));
+  });
 
   testWidgets('both switches off: short page; More about this opens in place', (
     tester,
@@ -92,11 +128,16 @@ void main() {
       find.text('Turning this off stops new requests at once.'),
       findsOneWidget,
     );
+    // Shortened: the old extra paragraphs are gone.
     expect(
       find.text(
         'airclone-cli --mcp --only look can only narrow what is allowed here.',
       ),
-      findsOneWidget,
+      findsNothing,
+    );
+    expect(
+      find.textContaining('No port is opened; only programs'),
+      findsNothing,
     );
   });
 
@@ -503,7 +544,8 @@ void main() {
     final gd = await rig.place('gd');
     expect(
       (await ctrl.checkFolder(gd, '../outside')).error,
-      'That path is outside the places shared with assistants.',
+      'That path is outside the places shared with assistants. Paths start at '
+      'the top of the place without a leading "/".',
     );
     expect(
       (await ctrl.checkFolder(gd, 'Missing')).error,

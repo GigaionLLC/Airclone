@@ -32,7 +32,8 @@ enum AssistantCode {
   notAvailable('not_available', 'This is not available yet.'),
   pathOutside(
     'path_outside',
-    'That path is outside the places shared with assistants.',
+    'That path is outside the places shared with assistants. Paths start at '
+        'the top of the place without a leading "/".',
   ),
   linkOutside(
     'link_outside',

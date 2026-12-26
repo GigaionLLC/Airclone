@@ -6,6 +6,7 @@ import 'dart:collection';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../state/display_name.dart';
 import '../state/name_conflict.dart' show isWithin, placeOf;
 import '../state/places.dart';
 import 'commands.dart';
@@ -130,6 +131,18 @@ class AssistantGate {
   /// matters: each check may say only what the ones before it allow to know.
   ///
   /// With [again] it is the same call as before, which counts once.
+  /// Every path argument with `/` alone made the top of the place.
+  static Args _withTopPaths(Args args) {
+    final out = Map<String, Object?>.from(args);
+    for (final key in const ['path', 'srcPath', 'dstPath', 'parent']) {
+      if (out[key] case final String value) out[key] = topPath(value);
+    }
+    if (out['paths'] case final List paths) {
+      out['paths'] = [for (final p in paths) p is String ? topPath(p) : p];
+    }
+    return out;
+  }
+
   Future<AllowedCall> check(
     Caller caller,
     String command,
@@ -138,7 +151,8 @@ class AssistantGate {
     bool again = false,
   }) async {
     if (!again) _count(caller);
-    checkArgs(command, args);
+    final fixed = _withTopPaths(args);
+    checkArgs(command, fixed);
 
     final now = await settings.load();
     if (now.damaged) throw const AssistantError(AssistantCode.settingsDamaged);
@@ -152,11 +166,18 @@ class AssistantGate {
     final catalog = await places(client);
     final open = await _open(caller, now, catalog);
 
-    (SavedPlace, Set<Permission>) at(String arg) =>
-        _find(caller, open, args[arg] as String);
-    final src = args.containsKey('srcPlace') ? at('srcPlace') : null;
-    final dst = args.containsKey('dstPlace') ? at('dstPlace') : null;
-    final one = args.containsKey('place') ? at('place') : null;
+    // The place is resolved once and put in as its id, so every later check
+    // (rights, paths, questions, audit and a queued job's second look) uses
+    // the same place even when it was given by its name.
+    (SavedPlace, Set<Permission>) at(String arg) {
+      final (place, allow) = _find(caller, open, fixed[arg] as String);
+      fixed[arg] = place.id;
+      return (place, allow);
+    }
+
+    final src = fixed.containsKey('srcPlace') ? at('srcPlace') : null;
+    final dst = fixed.containsKey('dstPlace') ? at('dstPlace') : null;
+    final one = fixed.containsKey('place') ? at('place') : null;
     trace.place = (one ?? src)?.$1.label ?? '';
     trace.toPlace = dst?.$1.label ?? '';
 
@@ -175,14 +196,14 @@ class AssistantGate {
       throw const AssistantError(AssistantCode.notAvailable);
     }
 
-    final path = args['path'];
+    final path = fixed['path'];
     final follows = followsLinks();
     Future<ResolvedPath> resolve(SavedPlace place, String raw) =>
         resolveInPlace(client, catalog, place, raw, followsLinks: follows);
     return AllowedCall._(
       caller,
       command,
-      args,
+      fixed,
       client,
       open,
       one == null || path is! String ? null : await resolve(one.$1, path),
@@ -190,7 +211,7 @@ class AssistantGate {
       at,
       resolve,
       (folder, [name]) => _othersSee(now, catalog, folder, name),
-      () => check(caller, command, args, trace, again: true),
+      () => check(caller, command, fixed, trace, again: true),
     );
   }
 
@@ -259,15 +280,23 @@ class AssistantGate {
     for (final p in open) {
       if (p.$1.id == asked) return p;
     }
-    // One answer for a place that is not there and one that is not shared, so
-    // that nobody finds out which places there are.
-    if (!caller.cli) throw const AssistantError(AssistantCode.notAllowedPlace);
     final named = [
       for (final p in open)
         if (p.$1.label == asked) p,
     ];
+    if (caller.cli) {
+      return switch (named.length) {
+        0 => throw const AssistantError(AssistantCode.notFound),
+        1 => named.single,
+        _ => throw const AssistantError(AssistantCode.placeUnclear),
+      };
+    }
     return switch (named.length) {
-      0 => throw const AssistantError(AssistantCode.notFound),
+      0 => throw AssistantError(
+        AssistantCode.notAllowedPlace,
+        'No place shared with assistants is called '
+        '"${displayName(asked)}". Use the list of places.',
+      ),
       1 => named.single,
       _ => throw const AssistantError(AssistantCode.placeUnclear),
     };

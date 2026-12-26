@@ -447,7 +447,12 @@ class AssistantCore {
           when place is String &&
               (path == null || path is String) &&
               permissions.isNotEmpty:
-        return _allow(place, path as String? ?? '', permissions, trace);
+        return _allow(
+          place,
+          topPath(path as String? ?? ''),
+          permissions,
+          trace,
+        );
       case 'mcp.deny' when place is String:
         return _deny(place, permissions, trace);
     }
@@ -562,7 +567,10 @@ class AssistantCore {
           {
             'id': g.id,
             'name': g.label,
-            'permissions': [for (final p in now.allowed(g)) p.name],
+            'permissions': [
+              for (final p in Permission.values)
+                if (now.allowed(g).contains(p)) p.name,
+            ],
             'shared': g.shared,
             'paused': catalog == null ? null : await g.placeIn(catalog) == null,
           },

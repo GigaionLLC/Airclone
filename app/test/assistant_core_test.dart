@@ -15,6 +15,7 @@ import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/place_path.dart';
 import 'package:airclone/src/assistant/redact.dart';
 import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone/src/state/places.dart';
 import 'package:airclone/src/webui/webui_param_guards.dart';
 import 'package:airclone/src/state/diagnostics.dart' show redactSensitive;
 import 'package:airclone_rc/airclone_rc.dart';
@@ -210,22 +211,172 @@ void main() {
   });
 
   group('places', () {
-    test('an unknown one and one that is not ticked look the same', () async {
-      final rig = AssistantRig(_engine());
-      await rig.allow('gd', {Permission.look});
-      final s3 = (await rig.place('s3')).id;
-      final said = <String>{};
-      for (final id in [s3, 'p_123456789abc', 's3', 'gd', '']) {
-        try {
-          await rig.ask('list', {'place': id.isEmpty ? 'x' : id, 'path': ''});
-        } on AssistantError catch (e) {
-          said.add('${e.code} ${e.message}');
+    test(
+      'a ticked name works; unticked and unknown names look the same',
+      () async {
+        final rig = AssistantRig(_engine());
+        final id = await rig.allow('gd', {Permission.look});
+        expect(
+          (await rig.ask('list', {'place': 'gd', 'path': ''}))['place'],
+          id,
+        );
+        Future<String> said(String asked) async {
+          try {
+            await rig.ask('list', {'place': asked, 'path': ''});
+            return 'none';
+          } on AssistantError catch (e) {
+            return '${e.code.wire} ${e.message}';
+          }
         }
+
+        final unticked = await said('s3');
+        final unknown = await said('Vault');
+        final unknownId = await said('p_123456789abc');
+        const frame =
+            'not_allowed_place No place shared with assistants is called "%s". '
+            'Use the list of places.';
+        expect(unticked, frame.replaceAll('%s', 's3'));
+        expect(unknown, frame.replaceAll('%s', 'Vault'));
+        expect(unknownId, frame.replaceAll('%s', 'p_123456789abc'));
+        final shown = await rig.ask('places', {});
+        expect((shown['places']! as List).single['name'], 'gd');
+      },
+    );
+
+    test('two ticked places with this name ask for the id', () async {
+      final rig = AssistantRig(_engine());
+      final catalog = await rig.catalogOf(rig.engine);
+      final gd = catalog.all.singleWhere((p) => p.label == 'gd');
+      final s3 = catalog.all.singleWhere((p) => p.label == 's3');
+      final one = SavedPlace(remote: gd.remote, label: 'Same');
+      final two = SavedPlace(remote: s3.remote, label: 'Same');
+      await rig.settings.change(
+        (now) async => now.copyWith(
+          enabled: true,
+          set: AssistantSet.custom,
+          places: [
+            PlaceGrant.of(
+              one,
+              binding: (await catalog.binding(one))!,
+              allow: {Permission.look},
+            ),
+            PlaceGrant.of(
+              two,
+              binding: (await catalog.binding(two))!,
+              allow: {Permission.look},
+            ),
+          ],
+        ),
+      );
+      await expectLater(
+        rig.ask('list', {'place': 'Same', 'path': ''}),
+        throwsA(
+          isA<AssistantError>()
+              .having((e) => e.code, 'code', AssistantCode.placeUnclear)
+              .having((e) => e.message, 'message', contains('Use its id')),
+        ),
+      );
+      expect(
+        (await rig.ask('list', {'place': one.id, 'path': ''}))['place'],
+        one.id,
+      );
+      expect(
+        (await rig.ask('list', {'place': two.id, 'path': ''}))['place'],
+        two.id,
+      );
+    });
+
+    test('a name is resolved to its id for every later look', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {Permission.look});
+      late AllowedCall seen;
+      rig.core.actions['list'] = (call, _, _) async {
+        seen = call;
+        return const Answer({'entries': []});
+      };
+      await rig.ask('list', {'place': 'gd', 'path': ''});
+      expect(seen.args['place'], id);
+      // A second ticked place with the same name now makes new calls by name
+      // unclear, while the resolved call still goes on by its id.
+      final catalog = await rig.catalogOf(rig.engine);
+      final gd = catalog.all.singleWhere((p) => p.label == 'gd');
+      final s3 = catalog.all.singleWhere((p) => p.label == 's3');
+      final twin = SavedPlace(remote: s3.remote, label: gd.label);
+      await rig.settings.change((now) async {
+        final binding = (await catalog.binding(twin))!;
+        return now.copyWith(
+          places: [
+            ...now.places,
+            PlaceGrant.of(twin, binding: binding, allow: {Permission.look}),
+          ],
+        );
+      });
+      await expectLater(
+        rig.ask('list', {'place': 'gd', 'path': ''}),
+        refused(AssistantCode.placeUnclear),
+      );
+      expect((await seen.again()).args['place'], id);
+    });
+
+    test('a path of / alone is the top for folder commands', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {
+        Permission.look,
+        Permission.read,
+        Permission.add,
+        Permission.move,
+        Permission.delete,
+        Permission.tasks,
+      });
+      Future<Object?> askPath(
+        String command,
+        String path, {
+        Map<String, Object?> extra = const {},
+      }) => rig.ask(command, {'place': id, 'path': path, ...extra});
+      expect(await askPath('list', '/'), await askPath('list', ''));
+      expect(
+        await askPath('search', '/', extra: const {'query': 'a'}),
+        await askPath('search', '', extra: const {'query': 'a'}),
+      );
+      expect(await askPath('details', '/'), await askPath('details', ''));
+      expect(
+        await askPath('folder_size', '/'),
+        await askPath('folder_size', ''),
+      );
+      expect(
+        await askPath('open_in_airclone', '/'),
+        await askPath('open_in_airclone', ''),
+      );
+      // Reading a file at the top is refused as before.
+      await expectLater(
+        askPath('read_file', '/'),
+        refused(AssistantCode.notText),
+      );
+      await expectLater(
+        askPath('read_file', ''),
+        refused(AssistantCode.notText),
+      );
+    });
+
+    test('other leading slashes and dots stay refused with the fix', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {Permission.look});
+      for (final bad in ['/x', '..', './x']) {
+        await expectLater(
+          rig.ask('list', {'place': id, 'path': bad}),
+          throwsA(
+            isA<AssistantError>()
+                .having((e) => e.code, 'code', AssistantCode.pathOutside)
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'That path is outside the places shared with assistants. '
+                      'Paths start at the top of the place without a leading "/".',
+                ),
+          ),
+          reason: bad,
+        );
       }
-      expect(said, hasLength(1));
-      expect(said.single, contains('not shared with assistants'));
-      final shown = await rig.ask('places', {});
-      expect((shown['places']! as List).single['name'], 'gd');
     });
 
     test('in a terminal a name will do, if only one place has it', () async {
@@ -729,6 +880,55 @@ void main() {
         for (final e in list) e.action,
       ], containsAll(['mcp.allow', 'mcp.deny', 'cli.on', 'unknown']));
       expect(await rig.log.looks(), isEmpty);
+    });
+
+    test('status lists permissions in the same order as the page', () async {
+      final rig = AssistantRig(_engine());
+      final catalog = await rig.catalogOf(rig.engine);
+      final gd = catalog.all.singleWhere((p) => p.label == 'gd');
+      final grant = PlaceGrant.of(
+        gd,
+        binding: (await catalog.binding(gd))!,
+        allow: {
+          Permission.tasks,
+          Permission.delete,
+          Permission.add,
+          Permission.move,
+          Permission.read,
+          Permission.look,
+        },
+      );
+      await rig.settings.change(
+        (now) async => now.copyWith(
+          enabled: true,
+          set: AssistantSet.custom,
+          places: [grant],
+        ),
+      );
+      final status = (await rig.core.changeSettings(
+        terminal,
+        'status',
+        {},
+      )).data;
+      expect((status['places']! as List).single['permissions'], [
+        'look',
+        'read',
+        'add',
+        'move',
+        'delete',
+        'tasks',
+      ]);
+    });
+
+    test('mcp allow with / is the top of the place', () async {
+      final rig = AssistantRig(_engine());
+      final said = await rig.core.changeSettings(terminal, 'mcp.allow', {
+        'place': 'gd',
+        'path': '/',
+        'permissions': ['look'],
+      });
+      expect((said.data['places']! as List).single['name'], 'gd');
+      expect((await rig.settings.load()).places.single.root, '');
     });
 
     test('taking one right away does not add those of a ready set', () async {

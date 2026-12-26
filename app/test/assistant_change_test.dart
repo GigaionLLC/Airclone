@@ -244,6 +244,88 @@ void main() {
     expect(await make('fine'), containsPair('created', true));
   });
 
+  test('a path of / alone is the top and does not slip into changes', () async {
+    final gd = await rig.allow('gd', _all);
+    Future<String> said(String command, Map<String, Object?> args) async {
+      try {
+        await rig.ask(command, args);
+        return 'done';
+      } on AssistantError catch (e) {
+        return '${e.code.wire}|${e.message}';
+      }
+    }
+
+    final deleteEmpty = await said('delete', {
+      'place': gd,
+      'paths': [''],
+    });
+    expect(deleteEmpty, contains('bad_request'));
+    expect(
+      await said('delete', {
+        'place': gd,
+        'paths': ['/'],
+      }),
+      deleteEmpty,
+    );
+    final renameEmpty = await said('rename', {
+      'place': gd,
+      'path': '',
+      'newName': 'z.txt',
+    });
+    expect(renameEmpty, contains('bad_request'));
+    expect(
+      await said('rename', {'place': gd, 'path': '/', 'newName': 'z.txt'}),
+      renameEmpty,
+    );
+    for (final command in ['copy', 'move']) {
+      final srcEmpty = await said(command, {
+        'srcPlace': gd,
+        'srcPath': '',
+        'dstPlace': gd,
+        'dstPath': 'dir/x.txt',
+      });
+      expect(srcEmpty, contains('bad_request'));
+      expect(
+        await said(command, {
+          'srcPlace': gd,
+          'srcPath': '/',
+          'dstPlace': gd,
+          'dstPath': 'dir/x.txt',
+        }),
+        srcEmpty,
+        reason: '$command srcPath',
+      );
+      final dstEmpty = await said(command, {
+        'srcPlace': gd,
+        'srcPath': 'a.txt',
+        'dstPlace': gd,
+        'dstPath': '',
+      });
+      expect(dstEmpty, contains('bad_request'));
+      expect(
+        await said(command, {
+          'srcPlace': gd,
+          'srcPath': 'a.txt',
+          'dstPlace': gd,
+          'dstPath': '/',
+        }),
+        dstEmpty,
+        reason: '$command dstPath',
+      );
+    }
+    expect(cloud.changes, isEmpty);
+    // Creating a folder at the top: parent "/" is the empty parent.
+    expect(
+      await rig.ask('new_folder', {
+        'place': 'gd',
+        'parent': '/',
+        'name': 'NewTop',
+      }),
+      containsPair('created', true),
+    );
+    expect(cloud.files, contains('gd:NewTop/'));
+  });
+
   test('where A and a are one name', () async {
     cloud.ignoresCase = true;
     final gd = await rig.allow('gd', _all);

@@ -22,34 +22,31 @@ import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 const _assistantShort =
-    'A program you start on this computer can ask Airclone to look at and '
-    'change files.';
+    'AI apps on this computer (Claude Desktop, opencode and others) can use '
+    'Airclone.';
 const _cliShort =
     'Commands you type can use all your clouds and folders. Airclone still '
     'asks before it deletes, replaces or syncs.';
 const _assistantLong =
-    'A program you start on this computer (for example an AI chat app) can ask '
-    'Airclone to look at and change files through MCP. Airclone opens no '
-    'network port for this; the program talks to Airclone on this computer '
-    'only. Off until you turn it on.';
+    'AI apps on this computer can ask Airclone to look at and change files. '
+    'Airclone opens no network port; the app talks to Airclone on this '
+    'computer only. Off until you turn it on.';
 const _cliLong =
-    'Airclone commands you type in a terminal can use all saved places and '
-    'actions. Delete, replace and sync still ask in an Airclone window. Any '
-    'program that can run commands on this computer can use this switch too.';
+    'Commands you type in a terminal can use all saved places and actions. '
+    'Delete, replace and sync still ask in an Airclone window.';
 const _alwaysAsk =
     'Always ask me in an Airclone window: Delete · Replace · Sync';
 const _alwaysAskShort =
     'These always ask in an Airclone window, even when the assistant may '
     'change files.';
 const _alwaysAskLong =
-    'These always ask in an Airclone window, even when the assistant may '
-    'change files. If Airclone is not open, it opens a window to ask. If it '
-    'cannot show a window, the action is refused.';
+    'Delete, replace and sync ask in an Airclone window even when allowed. If '
+    'Airclone is not open, it opens one for the question. If it cannot show a '
+    'window, nothing is done.';
 const _honestLine =
-    'Command line changes (airclone-cli mcp status|allow|deny|off, '
-    'airclone-cli cli status|on|off) need a real terminal and a typed yes. A '
-    'program that controls your whole computer can change any setting; '
-    'Airclone cannot stop that.';
+    'Settings changes need a real terminal and a typed yes. A program that '
+    'controls your whole computer can change any setting; Airclone cannot '
+    'stop that.';
 const _warningText =
     'The assistant can read files here and can put files here. If other '
     'people can add files to or see this place, a file may contain hidden '
@@ -522,18 +519,6 @@ class _MoreBlock extends StatelessWidget {
           Text(_cliLong, style: style),
           gap(),
           Text(_alwaysAskLong, style: style),
-          gap(),
-          Text(
-            'No port is opened; only programs you start on this computer can '
-            'talk to it.',
-            style: style,
-          ),
-          gap(),
-          Text(
-            'airclone-cli --mcp --only look can only narrow what is allowed '
-            'here.',
-            style: style,
-          ),
           gap(),
           Text(_honestLine, style: style),
           gap(),

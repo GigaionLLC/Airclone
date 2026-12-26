@@ -68,6 +68,9 @@ bool _leadsAway(String name) =>
         .split(RegExp(r'[\\／]'))
         .any((part) => const {'..', '．．'}.contains(part.trimRight()));
 
+/// A path of exactly `/` means the top of the place.
+String topPath(String path) => path == '/' ? '' : path;
+
 /// Whether [path] is names with `/` between them and stays below where it
 /// starts. Odd names are fine: a service or a disk can have them.
 bool isPlainPath(String path, {bool onWindowsDisk = false}) {
@@ -94,6 +97,7 @@ Future<ResolvedPath> resolveInPlace(
   String raw, {
   bool followsLinks = false,
 }) async {
+  raw = topPath(raw);
   final links = catalog.mayHaveLinks(place);
   if (!isPlainPath(raw, onWindowsDisk: links && HostPlatform.isWindows)) {
     throw const AssistantError(AssistantCode.pathOutside);
