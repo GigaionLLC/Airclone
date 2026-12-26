@@ -602,8 +602,15 @@ class _WindowsBridgeConnection implements BridgeConnection {
   final int _incomingLimit;
   final int _outgoingLimit;
   final void Function()? _onClosed;
-  final StreamController<Map<String, Object?>> _frames =
-      StreamController<Map<String, Object?>>();
+  bool _readPaused = false;
+  late final StreamController<Map<String, Object?>> _frames =
+      StreamController<Map<String, Object?>>(
+        onPause: () => _readPaused = true,
+        onResume: () {
+          _readPaused = false;
+          _startRead();
+        },
+      );
   late final BridgeLineDecoder _decoder = BridgeLineDecoder(
     maxBytes: _incomingLimit,
   );
@@ -747,7 +754,7 @@ class _WindowsBridgeConnection implements BridgeConnection {
   }
 
   void _startRead() {
-    if (_finalized || _closing || _readPending) return;
+    if (_finalized || _closing || _readPending || _readPaused) return;
     final w = Win32.instance;
     w.resetEvent(_readEvent);
     final ov = _readOv!;

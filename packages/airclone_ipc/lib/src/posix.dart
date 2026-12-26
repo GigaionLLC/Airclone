@@ -521,8 +521,15 @@ class PosixBridgeConnection implements BridgeConnection {
   final int _incomingLimit;
   final int _outgoingLimit;
   final void Function()? _onClosed;
-  final StreamController<Map<String, Object?>> _frames =
-      StreamController<Map<String, Object?>>();
+  bool _readPaused = false;
+  late final StreamController<Map<String, Object?>> _frames =
+      StreamController<Map<String, Object?>>(
+        onPause: () => _readPaused = true,
+        onResume: () {
+          _readPaused = false;
+          _drainRead();
+        },
+      );
   late final BridgeLineDecoder _decoder = BridgeLineDecoder(
     maxBytes: _incomingLimit,
   );
@@ -566,7 +573,7 @@ class PosixBridgeConnection implements BridgeConnection {
   }
 
   void _drainRead() {
-    while (!_closed && !_closing) {
+    while (!_closed && !_closing && !_readPaused) {
       if (_socket.available() <= 0) break;
       Uint8List? chunk;
       try {

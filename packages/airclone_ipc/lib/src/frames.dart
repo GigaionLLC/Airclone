@@ -4,6 +4,8 @@
 /// missing keys and wrong types are errors, never ignored.
 library;
 
+import 'dart:convert';
+
 class BridgeLimits {
   BridgeLimits._();
 
@@ -11,6 +13,16 @@ class BridgeLimits {
   static const int maxClientFrameBytes = 1024 * 1024;
   static const int maxAppFrameBytes = 4 * 1024 * 1024;
   static const int maxIdLength = 64;
+
+  /// Bounds of command-line console calls. They keep the whole JSON frame well
+  /// under [maxClientFrameBytes] even when every character is escaped.
+  static const int maxConsoleWords = 100;
+  static const int maxConsoleWordChars = 4096;
+  static const int maxConsoleTotalChars = 65536;
+  static const int maxConsoleCwdChars = 4096;
+
+  /// Most decoded bytes one output frame carries.
+  static const int maxOutputBytes = 64 * 1024;
 
   static const String badFrameCode = 'bad_frame';
   static const String tooLargeCode = 'too_large';
@@ -174,6 +186,23 @@ sealed class AppFrame extends BridgeFrame {
       case 'asking':
         _checkKeys(map, const {'op', 'id'});
         return BridgeAskingFrame(id: _id(map));
+      case 'output':
+        _checkKeys(map, const {'op', 'id', 'stream', 'data'});
+        final stream = _string(map, 'stream');
+        if (stream != 'out' && stream != 'err') {
+          throw const BridgeFrameException('invalid output stream');
+        }
+        final data = _string(map, 'data');
+        final List<int> bytes;
+        try {
+          bytes = base64Decode(data);
+        } on FormatException {
+          throw const BridgeFrameException('output data is not base64');
+        }
+        if (bytes.length > BridgeLimits.maxOutputBytes) {
+          throw const BridgeFrameException('output frame is too large');
+        }
+        return BridgeOutputFrame(id: _id(map), stream: stream, data: data);
       case 'result':
         _checkKeys(map, const {'op', 'id', 'data', 'truncated', 'cursor'});
         final cursorValue = map['cursor'];
@@ -388,6 +417,35 @@ class BridgeAskingFrame extends AppFrame {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{'op': 'asking', 'id': id};
+}
+
+class BridgeOutputFrame extends AppFrame {
+  const BridgeOutputFrame({
+    required this.id,
+    required this.stream,
+    required this.data,
+  });
+
+  final String id;
+
+  /// `out` or `err`.
+  final String stream;
+
+  /// Base64 of the bytes.
+  final String data;
+
+  List<int> get bytes => base64Decode(data);
+
+  @override
+  String get op => 'output';
+
+  @override
+  Map<String, Object?> toJson() => <String, Object?>{
+    'op': 'output',
+    'id': id,
+    'stream': stream,
+    'data': data,
+  };
 }
 
 class BridgeResultFrame extends AppFrame {
