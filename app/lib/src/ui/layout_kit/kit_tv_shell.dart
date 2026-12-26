@@ -337,7 +337,7 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     final (home, console) = ref.watch(
       paneProvider(pane).select((s) => (s.remote == null, s.activeIsConsole)),
     );
-    if ((!widget.ready && ref.watch(windowArrangedOnceProvider)) || console) {
+    if ((!widget.ready && ref.watch(waitForLayoutContentProvider)) || console) {
       return widget.content;
     }
     return home

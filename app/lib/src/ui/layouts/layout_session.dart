@@ -21,6 +21,14 @@ import 'layout_spec.dart';
 /// state must be kept out of the incoming layout for one frame.
 final windowArrangedOnceProvider = StateProvider<bool>((_) => false);
 
+/// While a layout is being arranged, wait if a previous layout owns the panes
+/// or if the saved startup folder is about to replace the default Home view.
+final waitForLayoutContentProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(windowArrangedOnceProvider) ||
+      ref.watch(startingWithSavedFolderProvider),
+);
+
 /// Arranges the window for [to]. Tabs, folders, selections and transfers stay:
 /// between two layouts with window tabs the tabs are not even touched. Not
 /// during a build, because it changes providers.

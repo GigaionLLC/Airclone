@@ -76,7 +76,7 @@ class ExplorerContent extends ConsumerWidget {
     // What is open belongs to the layout before this one until the session has
     // begun.
     if (!ref.watch(explorerSessionProvider) &&
-        ref.watch(windowArrangedOnceProvider)) {
+        ref.watch(waitForLayoutContentProvider)) {
       return const SizedBox.expand();
     }
     traceStartupContent();

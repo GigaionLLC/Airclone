@@ -72,6 +72,17 @@ final restoreTabsProvider = NotifierProvider<RestoreTabs, bool>(
   RestoreTabs.new,
 );
 
+/// A saved folder can replace Home during the first layout setup. Avoid
+/// painting a whole Home view just to replace it on the next frame.
+final startingWithSavedFolderProvider = Provider<bool>((ref) {
+  if (!ref.watch(restoreTabsProvider)) return false;
+  final prefs = ref.watch(layoutPreferencesProvider);
+  final saved = TabKeeper._parse(prefs?.get(TabKeeper._key));
+  if (saved == null || saved.tabs.isEmpty) return false;
+  final current = saved.tabs[saved.current.clamp(0, saved.tabs.length - 1)];
+  return current.a != null || current.b != null;
+});
+
 /// Brings back device folders immediately and holds saved cloud names until
 /// the engine can read the config. Until then nothing is written: a start that
 /// gets no further must not lose the tabs of the one before.
@@ -100,6 +111,13 @@ class TabKeeper extends Notifier<void> {
       ..listen(restoreTabsProvider, (_, _) => _changed())
       ..listen(engineControllerProvider, (_, _) => _changed())
       ..listen(remotesProvider, (_, _) => _changed());
+    final prefs = ref.read(layoutPreferencesProvider);
+    if (prefs != null &&
+        !_onlyTried &&
+        _canRestore &&
+        !ref.read(foldersNeedGrantProvider)) {
+      _stage(prefs);
+    }
     _changed();
   }
 
@@ -141,15 +159,7 @@ class TabKeeper extends Notifier<void> {
         }
         final p = await SharedPreferences.getInstance();
         if (_gone || _onlyTried || !_canRestore) return;
-        _staged = true;
-        if (ref.read(restoreTabsProvider)) {
-          final saved = _parse(p.get(_key));
-          if (saved != null) {
-            ref
-                .read(windowTabsProvider.notifier)
-                .restore(saved, starting: !_canList);
-          }
-        }
+        _stage(p);
       }
       if (!_canList) return;
       _settled = true;
@@ -161,6 +171,14 @@ class TabKeeper extends Notifier<void> {
     } finally {
       _trying = false;
     }
+  }
+
+  void _stage(SharedPreferences prefs) {
+    _staged = true;
+    if (!ref.read(restoreTabsProvider)) return;
+    final saved = _parse(prefs.get(_key));
+    if (saved == null) return;
+    ref.read(windowTabsProvider.notifier).restore(saved, starting: !_canList);
   }
 
   Future<void> _write() async {

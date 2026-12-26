@@ -38,7 +38,7 @@ class MacContent extends ConsumerWidget {
     }
     // What is open belongs to the layout before this one until then.
     if (!ref.watch(layoutSessionProvider(AppLayout.mac)) &&
-        ref.watch(windowArrangedOnceProvider)) {
+        ref.watch(waitForLayoutContentProvider)) {
       return const SizedBox.expand();
     }
     traceStartupContent();
