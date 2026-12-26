@@ -16,6 +16,7 @@ Commands:
   delete <place>:<path>...                 Always asks in an Airclone window
   task list | task run <id> [--no-wait]    Saved tasks
   transfers | stop <jobId>                 Running transfers
+  console <rclone command>...              Run an rclone command as the app console does
   cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
   mcp status|allow|deny|off                Assistant access for MCP (typed yes)
 Global: --json  --dry-run  --limit N  --timeout SEC  --wait  --no-wait

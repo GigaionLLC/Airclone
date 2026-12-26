@@ -22,7 +22,13 @@ class TestTerminal implements CliTerminal {
   @override
   void writeOut(String text) => out.write(text);
   @override
+  void writeOutBytes(List<int> bytes) =>
+      writeOut(utf8.decode(bytes, allowMalformed: true));
+  @override
   void writeErr(String text) => err.write(text);
+  @override
+  void writeErrBytes(List<int> bytes) =>
+      writeErr(utf8.decode(bytes, allowMalformed: true));
   @override
   Future<void> flush() async {}
   @override
@@ -107,7 +113,10 @@ void main() {
         ),
       );
       expect(off.code, 0);
-      expect(off.terminal.out.toString(), 'Commands in a terminal: off\n');
+      expect(
+        off.terminal.out.toString(),
+        'Commands in a terminal: off\nrclone commands in the terminal: off\n',
+      );
 
       status['cli'] = true;
       final on = await run(
@@ -117,7 +126,10 @@ void main() {
           stdoutHasTerminal: false,
         ),
       );
-      expect(on.terminal.out.toString(), 'Commands in a terminal: on\n');
+      expect(
+        on.terminal.out.toString(),
+        'Commands in a terminal: on\nrclone commands in the terminal: off\n',
+      );
 
       final json = await run(
         ['cli', 'status'],
@@ -141,8 +153,9 @@ void main() {
       );
       expect(
         damaged.terminal.out.toString(),
-        'Assistant settings could not be read (damaged or unknown version), so both switches are off.\n'
-        'Commands in a terminal: off\n',
+        'Assistant settings could not be read (damaged or unknown version), so the switches are off.\n'
+        'Commands in a terminal: off\n'
+        'rclone commands in the terminal: off\n',
       );
       expect(
         settingsFrames.every(
@@ -198,7 +211,7 @@ void main() {
       expect(
         damaged.terminal.out.toString(),
         startsWith(
-          'Assistant settings could not be read (damaged or unknown version), so both switches are off.\nAssistant access: off',
+          'Assistant settings could not be read (damaged or unknown version), so the switches are off.\nAssistant access: off',
         ),
       );
 

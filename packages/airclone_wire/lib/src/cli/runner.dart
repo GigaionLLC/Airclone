@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone_ipc/airclone_ipc.dart';
@@ -33,6 +34,9 @@ class CliEnvironment {
   /// waiting: 1 s, 1 s, 2 s, then every 5 s.
   final List<Duration> waitPollDelays;
 
+  /// Working folder sent with a console call; null reads the process folder.
+  final String? currentDirectory;
+
   const CliEnvironment({
     this.endpoint,
     this.launcher,
@@ -48,6 +52,7 @@ class CliEnvironment {
       Duration(seconds: 1),
       Duration(seconds: 2),
     ],
+    this.currentDirectory,
   });
 }
 
@@ -57,11 +62,18 @@ Future<int> runAircloneCli(
 }) async {
   final env = environment ?? const CliEnvironment();
   final terminal = env.terminal ?? StdCliTerminal();
-  final wantsJson = args.contains('--json');
+  final consoleInvocation = args.isNotEmpty && args.first == 'console';
+  final wantsJson = !consoleInvocation && args.contains('--json');
   final programName = env.programName ?? _startedProgramName();
   CliAction? action;
   try {
-    action = parseCliArguments(args, programName: programName);
+    action = parseCliArguments(
+      args,
+      programName: programName,
+      workingDirectory: consoleInvocation
+          ? (env.currentDirectory ?? Directory.current.path)
+          : null,
+    );
     final current = action;
     if (current is HelpAction) {
       final text = current.text.endsWith('\n')
@@ -168,6 +180,9 @@ Future<int> _runCall(
   final bridge = _bridgeFor(env, mode: 'cli');
   var toldAsking = false;
   try {
+    if (action.renderKind == 'console') {
+      return await _runConsole(action, env, terminal, bridge);
+    }
     if (action.renderKind == 'ls' || action.renderKind == 'find') {
       return await _runPagedCall(action, env, terminal, bridge);
     }
@@ -217,6 +232,117 @@ Future<int> _runCall(
     return code;
   } finally {
     await bridge.close();
+  }
+}
+
+Future<int> _runConsole(
+  CallAction action,
+  CliEnvironment env,
+  CliTerminal terminal,
+  BridgeClient bridge,
+) async {
+  final interrupt = _SigintWatcher()..start();
+  final filter = _TerminalStdoutFilter(terminal: terminal.stdoutHasTerminal);
+  var interrupted = false;
+  try {
+    final call = await bridge.startCall(
+      action.command,
+      action.args,
+      onOutput: (stream, bytes) async {
+        if (interrupted) return;
+        if (stream == 'out') {
+          terminal.writeOutBytes(filter.add(bytes));
+        } else {
+          terminal.writeErrBytes(bytes);
+        }
+        await terminal.flush();
+      },
+    );
+    void stop() {
+      if (interrupted) return;
+      interrupted = true;
+      call.cancel('Interrupted.');
+    }
+
+    unawaited(interrupt.future.then((_) => stop()));
+    if (interrupt.isInterrupted) stop();
+    try {
+      final result = await call.result;
+      final extra = filter.finish();
+      if (extra.isNotEmpty) terminal.writeOutBytes(extra);
+      await terminal.flush();
+      final code = result.data['exitCode'];
+      return code is int ? code : 0;
+    } on WireError {
+      final extra = filter.finish();
+      if (extra.isNotEmpty) terminal.writeOutBytes(extra);
+      await terminal.flush();
+      if (interrupted) return CliExit.interrupted;
+      rethrow;
+    }
+  } finally {
+    await interrupt.cancel();
+    await bridge.close();
+  }
+}
+
+String _escapeTerminalText(String text) {
+  final out = StringBuffer();
+  for (final rune in text.runes) {
+    if (rune == 0x0A || rune == 0x09 || rune == 0x0D) {
+      out.writeCharCode(rune);
+    } else if (rune < 0x20 || (rune >= 0x7F && rune <= 0x9F)) {
+      final hex = rune.toRadixString(16).toUpperCase().padLeft(4, '0');
+      out.write('⟦U+$hex⟧');
+    } else {
+      out.writeCharCode(rune);
+    }
+  }
+  return out.toString();
+}
+
+/// Makes control signs visible when stdout is a terminal, and leaves every
+/// byte alone when it is a pipe or a file.
+class _TerminalStdoutFilter {
+  _TerminalStdoutFilter({required this.terminal});
+  final bool terminal;
+  final List<int> _pending = [];
+
+  List<int> add(List<int> chunk) {
+    if (!terminal) return chunk;
+    final all = <int>[..._pending, ...chunk];
+    _pending.clear();
+    var end = all.length;
+    var i = all.length - 1;
+    var continuation = 0;
+    while (i >= 0 && continuation < 3 && (all[i] & 0xC0) == 0x80) {
+      continuation++;
+      i--;
+    }
+    if (i >= 0) {
+      final lead = all[i];
+      var need = 0;
+      if ((lead & 0xE0) == 0xC0) {
+        need = 2;
+      } else if ((lead & 0xF0) == 0xE0) {
+        need = 3;
+      } else if ((lead & 0xF8) == 0xF0) {
+        need = 4;
+      }
+      if (need > 0 && all.length - i < need) end = i;
+    }
+    if (end < all.length) _pending.addAll(all.sublist(end));
+    final text = utf8.decode(all.sublist(0, end), allowMalformed: true);
+    return utf8.encode(_escapeTerminalText(text));
+  }
+
+  List<int> finish() {
+    if (!terminal || _pending.isEmpty) return const [];
+    final bytes = <int>[..._pending];
+    _pending.clear();
+    return utf8.encode(
+      _escapeTerminalText(utf8.decode(bytes, allowMalformed: true)),
+    );
   }
 }
 

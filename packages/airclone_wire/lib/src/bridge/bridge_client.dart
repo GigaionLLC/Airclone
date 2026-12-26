@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../exit_codes.dart';
 import '../wire_error.dart';
@@ -33,9 +34,15 @@ class _PendingCall {
   final Completer<BridgeCallResult> completer;
   final void Function(Map<String, Object?> frame)? onProgress;
   final void Function()? onAsking;
+  final FutureOr<void> Function(String stream, List<int> bytes)? onOutput;
   Timer? timer;
 
-  _PendingCall({required this.completer, this.onProgress, this.onAsking});
+  _PendingCall({
+    required this.completer,
+    this.onProgress,
+    this.onAsking,
+    this.onOutput,
+  });
 }
 
 class BridgeClient {
@@ -204,6 +211,30 @@ class BridgeClient {
         pending.onProgress?.call(frame);
       case 'asking':
         pending.onAsking?.call();
+      case 'output':
+        final handler = pending.onOutput;
+        if (handler == null) return;
+        final stream = frame['stream'];
+        final data = frame['data'];
+        if ((stream != 'out' && stream != 'err') || data is! String) return;
+        final List<int> bytes;
+        try {
+          bytes = base64Decode(data);
+        } on FormatException {
+          return;
+        }
+        final sub = _subscription;
+        if (sub == null) return;
+        // One at a time, pausing the socket while the reader takes it: a slow
+        // reader becomes back pressure instead of memory.
+        sub.pause();
+        unawaited(
+          Future<void>.sync(
+            () => handler(stream as String, bytes),
+          ).catchError((Object _) {}).whenComplete(() {
+            if (identical(_subscription, sub)) sub.resume();
+          }),
+        );
       case 'result':
         _pending.remove(id);
         pending.timer?.cancel();
@@ -278,6 +309,7 @@ class BridgeClient {
     Map<String, Object?> args, {
     void Function(Map<String, Object?> frame)? onProgress,
     void Function()? onAsking,
+    FutureOr<void> Function(String stream, List<int> bytes)? onOutput,
   }) async {
     await ensureConnected();
     final id = 'c${++_idCounter}';
@@ -286,6 +318,7 @@ class BridgeClient {
       completer: completer,
       onProgress: onProgress,
       onAsking: onAsking,
+      onOutput: onOutput,
     );
     _pending[id] = pending;
     final connection = _connection;
@@ -320,6 +353,7 @@ class BridgeClient {
     Map<String, Object?> args, {
     void Function(Map<String, Object?> frame)? onProgress,
     void Function()? onAsking,
+    FutureOr<void> Function(String stream, List<int> bytes)? onOutput,
     Duration? timeout,
   }) async {
     final call = await startCall(
@@ -327,6 +361,7 @@ class BridgeClient {
       args,
       onProgress: onProgress,
       onAsking: onAsking,
+      onOutput: onOutput,
     );
     if (timeout != null) {
       final pending = _pending[call.id];

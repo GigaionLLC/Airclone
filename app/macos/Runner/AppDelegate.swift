@@ -8,7 +8,7 @@ import Security
 /// parity test holds them together.
 private let cliCommands: Set<String> = [
   "places", "ls", "find", "stat", "size", "cat", "mkdir", "copy",
-  "move", "rename", "delete", "task", "transfers", "stop", "cli", "mcp",
+  "move", "rename", "delete", "task", "transfers", "stop", "console", "cli", "mcp",
 ]
 
 private let macOSCommandsLine =

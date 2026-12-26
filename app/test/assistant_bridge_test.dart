@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone/src/assistant/approval.dart';
@@ -329,6 +330,77 @@ void main() {
     expect((wire.said.last['data']! as Map)['cliEnabled'], true);
     expect((await rig.settings.load()).cliEnabled, true);
     expect((await rig.log.changes()).single.action, 'cli.on');
+  });
+
+  test(
+    'console is refused for a connection in mode mcp, hand-made frames',
+    () async {
+      final id = await rig.allow('gd', {Permission.look});
+      await rig.core.settings.change(
+        (now) async => now.copyWith(cliEnabled: true, consoleEnabled: true),
+      );
+      final wire = await connected(mode: 'mcp');
+      await wire.put({
+        'op': 'call',
+        'id': 'c1',
+        'command': 'console',
+        'args': {
+          'words': ['ls', id],
+          'cwd': Directory.systemTemp.path,
+        },
+      });
+      expect(wire.said.last['op'], 'error');
+      expect(wire.said.last['code'], 'console_forbidden');
+      expect(wire.said.last['id'], 'c1');
+    },
+  );
+
+  test('console output frames come before the result, in order', () async {
+    final rig2 = AssistantRig(
+      FakeEngine(
+        config: const {
+          'gd': {'type': 'drive'},
+        },
+        (_, _) => <String, dynamic>{},
+      ),
+    );
+    await rig2.consoleOn();
+    rig2.core.actions['console'] = (call, stop, _) async {
+      await stop.output!('out', [0, 1, 255]);
+      await stop.output!('err', [65, 10]);
+      return const Answer({'exitCode': 0});
+    };
+    final door2 = _Door();
+    final server2 = BridgeServer(rig2.core, door2, version: '9.9');
+    addTearDown(server2.close);
+    final wire = await door2.open();
+    await wire.put(_hello(mode: 'cli'));
+    wire.said.clear();
+    wire.tell({
+      'op': 'call',
+      'id': 'c1',
+      'command': 'console',
+      'args': {
+        'words': ['ls', 'x:'],
+        'cwd': Directory.systemTemp.path,
+      },
+    });
+    await until(() => wire.said.any((f) => f['op'] == 'result'));
+    expect(wire.said, hasLength(3));
+    expect(wire.said[0], {
+      'op': 'output',
+      'id': 'c1',
+      'stream': 'out',
+      'data': base64Encode([0, 1, 255]),
+    });
+    expect(wire.said[1], {
+      'op': 'output',
+      'id': 'c1',
+      'stream': 'err',
+      'data': base64Encode([65, 10]),
+    });
+    expect(wire.said[2]['op'], 'result');
+    expect((wire.said[2]['data']! as Map)['exitCode'], 0);
   });
 
   test('cancel, and a program that goes away', () async {

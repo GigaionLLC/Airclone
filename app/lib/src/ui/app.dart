@@ -343,6 +343,14 @@ class _AircloneAppState extends ConsumerState<AircloneApp> {
     // stays covered by [WindowsChildJob].
     try {
       await ref
+          .read(consoleRunsProvider)
+          .stopAll()
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      /* best effort — fall through and still stop the engine */
+    }
+    try {
+      await ref
           .read(mountControllerProvider.notifier)
           .unmountAllForExit()
           .timeout(const Duration(seconds: 5));

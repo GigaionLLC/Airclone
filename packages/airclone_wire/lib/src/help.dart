@@ -14,6 +14,7 @@ const String kCommandsBlock = '''Commands:
   delete <place>:<path>...                 Always asks in an Airclone window
   task list | task run <id> [--no-wait]    Saved tasks
   transfers | stop <jobId>                 Running transfers
+  console <rclone command>...              Run an rclone command as the app console does
   cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
   mcp status|allow|deny|off                Assistant access for MCP (typed yes)
 Global: --json  --dry-run  --limit N  --timeout SEC  --wait  --no-wait
@@ -200,6 +201,18 @@ Prints whether the transfer was stopped; a refusal or failure exits 1.
 Example: airclone stop 12
 Example: airclone stop 12 --json
 $kAlwaysAskNote
+$kExitLine''',
+  'console': '''Usage: airclone console [rclone] <rclone command>...
+Runs one rclone command as Airclone's command console does: same command list,
+same refusals, your saved clouds and folders. Everything after console is
+passed to rclone as it is; the leading word rclone is dropped if you type it.
+Commands that delete or overwrite run at once, just like rclone; nothing asks.
+stdout is rclone's stdout; stderr is redacted; the exit code is rclone's.
+Refusals print airclone: ... on stderr and exit 2, 3 or 4.
+Needs both terminal switches on: Settings -> Assistant access,
+"Let commands in a terminal use Airclone" and "rclone commands in the terminal".
+Example: airclone console lsl "Google Drive:Photos"
+Example: airclone console copy ./a work:b --checksum
 $kExitLine''',
   'cli status': '''Usage: airclone cli status [--json]
 Shows whether commands in a terminal may use Airclone.

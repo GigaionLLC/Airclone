@@ -59,6 +59,7 @@ String auditActionWords(ActivityEntry entry) {
     'mcp.off' => 'Turned assistant access off',
     'cli.on' => 'Turned terminal commands on',
     'cli.off' => 'Turned terminal commands off',
+    'console' => past ? 'Ran a terminal command' : 'Run a terminal command',
     _ => 'Unknown command',
   };
   final place = displayName(entry.place);

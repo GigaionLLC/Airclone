@@ -35,6 +35,7 @@ import '../state/window_tabs.dart';
 import 'activity_log.dart';
 import 'approval.dart';
 import 'bridge.dart';
+import 'console_action.dart';
 import 'bridge_server.dart';
 import 'core.dart';
 import 'errors.dart';
@@ -158,6 +159,33 @@ class RealWindow implements AppWindow {
   }
 }
 
+final consoleRunsProvider = Provider<ConsoleRuns>((_) => ConsoleRuns());
+
+class _RealConsoleJobs implements ConsoleJobs {
+  _RealConsoleJobs(this._ref);
+  final Ref _ref;
+
+  JobsController get _jobs => _ref.read(jobsControllerProvider.notifier);
+
+  @override
+  int start(String source) => _jobs
+      .add(
+        type: JobType.command,
+        source: source,
+        dest: '',
+        status: JobStatus.running,
+      )
+      .id;
+
+  @override
+  void onStop(int id, Future<void> Function() stop) =>
+      _jobs.registerCancel(id, stop);
+
+  @override
+  void finish(int id, JobStatus status, {String? error}) =>
+      _jobs.markDone(id, status, error: error);
+}
+
 final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
   final folder = (await getApplicationSupportDirectory()).path;
   File file(String name) => File('$folder${Platform.pathSeparator}$name');
@@ -170,6 +198,8 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),
     read: ref.read,
+    consoleJobs: _RealConsoleJobs(ref),
+    consoleRuns: ref.read(consoleRunsProvider),
     places: (client) async {
       await ref.read(userLocationsProvider.notifier).ready;
       return PlaceCatalog.read(

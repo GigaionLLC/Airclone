@@ -147,6 +147,54 @@ Any other answer, or a terminal that is not really a terminal, changes nothing a
 Any program that can run commands on this computer can use the terminal switch too, and a program
 that controls your whole computer can change any setting. Airclone cannot stop that.
 
+## Running rclone commands
+
+`airclone-cli console <rclone command>` runs one rclone command with your saved clouds and folders,
+through the open or the hidden Airclone. It is the command console of the app in a terminal: the
+same command list, the same refusals, and the same rules for what it may do.
+
+Everything after `console` is passed to rclone as it is, as a list of words. There is no shell, and
+no option of `airclone-cli` in it: `console ls --json` gives rclone's `--json`, not this program's.
+The leading word `rclone` is dropped if you type it, so `airclone-cli console rclone ls x:` runs
+`rclone ls x:`. `airclone-cli console` alone or `airclone-cli console --help` prints a short help.
+
+```bash
+airclone-cli console lsl "Google Drive:Photos"
+airclone-cli console copy ./a work:b --checksum
+airclone-cli console delete work:Temp/old.txt
+```
+
+**It never asks.** Commands that can delete or overwrite run at once, just like rclone; nothing is
+asked in a window or in the terminal, and no `--dry-run` is added. Check the command yourself before
+you press Enter. (The console inside the app still shows its dialog.) The command list, the blocked
+verbs and flags, the hidden credential dumps and the refusal for `rcat` are the same as in the app.
+No folder is filled in for you.
+
+Both terminal switches must be on in **Settings → Assistant access**: **Let commands in a terminal
+use Airclone** and **rclone commands in the terminal**. The second switch is off by default and can
+only be changed on that page; `airclone-cli cli status` shows whether it is on. AI assistants never
+get these commands; they are not in the MCP tools and an assistant connection is refused.
+
+The app starts its own rclone program for the command, with the same config file and config
+password as the engine, in the folder the terminal is in (so relative paths work). The
+`RCLONE_*` variables of your terminal are not passed on. This needs the rclone program engine: with
+the in-process engine the command is refused and says to choose **Binary** in **Settings → Engine**.
+Quick Connect servers that live only in memory are not available to it.
+
+Output comes as rclone writes it. Standard output goes to standard output byte for byte; at a
+terminal, control characters other than newline, tab and carriage return are shown as marks like
+`⟦U+001B⟧`. Standard error goes to standard error line by line with secrets and sign-ins hidden.
+The exit code is rclone's own: 0 done, 1 failed, 2 usage or other error, 3 directory not found, and
+so on. Airclone's own refusals print a line beginning `airclone: ...` on standard error and use the
+exit codes below (`4` for a refusal, `2` for bad arguments). If you see no `airclone:` line, the
+code and message are rclone's.
+
+While a console command runs, it is a row of type `command` in the transfers list, and **Stop**
+there ends it. At most four run at once. Ctrl-C in the terminal, closing the terminal, losing the
+connection, Stop in the transfers list, quitting Airclone or turning either switch off ends that
+rclone and anything it started. Each call adds one line to **What the assistant did**: the hidden
+command, whether it ran or was refused, and its exit code. Output itself is never stored there.
+
 ## Looking around
 
 ### `places`
@@ -463,7 +511,8 @@ given `--only look` or `--only read` cannot stop transfers.
 Two switches control what programs outside Airclone may do:
 
 - **Commands in a terminal**: `airclone-cli` may use all saved places and all actions. Delete,
-  replace and sync still ask in an Airclone window.
+  replace and sync still ask in an Airclone window. **rclone commands in the terminal** is a second
+  switch under it for `airclone-cli console` (see [Running rclone commands](#running-rclone-commands)).
 - **Assistant access**: AI assistants may use only the places and permissions you gave them. See
   [AI assistants](ai-assistants.md).
 
@@ -471,7 +520,7 @@ Both are in **Settings → Assistant access**, and off until you turn them on.
 
 | Command | What it does |
 | :--- | :--- |
-| `airclone-cli cli status` | Shows whether commands in a terminal may use Airclone. |
+| `airclone-cli cli status` | Shows whether commands in a terminal, and rclone commands in the terminal, may use Airclone. |
 | `airclone-cli cli on` | Turns commands in a terminal on, for all saved places and actions. |
 | `airclone-cli cli off` | Turns commands in a terminal off. New terminal commands are refused at once. |
 | `airclone-cli mcp status` | Shows Assistant access, places, permissions and paused places. Also warns when the settings could not be read. |
@@ -541,6 +590,7 @@ explains each program and the places and permissions.
 - [AI assistants](ai-assistants.md): connecting an AI program, places and permissions, questions,
   the list of what was done, and limits
 - [The command console](console.md): running rclone commands inside Airclone
+- [Running rclone commands from a terminal](#running-rclone-commands): the `console` command
 - [What works on each platform](platforms.md): where the command line and assistants exist
 - [Running tasks on a schedule](scheduling.md): saved tasks
 - [All guide pages](README.md)

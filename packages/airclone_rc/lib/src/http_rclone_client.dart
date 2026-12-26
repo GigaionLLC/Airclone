@@ -12,6 +12,7 @@ import 'job_expiry_sweep.dart';
 import 'oauth_flow.dart';
 import 'platform.dart';
 import 'rclone_client.dart';
+import 'rclone_command.dart';
 import 'log_redaction.dart';
 import 'rclone_log.dart';
 import 'windows_child_job.dart';
@@ -184,7 +185,11 @@ Future<T> sendWithConnectionRetry<T>(
 /// Desktop [RcloneClient]: spawns `rclone rcd` bound to loopback with per-session
 /// credentials, and drives it over HTTP. See `wiki/core/08-core-architecture.md` §3.
 class HttpRcloneClient
-    implements RcloneClient, ObjectUploader, AuthUrlObserver {
+    implements
+        RcloneClient,
+        RcloneCommandHost,
+        ObjectUploader,
+        AuthUrlObserver {
   HttpRcloneClient({
     required this.instanceTag,
     required this.rclonePath,
@@ -197,6 +202,7 @@ class HttpRcloneClient
     this.echoEngineLines = false,
     this.requestTimeout = const Duration(seconds: 30),
     this.sweepsBlocked,
+    this.parentEnvironment,
     @visibleForTesting this.jobSweepFactory,
   }) : assert(
          _tagShape.hasMatch(instanceTag),
@@ -206,6 +212,9 @@ class HttpRcloneClient
   /// Whether the finished-job sweep must wait now (the Web UI is on: its pages
   /// follow their own jobs).
   final bool Function()? sweepsBlocked;
+
+  /// Test seam for the parent environment of a command child.
+  final Map<String, String>? parentEnvironment;
 
   /// Test seam for a sweep with a fake clock or other thresholds. Null builds
   /// the normal one: 32 MiB, 30 s for 45 s, normal value 24h.
@@ -556,15 +565,13 @@ class HttpRcloneClient
     ];
 
     // RCLONE_CONFIG_PASS unlocks an encrypted config; inherits the parent env.
-    final env = <String, String>{
+    final env = _withConfigPassword({
       ...extraEnv,
       // rclone reads every flag from RCLONE_<FLAG> too, so this is exactly
       // --rc-pass without putting it in argv. Placed AFTER extraEnv so a user's
       // engine environment cannot replace the per-session credential.
       'RCLONE_RC_PASS': pass,
-      if (configPassword != null && configPassword!.isNotEmpty)
-        'RCLONE_CONFIG_PASS': configPassword!,
-    };
+    });
     startupMark('rclone rcd');
     _process = await Process.start(
       rclonePath,
@@ -628,6 +635,49 @@ class HttpRcloneClient
           normalExpire: '24h',
           sweepsBlocked: sweepsBlocked,
         );
+  }
+
+  Map<String, String> _withConfigPassword(Map<String, String> env) => {
+    ...env,
+    if (configPassword != null && configPassword!.isNotEmpty)
+      'RCLONE_CONFIG_PASS': configPassword!,
+  };
+
+  /// Starts the engine's own program for one command: same binary, same config
+  /// file pinned last, same config password by environment only, no shell,
+  /// stdin closed, in [workingDirectory]. Parent RCLONE_* variables are left
+  /// out (only this config's password is put back).
+  @override
+  Future<RcloneCommand> startCommand(
+    List<String> args, {
+    String? workingDirectory,
+  }) async {
+    final config = await engineConfigPath();
+    final fullArgs = <String>[
+      ...args,
+      if (config != null && config.isNotEmpty) ...['--config', config],
+    ];
+    final env = <String, String>{
+      for (final e in (parentEnvironment ?? Platform.environment).entries)
+        if (!e.key.toUpperCase().startsWith('RCLONE_')) e.key: e.value,
+      ...extraEnv,
+    };
+    final ready = _withConfigPassword(env);
+    final proc = await Process.start(
+      rclonePath,
+      fullArgs,
+      workingDirectory: workingDirectory,
+      runInShell: false,
+      environment: ready,
+      includeParentEnvironment: false,
+    );
+    WindowsChildJob.adopt(proc.pid);
+    try {
+      await proc.stdin.close();
+    } catch (_) {
+      // No stdin is what a command gets.
+    }
+    return RcloneCommand(proc);
   }
 
   /// Stops the child if there is one and returns this object to its

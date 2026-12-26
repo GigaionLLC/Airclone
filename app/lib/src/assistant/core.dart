@@ -15,7 +15,10 @@ import '../state/places.dart';
 import 'activity_log.dart';
 import 'approval.dart';
 import 'change_actions.dart';
+import '../state/console/console_command.dart';
+import '../state/console/console_redaction.dart';
 import 'commands.dart';
+import 'console_action.dart';
 import 'delete_action.dart';
 import 'errors.dart';
 import 'gate.dart';
@@ -37,10 +40,14 @@ class AssistantCore {
     required this.window,
     required this.approvals,
     required this.read,
+    ConsoleJobs? consoleJobs,
+    ConsoleRuns? consoleRuns,
     this.engineIsUp = _yes,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now,
+  }) : consoleJobs = consoleJobs ?? const NoConsoleJobs(),
+       consoleRuns = consoleRuns ?? ConsoleRuns(),
+       _now = now ?? DateTime.now,
        lastUsed = (now ?? DateTime.now)();
 
   static bool _yes() => true;
@@ -55,6 +62,12 @@ class AssistantCore {
 
   /// What the app itself changes files with.
   final Reader read;
+
+  /// The transfers-list row of a console command, and all running ones.
+  final ConsoleJobs consoleJobs;
+  final ConsoleRuns consoleRuns;
+
+  Future<void> stopConsoleRuns() => consoleRuns.stopAll();
 
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
@@ -92,6 +105,8 @@ class AssistantCore {
     'copy': changing((call, _) => _changes.send(call)),
     'move': changing((call, _) => _changes.send(call)),
     'delete': changing((call, stop) => delete(call, stop, read, window)),
+    'console': (call, stop, _) =>
+        runConsole(call, stop, consoleJobs, consoleRuns),
     'tasks': (call, stop, progress) => call.args['action'] == 'list'
         ? listTasks(call, read)
         // To compare two folders can take minutes, the second time too.
@@ -147,16 +162,19 @@ class AssistantCore {
     Args args, {
     CallStop? stop,
     Progress? progress,
+    OutputSink? output,
   }) => _using(() async {
     final ending = stop ?? CallStop();
+    if (output != null) ending.output = output;
     final trace = CallTrace();
+    final consolePreview = command == 'console' ? _consolePreview(args) : '';
     // A name that is none of ours can be anything.
     final known = isCommand(command) ? command : 'unknown';
     return _logged(
       caller,
       known,
       trace,
-      path: _pathOf(args),
+      path: consolePreview.isNotEmpty ? consolePreview : _pathOf(args),
       toPath: _toPathOf(args),
       others: _othersOf(args),
       note: args['jobId'] is int
@@ -252,6 +270,17 @@ class AssistantCore {
   );
   static String _toPathOf(Args args) =>
       _text(args['dstPath'] ?? args['newName']);
+
+  static String _consolePreview(Args args) {
+    final words = args['words'];
+    if (words is! List) return '';
+    final list = <String>[];
+    for (final word in words) {
+      if (word is! String || list.length >= 100) return '';
+      list.add(word);
+    }
+    return list.isEmpty ? '' : redactedPreview(ConsoleCommand(list));
+  }
 
   /// As it is counted for those outside.
   static String _job(int number) => 'job $number';
@@ -418,7 +447,11 @@ class AssistantCore {
     'cli.off',
   };
 
-  Future<AssistantSettings> _change(String action, Args args, CallTrace trace) {
+  Future<AssistantSettings> _change(
+    String action,
+    Args args,
+    CallTrace trace,
+  ) async {
     const wrong = AssistantError(AssistantCode.badRequest);
     final place = args['place'];
     final path = args['path'];
@@ -438,9 +471,11 @@ class AssistantCore {
     }
     switch (action) {
       case 'cli.on' || 'cli.off':
-        return settings.change(
+        final next = await settings.change(
           (now) async => now.copyWith(cliEnabled: action == 'cli.on'),
         );
+        if (action == 'cli.off') await consoleRuns.stopAll();
+        return next;
       case 'mcp.off':
         return settings.change((now) async => now.copyWith(enabled: false));
       case 'mcp.allow'
@@ -560,6 +595,7 @@ class AssistantCore {
     return {
       'enabled': now.enabled,
       'cliEnabled': now.cliEnabled,
+      'consoleEnabled': now.consoleEnabled,
       'damaged': now.damaged,
       'set': now.set.name,
       'places': [

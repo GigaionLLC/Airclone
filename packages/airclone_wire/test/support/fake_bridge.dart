@@ -56,6 +56,13 @@ class FakeSession {
 
   Future<void> sendAsking(String id) => send({'op': 'asking', 'id': id});
 
+  Future<void> sendOutput(String id, String stream, List<int> bytes) => send({
+    'op': 'output',
+    'id': id,
+    'stream': stream,
+    'data': base64Encode(bytes),
+  });
+
   Future<void> close() async {
     if (closed) return;
     closed = true;

@@ -14,7 +14,8 @@
 // test holds them together.
 static const char* kCliCommands[] = {
     "places", "ls", "find", "stat", "size", "cat", "mkdir", "copy",
-    "move", "rename", "delete", "task", "transfers", "stop", "cli", "mcp"};
+    "move", "rename", "delete", "task", "transfers", "stop", "console", "cli",
+    "mcp"};
 
 static bool IsCliCommand(const char* arg) {
   if (arg == nullptr) return false;
