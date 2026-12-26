@@ -73,6 +73,8 @@ jobs:
       - run: flutter config --enable-linux-desktop
       - run: flutter pub get
       - run: flutter build linux --release
+      - name: Build airclone-cli beside the app
+        run: dart ../tool/build_cli.dart --out build/linux/x64/release/bundle
 
       # The build compiling is necessary, not sufficient: the fix this job was
       # born from is `--version` answering WITHOUT GTK, and a runner that compiles
@@ -96,6 +98,16 @@ jobs:
           for flag in --webui --webui-bind --webui-port --run-due --run-task --version --help; do
             grep -q -- "$flag" <<<"$out" || { echo "::error::--help does not mention $flag"; exit 1; }
           done
+      - name: airclone-cli answers with no display
+        run: |
+          set -euo pipefail
+          bin="build/linux/x64/release/bundle/airclone-cli"
+          test -x "$bin" || { echo "::error::airclone-cli is not in the bundle beside airclone"; exit 1; }
+          out="$(env -u DISPLAY -u WAYLAND_DISPLAY "$bin" --help)"
+          case "$out" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli --help did not print the command help"; exit 1 ;;
+          esac
 
       # The launcher's library decisions, against simulated hosts. Runs on real
       # Linux, where /sbin/ldconfig exists - the script redirects the extracted
@@ -343,6 +355,13 @@ jobs:
             fi
           done
           echo "prefer-system groups: $(ls squashfs-root/usr/lib/prefer-system | tr '\n' ' ')"
+          test -x squashfs-root/usr/bin/airclone-cli \
+            || { echo "::error::airclone-cli is not beside airclone in the AppImage"; exit 1; }
+          help="$(squashfs-root/AppRun airclone-cli --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::AppRun airclone-cli --help did not print help"; exit 1 ;;
+          esac
 
       - name: Keep the AppImage for the distro check
         uses: actions/upload-artifact@v7
@@ -353,7 +372,10 @@ jobs:
 
       # The tar.gz is this bundle as it stands, so the distro legs audit it too.
       - name: Keep the tar.gz bundle for the distro check
-        run: tar -C build/linux/x64/release -czf "$RUNNER_TEMP/airclone-linux-x64.tar.gz" bundle
+        working-directory: .
+        run: |
+          tar -C app/build/linux/x64/release -czf "$RUNNER_TEMP/airclone-linux-x64.tar.gz" bundle
+          python3 tool/release_cli.py "$RUNNER_TEMP/airclone-linux-x64.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-tarball
@@ -576,6 +598,9 @@ jobs:
         working-directory: app
       - run: flutter build linux --release
         working-directory: app
+      - name: Build airclone-cli beside the app
+        run: dart ../tool/build_cli.dart --out build/linux/x64/release/bundle
+        working-directory: app
       # The release bundles rclone INTO the Flutter bundle before packaging, so a
       # Flatpak built without it is a different artifact - 14 MB against 68 - and
       # would not prove what this job exists to prove.
@@ -610,6 +635,15 @@ jobs:
           [ -s airclone.flatpak ] || { echo "::error::empty bundle"; exit 1; }
           flatpak install --user --noninteractive --bundle ./airclone.flatpak
           flatpak info --user com.gigaionllc.airclone
+          flatpak run --command=sh com.gigaionllc.airclone -c \
+            'test -x /app/airclone/airclone-cli && test -x /app/bin/airclone-cli' \
+            || { echo "::error::the Flatpak has no airclone-cli beside the app"; exit 1; }
+          help="$(flatpak run --command=airclone-cli com.gigaionllc.airclone --help)"
+          case "$help" in
+            *"Airclone command line."*) ;;
+            *) echo "::error::airclone-cli in the Flatpak did not print its help"; exit 1 ;;
+          esac
+          echo "  airclone-cli is in the Flatpak and answers --help"
           # The permission that lets a Flatpak run host commands is the user's to
           # grant, never ours to request. app/test/flatpak_host_access_test.dart
           # holds the manifest to it; this holds the BUILT bundle to it.

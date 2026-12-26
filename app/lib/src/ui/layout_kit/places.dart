@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import '../../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
@@ -29,16 +30,21 @@ class KitPlace {
     required this.kind,
     required this.remote,
     this.path = '',
-    required this.label,
+    required String label,
     this.localKind,
-  });
+  }) : name = label;
 
   final KitPlaceKind kind;
   final Remote remote;
 
   /// The folder within [remote]; empty for its top level.
   final String path;
-  final String label;
+
+  /// The real name, for matching and comparing.
+  final String name;
+
+  /// [name] as it is shown, its hidden signs marked.
+  String get label => displayName(name);
 
   /// What a local place is, for its icon.
   final LocalKind? localKind;
@@ -59,11 +65,11 @@ class KitPlace {
       other.kind == kind &&
       other.remote == remote &&
       other.path == path &&
-      other.label == label &&
+      other.name == name &&
       other.localKind == localKind;
 
   @override
-  int get hashCode => Object.hash(kind, remote, path, label, localKind);
+  int get hashCode => Object.hash(kind, remote, path, name, localKind);
 }
 
 /// One spelling for a folder, to compare it by: `Documents` opened from

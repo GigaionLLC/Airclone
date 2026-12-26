@@ -1,6 +1,7 @@
 import 'checksum_dialog.dart';
 import 'public_link_dialog.dart';
 import 'file_op_dialogs.dart';
+import '../state/display_name.dart';
 import '../state/file_ops.dart';
 import 'delete_action.dart';
 import 'package:flutter/material.dart';
@@ -282,12 +283,18 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     try {
       await ref
           .read(fileOpsProvider)
-          .rename(widget.remote, path, name, isDir: file.isDir);
+          .rename(
+            widget.remote,
+            path,
+            name,
+            isDir: file.isDir,
+            recordUndo: true,
+          );
     } catch (e) {
       if (!mounted) return;
       await showOpFailed(
         context,
-        "Couldn't rename ${file.name}: ${failureReason(e)}",
+        "Couldn't rename ${displayName(file.name)}: ${failureReason(e)}",
       );
       return;
     }
@@ -945,7 +952,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
                 children: [
                   Expanded(
                     child: Text(
-                      file.name,
+                      displayName(file.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1117,7 +1124,7 @@ class _TopBar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      name,
+                      displayName(name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

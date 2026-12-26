@@ -5,9 +5,12 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../../state/display_name.dart';
 import '../../state/explorer_view.dart';
 import '../../state/file_type_label.dart';
 import '../format.dart';
+import '../folder_size_cell.dart';
+import '../../state/folder_sizes.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
@@ -28,6 +31,7 @@ class ExplorerFileItem extends StatelessWidget {
     required this.art,
     required this.name,
     this.columns = const {},
+    this.sizeAt,
     this.folder,
     this.folderWidth = 0,
     this.editor,
@@ -53,6 +57,7 @@ class ExplorerFileItem extends StatelessWidget {
   });
 
   final RcloneFile file;
+  final FolderSizeAddress? sizeAt;
   final ExplorerView view;
 
   /// The icon or picture, [artSize] wide.
@@ -154,6 +159,7 @@ class ExplorerFileItem extends StatelessWidget {
             Expanded(
               child: ExplorerCompactRow(
                 file: file,
+                sizeAt: sizeAt,
                 name: name,
                 art: picture,
                 editor: editor,
@@ -260,7 +266,7 @@ class ExplorerFileItem extends StatelessWidget {
     TextAlign? align,
     double? height,
   }) => Text(
-    name,
+    displayName(name),
     maxLines: lines,
     overflow: TextOverflow.ellipsis,
     textAlign: align,
@@ -327,6 +333,13 @@ class ExplorerFileItem extends StatelessWidget {
                         ?corner,
                       ],
                     )
+                  : column == ExplorerColumn.size &&
+                        file.isDir &&
+                        sizeAt != null
+                  ? FolderSizeCell(
+                      at: sizeAt!,
+                      style: TextStyle(color: s.c.textMuted),
+                    )
                   : Text(
                       column.textOf(context, file),
                       maxLines: 1,
@@ -343,7 +356,7 @@ class ExplorerFileItem extends StatelessWidget {
                 width: folderWidth,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  folder,
+                  displayName(folder),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,

@@ -148,6 +148,12 @@ class JobsController extends Notifier<List<Job>> {
   void registerCancel(int jobId, Future<void> Function() cancel) =>
       _cancels[jobId] = cancel;
 
+  final _terminal = <int, void Function(Job)>{};
+
+  /// Runs once when the initial attempt reaches the transfers list as finished.
+  void whenTerminal(int id, void Function(Job) finished) =>
+      _terminal[id] = finished;
+
   /// Jobs whose cancel hook is running.
   final Set<int> _stopping = {};
 
@@ -404,6 +410,9 @@ class JobsController extends Notifier<List<Job>> {
         ),
       );
     }
+    final callback = _terminal.remove(id);
+    final finished = callback == null ? null : jobOf(id);
+    if (finished != null) callback!(finished);
     _pump();
   }
 

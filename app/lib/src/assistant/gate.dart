@@ -28,6 +28,7 @@ class Caller {
 
 class AllowedCall {
   const AllowedCall._(
+    this.caller,
     this.command,
     this.args,
     this.client,
@@ -35,6 +36,7 @@ class AllowedCall {
     this.target,
   );
 
+  final Caller caller;
   final String command;
   final Args args;
   final RcloneClient client;
@@ -93,13 +95,16 @@ class AssistantGate {
 
   /// Throws an [AssistantError] unless [caller] may do this now. The order
   /// matters: each check may say only what the ones before it allow to know.
+  ///
+  /// With [again] it is the same call as before, which counts once.
   Future<AllowedCall> check(
     Caller caller,
     String command,
     Args args,
-    CallTrace trace,
-  ) async {
-    _count();
+    CallTrace trace, {
+    bool again = false,
+  }) async {
+    if (!again) _count();
     checkArgs(command, args);
 
     final now = await settings.load();
@@ -138,6 +143,7 @@ class AssistantGate {
 
     final path = args['path'];
     return AllowedCall._(
+      caller,
       command,
       args,
       client,

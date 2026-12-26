@@ -1,6 +1,7 @@
 /// The things to choose from on "Choose how Airclone looks".
 library;
 
+import '../state/display_name.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -150,7 +151,7 @@ class LookLayoutCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                row.name,
+                displayName(row.name),
                 style: TextStyle(
                   color: c.text,
                   fontSize: large ? 18 : 15,

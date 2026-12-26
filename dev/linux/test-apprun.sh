@@ -88,6 +88,43 @@ check "ISOLATION: host lacking only ALSA must not get the bundled libGLESv2" \
 check "ldconfig unavailable -> assume the host has everything" \
   "__NO_LDCONFIG__" no no
 
+# The console program dispatch in AppRun: by the file's own name, by the
+# AppImage's name, and by airclone-cli as the first argument. The fake
+# programs show which one ran, so a fallthrough to the GUI fails loudly.
+mkdir -p "$T/fake/usr/bin"
+sed -n "$((start + 1)),$((end - 1))p" "$SCRIPT" > "$T/fake/AppRun"
+chmod +x "$T/fake/AppRun"
+for prog in airclone airclone-cli; do
+  printf '#!/bin/sh\nprintf "%s:%%s\\n" "$*"\n' "$prog" > "$T/fake/usr/bin/$prog"
+  chmod +x "$T/fake/usr/bin/$prog"
+done
+ln -s AppRun "$T/fake/airclone-cli"
+
+check_dispatch() {
+  local name="$1" want="$2" out
+  shift 2
+  out="$(env PATH="/usr/bin:/bin" APPIMAGE="${APPIMAGE:-}" "$@" 2>/dev/null)"
+  if [ "$out" = "$want" ]; then
+    echo "PASS  $name"
+    pass=$((pass + 1))
+  else
+    echo "FAIL  $name"
+    echo "      wanted [$want], got [$out]"
+    fail=$((fail + 1))
+  fi
+}
+
+APPIMAGE= check_dispatch "AppRun airclone-cli --help chooses the console program" \
+  "airclone-cli:--help" bash "$T/fake/AppRun" airclone-cli --help
+APPIMAGE= check_dispatch "the launcher named airclone-cli chooses the console program" \
+  "airclone-cli:places" bash "$T/fake/airclone-cli" places
+APPIMAGE=/tmp/Airclone-x86_64.AppImage check_dispatch \
+  "ordinary AppImage invocation chooses the app" \
+  "airclone:places" bash "$T/fake/AppRun" places
+APPIMAGE=/tmp/airclone-cli check_dispatch \
+  "an AppImage file named airclone-cli chooses the console program" \
+  "airclone-cli:places" bash "$T/fake/AppRun" places
+
 echo "---"
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

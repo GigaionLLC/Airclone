@@ -76,6 +76,10 @@ say() { printf '\n== %s\n' "$*"; }
   echo "No Flutter bundle at $BUNDLE — run 'flutter build linux --release' first." >&2
   exit 1
 }
+[ -x "$BUNDLE/airclone-cli" ] || {
+  echo "No console program at $BUNDLE/airclone-cli — build it with 'dart tool/build_cli.dart --out $BUNDLE' first." >&2
+  exit 1
+}
 
 # appimagetool shells out to desktop-file-validate and refuses to run without it,
 # with a message that arrives only AFTER the slow part (staging, and resolving
@@ -126,7 +130,14 @@ say "Staging the Flutter bundle"
 # -a, and the WHOLE bundle: airclone, data/, lib/ and librclone.so (the
 # in-process engine) all keep their relative positions. See the layout trap above.
 cp -a "$BUNDLE"/. "$APPDIR/usr/bin/"
-chmod +x "$APPDIR/usr/bin/airclone"
+chmod +x "$APPDIR/usr/bin/airclone" "$APPDIR/usr/bin/airclone-cli"
+# A compiled Dart AOT executable carries its snapshot after the ELF data.
+# linuxdeploy runs patchelf over every ELF in the AppDir, and patchelf rewrites
+# the file without that trailing snapshot: the result starts as `dartvm` with
+# "Usage: dartvm" and no command help. Keep the console program out of the
+# AppDir while linuxdeploy and patchelf run, then restore it byte for byte.
+CLI_STASH="$WORK/airclone-cli"
+mv "$APPDIR/usr/bin/airclone-cli" "$CLI_STASH"
 echo "  staged $(du -sh "$APPDIR/usr/bin" | cut -f1)"
 
 say "Installing desktop entry and icons"
@@ -331,6 +342,25 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 # Airclone AppImage launcher.
 HERE="$(dirname "$(readlink -f "$0")")"
 
+# Run the console program when this launcher is called under its name, when
+# the AppImage itself was renamed to it, or when airclone-cli is the first
+# argument (the AppImage is one file: ./Airclone-x86_64.AppImage airclone-cli ls
+# ...). Its own path is beside the app so it can start Airclone when needed.
+case "${0##*/}" in
+  airclone-cli)
+    exec "$HERE/usr/bin/airclone-cli" "$@"
+    ;;
+esac
+case "${APPIMAGE:-}" in
+  */airclone-cli|airclone-cli)
+    exec "$HERE/usr/bin/airclone-cli" "$@"
+    ;;
+esac
+if [ "${1:-}" = "airclone-cli" ]; then
+  shift
+  exec "$HERE/usr/bin/airclone-cli" "$@"
+fi
+
 # ldconfig lives in /sbin on most distros and is not always on a user's PATH,
 # so try both. Read ONCE: both checks below use it.
 LIBS="$({ /sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null; })"
@@ -391,6 +421,11 @@ exec "$HERE/usr/bin/airclone" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 echo "  AppRun replaced with a launcher that chooses at run time"
+
+say "Restoring the console program after patchelf"
+mv "$CLI_STASH" "$APPDIR/usr/bin/airclone-cli"
+chmod +x "$APPDIR/usr/bin/airclone-cli"
+echo "  airclone-cli is untouched beside the app"
 
 say "Checking the libraries a distro may not have are really inside"
 # A POSITIVE check, because the ldd one below cannot do this job: ldd resolves
@@ -464,6 +499,22 @@ else
   echo "  NOTE: no librclone.so — this AppImage ships the binary engine only."
 fi
 
+say "Checking the console program is beside the app"
+if [ -s "$APPDIR/usr/bin/airclone-cli" ] && [ -x "$APPDIR/usr/bin/airclone-cli" ]; then
+  help="$("$APPDIR/usr/bin/airclone-cli" --help)"
+  case "$help" in
+    *"Airclone command line."*) ;;
+    *)
+      echo "usr/bin/airclone-cli is in the AppDir but did not print its help." >&2
+      exit 1
+      ;;
+  esac
+  echo "  airclone-cli is beside the executable ($(stat -c %s "$APPDIR/usr/bin/airclone-cli") bytes) and prints help"
+else
+  echo "usr/bin/airclone-cli is missing, empty or not executable — this AppImage would have no console program." >&2
+  exit 1
+fi
+
 say "Checking nothing is left unresolved"
 # The failure this catches is the expensive one: an AppImage that builds, ships,
 # and then refuses to start on a machine that happens to lack one library. Run it
@@ -478,7 +529,7 @@ while IFS= read -r -d '' elf; do
     grep 'not found' <<<"$needs" | sed 's/^/    /'
     missing=1
   fi
-done < <(find "$APPDIR" -type f \( -name '*.so' -o -name '*.so.*' -o -name airclone \) -print0)
+done < <(find "$APPDIR" -type f \( -name '*.so' -o -name '*.so.*' -o -name airclone -o -name airclone-cli \) -print0)
 if [ "$missing" -ne 0 ]; then
   echo "Refusing to package an AppImage with unresolved libraries." >&2
   exit 1

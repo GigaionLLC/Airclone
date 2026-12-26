@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../state/display_name.dart';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart' show MountInfo;
@@ -306,7 +307,7 @@ class _PlacesState extends ConsumerState<_Places> {
       context,
       kitCloudFolderRows(ref, macSide, row.folder),
       at: at,
-      title: row.name,
+      title: displayName(row.name),
     ),
   );
 
@@ -549,7 +550,7 @@ class _PlacesState extends ConsumerState<_Places> {
             id,
             MacSidebarRow(
               glyph: line.open && !line.empty ? Glyph.folderOpen : Glyph.folder,
-              label: line.name,
+              label: displayName(line.name),
               depth: line.depth,
               expanded: line.empty ? null : line.open,
               selected: current == null && here != null && line.hides(here),
@@ -583,7 +584,7 @@ class _PlacesState extends ConsumerState<_Places> {
             focusNode: _node(id),
             tooltip: p.path.isEmpty || p.remote.isLocal
                 ? null
-                : '${p.remote.name}:${p.path}',
+                : '${displayName(p.remote.name)}:${displayName(p.path)}',
             onTap: () => _open(p),
             onNewTab: () => openPlaceInTab(ref, p),
             onMenu: (at) => _menu(p, at),
@@ -643,7 +644,10 @@ class _PlacesState extends ConsumerState<_Places> {
                 horizontal: Space.x4,
                 vertical: Space.x1,
               ),
-              child: Text(note, style: s.text(12, color: s.detail)),
+              child: Text(
+                displayText(note),
+                style: s.text(12, color: s.detail),
+              ),
             ),
           ),
         );

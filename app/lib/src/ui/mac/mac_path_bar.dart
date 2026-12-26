@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
@@ -188,7 +189,7 @@ class _Trail extends ConsumerWidget {
     ];
     _Part part(String label, Glyph glyph, String folder, [RcloneFile? item]) =>
         (
-          label: label,
+          label: displayName(label),
           glyph: glyph,
           item: item,
           folder: folder,
@@ -196,7 +197,11 @@ class _Trail extends ConsumerWidget {
             finger,
             icon +
                 3 * _pad +
-                macTextWidth(context, label, s.smallText).ceilToDouble() +
+                macTextWidth(
+                  context,
+                  displayName(label),
+                  s.smallText,
+                ).ceilToDouble() +
                 1,
           ),
           small: max(finger, icon + 2 * _pad),

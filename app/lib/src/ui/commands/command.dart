@@ -18,6 +18,7 @@ import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/engine_controller.dart';
+import '../../state/file_undo.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
 import '../../state/pane_layout.dart';
@@ -255,6 +256,8 @@ void watchCommands(WidgetRef ref) {
     ..watch(layoutOptionsProvider)
     ..watch(linuxOptionsProvider)
     ..watch(clipboardControllerProvider)
+    ..watch(undoHistoryProvider)
+    ..watch(undoRunningProvider)
     ..watch(syncSourceProvider)
     ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)

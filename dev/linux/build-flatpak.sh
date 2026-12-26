@@ -60,6 +60,10 @@ RUNTIME_VERSION="${RUNTIME_VERSION:-$MANIFEST_RUNTIME}"
   echo "No Flutter bundle at $BUNDLE — run 'flutter build linux --release' first." >&2
   exit 1
 }
+[ -x "$BUNDLE/airclone-cli" ] || {
+  echo "No console program at $BUNDLE/airclone-cli — build it with 'dart tool/build_cli.dart --out $BUNDLE' first." >&2
+  exit 1
+}
 command -v flatpak >/dev/null || { echo "flatpak is not installed." >&2; exit 1; }
 command -v flatpak-builder >/dev/null || {
   echo "flatpak-builder is not installed." >&2; exit 1;
@@ -114,6 +118,14 @@ cat > "$CTX/airclone-launcher" <<'LAUNCHER'
 exec /app/airclone/airclone "$@"
 LAUNCHER
 chmod +x "$CTX/airclone-launcher"
+# /app/bin/airclone-cli. The console program stays beside the app under
+# /app/airclone, where it finds Airclone as its sibling; this launcher gives it
+# the name `flatpak run --command=airclone-cli` expects.
+cat > "$CTX/airclone-cli-launcher" <<'LAUNCHER'
+#!/bin/sh
+exec /app/airclone/airclone-cli "$@"
+LAUNCHER
+chmod +x "$CTX/airclone-cli-launcher"
 echo "  staged $(du -sh "$CTX" | cut -f1)"
 
 say "Building"

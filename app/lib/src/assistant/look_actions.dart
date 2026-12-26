@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter/foundation.dart';
 
 import '../state/bucket_folders.dart' show kFolderKeeper;
 import '../state/entry_details.dart';
@@ -22,6 +23,9 @@ class CallStop {
   bool get stopped => why != null;
   Future<void> get whenStopped => _ended.future;
 
+  /// Whether it waits for the user now. That time does not count.
+  final asking = ValueNotifier(false);
+
   void stop(AssistantCode code) {
     if (stopped) return;
     why = code;
@@ -30,7 +34,13 @@ class CallStop {
 }
 
 class Answer {
-  const Answer(this.data, {this.truncated = false, this.cursor, this.count});
+  const Answer(
+    this.data, {
+    this.truncated = false,
+    this.cursor,
+    this.count,
+    this.note,
+  });
 
   final Map<String, Object?> data;
 
@@ -42,6 +52,9 @@ class Answer {
 
   /// How many there are in it, for the list of what was done.
   final int? count;
+
+  /// What else that list says about it.
+  final String? note;
 }
 
 typedef Progress = void Function(int done, int? total, String message);
@@ -60,7 +73,7 @@ const lookActions = <String, Action>{
 };
 
 /// As many of [rows] as fit into an answer. Whole ones only.
-List<Map<String, Object?>> _fitting(Iterable<Map<String, Object?>> rows) {
+List<Map<String, Object?>> fittingRows(Iterable<Map<String, Object?>> rows) {
   // The rest is for what is around them.
   var left = kMaxAnswerChars - 500;
   final out = <Map<String, Object?>>[];
@@ -81,7 +94,7 @@ Map<String, Object?> _row(RcloneFile f) => {
 };
 
 Future<Answer> _places(AllowedCall call, CallStop _, Progress _) async {
-  final rows = _fitting([
+  final rows = fittingRows([
     for (final (place, allow) in call.places)
       {
         'id': place.id,
@@ -120,7 +133,7 @@ Future<Answer> _list(AllowedCall call, CallStop _, Progress _) async {
   all.sort((a, b) => a.name.compareTo(b.name));
   final from = int.parse(call.args['cursor'] as String? ?? '0');
   final limit = call.args['limit'] as int? ?? 500;
-  final rows = _fitting([
+  final rows = fittingRows([
     for (final f in all.skip(from).take(limit))
       _row(
         own == null || own.contains(f.name)
@@ -150,7 +163,7 @@ Future<Answer> _search(AllowedCall call, CallStop stop, Progress _) async {
   );
   if (found == null) throw AssistantError(stop.why ?? AssistantCode.cancelled);
   final limit = call.args['limit'] as int? ?? 100;
-  final rows = _fitting([
+  final rows = fittingRows([
     for (final h in found.hits.take(limit))
       {
         'name': h.entry.name,

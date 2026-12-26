@@ -265,6 +265,59 @@ pass = ${_obscured('hunter2')}
       });
     }
 
+    test('reads text, and nothing else', () async {
+      const read = {Permission.read};
+      put('shared/a]b/f.txt', 'right');
+      put('shared/a/b/]f.txt', 'wrong');
+      File('${disk.path}/shared/pic').writeAsBytesSync([0x89, 0x50, 0, 1]);
+      File('${disk.path}/shared/old').writeAsBytesSync([0x63, 0xe9]);
+      File('${disk.path}/shared/wide').writeAsBytesSync([0xff, 0xfe, 0x41, 0]);
+      put('shared/none', '');
+      link('shared/same', 'a.txt');
+      expect(
+        Process.runSync('mkfifo', ['${disk.path}/shared/pipe']).exitCode,
+        0,
+      );
+      Future<Object?> text(String place, String path) async => (await rig
+          .ask('read_file', {'place': place, 'path': path})
+          .timeout(const Duration(seconds: 10)))['text'];
+
+      final folder = await rig.allow('Folder', read);
+      expect(await text(folder, 'a.txt'), 'hello');
+      expect(await text(folder, 'a]b/f.txt'), 'right');
+      expect(await text(folder, 'same'), 'hello');
+      expect(await text(folder, 'old'), 'c\u00e9');
+      expect(await text(folder, 'wide'), 'A');
+      expect(await text(folder, 'none'), '');
+      final alias = await rig.allow('al', read);
+      expect(await text(alias, 'sub/b.txt'), 'bb');
+      Process.runSync(_exe, [
+        ...['--config', '${disk.path}/r.conf', 'copyto'],
+        ...['${disk.path}/shared/a.txt', 'secret:deep/a.txt'],
+      ]);
+      final secret = await rig.allow('secret', read);
+      expect(await text(secret, 'deep/a.txt'), 'hello');
+
+      for (final place in [folder, alias]) {
+        for (final (path, code) in [
+          ('outfile', AssistantCode.linkOutside),
+          ('out/secret.txt', AssistantCode.linkOutside),
+          ('../private/secret.txt', AssistantCode.pathOutside),
+          ('pipe', AssistantCode.notFound),
+          ('nothing', AssistantCode.notFound),
+          ('pic', AssistantCode.notText),
+          ('sub', AssistantCode.notText),
+          ('', AssistantCode.notText),
+        ]) {
+          await expectLater(text(place, path), refused(code), reason: path);
+        }
+      }
+      rig.local = [folderAt('/dev', 'Dev')];
+      final dev = await rig.allow('Dev', read);
+      await expectLater(text(dev, 'zero'), refused(AssistantCode.notFound));
+      expect(rig.log.file.readAsStringSync(), isNot(contains('hello')));
+    }, skip: Platform.isWindows ? 'mkfifo' : false);
+
     test('odd names work as they are listed', () async {
       const odd = [
         r'back\slash',

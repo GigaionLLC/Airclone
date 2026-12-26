@@ -348,6 +348,7 @@ void main() {
         ...{'sync', 'setSyncSource', 'syncToHere', 'compare', 'download'},
         ...{'compress', 'extractHere', 'extractTo', 'listArchive'},
         ...{'folderSize', 'storageBreakdown', 'findDuplicates', 'emptyTrash'},
+        ...{'calculateFolder', 'calculateFolderSizes', 'undo'},
         ...{'networkStream', 'console', 'consoleTab', 'mount', 'serve'},
         ...{'savedTasks', 'backupWizard', 'bandwidth', 'unmount'},
       },

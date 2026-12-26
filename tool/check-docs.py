@@ -11,6 +11,9 @@ Checks the three failure modes that are invisible to someone who only opens the 
                      wiki/core/17-docs-blueprint.md section 3 (H1, purpose,
                      "When to read this", "Related").
 
+  4. PROMISES      - the security page names a test for each promise; a named
+                     file or test that no longer exists.
+
 Unlike the inline snippets this replaces, fenced code blocks are stripped first, so
 link *examples* inside a doc are not reported as broken.
 
@@ -53,6 +56,45 @@ FENCE = re.compile(r"```.*?```", re.S)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 RELATED_HEADING = re.compile(r"^#{2,3}\s.*Related", re.M)
 H1 = re.compile(r"^#\s+\S", re.M)
+
+# The page whose table ties each security promise to a test.
+PROMISES_DOC = "wiki/core/15-security.md"
+PROMISES_HEADING = "Promises and the tests that hold them"
+DART_STRING = r"""(?:'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")"""
+# A test's name may be written as several strings side by side.
+DART_TEST = re.compile(r"\b(?:test|testWidgets)\(\s*((?:" + DART_STRING + r"\s*)+)")
+
+
+def test_names(source: str) -> set[str]:
+    return {
+        "".join(s[1:-1] for s in re.findall(DART_STRING, m.group(1)))
+        for m in DART_TEST.finditer(source)
+    }
+
+
+def check_promises(repo: str, text: str) -> list[str]:
+    """What is wrong with the promise table. An absent or empty table is wrong."""
+    _, found, section = text.partition(PROMISES_HEADING)
+    section = section.split("\n## ")[0]
+    rows = [l for l in section.splitlines() if l.startswith("|")][2:]
+    if not found or not rows:
+        return ["the table of promises and tests is missing"]
+    problems = []
+    for row in rows:
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        link = LINK.search(cells[2]) if len(cells) == 4 else None
+        if not link or not re.fullmatch(r"`[^`]+`", cells[3]):
+            problems.append(f"unreadable row: {row[:80]}")
+            continue
+        path = os.path.normpath(
+            os.path.join(repo, os.path.dirname(PROMISES_DOC), link.group(2))
+        )
+        name = cells[3][1:-1]
+        if not os.path.isfile(path):
+            problems.append(f"no such test file: {link.group(2)}")
+        elif name not in test_names(open(path, encoding="utf-8").read()):
+            problems.append(f"no test named '{name}' in {link.group(1)}")
+    return problems
 
 
 def strip_code(text: str) -> str:
@@ -121,6 +163,12 @@ def main() -> int:
             if missing:
                 shape.append((rel, missing))
 
+    try:
+        with open(os.path.join(repo, PROMISES_DOC), encoding="utf-8") as f:
+            promises = check_promises(repo, f.read())
+    except OSError as exc:
+        promises = [f"{PROMISES_DOC} cannot be read: {exc}"]
+
     orphans = [
         d for d in docs
         if d not in inbound
@@ -152,6 +200,11 @@ def main() -> int:
         for o in orphans:
             print(f"  {o}")
 
+        print("\n=== SECURITY PROMISES (a named test must exist) ===")
+        print("  none" if not promises else "")
+        for problem in promises:
+            print(f"  {problem}")
+
         print("")
         print("=== CONTROL BYTES (make a file binary to git and grep) ===")
         print("  none" if not control else "")
@@ -165,12 +218,13 @@ def main() -> int:
 
     print(
         f"\ndocs {len(docs)} | broken {len(broken)} | orphans {len(orphans)} "
-        f"| control-byte files {len(control)} | shape violations {len(shape)}"
+        f"| control-byte files {len(control)} | shape violations {len(shape)} "
+        f"| broken promises {len(promises)}"
     )
 
-    # Hard gate, like a broken link: both make a file wrong for everyone
+    # Hard gate, like a broken link: these make a file wrong for everyone
     # downstream, and neither is visible to whoever introduced it.
-    if broken or control:
+    if broken or control or promises:
         return 1
     if strict and (orphans or shape):
         return 1

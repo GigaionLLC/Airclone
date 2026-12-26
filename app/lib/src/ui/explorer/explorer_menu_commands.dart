@@ -5,6 +5,7 @@
 /// clicked may be too.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,7 +39,7 @@ String explorerCommandLabel(AppCommand c, CommandScope s) {
   final name = all.length <= 24
       ? '$all'
       : '${all.take(12)}\u2026${all.takeLast(11)}';
-  return '${c.short} to $name';
+  return '${c.short} to ${displayName(name)}';
 }
 
 /// The menu of an entry as Windows has it: Open comes first and does what a

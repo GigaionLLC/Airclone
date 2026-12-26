@@ -2,6 +2,7 @@
 /// message at the bottom of the window.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -107,7 +108,9 @@ class LinuxFolderMessage extends ConsumerWidget {
           : remote.isLocal
           ? Glyph.folderBlocked
           : Glyph.cloudOff,
-      title: stopped ? '$name was not loaded' : 'Cannot show $name',
+      title: stopped
+          ? '${displayName(name)} was not loaded'
+          : 'Cannot show ${displayName(name)}',
       text: folderFailureReason(
         error,
         remote: remote.name,
@@ -226,7 +229,11 @@ class LinuxMessage extends StatelessWidget {
                     heading,
                     if (text case final text?) ...[
                       const SizedBox(height: Space.x2),
-                      Text(text, textAlign: TextAlign.center, style: s.body),
+                      Text(
+                        displayText(text),
+                        textAlign: TextAlign.center,
+                        style: s.body,
+                      ),
                     ],
                     if (actions.isNotEmpty) ...[
                       const SizedBox(height: Space.x5),
@@ -308,7 +315,7 @@ void showLinuxMessage(
   ?..hideCurrentSnackBar()
   ..showSnackBar(
     SnackBar(
-      content: Text(text),
+      content: Text(displayText(text)),
       duration: LinuxStyle.messageTime,
       action: action == null
           ? null

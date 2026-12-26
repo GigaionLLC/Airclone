@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
@@ -272,7 +273,11 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
     try {
       final all = await files.list(remote.listFs, folder, opt: Remote.listOpt);
       return among(all) ??
-          (found: null, problem: 'There is no "$name" in $where.');
+          (
+            found: null,
+            problem:
+                'There is no "${displayName(name)}" in ${displayName(where)}.',
+          );
     } catch (_) {
       try {
         await files.list(remote.listFs, path, opt: Remote.listOpt);
@@ -281,8 +286,8 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
         return (
           found: null,
           problem: looksLikeMissingFolder('$e')
-              ? 'There is no ${addressOf(remote, path)}.'
-              : '${addressOf(remote, path)} could not be opened: ${failureReason(e)}',
+              ? 'There is no ${displayName(addressOf(remote, path))}.'
+              : '${displayName(addressOf(remote, path))} could not be opened: ${failureReason(e)}',
         );
       }
     }
@@ -414,7 +419,9 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
                           children: [
                             LinuxIcon(Glyph.error, color: s.color.dangerText),
                             const SizedBox(width: LinuxSizes.pathText),
-                            Expanded(child: Text(problem, style: s.body)),
+                            Expanded(
+                              child: Text(displayText(problem), style: s.body),
+                            ),
                           ],
                         ),
                       ),
@@ -456,7 +463,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
           TextSpan(
             children: [
               TextSpan(text: offer.head, style: s.second),
-              TextSpan(text: '${offer.name}${offer.tail}'),
+              TextSpan(text: '${displayName(offer.name)}${offer.tail}'),
             ],
           ),
           textDirection: TextDirection.ltr,
@@ -594,7 +601,7 @@ class _ShortTrail extends ConsumerWidget {
         [
           for (var i = names.length - 2; i >= -1; i--)
             KitMenuItem(
-              label: i < 0 ? remote.name : names[i],
+              label: displayName(i < 0 ? remote.name : names[i]),
               onSelected: () => ref
                   .read(paneProvider(pane).notifier)
                   .goTo(remote, pathAtCrumb(names, i)),
@@ -612,7 +619,7 @@ class _ShortTrail extends ConsumerWidget {
     return Semantics(
       button: !console,
       header: true,
-      label: under == null ? last : '$last, in $under',
+      label: displayName(under == null ? last : '$last, in $under'),
       hint: console ? null : 'Type a path',
       onTap: console ? null : onEdit,
       onLongPress: names.isEmpty
@@ -939,7 +946,7 @@ class _HereState extends State<_Here> {
     final s = LinuxStyle.of(context);
     return Semantics(
       button: widget.onEdit != null,
-      label: widget.name,
+      label: displayName(widget.name),
       hint: widget.onEdit == null ? null : 'Type a path',
       excludeSemantics: true,
       onTap: widget.onEdit,
@@ -1037,7 +1044,7 @@ class _ParentState extends ConsumerState<_Parent> {
         kind: KitPlaceKind.folder,
         remote: widget.remote,
         path: widget.path,
-        label: widget.name,
+        label: displayName(widget.name),
       ),
       borderRadius: BorderRadius.circular(LinuxSizes.radius),
       highlight: s.color.dropFrame,
@@ -1048,7 +1055,7 @@ class _ParentState extends ConsumerState<_Parent> {
         onKeyEvent: _key,
         child: Semantics(
           button: true,
-          label: widget.name,
+          label: displayName(widget.name),
           excludeSemantics: true,
           onTap: _open,
           child: FocusableActionDetector(
