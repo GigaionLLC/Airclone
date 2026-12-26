@@ -72,7 +72,6 @@ Future<void> main(List<String> args) async {
     final pipeName = File(endpoint.addressPath).readAsStringSync().trim();
     final w = Win32.instance;
     final namePtr = pipeName.toNativeUtf16();
-    stderr.writeln('DBG opening');
     final handle = w.createFileW(
       namePtr,
       0xC0000000,
@@ -88,7 +87,6 @@ Future<void> main(List<String> args) async {
       stderr.writeln('cannot open pipe: error ${w.lastError()}');
       exit(3);
     }
-    stderr.writeln('DBG opened $handle');
     final out = <int>[];
     try {
       final writeBuf = calloc<Uint8>(payload.isEmpty ? 1 : payload.length);
