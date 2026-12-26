@@ -73,13 +73,22 @@ class OpenQuestion {
 
 /// One question at a time; the others wait for their turn.
 class Approvals extends ChangeNotifier {
-  Approvals(this._window);
+  Approvals(this._window, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
   final QuestionWindow _window;
+  final DateTime Function() _now;
 
   static const time = Duration(seconds: 120);
 
   /// How many can wait. Nobody should have to decline more than that.
   static const most = 8;
+
+  /// After so many questions of assistants in a row that were not allowed, they
+  /// cannot ask for a while. Else one could ask until somebody gives in.
+  static const mostNo = 2;
+  static const pause = Duration(minutes: 5);
+  var _no = 0;
+  DateTime? _pausedAt;
 
   final _line = <OpenQuestion>[];
   Timer? _timer;
@@ -90,6 +99,9 @@ class Approvals extends ChangeNotifier {
   /// Returns if the user allows it. Everything else is an [AssistantError].
   Future<void> ask(Question question, CallStop stop) async {
     if (stop.stopped) throw AssistantError(stop.why!);
+    if (!question.caller.cli && _paused) {
+      throw const AssistantError(AssistantCode.askedEnough);
+    }
     if (_line.length >= most) throw const AssistantError(AssistantCode.busy);
     final mine = OpenQuestion._(question);
     _line.add(mine);
@@ -100,10 +112,40 @@ class Approvals extends ChangeNotifier {
         mine._answer.future,
         stop.whenStopped.then((_) => stop.why),
       ]);
+      _count(mine, why);
       if (why != null) throw AssistantError(why);
     } finally {
       stop.asking.value = false;
       _remove(mine);
+    }
+  }
+
+  bool get _paused {
+    final at = _pausedAt;
+    if (at == null) return false;
+    // Also when the clock was set back.
+    if (_now().difference(at).abs() < pause) return true;
+    mayAskAgain();
+    return false;
+  }
+
+  /// The user was in the settings, so somebody is there who decides.
+  void mayAskAgain() {
+    _no = 0;
+    _pausedAt = null;
+  }
+
+  /// One that was taken back while it was up counts too: nobody allowed it. For
+  /// all assistants together, because a name is only what a program says.
+  void _count(OpenQuestion mine, AssistantCode? why) {
+    if (mine.question.caller.cli || mine != open) return;
+    if (why == null) return mayAskAgain();
+    if (why == AssistantCode.noWindow || ++_no < mostNo) return;
+    _pausedAt = _now();
+    for (final other in [..._line]) {
+      if (other == mine || other.question.caller.cli) continue;
+      _line.remove(other);
+      other._answer.complete(AssistantCode.askedEnough);
     }
   }
 

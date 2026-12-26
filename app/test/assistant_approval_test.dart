@@ -8,6 +8,7 @@ import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/change_actions.dart';
 import 'package:airclone/src/assistant/errors.dart';
+import 'package:airclone/src/assistant/gate.dart';
 import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,8 @@ void main() {
   late Map<String, int> files;
   late List<List<String>> done;
 
+  var clock = DateTime.utc(2026);
+
   void start({Duration callTime = const Duration(seconds: 120)}) {
     files = {'a': 1, 'b': 2};
     done = [];
@@ -33,6 +36,7 @@ void main() {
         },
       ),
       callTime: callTime,
+      now: () => clock,
     );
     rig.core.actions['delete'] = rig.core.changing((call, _) async {
       final paths = (call.args['paths'] as List).cast<String>();
@@ -57,9 +61,13 @@ void main() {
     id = await rig.allow('gd', {Permission.look, Permission.delete});
   });
 
-  Future<Object?> delete(List<String> paths, {CallStop? stop}) async {
+  Future<Object?> delete(
+    List<String> paths, {
+    CallStop? stop,
+    Caller by = assistant,
+  }) async {
     try {
-      final answer = await rig.core.call(assistant, 'delete', {
+      final answer = await rig.core.call(by, 'delete', {
         'place': id,
         'paths': paths,
       }, stop: stop);
@@ -109,6 +117,7 @@ void main() {
     expect(await rig.approvals.windowClosed(), true);
     expect(await answer, AssistantCode.approvalDeclined);
 
+    rig.approvals.mayAskAgain();
     final stop = CallStop();
     answer = delete(['a'], stop: stop);
     final question = await asked();
@@ -200,9 +209,82 @@ void main() {
     OpenQuestion? last;
     for (final answer in all) {
       final now = await asked((q) => q != last);
-      rig.approvals.answer(last = now, allow: false);
-      expect(await answer, AssistantCode.approvalDeclined);
+      rig.approvals.answer(last = now, allow: true);
+      expect(await answer, {'ok': true});
     }
+  });
+
+  group('asked again and again:', () {
+    Future<Object?> answered(bool allow, {Caller by = assistant}) async {
+      final answer = delete(['a'], by: by);
+      rig.approvals.answer(await asked(), allow: allow);
+      return answer;
+    }
+
+    /// How often the window came up.
+    int shown() => rig.questionWindow.calls.where((c) => c == 'show').length;
+
+    test('after two that were not allowed there is a pause', () async {
+      await answered(false);
+      await answered(true);
+      await answered(false);
+      expect(shown(), 3);
+      // Another name is no other assistant. This one gives up by itself.
+      final stop = CallStop();
+      final other = delete(
+        ['a'],
+        stop: stop,
+        by: const Caller(name: 'other 2', cli: false),
+      );
+      await asked();
+      stop.stop(AssistantCode.cancelled);
+      expect(await other, AssistantCode.cancelled);
+
+      expect(await delete(['a']), AssistantCode.askedEnough);
+      clock = clock.add(const Duration(minutes: 4, seconds: 59));
+      expect(await delete(['b']), AssistantCode.askedEnough);
+      expect((shown(), rig.approvals.open), (4, null));
+      final row = (await rig.log.changes()).first;
+      expect((row.outcome, row.error), (Outcome.refused, 'asked_enough'));
+
+      clock = clock.add(const Duration(seconds: 1));
+      expect(await answered(false), AssistantCode.approvalDeclined);
+      expect(await answered(true), {'ok': true});
+    });
+
+    test('those that wait are not asked either', () async {
+      final all = [
+        for (var i = 0; i < 4; i++) delete(['a']),
+      ];
+      final first = await asked();
+      rig.approvals.answer(first, allow: false);
+      rig.approvals.answer(await asked((q) => q != first), allow: false);
+      expect(
+        (await Future.wait(all)).where((c) => c == AssistantCode.askedEnough),
+        hasLength(2),
+      );
+      expect((shown(), rig.approvals.open), (2, null));
+      expect(done, isEmpty);
+    });
+
+    test('a terminal is counted apart', () async {
+      await rig.cliOn();
+      await answered(false, by: terminal);
+      await answered(false, by: terminal);
+      await answered(false);
+      await answered(true, by: terminal);
+      // Waits behind the one that begins the pause.
+      final last = delete(['a']);
+      final question = await asked();
+      final typed = delete(['b'], by: terminal);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      rig.approvals.answer(question, allow: false);
+      expect(await last, AssistantCode.approvalDeclined);
+      expect(await delete(['a']), AssistantCode.askedEnough);
+      rig.approvals.answer(await asked((q) => q != question), allow: true);
+      expect(await typed, {'ok': true});
+      expect(await delete(['a']), AssistantCode.askedEnough);
+    });
   });
 
   test('the time of the call does not run while it asks', () async {

@@ -362,7 +362,7 @@ class AssistantCore {
           note: answer?.note ?? note,
           allowed: trace.allowed,
           outcome: outcome,
-          error: error?.code.wire,
+          error: error?.code.inList,
           looking: looking && outcome != Outcome.refused,
           count: answer?.count,
           ms: time.elapsedMilliseconds,

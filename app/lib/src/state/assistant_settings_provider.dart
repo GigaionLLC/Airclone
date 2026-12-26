@@ -315,6 +315,7 @@ class AssistantSettingsController
         core = await ref.read(assistantCoreProvider.future);
       }
       await work(core);
+      core.approvals.mayAskAgain();
       if (_disposed) return;
       final settings = await core.settings.load();
       final rows = await _buildRows(settings, _catalog);
