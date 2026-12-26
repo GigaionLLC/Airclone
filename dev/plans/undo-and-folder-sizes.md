@@ -16,7 +16,7 @@ On desktop, also measure eligible local folders in the background when enabled.
   with a cancellable budget off the UI isolate. Cancel and invalidate across
   navigation, transfers and changes. Measure scroll frames, listing time and
   memory with the setting on and off.
-- [~] Collect and inspect screenshots, run the split suite and finish the guide.
+- [x] Collect and inspect screenshots, run the split suite and finish the guide.
 
 The caller approved the same write protection as current moves. An external
 writer can still arrive between the final check and the engine write.
