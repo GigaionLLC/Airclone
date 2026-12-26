@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/replacement_check.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
@@ -62,6 +63,9 @@ class _Client implements RcloneClient, ObjectUploader {
   Completer<void>? holdRmdir;
   Object? rmdirError;
   Object? statError;
+
+  /// Keeps a look at the destination waiting.
+  Completer<void>? holdLook;
 
   /// Folders that are not there until they are made, as `fs` and path.
   final missing = <String>{};
@@ -122,6 +126,7 @@ class _Client implements RcloneClient, ObjectUploader {
         };
       case 'operations/stat':
         await hold[method]?.future;
+        if (p['fs'] == 'box:') await holdLook?.future;
         if (statError != null) throw statError!;
         if (missing.contains(at())) return {'item': null};
         final dir = files.entries.any(
@@ -1137,6 +1142,26 @@ void main() {
         await app.retry();
         await app.poll();
         expect(app.job.status, JobStatus.success);
+      },
+    );
+
+    _test(
+      'the question does not wait for the look at what is there',
+      {
+        kBox.fs: {'a.txt'},
+      },
+      (app) async {
+        final look = app.client.holdLook = Completer();
+        await app.send(['a.txt']);
+        expect(_asks(1, 1), findsOneWidget);
+        await app.choose('Replace');
+        expect(app.client.transfers, isEmpty);
+        // The look never answers in time: it goes on without it.
+        await app.tester.pump(replacementCheckWait);
+        app.client.holdLook = null;
+        look.complete();
+        await app.settle();
+        expect(app.client.transfers, ['work:src/a.txt > box:a.txt']);
       },
     );
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -386,7 +387,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (name == null || name == f.name || !mounted) return;
     await runOrReport(
       context,
-      "Couldn't rename ${f.name}",
+      "Couldn't rename ${displayName(f.name)}",
       () => ref
           .read(fileOpsProvider)
           .rename(st.remote!, f.path, name, isDir: f.isDir, recordUndo: true),
@@ -658,7 +659,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       for (final r in remotes)
         PaletteAction(
-          label: 'Go to ${r.name}',
+          label: 'Go to ${displayName(r.name)}',
           icon: r.isLocal ? Icons.computer : Icons.cloud_outlined,
           hint: serviceName(r.type),
           keywords:
@@ -725,7 +726,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SnackBar(
               content: Text(
                 action.rename
-                    ? 'Renamed to "${action.items.single.name}".'
+                    ? 'Renamed to "${displayName(action.items.single.name)}".'
                     : '${action.items.length} moved.',
               ),
               action: SnackBarAction(

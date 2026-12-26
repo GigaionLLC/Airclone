@@ -2,6 +2,7 @@
 /// "See more" menu, the right-click menus and the keyboard all read it.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
@@ -1304,7 +1305,9 @@ abstract final class AppCommands {
       final to = s.other.remote;
       if (to == null) return null;
       final path = pathText(to, s.other.openFolder);
-      return move && s.movesOnServer(to) ? '$path (without downloading)' : path;
+      return move && s.movesOnServer(to)
+          ? '${displayName(path)} (without downloading)'
+          : path;
     },
     icon: (_) => move ? Icons.drive_file_move_outline : Icons.copy_all,
     points: (s) => s.otherIs,
@@ -2077,7 +2080,7 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
       ),
       if (s.split && other.remote != null)
         ?to(
-          'Other side: ${other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder)}',
+          'Other side: ${displayName(other.openFolder.isEmpty ? other.remote!.name : leafOf(other.openFolder))}',
           null,
           other.remote!,
           other.openFolder,

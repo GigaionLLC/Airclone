@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/remote.dart';
@@ -256,7 +257,9 @@ class _KitFolderFailedState extends ConsumerState<KitFolderFailed> {
                 ),
                 const SizedBox(height: Space.x3),
                 Text(
-                  stopped ? '$name was not loaded' : 'Cannot show $name',
+                  stopped
+                      ? '${displayName(name)} was not loaded'
+                      : 'Cannot show ${displayName(name)}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: look.titleSize,

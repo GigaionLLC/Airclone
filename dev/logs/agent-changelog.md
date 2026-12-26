@@ -41,6 +41,113 @@ keyboard handling, rclone file metadata, and the browser and transfer guides.
 memory. Undo checks each item and its old name, uses the usual move protection,
 then reports where the item ended up.
 
+## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive extraction and inventory, the replacement check, the Replace question, the transfer service, their tests, and the guide.
+
+**Database/API Changes:** None
+
+**Summary:** Only archives that are quick to list are checked first, a folder is compared one level deep while the question is up, two spellings of an accent no longer block replacing a folder, and a look that fails or takes too long stops nothing.
+
+## [2026-12-26 10:20] - Mark hidden signs in names everywhere and test for it
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Views in `app/lib/src/ui/`, `app/lib/src/state/display_name.dart`, `app/test/display_name_source_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Names in notices, titles, tooltips, lists and messages are shown through the shared function, and a test reads the view sources for places that skip it.
+
+## [2026-12-26 09:50] - Tie each security promise to a test
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `wiki/core/15-security.md`, `tool/check-docs.py`
+
+**Database/API Changes:** None
+
+**Summary:** The security page lists each protection with its test, and the docs check fails when a named test or test file is gone.
+
+## [2026-12-26 09:30] - Unpack ordinary tarballs again and test hostile archives with the engine
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/archive_inventory.dart`, `app/test/archive_inventory_test.dart`, `app/test/write_safety_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** A tarball whose names start with `./` was refused and is unpacked again; climbing, absolute, through-a-link, lying and oversized archives now have tests with the real engine.
+
+## [2026-12-26 09:10] - Test the update request and redirected downloads
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/test/update_request_test.dart`, `app/test/update_controller_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Tests hold the update check to a plain release request and hold a download redirected to another host to the signature and hash checks.
+
+## [2026-12-26 08:45] - Check archives before opening the destination
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Archive inventory and extraction service, archive regression tests, and browsing docs.
+
+**Database/API Changes:** None
+
+**Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
+
+
+## [2026-12-26 08:43] - Keep both when accents are written in different ways
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Name conflict checks, rename, paste, archive preflight, regression tests, and the macOS test workflow.
+
+**Database/API Changes:** None
+
+**Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
+
+
+## [2026-12-26 08:40] - Check the agreed destination again before replacing
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Replacement check, paste and archive dispatch, regression tests, and the transfer guide.
+
+**Database/API Changes:** None
+
+**Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
+
+
+## [2026-12-26 08:32] - Check file operations with replayable random trees
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** `app/test/write_safety_test.dart`.
+
+**Database/API Changes:** None
+
+**Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
+
+
+## [2026-12-26 08:25] - Make hidden signs in names visible
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Shared display formatter, file and remote views, breadcrumbs, tabs, dialogs, notices, transfers, and browsing docs.
+
+**Database/API Changes:** None
+
+**Plan:** [1.3.1-rc3 safety](../plans/safety-rc3.md)
+
+**Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
+
+
 ## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
 
 **Agent:** Claude Code (Claude Opus 5.6)

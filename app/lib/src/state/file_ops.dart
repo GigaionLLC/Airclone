@@ -6,6 +6,7 @@ import 'bucket_folders.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
+import 'name_conflict.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
@@ -752,8 +753,10 @@ class FileOps {
   ) async {
     String? otherCase;
     for (final e in there) {
-      if (e.name == newName) return e.name;
-      if (e.name != oldName && e.name.toLowerCase() == newName.toLowerCase()) {
+      if (canonicalName(e.name) == canonicalName(newName)) return e.name;
+      if (e.name != oldName &&
+          canonicalName(e.name.toLowerCase()) ==
+              canonicalName(newName.toLowerCase())) {
         otherCase = e.name;
       }
     }

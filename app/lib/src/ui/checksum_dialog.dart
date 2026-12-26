@@ -1,4 +1,5 @@
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -153,7 +154,7 @@ class _ChecksumDialogState extends State<_ChecksumDialog> {
     final c = AircloneTheme.of(context);
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: Text('Checksums · ${widget.name}'),
+      title: Text('Checksums · ${displayName(widget.name)}'),
       content: DialogBody(width: 520, child: _body(c)),
       actions: [
         FilledButton(

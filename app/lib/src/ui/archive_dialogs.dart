@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/archive_command.dart';
 import '../state/archive_service.dart';
 import 'dialog_body.dart';
@@ -111,7 +112,7 @@ class _CompressDialogState extends State<_CompressDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.what,
+              displayName(widget.what),
               style: TextStyle(color: c.textMuted, fontSize: 12),
             ),
             const SizedBox(height: Space.x4),
@@ -254,7 +255,7 @@ class _ExtractToDialogState extends State<_ExtractToDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.what,
+              displayName(widget.what),
               style: TextStyle(color: c.textMuted, fontSize: 12),
             ),
             const SizedBox(height: Space.x4),
@@ -359,7 +360,9 @@ class _ArchiveContentsDialogState
             ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
             : SingleChildScrollView(
                 child: SelectableText(
-                  _contents!.isEmpty ? '(empty)' : _contents!,
+                  _contents!.isEmpty
+                      ? '(empty)'
+                      : _contents!.split('\n').map(displayName).join('\n'),
                   style: TextStyle(
                     color: c.text,
                     fontSize: 12,

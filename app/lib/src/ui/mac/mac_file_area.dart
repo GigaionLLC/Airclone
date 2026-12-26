@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
@@ -140,7 +141,7 @@ Future<void> macNewFolder(CommandScope s) async {
   if (note != null && s.context.mounted) {
     ScaffoldMessenger.maybeOf(
       s.context,
-    )?.showSnackBar(SnackBar(content: Text(note)));
+    )?.showSnackBar(SnackBar(content: Text(displayText(note))));
   }
   await ctrl.reloadFolders([folder], tab: tab);
   if (!s.context.mounted || !identical(ctrl.currentTab, tab)) return;
@@ -155,7 +156,7 @@ Future<void> macNewFolder(CommandScope s) async {
       ScaffoldMessenger.maybeOf(s.context)?.showSnackBar(
         SnackBar(
           content: Text(
-            '"$name" was made, but ${remote.name} does not show it. Some '
+            '"${displayName(name)}" was made, but ${displayName(remote.name)} does not show it. Some '
             'remotes keep no empty folders.',
           ),
         ),

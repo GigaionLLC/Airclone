@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
 import 'disk_links.dart';
+import 'display_name.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'remotes_provider.dart';
@@ -32,7 +33,7 @@ class UndoAction {
   final List<UndoItem> items;
 
   String get label => rename
-      ? 'Undo rename of "${items.single.name}"'
+      ? 'Undo rename of "${displayName(items.single.name)}"'
       : 'Undo move of ${items.length} ${items.length == 1 ? 'item' : 'items'}';
 }
 

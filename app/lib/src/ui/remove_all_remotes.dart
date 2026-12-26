@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
@@ -74,7 +75,7 @@ Future<void> showRemoveAllRemotesDialog(
             ? 'Removed ${result.deleted.length} remote(s). A backup of your '
                   'config was saved first.'
             : 'Removed ${result.deleted.length}, but $failed could not be '
-                  'removed: ${result.failed.map((f) => f.name).join(', ')}',
+                  'removed: ${displayName(result.failed.map((f) => f.name).join(', '))}',
       ),
     ),
   );

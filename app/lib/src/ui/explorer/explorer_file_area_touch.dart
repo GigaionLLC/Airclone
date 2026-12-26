@@ -5,6 +5,8 @@ import 'explorer_compact_row.dart';
 import 'explorer_form.dart';
 import 'explorer_style.dart';
 
+import '../../state/display_name.dart';
+
 /// At the end of an item under fingers: the button of its menu, since holding an
 /// item picks it. While items are being picked it says whether this one is.
 class ExplorerItemCorner extends StatelessWidget {
@@ -53,7 +55,7 @@ class ExplorerItemCorner extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: 'Menu of $name',
+      label: 'Menu of ${displayName(name)}',
       onTap: open,
       child: ExcludeSemantics(
         child: Listener(

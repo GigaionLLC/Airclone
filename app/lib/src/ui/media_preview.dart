@@ -1,4 +1,5 @@
 import '../native/mpv_access.dart';
+import '../state/display_name.dart';
 import '../state/diagnostics.dart';
 import '../state/host_platform.dart';
 import '../state/media_formats.dart';
@@ -652,7 +653,7 @@ class _MediaPreviewBodyState extends ConsumerState<MediaPreviewBody> {
               'was chosen. Pick one with the audio button.';
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(SnackBar(content: Text(note)));
+    )?.showSnackBar(SnackBar(content: Text(displayText(note))));
     return true;
   }
 

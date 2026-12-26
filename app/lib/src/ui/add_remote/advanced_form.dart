@@ -6,6 +6,7 @@
 /// gains a filter box and nothing else.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -64,7 +65,7 @@ class AdvancedForm extends ConsumerWidget {
                     ? Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          state.name,
+                          displayName(state.name),
                           style: TextStyle(
                             color: c.textMuted,
                             fontSize: 14,

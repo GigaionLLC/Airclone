@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/reconnect.dart';
 import '../state/sign_in_failure.dart';
 import 'add_remote_dialog.dart' show showReconnectRemoteDialog;
@@ -105,7 +106,7 @@ class _ConnectionTestDialogState extends ConsumerState<_ConnectionTestDialog> {
           );
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: Text('Test connection · ${widget.remote.name}'),
+      title: Text('Test connection · ${displayName(widget.remote.name)}'),
       content: DialogBody(
         width: 380,
         child: Row(

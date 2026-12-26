@@ -2,6 +2,7 @@
 /// shared commands. The main menu is in `linux_main_menu.dart`.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../state/device_form.dart';
@@ -407,7 +408,7 @@ String _label(AppCommand c, CommandScope s) {
         : s.folder;
     if (to == null) return c.label(s);
     return 'Paste into '
-        '"${to.path.isEmpty ? to.remote.name : to.path.split('/').last}"';
+        '"${displayName(to.path.isEmpty ? to.remote.name : to.path.split('/').last)}"';
   }
   // rclone packs and unpacks here, whatever the files are on.
   if ((c == AppCommands.compress ||

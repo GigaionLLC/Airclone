@@ -16,6 +16,7 @@ import 'host_platform.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'replacement_check.dart';
 import 'same_place.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -100,6 +101,7 @@ class TransferService {
     bool Function()? validRestore,
     FileUndoChecks? undoChecks,
     void Function(Job)? finished,
+    ReplacementCheck? approval,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
@@ -230,6 +232,10 @@ class TransferService {
           (linked != null ||
               await _movesByItself(client, srcRemote, dstRemote));
       // The engine sets only a file aside, and only for another file.
+      if (approval != null && !await approval.stillApproved(client)) {
+        jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+        return;
+      }
       final asideFirst = keepsOld && (linked != null || inTheWay);
       _Replacing? old;
       if (keepsOld) {
@@ -411,6 +417,16 @@ class TransferService {
                 ? _thereByNow(isMove)
                 : null;
           });
+        }
+      }
+      if (!asideFirst && approval != null) {
+        final approved = await approval.stillApproved(client);
+        if (!jobs.isUnderWay(job.id, attempt) || !approved) {
+          await old?.putBack();
+          if (!approved) {
+            jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+          }
+          return;
         }
       }
       if (restore != null) {

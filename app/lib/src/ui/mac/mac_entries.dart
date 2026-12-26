@@ -6,6 +6,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/widgets.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/file_order.dart';
@@ -259,10 +260,10 @@ class MacItemSemantics extends StatelessWidget {
       focused: item.onKeyboard,
       expanded: item.open,
       label: [
-        item.name,
+        displayName(item.name),
         macKind(f),
         if (!f.isDir && f.size >= 0) macSize(f),
-        ?item.where,
+        ?item.where == null ? null : displayName(item.where!),
         if (item.busy) 'loading',
       ].join(', '),
       onTap: item.onSelect,

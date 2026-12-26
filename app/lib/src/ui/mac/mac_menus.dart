@@ -2,6 +2,7 @@
 /// is made from the shared commands.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../state/arranged_layout.dart' show narrowViewsProvider;
@@ -452,7 +453,7 @@ String macCommandLabel(AppCommand c, CommandScope s) {
     final verb = copies ? 'Copy' : 'Compress';
     final what = switch (s.files.length) {
       0 => '',
-      1 => ' "${_short(s.files.single.name)}"',
+      1 => ' "${displayName(_short(s.files.single.name))}"',
       final n => ' $n Items',
     };
     return '$verb$what${copies ? '' : '\u2026'}';

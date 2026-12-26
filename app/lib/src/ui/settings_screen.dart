@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../state/display_name.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -3275,7 +3276,10 @@ class _InstallUpdateButton extends ConsumerWidget {
         ),
       ),
       UpdateFailed(:final message) => Flexible(
-        child: Text(message, style: TextStyle(color: c.error, fontSize: 13)),
+        child: Text(
+          displayText(message),
+          style: TextStyle(color: c.error, fontSize: 13),
+        ),
       ),
       UpdateIdle() => FilledButton(
         onPressed: () => ref

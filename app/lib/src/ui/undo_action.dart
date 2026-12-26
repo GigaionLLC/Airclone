@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
+import '../state/display_name.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/file_undo.dart';
@@ -53,7 +54,7 @@ Future<void> undoFileAction(
       if (why == null) {
         restored++;
       } else {
-        failures.add('${item.name}: $why');
+        failures.add('${displayName(item.name)}: ${displayText(why)}');
       }
     }
     if (!at.mounted) return;

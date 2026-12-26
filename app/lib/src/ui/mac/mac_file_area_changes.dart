@@ -46,7 +46,7 @@ extension _Changing on _MacFileAreaState {
   String? _problemWith(TreeRow row, String name, List<RcloneFile> there) {
     if (name == row.file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
-      return '"$name" cannot be used as a name.';
+      return '"${displayName(name)}" cannot be used as a name.';
     }
     final taken = there.where((e) => e.name == name).firstOrNull;
     return taken == null
@@ -71,7 +71,7 @@ extension _Changing on _MacFileAreaState {
     _redraw(() => _renames[(remote.fs, path)] = name);
     final done = await runOrReport(
       _window.context,
-      "Couldn't rename ${row.file.name}",
+      "Couldn't rename ${displayName(row.file.name)}",
       () => ops.rename(remote, path, name, isDir: row.isDir, recordUndo: true),
     );
     // Unless something else was picked meanwhile, it stays the selected one.

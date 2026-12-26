@@ -2,6 +2,7 @@
 /// the side bar has in a larger window, and Recents.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 import 'dart:math' show min;
 
@@ -107,7 +108,7 @@ class MacCompactBrowse extends ConsumerWidget {
       expanded: r.empty ? null : r.open,
       child: MacPlaceLine(
         glyph: r.open && !r.empty ? Glyph.folderOpen : Glyph.folder,
-        label: r.name,
+        label: displayName(r.name),
         about: r.says,
         accent: false,
         leads: false,
@@ -117,7 +118,7 @@ class MacCompactBrowse extends ConsumerWidget {
             context,
             kitCloudFolderRows(ref, macCompactSide, r.folder),
             at: at,
-            title: r.name,
+            title: displayName(r.name),
           ),
         ),
         trailing: r.empty

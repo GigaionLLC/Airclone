@@ -42,6 +42,13 @@ Airclone will not let a one-way Sync run without saying this to you first. See
 
 For everyday copying you do not need the transfer dialog at all.
 
+If Airclone sees that the file you agreed to replace has changed or gone since
+the question, it stops that item and asks you to open the folder and try again.
+For a folder it looks at the folder and what lies directly in it, not deeper.
+Where the storage is too slow to answer, it replaces as you asked. If two names
+use different spellings of the same accent, **Keep both** gives the incoming
+item a numbered name.
+
 **Copy, cut and paste.** Select files, `Copy` or `Cut`, open the destination
 folder, `Paste`. On the desktop shell those are `Ctrl + C`, `Ctrl + X` and
 `Ctrl + V`, and they are also in the pane's command row and the right-click menu.

@@ -1,6 +1,7 @@
 /// The terminal of the system, in a folder that Airclone shows.
 library;
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +58,7 @@ Future<void> openTerminalAt(
     final path = _onMount(mounts, folder);
     if (path == null) {
       throw TerminalFailed(
-        '${folder.remote.name} is not mounted any more.',
+        '${displayName(folder.remote.name)} is not mounted any more.',
         forLog: 'The remote is not mounted any more.',
       );
     }

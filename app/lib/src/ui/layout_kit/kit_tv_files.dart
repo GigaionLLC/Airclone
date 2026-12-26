@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
@@ -390,7 +391,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
   void _folderMenu() => showKitTvFolderMenu(
     context,
     ref,
-    title: _nameOf(_state),
+    title: displayName(_nameOf(_state)),
     onSearch: _search,
   );
 
@@ -524,12 +525,12 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     final path = [
       s.path.isEmpty
           ? (s.remote!.isLocal ? s.remote!.fs : serviceName(s.remote!.type))
-          : [s.remote!.name, ...s.segments].join('  \u203A  '),
+          : [s.remote!.name, ...s.segments].map(displayName).join('  \u203A  '),
       if (leftOut > 0) '$leftOut hidden',
     ].join('  \u2022  ');
     final count = tabs.tabs.length;
     return KitTvHeader(
-      title: _nameOf(s),
+      title: displayName(_nameOf(s)),
       detail: [
         if (count > 1) 'Tab ${tabs.current + 1} of $count',
         ?side,
@@ -636,7 +637,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
             _tv.icon(KitTvIcon.failedFolder, size: 48, color: style.muted),
             const SizedBox(height: Space.x3),
             Text(
-              'Cannot show ${_nameOf(s)}',
+              'Cannot show ${displayName(_nameOf(s))}',
               textAlign: TextAlign.center,
               style: style.font(style.menuTitle, strong: true),
             ),
@@ -728,7 +729,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
 
   Widget _item(BrowserState s, _Row r, {required bool pictures}) {
     final f = r.file;
-    final title = shownName(f, ref.watch(layoutOptionsProvider));
+    final title = displayName(shownName(f, ref.watch(layoutOptionsProvider)));
     final hidden = s.isHidden(r.hit?.parentPath ?? s.path, f);
     Widget pale(Widget art) => hidden ? Opacity(opacity: .5, child: art) : art;
     final picked = r.hit == null && s.isSelected(f.name) && !_looking;
@@ -816,7 +817,7 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                           Text(
                             hit.relParent.isEmpty
                                 ? 'In this folder'
-                                : hit.relParent,
+                                : displayName(hit.relParent),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: style.font(style.small, muted: true),

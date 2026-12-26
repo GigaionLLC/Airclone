@@ -1,6 +1,7 @@
 /// Renaming in a bubble that points at the item.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -46,7 +47,9 @@ class LinuxNameRules {
   String? problemWith(String name) {
     if (name == file.name) return null;
     if (name.isEmpty) return 'A name is needed.';
-    if (name == '.' || name == '..') return '"$name" cannot be used as a name.';
+    if (name == '.' || name == '..') {
+      return '"${displayName(name)}" cannot be used as a name.';
+    }
     if (name.contains('/')) return 'A name cannot contain "/".';
     if (windowsDisk) {
       final bad = _windowsSigns.firstMatch(name)?.group(0);
@@ -59,7 +62,7 @@ class LinuxNameRules {
         return 'A name cannot end with a dot or a space here.';
       }
       if (_windowsNames.hasMatch(name)) {
-        return 'Windows keeps "$name" for itself.';
+        return 'Windows keeps "${displayName(name)}" for itself.';
       }
     }
     String same(String s) => ignoresCase ? s.toLowerCase() : s;

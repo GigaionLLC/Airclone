@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart' show TreeRow, TreeRowKind;
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../layout_kit/facts.dart' show countOf;
@@ -201,7 +202,7 @@ class MacListNote extends StatelessWidget {
           ? (leftOut > 0 ? countOf(leftOut, 'hidden item') : 'Empty folder')
           : row.stale
           ? 'May be out of date: $why'
-          : 'Cannot show $folder: $why',
+          : 'Cannot show ${displayName(folder)}: $why',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: s.text(13, color: bad ? s.app.error : s.detail),
@@ -219,7 +220,7 @@ class MacListNote extends StatelessWidget {
           if (bad)
             Semantics(
               button: true,
-              label: 'Try again to show $folder',
+              label: 'Try again to show ${displayName(folder)}',
               onTap: onAgain,
               child: ExcludeSemantics(
                 child: GestureDetector(

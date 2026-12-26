@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -521,7 +522,7 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       OverflowName(
-                        '${s.type.toUpperCase()} · ${s.fs}',
+                        '${s.type.toUpperCase()} · ${displayName(s.fs)}',
                         style: TextStyle(color: c.text, fontSize: 12),
                       ),
                       Text(

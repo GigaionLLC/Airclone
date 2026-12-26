@@ -1,6 +1,7 @@
 /// The Split button, its key, the x of a side, and what they say.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -157,7 +158,7 @@ void _sayRunning(BuildContext context) =>
 void _say(BuildContext context, String what) =>
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(what)));
+      ..showSnackBar(SnackBar(content: Text(displayText(what))));
 
 /// What a Split button shows, in every layout.
 @immutable
