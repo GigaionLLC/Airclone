@@ -562,6 +562,75 @@ void main() {
   );
 
   test(
+    'Windows named pipe: malformed, unknown-key and too-large frames get error frames',
+    () async {
+      if (!Platform.isWindows) return;
+      final ep = endpoint();
+      final listener = await ep.listen();
+      trackListener(listener);
+      Future<List<Map<String, Object?>>> rawWindows(String text) async {
+        final rootPath = packageRoot();
+        final helperPath =
+            '$rootPath${Platform.pathSeparator}test${Platform.pathSeparator}'
+            'support${Platform.pathSeparator}helper.dart';
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          <String>[
+            'run',
+            helperPath,
+            'raw-windows',
+            root.path,
+            base64Encode(utf8.encode(text)),
+          ],
+          workingDirectory: rootPath,
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        final stdoutText = result.stdout as String;
+        final dataLine = stdoutText
+            .split('\n')
+            .firstWhere(
+              (line) => line.startsWith('DATA '),
+              orElse: () => 'DATA ',
+            );
+        final bytes = base64Decode(dataLine.substring(5).trim());
+        final frames = <Map<String, Object?>>[];
+        for (final line in const LineSplitter().convert(utf8.decode(bytes))) {
+          if (line.isEmpty) continue;
+          frames.add(Map<String, Object?>.from(jsonDecode(line) as Map));
+        }
+        return frames;
+      }
+
+      final malformed = await rawWindows('{not json\n');
+      expect(malformed, isNotEmpty);
+      expect(malformed.last['op'], 'error');
+      expect(malformed.last['code'], BridgeLimits.badFrameCode);
+
+      final unknownKey = await rawWindows(
+        '${jsonEncode(<String, Object?>{...helloMap(), 'extra': true})}\n',
+      );
+      expect(unknownKey, isNotEmpty);
+      expect(unknownKey.last['op'], 'error');
+      expect(unknownKey.last['code'], BridgeLimits.badFrameCode);
+
+      final bigLine = jsonEncode(<String, Object?>{
+        'op': 'call',
+        'id': 'big',
+        'command': 'places',
+        'args': <String, Object?>{
+          'padding': 'a' * (BridgeLimits.maxClientFrameBytes + 10),
+        },
+      });
+      final tooLarge = await rawWindows(bigLine);
+      expect(tooLarge, isNotEmpty);
+      expect(tooLarge.last['op'], 'error');
+      expect(tooLarge.last['code'], BridgeLimits.tooLargeCode);
+    },
+  );
+
+  test(
     'raw split UTF-8 frame and several frames in one chunk are parsed',
     () async {
       if (Platform.isWindows) return;
