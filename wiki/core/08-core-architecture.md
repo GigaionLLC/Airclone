@@ -152,8 +152,10 @@ Airclone can reuse a witnessed config location when it can revalidate the
 resolution inputs and the first matching file. It reads the current header
 to check encryption. An unfamiliar search path, flags, or an unreadable
 header takes the normal probe path. The startup hints contain paths and
-version strings and are optional. RC readiness uses shorter initial polling
-with backoff for slow starts.
+version strings and are optional. When the engine does not start after a hint
+was used, all hints are dropped and rclone is asked again, once, so a program
+that no longer runs gives way to the other one. RC readiness uses shorter
+initial polling with backoff for slow starts.
 
 ### Read-only device browsing during startup
 

@@ -693,8 +693,12 @@ class EngineController extends Notifier<EngineUi> {
       HostPlatform.isDesktop &&
           subprocessAllowedHere &&
           ref.read(settingsStartProvider).stored
-      ? StartupProbeMemory.open()
+      ? StartupProbeMemory.open(onUsed: () => _rememberedUsed = true)
       : null;
+
+  /// Something remembered from an earlier start stood in for asking rclone.
+  bool _rememberedUsed = false;
+  bool _askingAgain = false;
 
   /// What the program at [path] says it is, or null when it does not run.
   @protected
@@ -976,11 +980,51 @@ class EngineController extends Notifier<EngineUi> {
     }
   }
 
+  /// Starts the engine. When it does not start and something remembered led to
+  /// it, that is forgotten and rclone asked again, once: a program that no
+  /// longer runs then gives way to the other one, as without the memory.
+  Future<void> _startWith({String? password}) async {
+    await _startChosen(password: password);
+    if (state.isReady) _rememberedUsed = false;
+    if (!_rememberedUsed || _askingAgain) return;
+    if (_resolvedMode == EngineMode.inProcess) return;
+    _rememberedUsed = false;
+    _askingAgain = true;
+    try {
+      final (before, failed) = (_rclonePath, state);
+      state = const EngineUi(phase: EnginePhase.starting);
+      await (await _startupMemory())?.forget();
+      final path = await _findEngine();
+      final mode = await _resolveEngineMode(binaryAvailable: path != null);
+      if (mode == EngineMode.binary && path == null) {
+        state = failed;
+        return;
+      }
+      final other = mode != _resolvedMode || path != before;
+      _rclonePath = path;
+      _resolvedMode = mode;
+      if (password != null) {
+        // Most likely the password was wrong.
+        other ? await _startChosen(password: password) : state = failed;
+        return;
+      }
+      final (configPath, _) = await _platformSetup();
+      if (other || await _isConfigEncrypted(configPath)) {
+        await _proceedWith(path);
+      } else {
+        state = failed;
+      }
+    } finally {
+      _askingAgain = false;
+      _rememberedUsed = false;
+    }
+  }
+
   /// Starts the engine. When that is a beta and it does not start, the stable one
   /// is tried the same way: if that one starts, the beta was the reason and is
   /// given up. If not, it is something else, such as a wrong password, and the
   /// beta stays the one to start the next time.
-  Future<void> _startWith({String? password}) async {
+  Future<void> _startChosen({String? password}) async {
     await _startOnce(password: password);
     final beta = _beta;
     if (beta == null ||

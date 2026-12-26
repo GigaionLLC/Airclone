@@ -9,15 +9,36 @@ import 'rclone_version.dart';
 /// Startup hints only. The running engine still has to report its version, and
 /// a remembered config path still has to resolve and have a readable header.
 class StartupProbeMemory {
-  StartupProbeMemory(this._prefs);
+  StartupProbeMemory(this._prefs, {this.onUsed});
 
   final SharedPreferences _prefs;
 
-  static Future<StartupProbeMemory?> open() async {
+  /// Told whenever something remembered stands in for asking rclone.
+  final void Function()? onUsed;
+
+  static const _versions = 'rclone_start_version_v1.';
+  static const _configs = 'rclone_start_config_v1.';
+
+  static Future<StartupProbeMemory?> open({void Function()? onUsed}) async {
     try {
-      return StartupProbeMemory(await SharedPreferences.getInstance());
+      final prefs = await SharedPreferences.getInstance();
+      return StartupProbeMemory(prefs, onUsed: onUsed);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// For a start that failed with what was remembered: a program can stop
+  /// working without a change to its file.
+  Future<void> forget() async {
+    try {
+      for (final key in _prefs.getKeys().toList()) {
+        if (key.startsWith(_versions) || key.startsWith(_configs)) {
+          await _prefs.remove(key);
+        }
+      }
+    } catch (_) {
+      // As for [_save].
     }
   }
 
@@ -27,12 +48,13 @@ class StartupProbeMemory {
   ) async {
     final identity = await _identity(program);
     if (identity == null) return probe();
-    final key = 'rclone_start_version_v1.$program';
+    final key = '$_versions$program';
     final saved = _read(key);
     if (saved != null &&
         saved.length == identity.length + 1 &&
         listEquals(saved.sublist(1), identity) &&
         _isVersion(saved.first)) {
+      onUsed?.call();
       return saved.first;
     }
 
@@ -63,11 +85,14 @@ class StartupProbeMemory {
       standardUnixSearch,
     );
     final candidate = await _firstFile(candidates);
-    final key = 'rclone_start_config_v1.$program';
+    final key = '$_configs$program';
     final stamp = [?candidate, ...identity, ...candidates];
     if (candidate != null && listEquals(_read(key), stamp)) {
       final encrypted = await readConfigEncryption(candidate);
-      if (encrypted != null) return encrypted;
+      if (encrypted != null) {
+        onUsed?.call();
+        return encrypted;
+      }
     }
 
     final resolved = await resolve();
