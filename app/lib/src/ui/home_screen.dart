@@ -734,6 +734,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _trackEngine(next);
     });
     final color = AircloneTheme.of(context);
+    // On a television the files page has the card itself.
+    final inPage = layoutSpec(layout).shell == null
+        ? androidIsTelevision
+        : ref.watch(deviceFormProvider) == DeviceForm.tv;
     return KeysOnTop(
       child: Stack(
         fit: StackFit.expand,
@@ -762,8 +766,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
             ],
           ),
-          if (engine.needsAttention)
-            EngineGate(engine: engine, alignment: Alignment.bottomRight),
+          if (!inPage) const EngineGateOver(),
         ],
       ),
     );

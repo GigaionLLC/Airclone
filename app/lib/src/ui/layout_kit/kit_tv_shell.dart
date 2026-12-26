@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/advanced_mode.dart';
 import '../../state/browser_controller.dart';
-import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
+import '../engine_gate.dart';
 import '../layouts/layout_session.dart';
 import 'back.dart';
 import 'places.dart';
@@ -82,10 +82,7 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
   void _toFiles() => _show(KitTvPage.files);
 
   void _show(KitTvPage page) {
-    if (page == KitTvPage.transfers) {
-      if (!ref.read(engineControllerProvider).isReady) return;
-      closeTransfersList(ref);
-    }
+    if (page == KitTvPage.transfers) closeTransfersList(ref);
     ref.read(sidePanesProvider.notifier).close();
     ref.read(jobsDockExpandedProvider.notifier).state =
         page == KitTvPage.transfers;
@@ -340,9 +337,13 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     if ((!widget.ready && ref.watch(waitForLayoutContentProvider)) || console) {
       return widget.content;
     }
-    return home
-        ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
-        : KitTvFiles(key: ValueKey(('files', pane)), pane: pane);
+    return EngineGateBeside(
+      frame: (context, card) =>
+          KitTvLarger(by: KitTvLook.of(context).otherText, child: card),
+      files: home
+          ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
+          : KitTvFiles(key: ValueKey(('files', pane)), pane: pane),
+    );
   }
 }
 

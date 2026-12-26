@@ -117,6 +117,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
       setState(() => _tab = 1);
     });
     final Widget tabBody = switch (_tab) {
+      0 when tv => const EngineGateBeside(files: _MobileFiles()),
       0 => const _MobileFiles(),
       1 => const _MobileTransfers(),
       _ => const _MobileSettings(),

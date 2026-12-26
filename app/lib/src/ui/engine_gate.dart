@@ -1,14 +1,74 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/android_native.dart';
 import '../state/browser_controller.dart';
+import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import 'theme/tokens.dart';
+import 'touch.dart' show OwnKeys;
 import '../rclone/rclone_engine.dart';
+
+/// [EngineGate] over the window while the engine needs the user, with the files
+/// still usable beside it. A television has it in its page of files instead,
+/// where the arrow keys lead to it: see [EngineGateBeside].
+class EngineGateOver extends ConsumerWidget {
+  const EngineGateOver({super.key});
+
+  /// What the path and status bars take at a desk, and the bar with the tabs
+  /// under a thumb.
+  static const double _statusBar = 56;
+  static const double _bottomBar = 80;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final engine = ref.watch(engineControllerProvider);
+    if (!engine.needsAttention) return const SizedBox.shrink();
+    final media = MediaQuery.of(context);
+    final desk = ref.watch(deviceFormProvider) == DeviceForm.desktop;
+    final wide = media.size.width >= 700;
+    final bar =
+        media.viewPadding.bottom + (desk && wide ? _statusBar : _bottomBar);
+    return Padding(
+      padding: media.viewPadding.copyWith(
+        bottom: max(media.viewInsets.bottom, bar),
+      ),
+      child: EngineGate(
+        engine: engine,
+        alignment: wide ? Alignment.bottomRight : Alignment.bottomCenter,
+      ),
+    );
+  }
+}
+
+/// [files] of a television, with [EngineGate] on their right while the engine
+/// needs the user. In one page, so that a remote gets from one to the other.
+class EngineGateBeside extends ConsumerWidget {
+  const EngineGateBeside({super.key, required this.files, this.frame});
+  final Widget files;
+
+  /// What the layout puts around the card, such as larger letters.
+  final Widget Function(BuildContext context, Widget card)? frame;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final engine = ref.watch(engineControllerProvider);
+    final card = EngineGate(engine: engine, takeFocus: true);
+    // The files keep their place, and with it their state, when the card goes.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 4, child: files),
+        if (!HostPlatform.isWeb && engine.needsAttention)
+          Expanded(flex: 3, child: frame?.call(context, card) ?? card),
+      ],
+    );
+  }
+}
 
 /// The startup surface for phases that need the user's attention.
 class EngineGate extends ConsumerWidget {
@@ -16,9 +76,13 @@ class EngineGate extends ConsumerWidget {
     super.key,
     required this.engine,
     this.alignment = Alignment.center,
+    this.takeFocus = false,
   });
   final EngineUi engine;
   final Alignment alignment;
+
+  /// Put the focus on the button too, for a remote. The password always gets it.
+  final bool takeFocus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,75 +122,128 @@ class EngineGate extends ConsumerWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  error ? Icons.error_outline : Icons.cloud_sync_outlined,
-                  size: 40,
-                  color: error ? c.error : c.primary,
-                ),
-                const SizedBox(height: Space.x4),
-                Text(
-                  error
-                      ? 'Engine error'
-                      : notInstalled
-                      ? 'Set up the rclone engine'
-                      : 'Starting Airclone',
-                  style: TextStyle(
-                    color: c.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+            child: OwnKeys(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    error ? Icons.error_outline : Icons.cloud_sync_outlined,
+                    size: 40,
+                    color: error ? c.error : c.primary,
                   ),
-                ),
-                const SizedBox(height: Space.x2),
-                Text(
-                  engine.message ??
-                      (notInstalled
-                          ? 'Airclone uses the rclone engine. Download it now — nothing else to install.'
-                          : 'Please wait…'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: c.textMuted, fontSize: 13),
-                ),
-                const SizedBox(height: Space.x5),
-                if (busy)
-                  const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(height: Space.x4),
+                  Text(
+                    error
+                        ? 'Engine error'
+                        : notInstalled
+                        ? 'Set up the rclone engine'
+                        : 'Starting Airclone',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: c.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                if (notInstalled && canDownload ||
-                    error && canDownload && engine.needsDownload)
-                  FilledButton.icon(
-                    onPressed: ctrl.installAndStart,
-                    icon: const Icon(Icons.download, size: 18),
-                    label: const Text('Download rclone engine'),
-                  )
-                else if (error)
-                  FilledButton.icon(
-                    onPressed: ctrl.startAgain,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Start again'),
-                  ),
-                if (error && canDownload) ...[
                   const SizedBox(height: Space.x2),
-                  engine.needsDownload
-                      ? TextButton(
-                          onPressed: ctrl.bootstrap,
-                          child: const Text('Look for rclone on this computer'),
-                        )
-                      : TextButton(
-                          onPressed: ctrl.installAndStart,
-                          child: const Text('Download a new rclone engine'),
-                        ),
+                  Text(
+                    engine.message ??
+                        (notInstalled
+                            ? 'Airclone uses the rclone engine. Download it now — nothing else to install.'
+                            : 'Please wait…'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textMuted, fontSize: 13),
+                  ),
+                  const SizedBox(height: Space.x5),
+                  if (busy)
+                    const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  if (notInstalled && canDownload ||
+                      error && canDownload && engine.needsDownload)
+                    _MainButton(
+                      takeFocus: takeFocus,
+                      onPressed: ctrl.installAndStart,
+                      icon: Icons.download,
+                      label: 'Download rclone engine',
+                    )
+                  else if (error)
+                    _MainButton(
+                      takeFocus: takeFocus,
+                      onPressed: ctrl.startAgain,
+                      icon: Icons.refresh,
+                      label: 'Start again',
+                    ),
+                  if (error && canDownload) ...[
+                    const SizedBox(height: Space.x2),
+                    engine.needsDownload
+                        ? TextButton(
+                            onPressed: ctrl.bootstrap,
+                            child: const Text(
+                              'Look for rclone on this computer',
+                            ),
+                          )
+                        : TextButton(
+                            onPressed: ctrl.installAndStart,
+                            child: const Text(
+                              'Download a new rclone engine',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _MainButton extends StatefulWidget {
+  const _MainButton({
+    required this.takeFocus,
+    required this.onPressed,
+    required this.icon,
+    required this.label,
+  });
+  final bool takeFocus;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final String label;
+
+  @override
+  State<_MainButton> createState() => _MainButtonState();
+}
+
+class _MainButtonState extends State<_MainButton> {
+  final _focus = FocusNode(debugLabel: 'engine button');
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.takeFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    focusNode: _focus,
+    onPressed: widget.onPressed,
+    icon: Icon(widget.icon, size: 18),
+    label: Text(widget.label, textAlign: TextAlign.center),
+  );
 }
 
 /// Password prompt for an encrypted rclone config. The password is sent to the
@@ -184,49 +301,52 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_outline, size: 40, color: c.primary),
-                const SizedBox(height: Space.x4),
-                Text(
-                  'Unlock your config',
-                  style: TextStyle(
-                    color: c.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: Space.x2),
-                Text(
-                  widget.message ?? 'Your rclone config is encrypted.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: c.textMuted, fontSize: 13),
-                ),
-                const SizedBox(height: Space.x5),
-                TextField(
-                  controller: _c,
-                  focusNode: _focus,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Config password',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(Radii.md),
+            child: OwnKeys(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_outline, size: 40, color: c.primary),
+                  const SizedBox(height: Space.x4),
+                  Text(
+                    'Unlock your config',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: c.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  onSubmitted: (_) => _submit(),
-                ),
-                const SizedBox(height: Space.x4),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _submit,
-                    icon: const Icon(Icons.lock_open, size: 18),
-                    label: const Text('Unlock'),
+                  const SizedBox(height: Space.x2),
+                  Text(
+                    widget.message ?? 'Your rclone config is encrypted.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textMuted, fontSize: 13),
                   ),
-                ),
-              ],
+                  const SizedBox(height: Space.x5),
+                  TextField(
+                    controller: _c,
+                    focusNode: _focus,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Config password',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(Radii.md),
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                  const SizedBox(height: Space.x4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _submit,
+                      icon: const Icon(Icons.lock_open, size: 18),
+                      label: const Text('Unlock'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
