@@ -18,7 +18,6 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/scheduler_controller.dart';
 import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/column_header.dart';
-import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/file_row.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
@@ -622,23 +621,48 @@ void main() {
         expect(tester.takeException(), isNull);
       }, variant: shellPlatform);
 
-      testWidgets('until the engine is ready the frame stands and the rest '
-          'waits', (tester) async {
-        await pumpShell(tester, skin: skin, phase: EnginePhase.notInstalled);
-        final r = _Regions(tester);
-        // No toolbar to hoist, so the sidebar runs full height in every skin.
-        expect(r.sidebar.topLeft, r.topBar.bottomLeft);
-        expect(r.sidebar.bottom, r.statusBar.top);
-        final gate = tester.getRect(find.byType(EngineGate));
-        expect(gate.left, r.sidebar.right + 6);
-        expect(gate.right, _window.right);
-        expect((gate.top, gate.bottom), (r.sidebar.top, r.sidebar.bottom));
-        for (final t in [PaneToolbar, BrowserPane, PathBar, JobsDock]) {
-          expect(find.byType(t), findsNothing);
-        }
-        expect(controlRow(tester, r.statusBar), ['engine not installed']);
-        expect(tester.takeException(), isNull);
-      }, variant: shellPlatform);
+      testWidgets(
+        'without an engine the window stands as it does with one, and '
+        'the card is over it',
+        (tester) async {
+          List<Rect> regions() {
+            final r = _Regions(tester);
+            return [
+              r.topBar,
+              r.sidebar,
+              if (look.hoisted) r.hoisted,
+              r.pane(0),
+              r.dock,
+              r.statusBar,
+            ];
+          }
+
+          await pumpShell(tester, skin: skin, open: null);
+          final ready = regions();
+          expect(find.text('Set up the rclone engine'), findsNothing);
+          // The same window from the start, not this one with another engine.
+          await tester.pumpWidget(const SizedBox());
+          await pumpShell(tester, skin: skin, phase: EnginePhase.notInstalled);
+          expect(regions(), ready);
+          final r = _Regions(tester);
+          expect(controlRow(tester, r.statusBar), ['engine not installed']);
+          final download = find.text('Download rclone engine').hitTestable();
+          final card = tester.getRect(
+            find
+                .ancestor(
+                  of: download,
+                  matching: find.byType(SingleChildScrollView),
+                )
+                .first,
+          );
+          expect(card.right, _window.right);
+          expect(card.bottom, lessThanOrEqualTo(r.statusBar.top));
+          expect(card.left, greaterThan(r.sidebar.right));
+          expect(card.top, greaterThan(r.pane(0).top));
+          expect(tester.takeException(), isNull);
+        },
+        variant: shellPlatform,
+      );
 
       testWidgets('every button of the top bar fits the narrowest window', (
         tester,
