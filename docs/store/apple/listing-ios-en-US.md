@@ -173,11 +173,8 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 
 To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
-NEW IN 1.3.1
-- "Undo" after a rename or a move, in the message after it.
-- "Calculate size" in the menu of a folder.
-- Hidden characters in file names are shown as marks. A file is checked again before it is replaced.
-- "Continue where I left off" is the new name of the setting "Restore tabs when Airclone starts". It is on for phones and tablets.
+NEW IN 1.4.0
+- Small fixes; no new features in this edition.
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider.
@@ -197,7 +194,7 @@ REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated indu
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```
 
-**NEW IN 1.3.1 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+**NEW IN 1.4.0 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 
