@@ -1,15 +1,19 @@
-/// Settings → Assistant access in all four styles, light and dark, narrow and
-/// large, by keyboard and with a screen reader; paused places, changes from
-/// outside, a failed write and Add folder.
+/// Settings → Assistant access after the first review: short when off, one
+/// line per unticked place, chips for Own choice, one program chooser, a lazy
+/// full list, the paused place starts over, displayName, four styles.
 library;
 
 import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/client_snippets.dart';
+import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/assistant_settings_provider.dart';
+import 'package:airclone/src/state/places.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'assistant_page_rig.dart';
@@ -20,115 +24,230 @@ Finder switchOf(String key) => find.descendant(
   matching: find.byType(Switch),
 );
 
-const enabledHelp =
-    'A program you start on this computer (for example an AI chat app) can '
-    'ask Airclone to look at and change files through MCP. Airclone opens no '
+const assistantShort =
+    'A program you start on this computer can ask Airclone to look at and '
+    'change files.';
+const cliShort =
+    'Commands you type in a terminal can use Airclone, with the same places '
+    'and asks.';
+const assistantLong =
+    'A program you start on this computer (for example an AI chat app) can ask '
+    'Airclone to look at and change files through MCP. Airclone opens no '
     'network port for this; the program talks to Airclone on this computer '
     'only. Off until you turn it on.';
-const askLine =
-    'Always ask me in an Airclone window: Delete · Replace · Sync';
-const askHelp =
-    'These always ask in an Airclone window, even when the assistant may '
-    'change files. If Airclone is not open, it opens a window to ask. If it '
-    'cannot show a window, the action is refused.';
-const cliHelp =
+const cliLong =
     'Airclone commands you type in a terminal can use all saved places and '
     'actions. Delete, replace and sync still ask in an Airclone window. Any '
     'program that can run commands on this computer can use this switch too.';
+const alwaysAsk =
+    'Always ask me in an Airclone window: Delete · Replace · Sync';
+const honest =
+    'Command line changes (airclone-cli mcp status|allow|deny|off, '
+    'airclone-cli cli status|on|off) need a real terminal and a typed yes. A '
+    'program that controls your whole computer can change any setting; '
+    'Airclone cannot stop that.';
 
 void main() {
   setUpAll(loadExplorerFonts);
 
-  testWidgets('all exact texts are here', (tester) async {
+  testWidgets('both switches off: short page; More about this opens in place', (
+    tester,
+  ) async {
     final rig = AssistantPageRig();
     await pumpAssistant(tester, rig);
 
-    expect(find.text('Assistant access'), findsOneWidget);
-    expect(
-      find.text('Let an assistant on this computer use Airclone'),
-      findsOneWidget,
-    );
-    expect(find.text(enabledHelp), findsOneWidget);
-    expect(find.text('What it may do'), findsOneWidget);
-    for (final label in [
-      'Look only',
-      'Look and read',
-      'Organize',
-      'Everything',
-      'Own choice',
-    ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-    expect(
-      find.text(
-        'Only what you tick here is possible. Nothing is allowed until you '
-        'tick a place below.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Where it may work'), findsOneWidget);
-    expect(
-      find.text(
-        'The assistant can use only the places you tick here, and nothing '
-        'outside them. Nothing is allowed until you tick it.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text(askLine), findsOneWidget);
-    expect(find.text(askHelp), findsOneWidget);
-    expect(find.text('Commands in a terminal'), findsOneWidget);
+    expect(find.text('Let an assistant on this computer use Airclone'), findsOneWidget);
+    expect(find.text(assistantShort), findsOneWidget);
     expect(find.text('Let commands in a terminal use Airclone'), findsOneWidget);
-    expect(find.text(cliHelp), findsOneWidget);
-    expect(find.text('How to connect'), findsOneWidget);
-    expect(find.text('airclone-cli --mcp'), findsOneWidget);
-    expect(
-      find.text(
-        'No port is opened; only programs you start on this computer can '
-        'talk to it.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(cliShort), findsOneWidget);
+    expect(find.text('More about this'), findsOneWidget);
+    for (final hidden in [
+      'What it may do',
+      'Where it may work',
+      'How to connect',
+      alwaysAsk,
+      'What the assistant did',
+      'Copy',
+    ]) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
+    }
+    expect(find.text(assistantLong), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('assistant.more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Less about this'), findsOneWidget);
+    expect(find.text(assistantLong), findsOneWidget);
+    expect(find.text(cliLong), findsOneWidget);
+    expect(find.text(honest), findsOneWidget);
+    expect(find.text('Turning this off stops new requests at once.'), findsOneWidget);
     expect(
       find.text(
         'airclone-cli --mcp --only look can only narrow what is allowed here.',
       ),
       findsOneWidget,
     );
-    for (final name in [
-      'Claude Desktop',
-      'Claude Code',
-      'Cursor',
-      'VS Code / Copilot',
-      'Codex',
-      'Gemini CLI',
-      'opencode',
-      'LM Studio',
+  });
+
+  testWidgets('when on: sets, places, one program chooser and Copy', (
+    tester,
+  ) async {
+    final rig = AssistantPageRig();
+    rig.local = const [
+      Remote(name: 'Projects', type: 'local', fs: '/projects/', isLocal: true),
+      Remote(name: 'Disk (X:)', type: 'local', fs: 'X:/', isLocal: true),
+    ];
+    final id = await rig.allow('gd', {Permission.look});
+    await rig.settings.change(
+      (now) async => now.copyWith(set: AssistantSet.lookOnly),
+    );
+    await pumpAssistant(tester, rig, size: const Size(620, 1200));
+
+    for (final label in [
+      'What it may do',
+      'Look only',
+      'Look and read',
+      'Organize',
+      'Everything',
+      'Own choice',
+      'Where it may work',
+      'How to connect',
+      'Which program do you use?',
+      alwaysAsk,
+      'Copy',
     ]) {
-      expect(find.text(name), findsOneWidget, reason: name);
+      expect(find.text(label), findsOneWidget, reason: label);
     }
-    // One copy button per program.
-    expect(find.byIcon(Icons.copy_outlined), findsNWidgets(8));
     expect(
-      find.text(
-        'Command line changes (airclone-cli mcp status|allow|deny|off, '
-        'airclone-cli cli status|on|off) need a real terminal and a typed '
-        'yes. A program that controls your whole computer can change any '
-        'setting; Airclone cannot stop that.',
-      ),
+      find.textContaining('.config/Claude/claude_desktop_config.json'),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('assistant.copy')), findsOneWidget);
+    // Places: one line each, ticked one first.
+    expect(find.text('gd'), findsOneWidget);
+    expect(find.text('s3'), findsOneWidget);
+    expect(find.text('Projects'), findsOneWidget);
+    expect(find.text('Folder of this computer'), findsOneWidget);
+    expect(find.text('Drive'), findsOneWidget);
+    // Permissions only for the ticked one; summary and shared checkbox only there.
+    expect(find.text('Allowed here: see names and details'), findsOneWidget);
+    expect(find.text('Others can add files or see them'), findsOneWidget);
     expect(
-      find.text('Turning this off stops new requests at once.'),
-      findsOneWidget,
+      tester.getTopLeft(find.text('gd')).dy,
+      lessThan(tester.getTopLeft(find.text('s3')).dy),
     );
-    expect(find.text('What the assistant did'), findsOneWidget);
-    expect(find.text('Clear list'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    // Own choice: six short chips for the ticked place, description as tooltip.
+    await tester.ensureVisible(find.text('Own choice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Own choice'));
+    await tester.pumpAndSettle();
+    expect((await rig.settings.load()).places.single.allow, {Permission.look});
+    for (final label in [
+      'Names and details',
+      'Read files',
+      'Add',
+      'Move and rename',
+      'Delete and replace',
+      'Run saved tasks',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.byTooltip('See names, sizes and dates, and search.'), findsOneWidget);
+    expect(find.text('See names, sizes and dates, and search.'), findsNothing);
+    final tick = find.byKey(ValueKey('assistant.tick.$id'));
+    expect(tester.widget<Checkbox>(tick).value, isTrue);
+
+    // Another program shows program and arguments as separate lines.
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant.program')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant.program')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Another program').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Program'), findsOneWidget);
+    expect(find.text('Arguments'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant.programLine')), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant.argsLine')), findsOneWidget);
+    expect(find.text('--mcp'), findsOneWidget);
+  });
+
+  testWidgets('more than 8 places: ticked first, then Show all (n)', (
+    tester,
+  ) async {
+    final config = <String, Object?>{
+      for (var i = 1; i <= 9; i++)
+        'r$i': {'type': 's3', 'provider': 'Other'},
+    };
+    final rig = AssistantPageRig(config: config);
+    await rig.allow('r9', {Permission.look});
+    await pumpAssistant(tester, rig);
+    expect(find.text('r9'), findsOneWidget);
+    expect(find.text('r8'), findsNothing);
+    expect(find.text('Show all (9)'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('r9')).dy,
+      lessThan(tester.getTopLeft(find.text('r1')).dy),
+    );
+    final showAll = find.byKey(const ValueKey('assistant.showAllPlaces'));
+    await tester.ensureVisible(showAll);
+    await tester.pumpAndSettle();
+    await tester.tap(showAll);
+    await tester.pumpAndSettle();
+    expect(find.text('r8'), findsOneWidget);
+    expect(find.text('r1'), findsOneWidget);
+    expect(find.text('Show fewer'), findsOneWidget);
+  });
+
+  testWidgets('a hidden sign in a place name shows as U+XXXX (displayName)', (
+    tester,
+  ) async {
+    final rig = AssistantPageRig(
+      config: {
+        'g\u202Ed': {'type': 's3'},
+      },
+    );
+    await rig.settings.change(
+      (now) async => now.copyWith(enabled: true),
+    );
+    await pumpAssistant(tester, rig);
+    expect(find.textContaining('U+202E'), findsOneWidget);
+  });
+
+  testWidgets('copy button copies the whole snippet for that program', (
+    tester,
+  ) async {
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding
+          .instance
+          .defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final rig = AssistantPageRig();
+    await rig.settings.change((now) async => now.copyWith(enabled: true));
+    await pumpAssistant(tester, rig);
+    final button = find.byKey(const ValueKey('assistant.copy'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final expected = assistantSnippets(assistantCommand())
+        .singleWhere((s) => s.id == 'claude-desktop')
+        .text;
+    expect(copied, expected);
+    expect(copied, contains('airclone-cli'));
+    expect(copied, contains('"--mcp"'));
   });
 
   for (final skin in Skin.values) {
     for (final brightness in Brightness.values) {
-      testWidgets('${skin.name} ${brightness.name} renders the whole page', (
+      testWidgets('${skin.name} ${brightness.name} renders the page', (
         tester,
       ) async {
         final rig = AssistantPageRig();
@@ -138,17 +257,16 @@ void main() {
           shared: true,
         );
         await rig.settings.change(
-          (now) async => now.copyWith(cliEnabled: true),
+          (now) async => now.copyWith(enabled: true, cliEnabled: true),
         );
         await rig.log.add(
           ActivityEntry(
-            time: DateTime(2026, 12, 26, 10, 30),
+            time: DateTime.now(),
             client: 'robot 1',
             action: 'copy',
             place: 'gd',
             path: 'Work/a.txt',
             outcome: Outcome.done,
-            looking: false,
             ms: 12,
           ),
         );
@@ -159,17 +277,15 @@ void main() {
           brightness: brightness,
           size: const Size(620, 900),
         );
-        expect(find.text('Assistant access'), findsOneWidget);
-        expect(find.byIcon(Icons.copy_outlined), findsNWidgets(8));
-        expect(find.text('copy'), findsOneWidget);
+        expect(find.text('What it may do'), findsOneWidget);
+        expect(find.text('Copied gd / Work/a.txt'), findsOneWidget);
+        expect(find.text('Copy'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
   }
 
-  testWidgets('narrow window does not overflow, even under Own choice', (
-    tester,
-  ) async {
+  testWidgets('narrow window does not overflow', (tester) async {
     final rig = AssistantPageRig();
     await rig.allow('gd', {
       Permission.look,
@@ -198,6 +314,7 @@ void main() {
 
   testWidgets('keyboard activation and screen reader labels', (tester) async {
     final rig = AssistantPageRig();
+    await rig.allow('gd', {Permission.look, Permission.read});
     await pumpAssistant(tester, rig);
     final semantics = tester.ensureSemantics();
 
@@ -209,61 +326,25 @@ void main() {
       find.bySemanticsLabel(RegExp('Let commands in a terminal')),
       findsOneWidget,
     );
+    expect(find.bySemanticsLabel(RegExp('gd')), findsWidgets);
     expect(
-      find.bySemanticsLabel(RegExp('Others can add files or see them')),
+      find.bySemanticsLabel(RegExp('Names and details')),
       findsWidgets,
     );
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('assistant.copy.claude-desktop')),
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant.copy')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Copy setup for Claude Desktop'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('Copy setup for Claude Desktop'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Add folder'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Copy')), findsOneWidget);
 
     await tester.ensureVisible(switchOf('assistant.enabled'));
     await tester.pumpAndSettle();
+    // The assistant is on already from allow(); turn it off by keyboard.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
-    expect((await rig.settings.load()).enabled, isTrue);
-    expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isTrue);
+    expect((await rig.settings.load()).enabled, isFalse);
     semantics.dispose();
-  });
-
-  testWidgets('a copy button copies the whole snippet for that program', (
-    tester,
-  ) async {
-    String? copied;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String?;
-          }
-          return null;
-        });
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding
-          .instance
-          .defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null),
-    );
-    final rig = AssistantPageRig();
-    await pumpAssistant(tester, rig);
-    final button = find.byKey(const ValueKey('assistant.copy.claude-desktop'));
-    await tester.ensureVisible(button);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    final expected = assistantSnippets(assistantCommand())
-        .singleWhere((s) => s.id == 'claude-desktop')
-        .text;
-    expect(copied, expected);
-    expect(copied, contains('airclone-cli'));
-    expect(copied, contains('"--mcp"'));
   });
 
   testWidgets('a failed write is said and the switch goes back', (
@@ -271,7 +352,6 @@ void main() {
   ) async {
     final rig = AssistantPageRig(failingWrites: true);
     await pumpAssistant(tester, rig);
-    expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isFalse);
     await tester.tap(switchOf('assistant.enabled'));
     await tester.pumpAndSettle();
     expect(
@@ -281,51 +361,44 @@ void main() {
     expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isFalse);
   });
 
-  testWidgets('a place that changed is paused and only a new tick opens it', (
+  testWidgets('paused place ticked again starts with Names and details only', (
     tester,
   ) async {
     final rig = AssistantPageRig();
-    final id = await rig.allow('gd', {
-      Permission.look,
-      Permission.read,
-    });
+    final id = await rig.allow(
+      'gd',
+      {...Permission.values},
+      shared: true,
+    );
     await pumpAssistant(tester, rig);
-    expect(tester.widget<Checkbox>(find.byKey(ValueKey('assistant.tick.$id'))).value, isTrue);
+    final tick = find.byKey(ValueKey('assistant.tick.$id'));
+    expect(tester.widget<Checkbox>(tick).value, isTrue);
+    final oldBinding = (await rig.settings.load()).places.single.binding;
 
-    // The account behind the remote changed: the old grant no longer binds.
     rig.engine.config['gd'] = {
       'type': 'drive',
       'token': '{"refresh_token":"two","expiry":"a"}',
     };
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-
-    final paused = find.text(
-      'This place changed since it was allowed: gd. It is paused until you '
-      'tick it again.',
-    );
-    expect(paused, findsOneWidget);
     expect(
-      tester.widget<Checkbox>(find.byKey(ValueKey('assistant.tick.$id'))).value,
-      isFalse,
+      find.text(
+        'This place changed since it was allowed: gd. It is paused until you '
+        'tick it again.',
+      ),
+      findsOneWidget,
     );
-    // Looking did not tick it again.
-    expect((await rig.settings.load()).places.single.binding, isNotEmpty);
+    expect(tester.widget<Checkbox>(tick).value, isFalse);
 
-    final tick = find.byKey(ValueKey('assistant.tick.$id'));
     await tester.ensureVisible(tick);
     await tester.pumpAndSettle();
     await tester.tap(tick);
     await tester.pumpAndSettle();
-    expect(paused, findsNothing);
-    expect(
-      tester.widget<Checkbox>(find.byKey(ValueKey('assistant.tick.$id'))).value,
-      isTrue,
-    );
     final now = await rig.settings.load();
-    expect(now.places.single.allow, {Permission.look, Permission.read});
-    final catalog = await rig.catalogOf(rig.engine);
-    expect(await now.places.single.placeIn(catalog), isNotNull);
+    expect(now.places.single.allow, {Permission.look});
+    expect(now.places.single.shared, isFalse);
+    expect(now.places.single.binding, isNot(oldBinding));
+    expect(await now.places.single.placeIn(await rig.catalogOf(rig.engine)), isNotNull);
   });
 
   testWidgets('changes made outside show on focus and on the list revision', (
@@ -333,9 +406,6 @@ void main() {
   ) async {
     final rig = AssistantPageRig();
     await pumpAssistant(tester, rig);
-    expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isFalse);
-
-    // Another process (the command line) changes the same file.
     final now = await rig.settings.load();
     rig.settings.writtenElsewhere(now.copyWith(cliEnabled: true));
     await tester.pump();
@@ -343,21 +413,18 @@ void main() {
       tester.widget<Switch>(switchOf('assistant.cliEnabled')).value,
       isFalse,
     );
-
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(
       tester.widget<Switch>(switchOf('assistant.cliEnabled')).value,
       isTrue,
     );
-
-    // A command-line change is in the list too, whose revision refreshes it.
     rig.settings.writtenElsewhere(
       (await rig.settings.load()).copyWith(enabled: true),
     );
     await rig.log.add(
       ActivityEntry(
-        time: DateTime(2026, 12, 26, 11),
+        time: DateTime.now(),
         client: 'airclone-cli 1',
         action: 'cli.on',
         outcome: Outcome.done,
@@ -365,67 +432,68 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isTrue);
+    expect(find.text('What it may do'), findsOneWidget);
   });
 
-  testWidgets('Add folder only takes a folder resolveInPlace accepts', (
+  test('Add folder result still goes through checkFolder', () async {
+    final rig = AssistantPageRig();
+    final container = ProviderContainer(
+      overrides: [assistantCoreProvider.overrideWith((_) async => rig.core)],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(assistantSettingsProvider, (_, _) {});
+    addTearDown(sub.close);
+    final ctrl = container.read(assistantSettingsProvider.notifier);
+    await ctrl.reload();
+    final gd = await rig.place('gd');
+    expect(
+      (await ctrl.checkFolder(gd, '../outside')).error,
+      'That path is outside the places shared with assistants.',
+    );
+    expect(
+      (await ctrl.checkFolder(gd, 'Missing')).error,
+      'There is no folder there.',
+    );
+    expect((await ctrl.checkFolder(gd, 'Work')).error, isNull);
+    const s3 = Remote(name: 's3', type: 's3', fs: 's3:');
+    expect(
+      await ctrl.addPickedFolder(gd, remote: s3, path: 'Work'),
+      contains('Choose a folder inside'),
+    );
+    expect(
+      await ctrl.addPickedFolder(gd, remote: gd.remote, path: 'Other/Work'),
+      'There is no folder there.',
+    );
+    expect(
+      await ctrl.addPickedFolder(gd, remote: gd.remote, path: 'Work'),
+      isNull,
+    );
+    final now = await rig.settings.load();
+    expect(now.places.single.root, 'Work');
+  });
+
+  testWidgets('Add folder opens the app folder chooser at that place', (
     tester,
   ) async {
     final rig = AssistantPageRig();
-    await pumpAssistant(tester, rig);
+    await rig.settings.change((now) async => now.copyWith(enabled: true));
+    await pumpAssistant(tester, rig, size: const Size(620, 1200));
     final gd = await rig.place('gd');
-    final addButton = find.byKey(ValueKey('assistant.addFolder.${gd.id}'));
-    await tester.ensureVisible(addButton);
+    final button = find.byKey(ValueKey('assistant.addFolder.${gd.id}'));
+    await tester.ensureVisible(button);
     await tester.pumpAndSettle();
-    await tester.tap(addButton);
+    await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Add folder'),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.enterText(find.byType(TextField), '../outside');
-    await tester.tap(find.byKey(const ValueKey('assistant.addFolder.submit')));
+    expect(find.text('Add folder'), findsOneWidget);
+    expect(find.text('Select this folder'), findsOneWidget);
+    expect(find.text('Work'), findsOneWidget);
+    await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('That path is outside the places shared with assistants.'),
-      findsOneWidget,
-    );
-
-    await tester.enterText(find.byType(TextField), 'Missing');
-    await tester.tap(find.byKey(const ValueKey('assistant.addFolder.submit')));
+    await tester.tap(find.text('Select this folder'));
     await tester.pumpAndSettle();
-    expect(find.text('There is no folder there.'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'Work/Projects');
-    await tester.tap(find.byKey(const ValueKey('assistant.addFolder.submit')));
-    await tester.pumpAndSettle();
-    expect(find.text('gd:Work/Projects'), findsOneWidget);
     final now = await rig.settings.load();
-    expect(now.places.single.root, 'Work/Projects');
-  });
-
-  testWidgets('places show label and kind', (tester) async {
-    final rig = AssistantPageRig();
-    rig.local = [
-      const Remote(
-        name: 'Projects',
-        type: 'local',
-        fs: '/projects/',
-        isLocal: true,
-      ),
-      const Remote(name: 'Disk (X:)', type: 'local', fs: 'X:/', isLocal: true),
-    ];
-    await pumpAssistant(tester, rig);
-    expect(find.text('gd'), findsOneWidget);
-    expect(find.text('s3'), findsOneWidget);
-    expect(find.text('Projects'), findsOneWidget);
-    expect(find.text('Disk (X:)'), findsOneWidget);
-    expect(find.text('Cloud remote'), findsNWidgets(2));
-    expect(find.text('Folder of this computer'), findsOneWidget);
-    expect(find.text('Drive'), findsOneWidget);
+    expect(now.places.single.root, 'Work');
+    expect(now.places.single.label, 'gd:Work');
+    expect(find.text('gd:Work'), findsOneWidget);
   });
 }

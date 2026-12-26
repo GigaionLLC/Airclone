@@ -204,7 +204,15 @@ List<AssistantSnippet> assistantSnippets(
       id: 'cursor',
       name: 'Cursor',
       where: '.cursor/mcp.json',
-      text: servers,
+      text: jsonEncode({
+        'mcpServers': {
+          'airclone': {
+            'type': 'stdio',
+            'command': command.program,
+            'args': command.arguments,
+          },
+        },
+      }),
     ),
     AssistantSnippet(
       id: 'vscode',
@@ -235,7 +243,7 @@ List<AssistantSnippet> assistantSnippets(
     AssistantSnippet(
       id: 'opencode',
       name: 'opencode',
-      where: 'opencode.jsonc',
+      where: 'opencode.json',
       text: jsonEncode({
         'mcp': {
           'servers': {
@@ -254,4 +262,33 @@ List<AssistantSnippet> assistantSnippets(
       text: servers,
     ),
   ];
+}
+
+/// In plain words what to do with [snippet] on this system.
+String snippetHowTo(AssistantSnippet snippet, {String? operatingSystem}) {
+  final os = operatingSystem ?? HostPlatform.operatingSystem;
+  final home = os == 'windows' ? r'%USERPROFILE%' : '~';
+  final sep = os == 'windows' ? r'\' : '/';
+  String path(String rest) => rest.replaceAll('/', sep);
+  return switch (snippet.id) {
+    'claude-desktop' => os == 'windows'
+        ? r'Paste this into %APPDATA%\Claude\claude_desktop_config.json, then restart Claude Desktop.'
+        : os == 'macos'
+        ? 'Paste this into ~/Library/Application Support/Claude/claude_desktop_config.json, then restart Claude Desktop.'
+        : 'Paste this into ~/.config/Claude/claude_desktop_config.json, then restart Claude Desktop.',
+    'claude-code' => 'Run this in a terminal, then start Claude Code again.',
+    'cursor' =>
+      'Paste this into .cursor/mcp.json in your project (or ~/.cursor/mcp.json for every project), then reload Cursor.',
+    'vscode' =>
+      'Paste this into .vscode/mcp.json in your project, then reload VS Code.',
+    'codex' =>
+      'Paste this into $home${path('/.codex/config.toml')}, then start Codex again.',
+    'gemini' =>
+      'Paste this into $home${path('/.gemini/settings.json')}, then start Gemini CLI again.',
+    'opencode' =>
+      'Paste this into opencode.json in your project or $home${path('/.config/opencode/opencode.json')}, then start opencode again.',
+    'lm-studio' =>
+      'Paste this into mcp.json in LM Studio (Program tab, Install > Edit mcp.json), then restart LM Studio.',
+    _ => 'Paste this where the program keeps its MCP servers.',
+  };
 }

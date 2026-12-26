@@ -7,11 +7,15 @@ library;
 import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone/src/assistant/window_actions.dart';
+import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/places.dart';
 import 'package:airclone/src/ui/assistant_section.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -19,7 +23,8 @@ import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const pageConfig = {
   'gd': {'type': 'drive', 'token': '{"refresh_token":"one","expiry":"a"}'},
@@ -28,7 +33,7 @@ const pageConfig = {
 
 class PageEngine implements RcloneClient {
   PageEngine([Map<String, Object?>? config])
-    : config = {...pageConfig, ...?config};
+    : config = config == null ? {...pageConfig} : {...config};
 
   final Map<String, Object?> config;
   final folders = <String>{'Work', 'Work/Projects'};
@@ -68,7 +73,28 @@ class PageEngine implements RcloneClient {
           'Features': {'About': false},
         };
       case 'operations/list':
-        return {'list': const []};
+        final path = (params['remote'] as String? ?? '').replaceAll(
+          RegExp(r'/+$'),
+          '',
+        );
+        final prefix = path.isEmpty ? '' : '$path/';
+        final children = <String>{
+          for (final folder in folders)
+            if (folder.startsWith(prefix) &&
+                !folder.substring(prefix.length).contains('/'))
+              folder.substring(prefix.length),
+        }.toList()..sort();
+        return {
+          'list': [
+            for (final name in children)
+              {
+                'Name': name,
+                'Path': '$prefix$name',
+                'IsDir': true,
+                'Size': -1,
+              },
+          ],
+        };
       default:
         return <String, dynamic>{};
     }
@@ -184,6 +210,25 @@ class MemoryActivityLog extends ActivityLog {
   }
 }
 
+class _PageWindow implements AppWindow {
+  @override
+  List<Job> get transfers => const [];
+
+  @override
+  Future<void> stopTransfer(int id) async {}
+
+  @override
+  Future<void> show(SavedPlace place, String folder, {String? file}) async {}
+}
+
+class _PageQuestionWindow implements QuestionWindow {
+  @override
+  Future<bool> showQuestion() async => false;
+
+  @override
+  Future<bool> endQuestion() async => true;
+}
+
 class AssistantPageRig {
   AssistantPageRig({
     Map<String, Object?>? config,
@@ -194,12 +239,15 @@ class AssistantPageRig {
     home = Directory.systemTemp.createTempSync('airclone-page');
     addTearDown(() => home.deleteSync(recursive: true));
     log = MemoryActivityLog();
+    approvals = Approvals(_PageQuestionWindow());
     core = AssistantCore(
       settings: settings,
       log: log,
       engine: () async => engine,
       places: catalogOf,
       followsLinks: () => false,
+      window: _PageWindow(),
+      approvals: approvals,
     );
   }
 
@@ -208,6 +256,7 @@ class AssistantPageRig {
   List<Remote> local;
   late final Directory home;
   late final MemoryActivityLog log;
+  late final Approvals approvals;
   late final AssistantCore core;
 
   Future<PlaceCatalog> catalogOf(RcloneClient client) async => PlaceCatalog(
@@ -249,6 +298,15 @@ class AssistantPageRig {
   }
 }
 
+class _ReadyEngine extends EngineController {
+  _ReadyEngine(this.client);
+  final RcloneClient client;
+
+  @override
+  EngineUi build() =>
+      EngineUi(phase: EnginePhase.ready, client: client, version: '1.76.1');
+}
+
 Future<void> pumpAssistant(
   WidgetTester tester,
   AssistantPageRig rig, {
@@ -258,6 +316,7 @@ Future<void> pumpAssistant(
   double textScale = 1.0,
   Widget child = const AssistantSection(),
 }) async {
+  SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -265,7 +324,10 @@ Future<void> pumpAssistant(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [assistantCoreProvider.overrideWith((_) async => rig.core)],
+      overrides: [
+        assistantCoreProvider.overrideWith((_) async => rig.core),
+        engineControllerProvider.overrideWith(() => _ReadyEngine(rig.engine)),
+      ],
       child: MaterialApp(
         theme: AppTheme.build(skin, brightness),
         home: Scaffold(

@@ -207,6 +207,7 @@ class SettingsContent extends ConsumerWidget {
         // phones, TV or a browser. Not gated on Advanced mode.
         if (assistantPossibleHere) ...[
           const SizedBox(height: Space.x5),
+          const _GroupHeader('Assistant access'),
           const AssistantSection(),
         ],
         if (desktop || engineFlags) ...[

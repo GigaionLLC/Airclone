@@ -17,12 +17,10 @@ import '../assistant/errors.dart';
 import '../assistant/host.dart';
 import '../assistant/place_path.dart';
 import '../assistant/settings.dart';
+import '../rclone/models/remote.dart';
+import 'display_name.dart';
 import 'entry_details.dart';
 import 'places.dart';
-
-/// Every place or program name shown on this page goes through here. Once
-/// 1.3.1-rc3 is in the branch this is `displayName` from `state/display_name.dart`.
-String assistantShownName(String name) => name;
 
 const _unset = Object();
 
@@ -75,8 +73,6 @@ class AssistantSettingsUi {
     this.changes = const [],
     this.auditLoaded = false,
     this.clearing = false,
-    this.allowDraft = const {},
-    this.sharedDraft = const {},
   });
 
   final AssistantSettings settings;
@@ -99,10 +95,6 @@ class AssistantSettingsUi {
   final bool auditLoaded;
   final bool clearing;
 
-  /// What an unticked place would be given when it is ticked under Own choice.
-  final Map<String, Set<Permission>> allowDraft;
-  final Map<String, bool> sharedDraft;
-
   AssistantSettingsUi copyWith({
     AssistantSettings? settings,
     List<AssistantPlaceRow>? rows,
@@ -115,8 +107,6 @@ class AssistantSettingsUi {
     List<ActivityEntry>? changes,
     bool? auditLoaded,
     bool? clearing,
-    Map<String, Set<Permission>>? allowDraft,
-    Map<String, bool>? sharedDraft,
   }) => AssistantSettingsUi(
     settings: settings ?? this.settings,
     rows: rows ?? this.rows,
@@ -131,26 +121,16 @@ class AssistantSettingsUi {
     changes: changes ?? this.changes,
     auditLoaded: auditLoaded ?? this.auditLoaded,
     clearing: clearing ?? this.clearing,
-    allowDraft: allowDraft ?? this.allowDraft,
-    sharedDraft: sharedDraft ?? this.sharedDraft,
   );
 
   Set<Permission> allowedFor(AssistantPlaceRow row) {
     final grant = row.grant;
-    if (grant != null) {
-      if (settings.set != AssistantSet.custom) return settings.allowed(grant);
-      return grant.allow;
-    }
-    return settings.set.allow ??
-        allowDraft[row.id] ??
-        const {Permission.look};
+    if (grant == null) return const {};
+    if (settings.set != AssistantSet.custom) return settings.allowed(grant);
+    return grant.allow;
   }
 
-  bool sharedFor(AssistantPlaceRow row) {
-    final grant = row.grant;
-    if (grant != null) return grant.shared;
-    return sharedDraft[row.id] ?? false;
-  }
+  bool sharedFor(AssistantPlaceRow row) => row.grant?.shared ?? false;
 }
 
 class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsUi> {
@@ -269,7 +249,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
           AssistantPlaceRow(
             id: g.id,
             label: g.label,
-            kind: 'Folder in ${assistantShownName(place.label)}',
+            kind: 'Folder in ${displayName(place.label)}',
             cloud: !place.remote.isLocal,
             root: g.root,
             place:
@@ -419,18 +399,15 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     }
     await _change((core) {
       return core.settings.change((now) async {
-        final before = now.places.where((g) => g.id == id).firstOrNull;
-        final allow = before?.allow ??
-            state.allowDraft[id] ??
-            (now.set == AssistantSet.custom
-                ? const {Permission.look}
-                : const <Permission>{});
-        final shared = before?.shared ?? state.sharedDraft[id] ?? false;
+        // A paused place that is ticked again starts over, like a new grant:
+        // old permissions (also delete) must not come back unseen.
         final grant = PlaceGrant.of(
           place,
           binding: binding,
-          allow: allow,
-          shared: shared,
+          allow: now.set == AssistantSet.custom
+              ? const {Permission.look}
+              : const <Permission>{},
+          shared: false,
         );
         return now.copyWith(
           places: [
@@ -447,13 +424,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     if (state.busy) return;
     final row = state.rows.where((r) => r.id == id).firstOrNull;
     if (row == null) return;
-    final grant = row.grant;
-    if (grant == null || row.paused) {
-      final allow = {...state.allowedFor(row)};
-      on ? allow.add(permission) : allow.remove(permission);
-      state = state.copyWith(allowDraft: {...state.allowDraft, id: allow});
-      return;
-    }
+    if (row.grant == null || row.paused) return;
     await _change((core) {
       return core.settings.change((now) async {
         return now.copyWith(
@@ -484,11 +455,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     if (state.busy) return;
     final row = state.rows.where((r) => r.id == id).firstOrNull;
     if (row == null) return;
-    final grant = row.grant;
-    if (grant == null || row.paused) {
-      state = state.copyWith(sharedDraft: {...state.sharedDraft, id: on});
-      return;
-    }
+    if (row.grant == null || row.paused) return;
     await _change((core) {
       return core.settings.change((now) async {
         return now.copyWith(
@@ -566,11 +533,10 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
           place,
           binding: binding,
           allow: old?.allow ??
-              state.allowDraft[place.id] ??
               (now.set == AssistantSet.custom
                   ? const {Permission.look}
                   : const <Permission>{}),
-          shared: old?.shared ?? state.sharedDraft[place.id] ?? false,
+          shared: old?.shared ?? false,
         );
         return now.copyWith(
           places: [
@@ -582,6 +548,30 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
       });
     });
     return null;
+  }
+
+  /// Adds the folder the app's chooser picked from [base], still checked by
+  /// [checkFolder] in the folder's own place.
+  Future<String?> addPickedFolder(
+    SavedPlace base, {
+    required Remote remote,
+    required String path,
+  }) async {
+    if (remote.fs != base.remote.fs) {
+      return 'Choose a folder inside ${displayName(base.label)}.';
+    }
+    final String relative;
+    if (base.root.isEmpty) {
+      relative = path;
+    } else if (path == base.root) {
+      return 'Choose a folder inside this place.';
+    } else if (path.startsWith('${base.root}/')) {
+      relative = path.substring(base.root.length + 1);
+    } else {
+      return 'Choose a folder inside ${displayName(base.label)}.';
+    }
+    if (relative.isEmpty) return 'Choose a folder inside this place.';
+    return addFolder(base, relative);
   }
 
   Future<void> startAnew() => _change((core) async {

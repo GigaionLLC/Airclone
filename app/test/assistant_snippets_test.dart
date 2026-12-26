@@ -181,6 +181,64 @@ void main() {
     });
   });
 
+  test('Cursor has type stdio, opencode uses mcp.servers in opencode.json', () {
+    final command = assistantCommand(
+      executable: '/opt/Airclone/airclone',
+      environment: const {},
+      operatingSystem: 'linux',
+    );
+    final snippets = assistantSnippets(command, operatingSystem: 'linux');
+    final cursor = jsonDecode(
+      snippets.singleWhere((s) => s.id == 'cursor').text,
+    ) as Map<String, dynamic>;
+    expect(
+      ((cursor['mcpServers'] as Map)['airclone'] as Map)['type'],
+      'stdio',
+    );
+    final opencodeSnippet = snippets.singleWhere((s) => s.id == 'opencode');
+    expect(opencodeSnippet.where, 'opencode.json');
+    final opencode = jsonDecode(opencodeSnippet.text) as Map<String, dynamic>;
+    final mcp = opencode['mcp'] as Map<String, dynamic>;
+    expect(mcp.containsKey('servers'), isTrue);
+    final server = (mcp['servers'] as Map)['airclone'] as Map;
+    expect(server['type'], 'local');
+    expect(server['command'], [command.program, '--mcp']);
+  });
+
+  test('snippetHowTo gives the usual file for each system', () {
+    final command = assistantCommand(
+      executable: '/opt/Airclone/airclone',
+      environment: const {},
+      operatingSystem: 'linux',
+    );
+    final snippets = assistantSnippets(command, operatingSystem: 'linux');
+    final desktop = snippets.singleWhere((s) => s.id == 'claude-desktop');
+    expect(
+      snippetHowTo(desktop, operatingSystem: 'linux'),
+      'Paste this into ~/.config/Claude/claude_desktop_config.json, then '
+      'restart Claude Desktop.',
+    );
+    expect(
+      snippetHowTo(desktop, operatingSystem: 'macos'),
+      contains('~/Library/Application Support/Claude/claude_desktop_config.json'),
+    );
+    expect(
+      snippetHowTo(desktop, operatingSystem: 'windows'),
+      contains(r'%APPDATA%\Claude\claude_desktop_config.json'),
+    );
+    expect(
+      snippetHowTo(desktop, operatingSystem: 'linux'),
+      contains('restart Claude Desktop'),
+    );
+    expect(
+      snippetHowTo(
+        snippets.singleWhere((s) => s.id == 'claude-code'),
+        operatingSystem: 'linux',
+      ),
+      contains('terminal'),
+    );
+  });
+
   test('every program has its own snippet and copyable command', () {
     final command = assistantCommand(
       executable: '/opt/Airclone/airclone',
