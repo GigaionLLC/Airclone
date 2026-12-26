@@ -545,6 +545,10 @@ and on the platform, which is why the list is not identical everywhere:
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
 
+Airclone checks archive names and the reported free space before unpacking.
+If it stops, the transfers list says why and whether any files were unpacked
+or left in the folder. The archive stays available to try again.
+
 There is no `Download` item on Android. Android's folder picker hands back a kind of address that
 rclone's local backend cannot write to, so on a phone you copy the file and paste it into a local
 folder instead.

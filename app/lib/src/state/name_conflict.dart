@@ -43,13 +43,17 @@ String _folded(String name) => canonicalName(name.toLowerCase());
 
 /// Whether two paths name the same entry under canonical normalization.
 /// Includes the implicit folders in archive listings and object stores.
-bool canonicalPathCollision(Iterable<String> paths) {
+bool canonicalPathCollision(Iterable<String> paths, {bool ignoreCase = false}) {
   final spellings = <String, String>{};
   for (final raw in paths) {
     final path = raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
     for (var end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) {
       final part = path.substring(0, end);
-      if (spellings.putIfAbsent(canonicalName(part), () => part) != part) {
+      if (spellings.putIfAbsent(
+            ignoreCase ? _folded(part) : canonicalName(part),
+            () => part,
+          ) !=
+          part) {
         return true;
       }
     }

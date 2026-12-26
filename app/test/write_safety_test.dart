@@ -1931,6 +1931,7 @@ void main() {
 class _Rcd implements RcloneClient, ObjectUploader {
   _Rcd(this.port);
   final int port;
+  int? freeSpaceForTest;
   final _http = HttpClient();
 
   @override
@@ -1938,6 +1939,9 @@ class _Rcd implements RcloneClient, ObjectUploader {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'operations/about' && freeSpaceForTest != null) {
+      return {'free': freeSpaceForTest};
+    }
     final req = await _http.post('127.0.0.1', port, method);
     req.headers.contentType = ContentType.json;
     req.write(jsonEncode(params ?? const {}));
@@ -2475,6 +2479,99 @@ void _realEngine() {
       expect(Directory('${disk.fs}out').existsSync(), isFalse);
       expect(zipped.existsSync(), isTrue);
     });
+
+    test('archive keeps case twins where the disk can store them', () async {
+      final zip = Archive()
+        ..addFile(ArchiveFile.string('A.txt', 'upper'))
+        ..addFile(ArchiveFile.string('a.txt', 'lower'))
+        ..addFile(ArchiveFile.string('note\u202E.txt', 'marked'));
+      final file = File('$root/names.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(zip));
+      write({'probe/A.txt': 'probe', 'neighbor.txt': 'keep'});
+      final foldsCase = File('$root/w/probe/a.txt').existsSync();
+      final out = '${disk.fs}out';
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: out,
+            ),
+          );
+      final job = await _over(c);
+      if (foldsCase) {
+        expect(job.error, contains('Two names would land in the same place'));
+        expect(Directory(out).existsSync(), isFalse);
+      } else {
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read(), containsPair('out/A.txt', 'upper'));
+        expect(read(), containsPair('out/a.txt', 'lower'));
+        expect(read(), containsPair('out/note\u202E.txt', 'marked'));
+      }
+      expect(read()['neighbor.txt'], 'keep');
+      expect(file.existsSync(), isTrue);
+    });
+
+    test(
+      'archive stops before writing when the reported destination is full',
+      () async {
+        final zip = Archive()
+          ..addFile(ArchiveFile.string('letter.txt', 'normal file'));
+        final file = File('$root/letter.zip')
+          ..writeAsBytesSync(ZipEncoder().encode(zip));
+        final client = c.read(engineControllerProvider).client! as _Rcd;
+        client.freeSpaceForTest = 1;
+        write({'out/letter.txt': 'keep', 'neighbor.txt': 'also keep'});
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: file.path,
+                dest: '${disk.fs}out',
+              ),
+              replaces: true,
+            );
+        final job = await _over(c);
+        expect(job.status, JobStatus.failed);
+        expect(
+          job.error,
+          'There is not enough free space. Nothing was extracted.',
+        );
+        expect(read(), {'out/letter.txt': 'keep', 'neighbor.txt': 'also keep'});
+        expect(file.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'a benign archive link leaves an ordinary file inside the folder',
+      () async {
+        final tar = Archive()
+          ..addFile(ArchiveFile.symlink('alias', 'letter.txt'))
+          ..addFile(ArchiveFile.string('letter.txt', 'inside'));
+        final file = File('$root/letter.tar')
+          ..writeAsBytesSync(TarEncoder().encode(tar));
+        write({'neighbor.txt': 'keep'});
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: file.path,
+                dest: '${disk.fs}out',
+              ),
+            );
+        final job = await _over(c);
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read()['out/letter.txt'], 'inside');
+        expect(read()['neighbor.txt'], 'keep');
+        expect(
+          FileSystemEntity.typeSync('${disk.fs}out/alias', followLinks: false),
+          isNot(FileSystemEntityType.link),
+        );
+      },
+    );
 
     test('a search below the top finds the file itself, not one of the same '
         'name a folder deeper', () async {

@@ -1,0 +1,74 @@
+import 'package:airclone/src/state/archive_inventory.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('archive path validation rejects paths outside the destination', () {
+    for (final label in [
+      '../outside.txt',
+      r'..\outside.txt',
+      '/absolute.txt',
+      r'C:\absolute.txt',
+      r'\\example\share\absolute.txt',
+    ]) {
+      final inventory = ArchiveInventory()..read('5 $label');
+      expect(
+        inventory.problem,
+        contains('Nothing was extracted.'),
+        reason: label,
+      );
+      expect(inventory.paths, isEmpty);
+    }
+  });
+
+  test('archive inventory checks repeated files and implied folders', () {
+    final duplicate = ArchiveInventory()
+      ..read('0 notes/')
+      ..read('3 notes/a.txt')
+      ..read('4 notes/a.txt');
+    expect(duplicate.problem, contains('more than once'));
+
+    final fileAsFolder = ArchiveInventory()
+      ..read('3 report.txt')
+      ..read('4 report.txt/extra.txt');
+    expect(fileAsFolder.checkNames(), contains('as a file and a folder'));
+
+    final caseTwins = ArchiveInventory()
+      ..read('3 A.txt')
+      ..read('4 a.txt');
+    expect(caseTwins.checkNames(), isNull);
+    expect(caseTwins.checkNames(ignoreCase: true), contains('same place'));
+
+    final spellings = ArchiveInventory()
+      ..read('3 caf\u00E9/a.txt')
+      ..read('4 cafe\u0301/b.txt');
+    expect(spellings.checkNames(), contains('same place'));
+  });
+
+  test('archive inventory sums bytes and refuses unreadable sizes', () {
+    final inventory = ArchiveInventory(freeBytes: 10)
+      ..read('     4 a.txt')
+      ..read('     6 b.txt');
+    expect(inventory.bytes, 10);
+    expect(inventory.problem, isNull);
+    inventory.read('     1 c.txt');
+    expect(inventory.problem, contains('not enough free space'));
+
+    for (final line in [
+      '-1 broken.txt',
+      'unknown broken.txt',
+      '9007199254740992 broken.txt',
+    ]) {
+      final invalid = ArchiveInventory()..read(line);
+      expect(invalid.problem, contains('Could not read an entry'));
+    }
+  });
+
+  test(
+    'archive inventory preserves names whose hidden signs are shown by the UI',
+    () {
+      final inventory = ArchiveInventory()..read('7 file\u202Ename.txt');
+      expect(inventory.problem, isNull);
+      expect(inventory.paths.single, 'file\u202Ename.txt');
+    },
+  );
+}

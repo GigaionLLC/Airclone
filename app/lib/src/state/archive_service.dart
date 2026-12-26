@@ -8,8 +8,10 @@ import '../rclone/models/job.dart';
 import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
+import 'archive_inventory.dart';
 import 'cache_crypto.dart';
 import 'disk_links.dart';
+import 'display_name.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
@@ -196,13 +198,16 @@ class ArchiveService {
       );
       return job.id;
     }
+    int? extractBytes;
     if (extracts) {
-      final why = await _checkExtractNames(
+      final checked = await _checkExtractNames(
         cmd,
         rclone,
         first,
         replaces: replaces,
       );
+      final why = checked.problem;
+      extractBytes = checked.bytes;
       if (why != null || stopped) {
         jobs.markDone(
           job.id,
@@ -337,6 +342,13 @@ class ArchiveService {
       '--stats-one-line',
       '--stats-log-level',
       'NOTICE',
+      // Enforce the checked byte count on the stream, not just the listing.
+      if (extractBytes case final bytes?) ...[
+        '--max-transfer',
+        '${bytes == 0 ? 1 : bytes}B',
+        '--cutoff-mode',
+        'hard',
+      ],
       // Names every file it writes (see [ExtractedNames]).
       if (extracts) '-vv',
       ..._configArgs(),
@@ -448,7 +460,11 @@ class ArchiveService {
             await settle((o) => o.drop()) ?? await _lost(names, cmd.destLabel);
       } else {
         error = [
-          errTail.isNotEmpty ? errTail.last : 'rclone exited with code $code',
+          if (extracts) 'Unpacking stopped.',
+          if (errTail.isNotEmpty)
+            displayName(errTail.last)
+          else
+            'rclone exited with code $code',
           if (unpacking case final u?)
             await discard(u)
           else if (extracts)
@@ -486,7 +502,7 @@ class ArchiveService {
   /// What to say when extracting right into place was cut short.
   String _cutOff(ExtractedNames? names, {required bool replaces}) {
     final last = names?.last;
-    final file = last == null ? 'the last file' : '"$last"';
+    final file = last == null ? 'the last file' : '"${displayName(last)}"';
     return 'What was extracted is still there. '
         '${file[0].toUpperCase()}${file.substring(1)} may be cut off'
         '${replaces ? ', and an old file of that name is gone' : ''}.';
@@ -647,43 +663,72 @@ class ArchiveService {
     return names.outcome(ignoresCase: ignoresCase);
   }
 
-  Future<String?> _checkExtractNames(
+  Future<({String? problem, int? bytes})> _checkExtractNames(
     ArchiveCommand cmd,
     String binary,
     RcloneClient? client, {
     required bool replaces,
   }) async {
-    final names = <String>[];
+    const cannotCheckDestination = (
+      problem: 'Could not check the destination. Nothing was extracted.',
+      bytes: null,
+    );
+    final inventory = ArchiveInventory(
+      freeBytes: await _spaceFor(client, cmd.destLabel),
+    );
     try {
       await _readList(
-        buildArchiveCommand(
-          op: ArchiveOp.list,
-          source: cmd.sourceLabel,
-          extraFlags: ['--plain'],
-        ),
-        names.add,
+        buildArchiveCommand(op: ArchiveOp.list, source: cmd.sourceLabel),
+        inventory.read,
         binary: binary,
+        stopWhen: () => inventory.problem != null,
       );
+      if (inventory.problem case final problem?)
+        return (problem: problem, bytes: null);
+      var existing = const <RcloneFile>[];
       if (replaces) {
-        if (client == null)
-          return 'Could not check the destination. Nothing was extracted.';
+        if (client == null) return cannotCheckDestination;
         final current = await RcApi(client).operations.listOrNull(
           cmd.destLabel,
           '',
           opt: const {'recurse': true, 'noModTime': true, 'noMimeType': true},
         );
-        if (current == null)
-          return 'Could not check the destination. Nothing was extracted.';
-        names.addAll(current.map((entry) => entry.path));
+        if (current == null) return cannotCheckDestination;
+        existing = current;
       }
+      final remote = Remote(name: '', type: '', fs: cmd.destLabel);
+      final ignoresCase = await _ref.read(fileOpsProvider).ignoresCase(remote);
+      return (
+        problem: inventory.checkNames(
+          existing: existing.map((entry) => entry.path),
+          ignoreCase: ignoresCase,
+        ),
+        bytes: inventory.bytes,
+      );
     } on ArchiveError catch (e) {
-      return 'Could not check the archive. Nothing was extracted. ${e.message}';
+      return (
+        problem:
+            'Could not check the archive. Nothing was extracted. ${displayName(e.message)}',
+        bytes: null,
+      );
     } on RcloneException {
-      return 'Could not check the destination. Nothing was extracted.';
+      return cannotCheckDestination;
     }
-    return canonicalPathCollision(names)
-        ? 'Two names would land in the same place. Nothing was extracted.'
-        : null;
+  }
+
+  Future<int?> _spaceFor(RcloneClient? client, String dest) async {
+    if (client == null) return null;
+    final ops = RcApi(client).operations;
+    final parent = splitPlace(dest).folder;
+    for (final fs in {dest, if (parent.isNotEmpty) parent}) {
+      try {
+        final free = (await ops.about(fs))['free'];
+        if (free is int && free >= 0) return free;
+      } on RcloneException {
+        // Some backends do not report free space, and the destination may be new.
+      }
+    }
+    return null;
   }
 
   /// Largest number of `archive list` lines kept in memory / rendered — a
@@ -713,6 +758,7 @@ class ArchiveService {
     ArchiveCommand cmd,
     void Function(String) onLine, {
     String? binary,
+    bool Function()? stopWhen,
   }) async {
     if (!subprocessAllowedHere) {
       throw const ArchiveError('Archives are not available in this build.');
@@ -738,7 +784,10 @@ class ArchiveService {
     final outDone = proc.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .forEach(onLine);
+        .forEach((line) {
+          onLine(line);
+          if (stopWhen?.call() ?? false) proc.kill();
+        });
     final errDone = proc.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
         .forEach(err.write);
@@ -751,7 +800,7 @@ class ArchiveService {
     }
     await outDone.catchError((_) {});
     await errDone.catchError((_) {});
-    if (code != 0) {
+    if (code != 0 && !(stopWhen?.call() ?? false)) {
       final e = err.toString().trim();
       throw ArchiveError(
         e.isEmpty ? 'rclone exited with code $code' : e.split('\n').last,

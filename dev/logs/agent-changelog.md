@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 08:45] - Check archives before opening the destination
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Archive inventory and extraction service, archive regression tests, and browsing docs.
+
+**Database/API Changes:** None
+
+**Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
+
+
 ## [2026-12-26 08:43] - Keep both when accents are written in different ways
 
 **Agent:** Codex (GPT-6)

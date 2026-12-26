@@ -330,8 +330,9 @@ only when a transfer starts, so what another program writes there during a long 
 **Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
 the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
 so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
-protected. rclone 1.75.1 and later (older ones are refused) stops at a member with `..` in its path and
-puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
+protected. Extraction uses the engine version gate and checks the sized inventory
+before opening the destination. It refuses unsafe or conflicting paths and uses
+the checked size as the extraction limit. Over an existing folder an archive is extracted into a new
 folder `airclone-extract-…` inside it and moved into place when it is complete, so a Stop or a full disk
 changes nothing there. A remote that can neither move nor copy by itself is written to directly, and the job
 names the file that may be cut off. Members that get one name overwrite each other; the job then

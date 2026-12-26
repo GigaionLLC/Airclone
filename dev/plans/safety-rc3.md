@@ -23,7 +23,7 @@ engine with isolated config, home, and temporary directories.
 - [x] Seeded file operations against rclone 1.76.1.
 - [x] Recheck a destination after replace approval.
 - [x] Canonical name equivalence on a normalizing Mac volume.
-- [ ] Archive containment and transparent extraction failures.
+- [x] Archive containment and transparent extraction failures.
 - [ ] Update request and trust regressions.
 - [ ] Security promises linked to executable tests.
 - [ ] Suite isolation and split full run.
