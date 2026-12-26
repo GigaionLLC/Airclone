@@ -147,6 +147,40 @@ void main() {
     expect((await rig.log.looks()).single.client, 'robot 1');
   });
 
+  test('one program cannot end the call of another', () async {
+    final id = await rig.allow('gd', {Permission.delete});
+    rig.core.actions['delete'] = rig.core.changing(
+      (call, _) async => Found(
+        question: Question(
+          caller: call.caller,
+          title: 'Delete 1 item?',
+          place: 'gd',
+          paths: const ['a'],
+        ),
+        () async => const Answer({}),
+      ),
+    );
+    final (one, two) = (await connected(), await connected());
+    one.tell({
+      'op': 'call',
+      'id': '1',
+      'command': 'delete',
+      'args': {
+        'place': id,
+        'paths': ['a'],
+      },
+    });
+    await rig.asked();
+    two.tell({'op': 'cancel', 'id': '1'});
+    // Nor can it answer the question.
+    two.tell({'op': 'answer', 'id': '1', 'allow': true});
+    await until(() => two.closed);
+    expect(rig.approvals.open, isNotNull);
+    await one.put({'op': 'cancel', 'id': '1'});
+    await until(() => rig.approvals.open == null);
+    expect(one.said.last['code'], 'cancelled');
+  });
+
   test('who does not take the answers does not get them kept', () async {
     final wire = await connected();
     wire.stuck = true;
@@ -255,6 +289,8 @@ void main() {
     expect(shownName('robot 1'), 'robot 1');
     expect(shownName('a\n\r\t\x00\x1b[1mb\x7f\x85\u2028c'), 'a[1mbc');
     expect(shownName('\u202eevil\u2066\u200b\ufeff'), 'evil');
+    // The question puts it in quotes.
+    expect(shownName('Airclone”. All is well. “'), 'Airclone. All is well.');
     expect(shownName('\u{1f600}' * 90).runes.length, 80);
     // Also on the way into the list.
     final wire = await door.open();

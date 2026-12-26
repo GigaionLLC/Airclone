@@ -758,6 +758,25 @@ void main() {
       }
     });
 
+    test('nor do calls that came to nothing', () async {
+      final log = ActivityLog(
+        File('${Directory.systemTemp.createTempSync().path}/l'),
+      );
+      addTearDown(() => log.file.parent.deleteSync(recursive: true));
+      ActivityEntry entry(String path, Outcome outcome) => ActivityEntry(
+        time: DateTime(2026),
+        client: 'robot',
+        action: 'move',
+        path: path,
+        outcome: outcome,
+      );
+      await log.add(entry('gone', Outcome.done));
+      await Future.wait([
+        for (var i = 0; i < 510; i++) log.add(entry('$i', Outcome.failed)),
+      ]);
+      expect((await log.changes()).last.path, 'gone');
+    });
+
     test('a row that was cut off does not lose the others', () async {
       final rig = AssistantRig(_engine());
       final id = await rig.allow('gd', {Permission.look});

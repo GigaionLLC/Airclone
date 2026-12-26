@@ -49,12 +49,13 @@ class _Malformed implements Exception {
   const _Malformed();
 }
 
-/// What a program calls itself, fit for a list or a question: on one line, and
-/// with no sign that hides or turns around what comes after it.
+/// What a program calls itself, fit for a list or a question, which puts it in
+/// quotes: on one line, and with no sign that ends those, hides or turns around
+/// what comes after it.
 @visibleForTesting
 String shownName(String said) {
   final clean = said.replaceAll(
-    RegExp(r'[\p{C}\p{Zl}\p{Zp}]', unicode: true),
+    RegExp(r'[\p{C}\p{Zl}\p{Zp}“”„"]', unicode: true),
     '',
   );
   return String.fromCharCodes(clean.trim().runes.take(80));
@@ -282,6 +283,10 @@ class _Session {
       } on AssistantError catch (e) {
         _running.remove(id);
         await _error(id, e);
+      } catch (_) {
+        // Nothing should come here. Its text is not for outside.
+        _running.remove(id);
+        await _error(id, const AssistantError(AssistantCode.engine));
       }
     }());
   }

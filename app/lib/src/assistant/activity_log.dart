@@ -194,11 +194,12 @@ class ActivityLog {
         ? entry
         : entry._with(repeats: same.repeats + entry.repeats);
     if (list.length <= kept) return;
-    // A refusal goes before a change does, or many refusals would hide it.
-    final refused = list.entries.where(
-      (e) => e.value.outcome == Outcome.refused,
+    // What came to nothing goes before a change does, or many of those would
+    // hide it.
+    final idle = list.entries.where(
+      (e) => e.value.outcome != Outcome.done && !e.value.allowed,
     );
-    list.remove((refused.firstOrNull ?? list.entries.first).key);
+    list.remove((idle.firstOrNull ?? list.entries.first).key);
   }
 
   Future<void> add(ActivityEntry entry) async {

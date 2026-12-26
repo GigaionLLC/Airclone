@@ -125,13 +125,14 @@ void main() {
     ask(
       question(
         by: const Caller(name: '', cli: true),
-        paths: ['a\u202Etxt.exe', 'b\nand 0 more'],
+        paths: ['a\u202Etxt.exe', 'b\nand 0 more', '\u3164\u2800'],
         from: 'c\u202Etxt.exe',
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('a\u27E6U+202E\u27E7txt.exe'), findsOneWidget);
     expect(find.text('b\u27E6U+000A\u27E7and 0 more'), findsOneWidget);
+    expect(find.text('\u27E6U+3164\u27E7\u27E6U+2800\u27E7'), findsOneWidget);
     expect(find.text('From c\u27E6U+202E\u27E7txt.exe'), findsOneWidget);
     expect(
       find.text('A command in a terminal asks. It gives no name.'),

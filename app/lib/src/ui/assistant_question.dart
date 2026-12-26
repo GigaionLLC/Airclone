@@ -313,9 +313,13 @@ class _QuestionCardState extends State<_QuestionCard> {
   }
 }
 
-/// With each sign that hides, or turns around what comes after it, as its number.
+/// With each sign that hides, or turns around what comes after it, as its number;
+/// also the letters that are only empty.
 String _plain(String text) => text.replaceAllMapped(
-  RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', unicode: true),
+  RegExp(
+    r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034F\u115F\u1160\u17B4\u17B5\u2800\u3164\uFFA0]',
+    unicode: true,
+  ),
   (m) =>
       '\u27E6U+${m[0]!.runes.first.toRadixString(16).toUpperCase().padLeft(4, '0')}\u27E7',
 );

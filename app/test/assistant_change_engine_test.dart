@@ -585,6 +585,55 @@ remote = odd:${disk.path}/a
       expect(all(), before);
     });
 
+    test('what goes wrong names nothing of this computer', () async {
+      await mayReplace();
+      put('a/dir/x.txt');
+      put('b/shut/x.txt');
+      put('a/shut.txt');
+      Process.runSync('chmod', ['000', '${disk.path}/a/shut.txt']);
+      Process.runSync('chmod', ['500', '${disk.path}/b/shut']);
+      addTearDown(
+        () => Process.runSync('chmod', ['700', '${disk.path}/b/shut']),
+      );
+      final said = <String>[];
+      for (final (command, args) in <(String, Map<String, Object?>)>[
+        ('copy', fromTo('shut.txt', 'new.txt')),
+        ('copy', fromTo('one.txt', 'shut/new.txt')),
+        ('move', fromTo('dir', 'shut/dir')),
+        ('new_folder', {'place': b, 'parent': 'shut', 'name': 'n'}),
+        ('rename', {'place': b, 'path': 'shut/x.txt', 'newName': 'y.txt'}),
+        ('read_file', {'place': a, 'path': 'shut.txt'}),
+        ('list', {'place': a, 'path': 'one.txt'}),
+      ]) {
+        try {
+          final answer = await rig.ask(command, args);
+          said.add('$answer');
+          if (answer.containsKey('jobId')) {
+            expect((await ended(answer)).status, JobStatus.failed);
+          }
+        } on AssistantError catch (e) {
+          said.add('$e ${e.message}');
+        }
+      }
+      try {
+        said.add(
+          '${await rig.askAllowed('delete', {
+            'place': b,
+            'paths': ['shut/x.txt'],
+          })}',
+        );
+      } on AssistantError catch (e) {
+        said.add('$e ${e.message}');
+      }
+      said
+        ..add('${await rig.ask('transfers', {'action': 'list'})}')
+        ..add(rig.log.file.readAsStringSync());
+      expect(text('b/shut/x.txt'), 'x');
+      for (final hidden in [disk.path, 'permission denied', 'Exception']) {
+        expect(said.join('\n'), isNot(contains(hidden)), reason: hidden);
+      }
+    }, skip: Platform.isWindows ? 'chmod' : false);
+
     test('without its engine nothing is begun', () async {
       await mayReplace();
       put('b/one.txt', 'old');

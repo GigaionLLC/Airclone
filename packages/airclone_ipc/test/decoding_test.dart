@@ -70,6 +70,16 @@ void main() {
       expect(decoder.add(const [0x0A]), hasLength(1));
     });
 
+    test('a very deep frame is read or refused, and nothing breaks', () {
+      const deep = 500000;
+      expect(
+        () => decodeFrameLine(utf8.encode('[' * deep)),
+        throwsA(isA<BridgeFrameException>()),
+      );
+      final frame = '{"op":"x","a":${'[' * deep}${']' * deep}}';
+      expect(decodeFrameLine(utf8.encode(frame))['op'], 'x');
+    });
+
     test('several frames split across chunks', () {
       final decoder = BridgeLineDecoder(maxBytes: 1024 * 1024);
       final one = line(<String, Object?>{'op': 'ping'});
