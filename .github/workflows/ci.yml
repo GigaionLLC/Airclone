@@ -233,7 +233,7 @@ jobs:
           flutter pub get
           flutter test test/engine_program_test.dart
           # Quick Connect, with rclone as the server too, and links on a real SSH server.
-          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart
+          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart test/file_undo_engine_test.dart
           docker run -d --name airclone-sftp -p 127.0.0.1::22 alpine:3 sh -c '
             apk add --no-cache openssh && ssh-keygen -A &&
             adduser -D test && echo test:airclone-test | chpasswd &&
