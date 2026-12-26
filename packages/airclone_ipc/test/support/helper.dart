@@ -58,7 +58,7 @@ Future<void> main(List<String> args) async {
     );
     stdout.writeln('READY');
     await stdout.flush();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(seconds: 1));
     // Deliberately exit without closing the connection: the OS closes it.
     exit(0);
   }

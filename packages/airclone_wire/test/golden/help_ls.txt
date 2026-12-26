@@ -1,0 +1,9 @@
+Usage: airclone ls <place>[:<path>] [--limit N] [--json]
+Lists the entries in one folder inside a saved place. Prints names and details
+only; it cannot read file contents. Limit: 500 entries per call.
+Options: --limit N (1..500); --json prints one JSON envelope.
+Example: airclone ls "Google Drive:Backups" --json
+Example: airclone ls "Google Drive:Backups/Photos"
+Names with control signs are shown with U+XXXX in text; --json keeps exact escaped names.
+Delete, replace and sync always ask in an Airclone window; a program that can run commands can use the terminal switch too.
+Exit: 0 ok; 1 failed or partial; 2 bad arguments or could not start; 3 asked and not approved; 4 refused by settings or permission.

@@ -1,0 +1,21 @@
+name: airclone_wire
+description: >-
+  Command line and MCP wire layer for Airclone: parses requests, talks to the
+  Airclone bridge and prints results. Pure Dart, no engine or rules.
+publish_to: none
+version: 1.4.0
+repository: https://github.com/GigaionLLC/Airclone
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  # The local same-user bridge endpoint (Unix socket / Windows named pipe).
+  airclone_ipc:
+    path: ../airclone_ipc
+  # Pinned exactly: dual-era MCP (2026-07-28 and legacy initialization) on stdio.
+  mcp_dart: 2.4.5
+
+dev_dependencies:
+  test: ^1.25.0
+  flutter_lints: ^6.0.0
