@@ -610,6 +610,7 @@ void main() {
       AppCommands.disconnectQuick,
       AppCommands.moveHere,
       AppCommands.forward,
+      AppCommands.undo,
       AppCommands.reopenTab,
       AppCommands.closeTabsRight,
       AppCommands.showInFolder,

@@ -34,21 +34,37 @@ Future<({Remote remote, String path})?> showDestinationPicker(
   BuildContext context, {
   String title = 'Choose destination',
   bool toKeep = false,
+  Remote? startInRemote,
+  String startInPath = '',
 }) {
   return showDialog<({Remote remote, String path})?>(
     context: context,
-    builder: (_) => _DestinationPickerDialog(title: title, toKeep: toKeep),
+    builder: (_) => _DestinationPickerDialog(
+      title: title,
+      toKeep: toKeep,
+      startInRemote: startInRemote,
+      startInPath: startInPath,
+    ),
   );
 }
 
 class _DestinationPickerDialog extends ConsumerStatefulWidget {
-  const _DestinationPickerDialog({required this.title, required this.toKeep});
+  const _DestinationPickerDialog({
+    required this.title,
+    required this.toKeep,
+    this.startInRemote,
+    this.startInPath = '',
+  });
 
   final String title;
 
   /// For something that is still there tomorrow, such as a task: without the
   /// servers of Quick Connect.
   final bool toKeep;
+
+  /// Opens directly in this place's folder, for Add folder.
+  final Remote? startInRemote;
+  final String startInPath;
 
   @override
   ConsumerState<_DestinationPickerDialog> createState() =>
@@ -73,6 +89,14 @@ class _DestinationPickerDialogState
   void initState() {
     super.initState();
     unawaited(ref.read(windowsDisksProvider.notifier).look());
+    final start = widget.startInRemote;
+    if (start != null) {
+      _selectedRemote = start;
+      _currentPath = widget.startInPath;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_load());
+      });
+    }
   }
 
   /// Path split into navigable breadcrumb segments.

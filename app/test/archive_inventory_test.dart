@@ -37,6 +37,41 @@ void main() {
     }
   });
 
+  test('only a tar may name a file twice', () {
+    for (final name in ['a.tar', 'a.TAR.GZ', 'a.tar.zst', 'a.tgz', 'a.txz']) {
+      expect(ArchiveInventory.isTar(name), isTrue, reason: name);
+    }
+    for (final name in ['a.zip', 'a.7z', 'tar.zip', 'a.tar/b.zip']) {
+      expect(ArchiveInventory.isTar(name), isFalse, reason: name);
+    }
+    final appended = ArchiveInventory(appends: true)
+      ..read('3 a.txt')
+      ..read('4 a.txt');
+    expect(appended.checkNames(), isNull);
+    // Both are written, one after the other.
+    expect(appended.bytes, 7);
+  });
+
+  test('only case is compared with what is there already', () {
+    final inventory = ArchiveInventory()
+      ..read('3 cafe\u0301/a.txt')
+      ..read('4 Notes.txt');
+    for (final ignoreCase in [false, true]) {
+      expect(
+        inventory.checkNames(
+          existing: ['caf\u00E9/a.txt'],
+          ignoreCase: ignoreCase,
+        ),
+        isNull,
+      );
+    }
+    expect(inventory.checkNames(existing: ['notes.txt']), isNull);
+    expect(
+      inventory.checkNames(existing: ['notes.txt'], ignoreCase: true),
+      contains('same place'),
+    );
+  });
+
   test('a name with a colon is not a drive', () {
     final inventory = ArchiveInventory()..read('5 a:notes.txt');
     expect(inventory.problem, isNull);
