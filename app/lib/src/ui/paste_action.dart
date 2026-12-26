@@ -14,10 +14,10 @@ import '../state/arranged_layout.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
-import '../state/file_ops.dart';
 import '../state/file_undo.dart';
 import '../state/folder_outcome.dart';
 import '../state/name_conflict.dart';
+import '../state/paste_flow.dart';
 import '../state/replacement_check.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
@@ -30,9 +30,6 @@ import 'pane_drag.dart' show PaneDragData, joinPath;
 /// refused, so it can't dispatch the same move twice or stack a second conflict
 /// dialog.
 final _transferInFlightProvider = StateProvider<Completer<void>?>((_) => null);
-
-/// Where the files that this browser is uploading will be. No job knows them.
-final _uploadsProvider = Provider<List<List<String>>>((_) => []);
 
 /// Things to transfer that share one folder.
 typedef TransferSource = ({
@@ -178,7 +175,7 @@ Future<bool> transferSourcesInto(
     return false;
   }
   return _whileBusy(w, () async {
-    final dest = await _Destination.read(w, destRemote, destPath);
+    final dest = await _destination(w, destRemote, destPath);
     if (dest == null) return false;
     (knownNames ?? const []).forEach(dest.take);
     final svc = w.ref.read(transferServiceProvider);
@@ -325,10 +322,10 @@ Future<void> uploadNamesIntoFolder(
     await other.future;
   }
   if (names.isEmpty || !w.context.mounted) return;
-  final uploads = w.ref.read(_uploadsProvider);
+  final uploads = w.ref.read(uploadsProvider);
   final sending = <(PastePlan, List<String>, ReplacementCheck?)>[];
   await _whileBusy(w, () async {
-    final dest = await _Destination.read(w, remote, folderPath);
+    final dest = await _destination(w, remote, folderPath);
     if (dest == null || !w.context.mounted) return;
     final plan = await dest.plan(
       w.context,
@@ -398,7 +395,7 @@ askWhereToWrite(
   );
   return _whileBusy(w, () async {
     final (folder: parent, :name) = splitPlace(dest);
-    final there = await _Destination.read(w, at(parent), '', mayBeNew: true);
+    final there = await _destination(w, at(parent), '', mayBeNew: true);
     if (there == null) return null;
     if (name.isEmpty && !folder) {
       if (w.context.mounted) _say(w.context, 'The archive needs a name.');
@@ -421,7 +418,7 @@ askWhereToWrite(
         there.folders.any((f) => f.toLowerCase() == name.toLowerCase());
     var keep =
         isFolder != folder ||
-        there._differentSpelling(name, byCase: await there.ignoresCase());
+        there.differentSpelling(name, byCase: await there.ignoresCase());
     for (final s in sources) {
       final place = placeOf(s);
       keep |=
@@ -432,7 +429,7 @@ askWhereToWrite(
       return (dest: await free(second), replaces: false, approval: null);
     }
     if (folder && name.isNotEmpty) {
-      final inside = await _Destination.read(
+      final inside = await _destination(
         w,
         at('$parent$name/'),
         '',
@@ -526,151 +523,32 @@ void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
   context,
 )?.showSnackBar(SnackBar(content: Text(displayText(text))));
 
-/// The folder that is about to be written to, and the names taken there.
-class _Destination {
-  _Destination._(
-    this.place,
-    this.taken,
-    this.ignoresCase,
-    this._client,
-    this._fs,
-    this._path,
-  ) : _canonical = {for (final n in taken) canonicalName(n)},
-      _folded = {for (final n in taken) canonicalName(n.toLowerCase())};
-
-  final List<String> place;
-  final RcloneClient _client;
-  final String _fs;
-  final String _path;
-
-  /// The names the person chose to replace, each with what was there, if that
-  /// could be seen.
-  final approved = <String, ReplacementCheck?>{};
-
-  Future<ReplacementCheck> snapshot(String name) => ReplacementCheck.capture(
-    _client,
-    (fs: _fs, path: name.isEmpty ? _path : joinPath(_path, name)),
+/// [Destination.read], which tells the user when the folder does not say what is
+/// in it. Null too when the window is gone.
+Future<Destination?> _destination(
+  WindowScope w,
+  Remote remote,
+  String path, {
+  bool mayBeNew = false,
+}) async {
+  final there = await Destination.read(
+    w.ref.read,
+    remote,
+    path,
+    mayBeNew: mayBeNew,
   );
-
-  /// Added to by [take] only.
-  final Set<String> taken;
-  final Set<String> _canonical;
-  final Set<String> _folded;
-
-  void take(String name) {
-    taken.add(name);
-    _canonical.add(canonicalName(name));
-    _folded.add(canonicalName(name.toLowerCase()));
+  if (!w.context.mounted) return null;
+  if (there == null) {
+    _say(
+      w.context,
+      "Couldn't check the destination folder, so nothing was "
+      'copied — check the connection and try again.',
+    );
   }
+  return there;
+}
 
-  /// Names that what is being sent now will have there.
-  final _ours = <String>{};
-
-  void takeForThis(String name) {
-    take(name);
-    _ours.add(name);
-  }
-
-  /// Those of [taken] that are known to be folders, and known to be files. A
-  /// remote that allows a name twice can have it in both.
-  final folders = <String>{};
-  final files = <String>{};
-
-  /// Whether `A.txt` and `a.txt` are one file there. Asked at most once, and
-  /// only when it matters.
-  final Future<bool> Function() ignoresCase;
-
-  /// Asks [remote] what is in [path]. Null, once the user has been told, when it
-  /// does not say. With [mayBeNew] a folder that is not there is an empty one.
-  static Future<_Destination?> read(
-    WindowScope w,
-    Remote remote,
-    String path, {
-    bool mayBeNew = false,
-  }) async {
-    final place = placeOf(remote.fs, path);
-    final ops = w.ref.read(fileOpsProvider);
-    Future<bool>? answer;
-    Future<bool> ignoresCase() => answer ??= ops.ignoresCase(remote);
-    final client = w.ref.read(engineControllerProvider).client;
-    if (client != null) {
-      try {
-        // What is still on its way first: a transfer that ends in between is
-        // then in one of the two, or in both.
-        final taken = await w.ref
-            .read(transferServiceProvider)
-            .namesOnTheWay(place, ignoresCase);
-        if (!w.context.mounted) return null;
-        for (final u in [...w.ref.read(_uploadsProvider)]) {
-          if (u.length > place.length &&
-              await isWithin(u, place, ignoresCase)) {
-            taken.add(u[place.length]);
-          }
-        }
-        // listOrNull, not list: an answer with NO listing in it must reach the
-        // fail-closed path below rather than arriving here as "empty folder".
-        List<RcloneFile>? entries;
-        try {
-          entries = await RcApi(
-            client,
-          ).operations.listOrNull(remote.listFs, path, opt: Remote.namesOpt);
-        } on RcloneException catch (e) {
-          if (!mayBeNew || !e.message.contains('directory not found')) rethrow;
-          entries = const [];
-        }
-        if (!w.context.mounted) return null;
-        if (entries != null) {
-          taken.addAll(entries.map((f) => f.name));
-          return _Destination._(
-              place,
-              taken,
-              ignoresCase,
-              client,
-              remote.fs,
-              path,
-            )
-            ..folders.addAll([
-              for (final f in entries)
-                if (f.isDir) f.name,
-            ])
-            ..files.addAll([
-              for (final f in entries)
-                if (!f.isDir) f.name,
-            ]);
-        }
-      } catch (_) {
-        // Fall through.
-      }
-    }
-    // FAIL CLOSED. An unreadable destination used to become an empty name
-    // set, which reads as "no collisions" and dispatches a plain overwrite
-    // — the one path in this function that could destroy a file without
-    // ever asking. If we cannot see what is there, we do not write over it.
-    if (w.context.mounted) {
-      _say(
-        w.context,
-        "Couldn't check the destination folder, so nothing was "
-        'copied — check the connection and try again.',
-      );
-    }
-    return null;
-  }
-
-  /// Whether [name] is taken.
-  Future<bool> has(String name) async =>
-      _canonical.contains(canonicalName(name)) ||
-      (_folded.contains(canonicalName(name.toLowerCase())) &&
-          await ignoresCase());
-
-  bool _differentSpelling(String name, {required bool byCase}) {
-    final compare = byCase ? name.toLowerCase() : name;
-    final key = canonicalName(compare);
-    return taken.any((old) {
-      final spelling = byCase ? old.toLowerCase() : old;
-      return spelling != compare && canonicalName(spelling) == key;
-    });
-  }
-
+extension on Destination {
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Null when they cancel. [keepBoth] is the answer
   /// when there is nothing to ask: a file cannot replace itself. [kindsOf] says
@@ -686,10 +564,10 @@ class _Destination {
     var byCase = false;
     final alike = collidingNames(names, taken, ignoreCase: true);
     // A name can be taken as it is, and be one of ours but for its case.
-    final oursFolded = {for (final n in _ours) canonicalName(n.toLowerCase())};
+    final oursFolded = {for (final n in coming) canonicalName(n.toLowerCase())};
     final likeOurs = names.any(
       (n) =>
-          !_ours.contains(n) &&
+          !coming.contains(n) &&
           oursFolded.contains(canonicalName(n.toLowerCase())),
     );
     if ((alike.length > collisions.length || likeOurs) && await ignoresCase()) {
@@ -697,7 +575,7 @@ class _Destination {
       collisions = alike;
     }
     // Those get a name of their own, so there is nothing to ask about them.
-    final ours = byCase ? oursFolded : _ours.map(canonicalName).toSet();
+    final ours = byCase ? oursFolded : coming.map(canonicalName).toSet();
     collisions = [
       for (final n in collisions)
         if (!ours.contains(canonicalName(byCase ? n.toLowerCase() : n))) n,
@@ -732,7 +610,7 @@ class _Destination {
       };
       final equivalent = {
         for (final name in collisions)
-          if (_differentSpelling(name, byCase: byCase)) name,
+          if (differentSpelling(name, byCase: byCase)) name,
       };
       unlike = unlike.difference(equivalent);
       final replaceable = collisions
@@ -790,7 +668,7 @@ class _Destination {
       choice,
       ignoreCase: byCase,
       unlike: unlike,
-      ours: _ours,
+      ours: coming,
       folders: {
         for (final MapEntry(key: name, value: isFolder) in here.entries)
           if (isFolder) name,

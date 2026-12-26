@@ -89,7 +89,9 @@ class TransferService {
   /// The source and the target can be one thing under two names (see
   /// [SamePlace]), and another transfer can be busy with the target (see
   /// [_turnComes]).
-  Future<void> transfer({
+  ///
+  /// Returns the job as soon as it is in the list.
+  Future<int> transfer({
     required Remote srcRemote,
     required String srcPath,
     required Remote dstRemote,
@@ -122,7 +124,7 @@ class TransferService {
 
     if (_ref.read(engineControllerProvider).client == null) {
       jobs.markDone(job.id, JobStatus.failed, error: 'Engine not ready');
-      return;
+      return job.id;
     }
 
     final isMove = type == JobType.move;
@@ -471,6 +473,7 @@ class TransferService {
       );
       await sending;
     }, many: true);
+    return job.id;
   }
 
   Future<void> _stopUndo(
