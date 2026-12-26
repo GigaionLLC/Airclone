@@ -220,6 +220,27 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   storage and your remotes with it, so this switch keeps an encrypted copy outside the app. See
   [Surviving an uninstall](config-and-devices.md#android-surviving-an-uninstall).
 
+## Command line and AI assistants
+
+| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Command line (`airclone-cli`) | ✅ | ⚠️ command name | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| AI assistants (Assistant access) | ✅ | ⚠️ command name | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+
+- **The command line** is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
+  `airclone.exe` in the Windows installer and portable zip and in the Windows Store package; inside
+  `Airclone.app/Contents/MacOS/` on macOS; in the Linux AppImage and tar.gz; and in the Flatpak as
+  `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. See
+  [The command line](command-line.md).
+- **On the Microsoft Store version** the package carries `airclone-cli.exe`, and Windows starts it
+  by the package's command name `airclone-cli.exe` once that name is registered in the package. The
+  installer and portable zip need nothing extra.
+- **AI assistants** use **Settings → Assistant access**. The switch **Let commands in a terminal use
+  Airclone** is the second switch on that page and is on the same builds. See
+  [AI assistants](ai-assistants.md).
+- **On the Web UI** Assistant access is not shown. The command line belongs to the computer that
+  runs Airclone.
+
 ## The rclone engine and updates
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
@@ -315,6 +336,12 @@ gap: it stays open with no window on screen, so schedules keep running.
 **Phones, tablets and the Web UI have no tray.** Android and iOS have no tray area for apps to sit
 in, and the Web UI is a browser tab. On Android, a running transfer shows a notification instead.
 
+**The command line and AI assistants are not in the Mac App Store version, on phones or on TV.**
+The Mac App Store build runs in Apple's App Sandbox, which does not allow an app to start a separate
+program. It has no `airclone-cli` and no Assistant access in Settings. Phones, tablets and
+televisions have no terminal and do not run the desktop engine that answers commands; the Settings
+group is not shown there, nor in the Web UI.
+
 ## Features that need some care
 
 Older versions hid some features behind a switch in Settings. Now everybody has them, and there is no
@@ -331,3 +358,5 @@ serving).
 - [Keeping Airclone in the tray](tray.md): close-to-tray, the tray menu and starting at sign-in
 - [The Web UI](web-ui.md): hosting Airclone for a browser on another device
 - [Your remotes, and moving them between devices](config-and-devices.md): where the config lives, and QR transfer
+- [The command line](command-line.md): every command, `--json` and exit codes
+- [AI assistants](ai-assistants.md): connecting an assistant, places, permissions, questions and limits

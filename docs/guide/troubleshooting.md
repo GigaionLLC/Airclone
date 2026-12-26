@@ -683,4 +683,6 @@ The full statement is in [PRIVACY.md](../../PRIVACY.md).
 - [Mounting and sharing](mount-and-share.md)
 - [Config and devices](config-and-devices.md)
 - [The command console](console.md)
+- [The command line](command-line.md)
+- [AI assistants](ai-assistants.md)
 - [Guide index](README.md)

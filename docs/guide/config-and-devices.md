@@ -367,4 +367,7 @@ it.
 - [Backing up a folder](backup.md) — backing up your *files*, which is a different thing from backing
   up this config
 - [Troubleshooting](troubleshooting.md) — when a remote lists as empty, or the engine will not start
+- [AI assistants](ai-assistants.md) — what an assistant may see and do in your places, and how to
+  switch it off
+- [The command line](command-line.md) — the `airclone-cli` commands and their settings switches
 - [All guide pages](README.md)

@@ -12,6 +12,10 @@ to interpret `|`, `>` or `;` — those characters are passed through as ordinary
 It is also not the whole of rclone. The console runs a curated list of rclone subcommands, and
 refuses everything else. The refusals are listed below, with the reason for each.
 
+This is not the [Airclone command line](command-line.md) either. The console runs rclone commands
+inside Airclone. The program `airclone-cli` runs Airclone's own commands from a terminal outside
+the app, and is also what AI assistants use ([AI assistants](ai-assistants.md)).
+
 If you only want to copy, move or sync files, use the transfer dialogs described in
 [Transferring files](transferring.md). The console is for the things those dialogs do not cover.
 
@@ -326,4 +330,5 @@ while it runs.
 - [Transferring files](transferring.md) — copy, move and sync through the dialogs
 - [Mounting and sharing](mount-and-share.md) — the supported replacements for `mount` and `serve`
 - [Config and devices](config-and-devices.md) — where your remotes actually live
+- [The command line](command-line.md) — Airclone's own commands from a terminal
 - [Troubleshooting](troubleshooting.md) — engine problems and problem reports

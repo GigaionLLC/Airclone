@@ -13,6 +13,27 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 14:15] - Guide for the command line and AI assistants
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md` (new)
+- `docs/guide/ai-assistants.md` (new)
+- `docs/guide/platforms.md`
+- `docs/guide/README.md`
+- `docs/guide/console.md`
+- `docs/guide/installing.md`
+- `docs/guide/config-and-devices.md`
+- `docs/guide/getting-started.md`
+- `docs/guide/troubleshooting.md`
+- `README.md`
+- `dev/releases/v1.4.0.md` (new)
+
+**Database/API Changes:** None
+
+**Summary:** Added user-guide pages for `airclone-cli` and AI assistants, two rows and missing-feature reasons in the platform checklist, links from the guide and README, and a draft v1.4.0 release note. Command-line and assistant behaviour was tried on Linux with a build of `airclone-cli`, a home and config of its own, and a bridge speaking the app's protocol.
+
 ## [2026-12-26 13:00] - Unpack over the other spelling of a name, and appended tars
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

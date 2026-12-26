@@ -31,6 +31,8 @@ your first cloud connection.
 | [The Web UI](web-ui.md) | Opening Airclone in a browser on another device: starting it from Settings or with `--webui`, who can reach it, the generated password, and why every mount and every transfer still happens on the machine running Airclone. |
 | [Running Airclone in Docker](docker.md) | The GHCR image for x86_64 and ARM64: the compose file, signing in over HTTPS, setting your own password with `AIRCLONE_WEBUI_PASSWORD`, where `/config` and `/data` go, updating, and what not to expose. |
 | [The command console](console.md) | The built-in rclone command console, below the files or in a tab: how to open it, how it uses the open folder, what it runs, what it refuses and why, and how it differs between the two engines. |
+| [The command line](command-line.md) | The `airclone-cli` program on Windows, macOS and Linux: where it is, every command, `--json`, exit codes, and the switch that lets terminal commands use Airclone. |
+| [AI assistants](ai-assistants.md) | Letting an AI program on your computer use Airclone: turning it on, choosing places and permissions, what is asked each time, what it can never do or see, the list of what was done, connecting the common programs, and known limits. |
 | [When something goes wrong](troubleshooting.md) | Symptom-to-cause troubleshooting, and where the local Problem report lives. |
 
 ## Which platform are you on?
