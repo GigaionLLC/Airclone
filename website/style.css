@@ -362,6 +362,7 @@ figcaption { padding: 14px 4px 0; font-size: 1rem; line-height: 1.4; color: var(
 .download .intro { min-height: 232px; } .download .intro p { max-width: 27em; font-size: 1.125rem; }
 .bars li { position: absolute; height: 15.65%; border-radius: 999px; background: var(--bar); color: var(--bar-ink); display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 0 30px 0 46px; }
 .b1 { left: 43.09%; width: 32.39%; top: 0; } .b2 { left: 30.62%; width: 57.32%; top: 21.03%; } .b3 { left: 18.97%; width: 80.89%; top: 42.05%; } .b4 { left: 20.6%; width: 77.64%; top: 63.08%; } .b5 { left: 37.13%; width: 44.31%; top: 84.1%; }
+.bars .b5 { gap: 14px; padding: 0 24px 0 36px; } .bars .b5 .btn { padding-inline: 18px; }
 .bars .t1, .bars .t2 { width: 14.5%; background: var(--bar-trail); flex-direction: column; justify-content: center; gap: 0; padding: 0 12px; text-align: center; } .t1 { left: 10.03%; top: 21.03%; } .t2 { left: 0; top: 63.08%; }
 .bars .btn { flex: none; } .bars h3 { font-size: 1.6875rem; white-space: nowrap; } .bars small { font-size: 0.9375rem; line-height: 1.35; color: var(--bar-ink-2); display: block; white-space: nowrap; } .bars .t1 small, .bars .t2 small { color: #22344f; font-size: 0.875rem; }
 .bars p { display: flex; gap: 26px; margin-left: auto; } .bars a:not(.btn) { color: #0b479b; font-weight: 500; font-size: 1.0625rem; white-space: nowrap; padding: 6px 0; } .bars small a:not(.btn) { font-size: 0.9375rem; }

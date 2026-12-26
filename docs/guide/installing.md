@@ -22,7 +22,7 @@ Which file to take:
 
 - **Windows:** the installer (`airclone-setup-x64.exe`). The portable `.zip` runs from any folder without
   installing. The `.msix` is the package the Microsoft Store uses.
-- **macOS:** the `.dmg`. The `.zip` holds the same app.
+- **macOS:** the `.dmg`. The `.zip` holds the same app. If you use Homebrew, see [below](#with-homebrew-on-a-mac).
 - **Linux:** the AppImage. [More about the three files](#linux) is below.
 - **Android:** the universal `.apk`. The others are the same app for one kind of processor each, and
   smaller. It runs on phones, tablets and Android TV, from Android 8.
@@ -41,6 +41,16 @@ if there is none: see [First launch: the engine](getting-started.md#first-launch
 
 **Test versions** have `-rc` in their name and are marked *pre-release* on the Releases page. The stores
 only get final versions.
+
+## With Homebrew on a Mac
+
+```
+brew install --cask gigaionllc/tap/airclone
+```
+
+This installs the same app as the direct download. `brew update` and then `brew upgrade --cask airclone` bring
+it up to date, and `brew uninstall --cask airclone` removes it. The list that Homebrew reads is
+[GigaionLLC/homebrew-tap](https://github.com/GigaionLLC/homebrew-tap).
 
 ## Linux
 
