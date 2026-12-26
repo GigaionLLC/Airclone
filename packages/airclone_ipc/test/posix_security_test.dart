@@ -104,6 +104,48 @@ void main() {
     await expectLater(ep.connect(), throwsA(isA<BridgeException>()));
   });
 
+  test(
+    'a Flatpak endpoint uses the app runtime dir with the same owner rules',
+    () async {
+      if (!Platform.isLinux) return;
+      final marker = File('${root.path}/.flatpak-info')
+        ..writeAsStringSync('[Application]\n');
+      final ep = BridgeEndpoint.forThisUser(
+        operatingSystem: 'linux',
+        environment: <String, String>{
+          'XDG_RUNTIME_DIR': root.path,
+          'FLATPAK_ID': 'com.gigaionllc.airclone',
+        },
+        flatpakInfoPath: marker.path,
+      );
+      expect(
+        ep.folderPath,
+        '${root.path}/app/com.gigaionllc.airclone/airclone',
+      );
+      final listener = await ep.listen();
+      final folder = testLstat(ep.folderPath);
+      expect(folder, isNotNull);
+      expect(folder!.isDirectory, isTrue);
+      expect(folder.permissions, 0x1C0);
+      final socket = testLstat(ep.addressPath);
+      expect(socket, isNotNull);
+      expect(socket!.isSocket, isTrue);
+      expect(socket.permissions, 0x180);
+      await listener.close();
+      testChmod(ep.folderPath, 0x1ED);
+      await expectLater(
+        ep.listen(),
+        throwsA(
+          isA<BridgeException>().having(
+            (e) => e.message,
+            'message',
+            contains('0700'),
+          ),
+        ),
+      );
+    },
+  );
+
   test('folder that is a link is refused', () async {
     if (Platform.isWindows) return;
     final ep = endpoint();
