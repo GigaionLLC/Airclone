@@ -166,16 +166,48 @@ jobs:
             killall rclone 2>/dev/null || true
           }
           trap cleanup EXIT
-          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$helper" places)"
-          echo "first: $out"
-          case "$out" in *TestPlace*) ;; *) echo "::error::airclone-cli places did not answer"; exit 1 ;; esac
+          socket="$home/Library/Caches/com.gigaionllc.airclone/run/bridge.sock"
+          echo "home=$home socket=$socket (${#socket} bytes)"
+          echo "Direct --assistant-host smoke check before the CLI test:"
+          env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" \
+            "$app/Contents/MacOS/Airclone" --assistant-host >"$home/direct.log" 2>&1 &
+          probe=$!
+          probe_socket=no
+          for _ in $(seq 1 30); do
+            if [ -S "$socket" ]; then probe_socket=yes; break; fi
+            kill -0 "$probe" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$probe" 2>/dev/null; then probe_alive=yes; else probe_alive=no; fi
+          echo "  app alive=$probe_alive socket=$probe_socket"
+          sed -n '1,80p' "$home/direct.log" || true
+          ps -ef | grep -i '[A]irclone' || true
+          find "$home/Library" -maxdepth 6 \( -type s -o -name 'assistant.json*' -o -name 'bridge.*' \) -ls 2>/dev/null || true
+          kill "$probe" 2>/dev/null || true
+          wait "$probe" 2>/dev/null || true
+          rm -rf "$home/Library/Caches/com.gigaionllc.airclone"
+          run_places() {
+            local label="$1"; shift
+            local code=0 out
+            out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$@" places 2>&1)" || code=$?
+            echo "$label: exit=$code $out"
+            if [ "$code" -ne 0 ]; then
+              echo "--- diagnostics after $label ---"
+              ps -ef | grep -i '[A]irclone' || true
+              find "$home/Library" -maxdepth 6 \( -type s -o -name 'assistant.json*' -o -name 'bridge.*' \) -ls 2>/dev/null || true
+              find "$HOME/Library/Application Support" -maxdepth 2 -name 'com.gigaionllc.airclone' -print 2>/dev/null || true
+              log show --last 2m --predicate 'process == "Airclone"' --style compact 2>&1 | tail -40 || true
+              return 1
+            fi
+            case "$out" in
+              *TestPlace*) ;;
+              *) echo "::error::$label did not answer with TestPlace"; return 1 ;;
+            esac
+          }
+          run_places "first" "$helper"
           sleep 20
-          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$helper" places)"
-          echo "second: $out"
-          case "$out" in *TestPlace*) ;; *) echo "::error::second airclone-cli places did not answer"; exit 1 ;; esac
-          out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$app/Contents/MacOS/Airclone" places)"
-          echo "via Airclone places: $out"
-          case "$out" in *TestPlace*) ;; *) echo "::error::Airclone places handover did not answer"; exit 1 ;; esac
+          run_places "second" "$helper"
+          run_places "via Airclone handover" "$app/Contents/MacOS/Airclone"
 
       # Last, because it builds the app again with a test in it.
       - name: The Trash, through the app's own Swift code
