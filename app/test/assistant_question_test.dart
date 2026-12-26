@@ -101,7 +101,7 @@ void main() {
       'An assistant asks. It calls itself “robot 1”.',
       'Move 2 items to the trash?',
       'Old drafts is a folder with 214 files.',
-      'In work:',
+      'In work, 13 items:',
       'Docs/file 1.txt',
       'Docs/file 10.txt',
       'and 3 more',
@@ -139,7 +139,9 @@ void main() {
     await pump(tester);
     final ended = ask();
     // A window that is slow to come up does not use it up.
+    await tester.pump();
     await tester.pump(second * 3);
+    await tester.pump();
     expect(usable(tester), false);
     up.complete(true);
     await tester.pump();

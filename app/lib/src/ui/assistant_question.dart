@@ -189,7 +189,13 @@ class _QuestionCardState extends State<_QuestionCard> {
                       ),
                     ],
                     const SizedBox(height: Space.x3),
-                    Text('In ${_plain(asks.place)}:'),
+                    // Before the list, whose end can be out of sight.
+                    Text(
+                      asks.paths.length == 1
+                          ? 'In ${_plain(asks.place)}:'
+                          : 'In ${_plain(asks.place)}, '
+                                '${asks.paths.length} items:',
+                    ),
                     for (final path in asks.paths.take(_shownPaths))
                       Padding(
                         padding: const EdgeInsetsDirectional.only(
