@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 09:50] - Tie each security promise to a test
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `wiki/core/15-security.md`, `tool/check-docs.py`
+
+**Database/API Changes:** None
+
+**Summary:** The security page lists each protection with its test, and the docs check fails when a named test or test file is gone.
+
 ## [2026-12-26 09:30] - Unpack ordinary tarballs again and test hostile archives with the engine
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

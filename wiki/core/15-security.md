@@ -287,6 +287,37 @@ policy-forbidden thing refused at the seam.
 - Treat an **unauthenticated localhost RC port** and **fail-open artifact verification** as P0 bug
   classes.
 
+## 8. Promises and the tests that hold them
+
+Each row names a test that fails if the promise is broken. `tool/check-docs.py` fails when a named file or
+test is gone, so rename the row together with the test. Tests marked "real engine" are skipped where no
+`rclone` is given (`AIRCLONE_RCLONE`).
+
+| Area | Promise | Test file | Test |
+| :--- | :--- | :--- | :--- |
+| Files | What a copy or move replaces is back when the new file stays away | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `what it replaces is back when the new one stays away` |
+| Files | Random copies, moves, renames and deletes, with Stop and an ended engine, lose nothing (real engine) | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `seeded small-tree operations preserve every unapproved file` |
+| Files | Replace goes ahead only on the file the question showed | [paste_action_test.dart](../../app/test/paste_action_test.dart) | `Replace checks whether the approved file $changed` |
+| Files | A file exchanged for one of the same size and time is not replaced (real engine) | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `replace refuses a different disk file with the same size and time` |
+| Links | A move takes a link, not what it leads to | [copy_links_test.dart](../../app/test/copy_links_test.dart) | `a move takes the link, not what it leads to` |
+| Links | Deleting a link removes the link itself | [delete_links_test.dart](../../app/test/delete_links_test.dart) | `a link is only removed itself` |
+| Archives | An entry that leads out of the chosen folder unpacks nothing | [archive_inventory_test.dart](../../app/test/archive_inventory_test.dart) | `archive path validation rejects paths outside the destination` |
+| Archives | A link and a file sent through it write nothing (real engine) | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `a link followed by a file through it writes nothing` |
+| Archives | An entry that lies about its size cannot grow past it (real engine) | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `an entry that lies about its size cannot grow past it` |
+| Archives | Without the room for what is inside, nothing is unpacked (real engine) | [write_safety_test.dart](../../app/test/write_safety_test.dart) | `a huge file from a tiny archive needs the room first` |
+| Names | Hidden signs in a name show as visible symbols | [display_name_test.dart](../../app/test/display_name_test.dart) | `shows bidi and hidden controls as visible code points` |
+| Names | Views do not put a name on screen unmarked | [display_name_source_test.dart](../../app/test/display_name_source_test.dart) | `no view shows a name without marking its hidden signs` |
+| Names | Two ways of writing one name do not replace each other | [name_conflict_test.dart](../../app/test/name_conflict_test.dart) | `canonical equivalents collide without changing the real names` |
+| Passwords | A new config password never appears in a process list | [config_encryption_test.dart](../../app/test/config_encryption_test.dart) | `the NEW password never appears in argv (stdin-only, not process list)` |
+| Web UI | The engine is closed to a browser that has not signed in | [webui_server_test.dart](../../app/test/webui_server_test.dart) | `the RC proxy is closed` |
+| Web UI | A signed-in browser cannot run engine commands | [webui_server_test.dart](../../app/test/webui_server_test.dart) | `core/command is refused even with a valid session` |
+| Web UI | An engine method nobody allowed is refused | [webui_rc_policy_test.dart](../../app/test/webui_rc_policy_test.dart) | `a future rclone method is refused until someone adds it` |
+| Updates | The update check sends a plain release request and nothing about the user | [update_request_test.dart](../../app/test/update_request_test.dart) | `direct update checks send only a release request and app user agent` |
+| Updates | A download sent to another host still needs the signed list | [update_controller_test.dart](../../app/test/update_controller_test.dart) | `a redirected unsigned manifest cannot reach the installer` |
+| Updates | A download that does not match the signed list is not kept | [update_fetch_test.dart](../../app/test/update_fetch_test.dart) | `an asset that does not match the signed hash` |
+| Logs | Secrets are removed as a line enters the diagnostics log | [diagnostics_test.dart](../../app/test/diagnostics_test.dart) | `redacts at ingest and bounds the ring` |
+| Logs | The engine password never reaches the output (real engine) | [rcd_integration_test.dart](../../packages/airclone_rc/test/rcd_integration_test.dart) | `at -vv the rc password never reaches the output` |
+
 ---
 
 ## 🔗 Related

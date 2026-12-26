@@ -25,7 +25,7 @@ engine with isolated config, home, and temporary directories.
 - [x] Canonical name equivalence on a normalizing Mac volume.
 - [x] Archive containment and transparent extraction failures.
 - [x] Update request and trust regressions.
-- [ ] Security promises linked to executable tests.
+- [x] Security promises linked to executable tests.
 - [ ] Suite isolation and split full run.
 
 Run focused Flutter tests under the shared lock and scoped memory limit. Run the
