@@ -13,9 +13,10 @@ It is also the program that [AI assistants](ai-assistants.md) use.
 
 - **If Airclone is open**, the command goes to the open Airclone. Anything it starts as a transfer
   appears in that Airclone's transfers list.
-- **If Airclone is closed**, the command starts a hidden Airclone beside the program and uses it.
-  The hidden Airclone ends by itself after five minutes with no call, no waiting question, no
-  running transfer and no connected drive.
+- **If Airclone is closed**, the command starts a hidden Airclone and uses it. This works from the
+  installed app on Windows and macOS, from the Linux AppImage and from the Flatpak. The hidden
+  Airclone ends by itself after five minutes with no call, no waiting question, no running transfer
+  and no connected drive.
 - **If you open Airclone while it runs hidden**, you get that same window, with everything in it,
   instead of a second Airclone.
 - **A command waits up to 15 seconds** for the open or hidden Airclone to answer. If none answers,
@@ -35,24 +36,24 @@ Commands that need a question cannot show the question window there, so Airclone
 
 ## Where the program is
 
-The program is not added to `PATH`. Run it by its full path, or from the folder it is in.
+For the installer, portable zip, macOS and Linux files, the program is not added to `PATH`: run it
+by its full path, or from the folder it is in. The Microsoft Store version puts the command
+`airclone-cli.exe` on your command line.
 
 | System and download | Where it is | How to run it |
 | :--- | :--- | :--- |
 | Windows installer | `%LOCALAPPDATA%\Programs\Airclone\airclone-cli.exe` for the usual per-user install, or `%ProgramFiles%\Airclone\airclone-cli.exe` if installed for all users. It is beside `airclone.exe`. | `& "$env:LOCALAPPDATA\Programs\Airclone\airclone-cli.exe" places` in PowerShell |
 | Windows portable zip | `airclone-cli.exe` in the folder you extracted, beside `airclone.exe` | `.\airclone-cli.exe places` from that folder |
-| Windows Microsoft Store | Inside the Store package, beside `airclone.exe`, as `airclone-cli.exe` | `airclone-cli.exe places` once the Store package gives it that command name; until then use the installer or portable zip |
-| macOS direct download | `/Applications/Airclone.app/Contents/MacOS/airclone-cli` (or wherever `Airclone.app` is), beside `Airclone` | `/Applications/Airclone.app/Contents/MacOS/airclone-cli places` |
-| Linux AppImage | Inside the AppImage. Use `airclone-cli` as the first word. | `./Airclone-x86_64.AppImage airclone-cli places` |
-| Linux tar.gz | In the folder you extract: `airclone-cli` beside `airclone` | `./airclone-cli places` from that folder |
-| Linux Flatpak | At `/app/bin/airclone-cli` inside the Flatpak | `flatpak run --command=airclone-cli com.gigaionllc.airclone places` |
+| Windows Microsoft Store | Inside the Store package, beside `airclone.exe`, as `airclone-cli.exe`. The Store version puts the command `airclone-cli.exe` on your command line. | `airclone-cli.exe places` |
+| macOS direct download | `/Applications/Airclone.app/Contents/MacOS/airclone-cli` (or wherever `Airclone.app` is), beside `Airclone` | `/Applications/Airclone.app/Contents/MacOS/airclone-cli places`, or `/Applications/Airclone.app/Contents/MacOS/Airclone places` |
+| Linux AppImage | Inside the AppImage. Run the AppImage file itself; `airclone-cli` as the first word works too. | `./Airclone-x86_64.AppImage places` |
+| Linux tar.gz | In the folder you extract: `airclone-cli` beside `airclone` | `./airclone-cli places`, or `./airclone places` |
+| Linux Flatpak | At `/app/bin/airclone-cli` inside the Flatpak | `flatpak run --command=airclone-cli com.gigaionllc.airclone places`, or `flatpak run com.gigaionllc.airclone places` |
 
-You can also make a link named `airclone-cli` to the AppImage and run the link:
-
-```bash
-ln -s Airclone-x86_64.AppImage airclone-cli
-./airclone-cli places
-```
+On Linux and macOS the Airclone program itself hands a command word (or `--mcp`) over to
+`airclone-cli`, so `airclone places` works wherever the app's program is used, including the
+AppImage file and the Flatpak app. On Windows, use `airclone-cli.exe`; the Microsoft Store version
+puts that command on your command line.
 
 The Linux files come for `x86_64` and for ARM64 (`aarch64` in the AppImage and ARM64 in the
 tarball).
@@ -91,12 +92,17 @@ as `Data (D:)`, cannot be told from a path by its name; use its place id from `p
 | :--- | :--- |
 | `--json` | Prints one JSON object for machines. Works with every command. |
 | `--dry-run` | Plans only and changes nothing. Used by `copy`, `move`, `rename` and `delete`. |
-| `--limit N` | The most entries or hits to return. `ls` takes 1 to 500; `find` takes 1 to 100. |
-| `--timeout SEC` | Stops waiting after this many seconds and cancels the call. For `size` it also tells Airclone how long to count, up to 300 seconds. |
-| `--wait` | Accepted by `task run`. |
+| `--limit N` | The most entries or hits to return in all. `ls` and `find` read every page by default; with N they stop after N. N is a positive whole number. |
+| `--timeout SEC` | Stops the whole command after this many seconds and cancels it. For `ls` and `find` it covers all pages together. For `size` it also tells Airclone how long to count, up to 300 seconds. For `copy`, `move` and `task run` it stops waiting for the job. |
+| `--wait` | The default for `copy`, `move` and `task run`: wait until the job ends and say how it ended. |
+| `--no-wait` | For `copy`, `move` and `task run`: return as soon as the job starts and print its job number. `--wait` and `--no-wait` cannot be used together. |
 | `--help`, `-h` | Prints the help for the whole program, or for one command. |
 | `--only look\|read` | Only with `--mcp`: narrows what the connection may do. Never widens it. |
 | `--` | Ends the options, so the words after it are names. |
+
+Airclone accepts at most 600 calls a minute from a terminal, and 60 a minute from AI assistants
+([AI assistants](ai-assistants.md)). While `copy`, `move` or `task run` waits, it asks Airclone for
+the transfers list after 1, 1 and 2 seconds, then every 5 seconds.
 
 ### Plain text and JSON
 
@@ -120,10 +126,11 @@ another program is not driven by a name.
 | Code | Meaning |
 | :---: | :--- |
 | 0 | Done. A dry run, or a command that starts a transfer or task, also exits 0. |
-| 1 | Failed or only partly done: something was not found, the name is already there, a transfer failed, a size count was not finished, or the call was cancelled or timed out. |
+| 1 | Failed or only partly done: something was not found, the name is already there, a transfer or task failed or was cancelled, a job disappeared while waiting, a size count was not finished, a delete was only partly done, or the call was cancelled or timed out. |
 | 2 | Bad arguments, or Airclone could not be started: an unknown command or option, the wrong number of words, more than one place with that name, the config password is needed, an engine call failed, or Airclone was not found or did not answer. |
 | 3 | Airclone asked in its window and the answer was no, nobody answered within 2 minutes, or something changed before the answer. |
-| 4 | Refused by a switch or a rule: the place or action is not allowed, a path or link leads outside a place, a limit was hit, the file is binary or too large, no window could be shown, the switch for this kind of request is off, Airclone stopped while working, or Airclone is busy. A settings change without a real terminal and a typed `yes` also exits 4. |
+| 4 | Refused by a switch or a rule: the place or action is not allowed, a path or link leads outside a place, a limit was hit, the file is binary or too large, no window could be shown, the switch for this kind of request is off, Airclone closed while working or waiting, or Airclone is busy. A settings change without a real terminal and a typed `yes` also exits 4. |
+| 130 | Stopped with Ctrl-C while waiting for pages or a job. What was printed stays; a running job keeps going, and when a job was waiting the message says how to stop it. |
 
 ## What Airclone always asks
 
@@ -163,7 +170,8 @@ ticked for it. See [AI assistants](ai-assistants.md).
 ### `ls`
 
 Lists one folder inside a place. It prints names and details only; it cannot read file contents.
-At most 500 entries are returned per call.
+It reads every page until the folder ends, asking Airclone for up to 500 entries at a time.
+`--limit N` stops after N entries.
 
 ```bash
 airclone-cli ls "Google Drive:Backups"
@@ -177,12 +185,13 @@ d  2026-12-20 12:00  0  Photos/
 
 A folder ends with `/`. Hidden control signs in a name are shown in plain text as marks like
 `⟦U+001B⟧`; `--json` keeps the exact name with those signs escaped. The JSON data has `place`,
-`path`, `entries` and `truncated`.
+`path`, `entries` and `truncated`; `truncated` is true when `--limit` stopped before the end.
 
 ### `find`
 
 Searches file and folder names below a folder inside a place. The words after the place are joined
-with spaces into one search. It returns at most 100 hits and scans at most 250,000 entries.
+with spaces into one search. It reads every page of hits, asking for up to 100 hits at a time, and
+scans at most 250,000 entries. `--limit N` stops after N hits.
 
 ```bash
 airclone-cli find "Google Drive:Backups" invoice
@@ -193,7 +202,8 @@ airclone-cli find "NAS:Archive" 2026 --limit 20 --json
 2026/invoice.pdf
 ```
 
-The JSON data has `hits` and `scanned`. Each hit has `name`, `path` and `isDir`.
+The JSON data has `hits`, `scanned` and `truncated`. Each hit has `name`, `path` and `isDir`.
+`truncated` is true when the scan stopped at 250,000 entries or `--limit` stopped before the end.
 
 ### `stat`
 
@@ -259,6 +269,14 @@ airclone-cli mkdir "Google Drive:Backups/New" --json
 Created Backups/New
 ```
 
+### Waiting for a job
+
+`copy`, `move` and `task run` wait until the job ends by default, then say how it ended. `--no-wait`
+returns as soon as it starts and prints the job number. While waiting, the command prints nothing
+until the end; Ctrl-C stops waiting (exit 130) and leaves the job running, and the message says how
+to stop it. If Airclone closes while it waits, the command exits 4 and says so. `--timeout SEC`
+stops waiting.
+
 ### `copy`
 
 Copies a file or folder between saved places. Give the whole path of the copy, including its name.
@@ -268,16 +286,26 @@ links that lead outside a place are refused.
 
 ```bash
 airclone-cli copy "Google Drive:Photos" "NAS:Backup/Photos"
-airclone-cli copy "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --json
+airclone-cli copy "Google Drive:Photos" "NAS:Backup/Photos" --dry-run
 ```
 
 ```text
-Would copy Photos → Backup/Photos
+Copied Photos → Backup/Photos (job 12): success
 ```
 
-A real copy starts as a job in Airclone's transfers list. `transfers` shows it while it runs.
-With `--json` the answer has `jobId` and `status`. A dry run changes nothing; its JSON `planned`
-object says `replaces` and `asks`.
+With `--no-wait` it prints `Started copy Photos → Backup/Photos (job 12): queued` and returns at
+once. A failed copy prints `Copy failed: ...` and exits 1. With `--json` the answer has `jobId`
+and `status`, and `error` when it failed.
+
+A dry run changes nothing and prints the plan, for example:
+
+```text
+Would copy Photos → Backup/Photos
+  folder; replaces: no; asks: no
+```
+
+Its JSON `planned` object has `path`, `newPath`, `isDir`, `bytes` when it is a file, `replaces`
+and `asks`. `--json` works with a dry run and a real run.
 
 ### `move`
 
@@ -287,11 +315,16 @@ folder that contains links is not moved when the engine would follow them.
 
 ```bash
 airclone-cli move "Google Drive:Photos" "NAS:Backup/Photos"
-airclone-cli move "Google Drive:Photos" "NAS:Backup/Photos" --dry-run --json
+airclone-cli move "Google Drive:Photos" "NAS:Backup/Photos" --dry-run
 ```
 
-A real move also starts as a job in Airclone's transfers list; the JSON answer has `jobId` and
-`status`.
+```text
+Moved Photos → Backup/Photos (job 13): success
+```
+
+It waits by default like `copy`; `--no-wait` prints `Started move ...` and returns at once. A
+failed move prints `Move failed: ...` and exits 1. A dry run prints `Would move ...` with the same
+plan details as `copy`.
 
 ### `rename`
 
@@ -300,14 +333,21 @@ Airclone asks in its window first. Names are checked for the target system.
 
 ```bash
 airclone-cli rename "Google Drive:Docs/report.pdf" report-2026.pdf
-airclone-cli rename "Google Drive:Docs/report.pdf" report-2026.pdf --dry-run --json
+airclone-cli rename "Google Drive:Docs/report.pdf" report-2026.pdf --dry-run
 ```
 
 ```text
 Renamed report.pdf → report-2026.pdf
 ```
 
-With `--dry-run` nothing is changed. The JSON answer has `ok`, and `planned` for a dry run.
+With `--dry-run` nothing is changed; it prints:
+
+```text
+Would rename Docs/report.pdf → Docs/report-2026.pdf
+  file, 2.1 MB
+```
+
+The JSON answer has `ok`, and `planned` for a dry run.
 
 ### `delete`
 
@@ -317,11 +357,11 @@ place. At most 100 paths are taken per call. It always asks in an Airclone windo
 
 ```bash
 airclone-cli delete "Google Drive:Temp/a.txt" "Google Drive:Temp/b.txt"
-airclone-cli delete "Google Drive:Temp/a.txt" --dry-run --json
+airclone-cli delete "Google Drive:Temp/a.txt" --dry-run
 ```
 
 ```text
-Moved 2 items to Trash
+Deleted 2 items
 ```
 
 On a disk of this computer, items go to the Recycle Bin or Trash. In a cloud they are deleted for
@@ -330,8 +370,19 @@ would go to the bin and some that would be deleted for good, Airclone refuses th
 to run the two kinds one after the other.
 
 The JSON answer has `report` with `deleted`, `binned`, `failed`, `refused` and `stopped`. A run
-with any failed or refused item, or one that was stopped, exits 1. A dry run prints
-`Would delete N items` and changes nothing.
+with any failed or refused item, or one that was stopped, exits 1. When some things are left, the
+text adds `Partly done.` and lists them, and the JSON has `left`; `maybeInPart` means something
+inside a folder may be gone.
+
+A dry run changes nothing. It prints the plan, for example:
+
+```text
+Would delete 1 item for good: 1 file, 12 B
+  to Trash: no; complete: yes; asks: yes
+```
+
+Its JSON has `planned` (`items`, `files`, `bytes`, `complete`, `toTrash`, `asks`) and a dry-run
+`report`.
 
 ## Saved tasks and transfers
 
@@ -352,22 +403,25 @@ t_ab12  Nightly backup  copy  daily  last 2026-12-25 03:00
 
 ### `task run`
 
-Starts one saved task by its id. The task runs in Airclone's transfers list and the command prints
-its job number.
+Runs one saved task by its id. It waits until the task ends by default, then says how it ended.
 
 ```bash
 airclone-cli task run t_ab12
-airclone-cli task run t_ab12 --json
+airclone-cli task run t_ab12 --no-wait
 ```
 
 ```text
-Started task t_ab12 (job 16): queued
+Finished task t_ab12 (job 16): success
 ```
+
+With `--no-wait` it prints `Started task t_ab12 (job 16): queued` and returns at once. A failed
+task prints `Task t_ab12 failed (job 16): failed: ...` and exits 1. With `--json` the answer has
+`jobId` and `status`, and `error` when it failed. `--timeout SEC` stops waiting; Ctrl-C stops
+waiting (exit 130) and leaves the task running.
 
 A task that syncs, moves, can delete or replace, or writes where others can see it asks in an
 Airclone window first. The first run of a two-way sync must be started in Airclone. A one-way sync
-from an empty source is refused, because it would delete everything in the target. `--timeout`
-stops waiting for the answer.
+from an empty source is refused, because it would delete everything in the target.
 
 ### `transfers`
 

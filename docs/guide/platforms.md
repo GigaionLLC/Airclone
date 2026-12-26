@@ -224,17 +224,17 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Command line (`airclone-cli`) | ✅ | ⚠️ command name | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| AI assistants (Assistant access) | ✅ | ⚠️ command name | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Command line (`airclone-cli`) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| AI assistants (Assistant access) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 - **The command line** is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
   `airclone.exe` in the Windows installer and portable zip and in the Windows Store package; inside
   `Airclone.app/Contents/MacOS/` on macOS; in the Linux AppImage and tar.gz; and in the Flatpak as
-  `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. See
-  [The command line](command-line.md).
-- **On the Microsoft Store version** the package carries `airclone-cli.exe`, and Windows starts it
-  by the package's command name `airclone-cli.exe` once that name is registered in the package. The
-  installer and portable zip need nothing extra.
+  `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. On
+  Linux and macOS the app's own program also hands a command word (or `--mcp`) over to it, including
+  the AppImage and the Flatpak app. See [The command line](command-line.md).
+- **On the Microsoft Store version** the command is `airclone-cli.exe`; the package puts that name
+  on your command line.
 - **AI assistants** use **Settings → Assistant access**. The switch **Let commands in a terminal use
   Airclone** is the second switch on that page and is on the same builds. See
   [AI assistants](ai-assistants.md).

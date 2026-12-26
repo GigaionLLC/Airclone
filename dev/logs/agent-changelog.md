@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 16:30] - Guide matched to the merged 1.4.0 code
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md`
+- `docs/guide/ai-assistants.md`
+- `docs/guide/platforms.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Corrected the command-line and AI-assistant guides for feat/1.4.0: Microsoft Store `airclone-cli.exe`, AppImage/Flatpak/Mac start and command handover, copy/move/task run waiting by default with `--no-wait`, all pages for `ls`/`find` with `--limit`, `--timeout` for the whole command, exit 130, 600 terminal and 60 assistant calls a minute, the five-minute pause after two questions without a yes, and the link/shortcut and same-user limits.
+
 ## [2026-12-26 14:30] - A link behind an alias or a crypt is deleted, not what it leads to
 
 **Agent:** Claude Code (Claude Opus 5.6)

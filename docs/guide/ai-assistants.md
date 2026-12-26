@@ -16,11 +16,10 @@ Two things to know first:
   Give an assistant only the places and rights it needs, and read what it did in
   [What the assistant did](#the-list-of-what-was-done).
 
-Assistant access is on these builds: Windows (installer and portable zip, and the Microsoft Store
-package once its command name for `airclone-cli.exe` is in place), the macOS download from the
-website, and Linux (AppImage, tar.gz and Flatpak). It is **not** in the Mac App Store version, on
-Android, Android TV, iPhone, iPad or in the Web UI. The Mac App Store version runs in Apple's
-sandbox, which does not allow a separate program.
+Assistant access is on these builds: Windows (installer, portable zip and Microsoft Store), the
+macOS download from the website, and Linux (AppImage, tar.gz and Flatpak). It is **not** in the Mac
+App Store version, on Android, Android TV, iPhone, iPad or in the Web UI. The Mac App Store version
+runs in Apple's sandbox, which does not allow a separate program.
 
 ## Turning it on
 
@@ -121,9 +120,8 @@ the list and where their server list lives:
 The program and arguments are the full path of `airclone-cli` (or `airclone-cli.exe` on Windows) with
 `--mcp` after it. For the Linux AppImage the program is the AppImage file itself. For the Flatpak it
 is `flatpak` with `run --command=airclone-cli com.gigaionllc.airclone --mcp`. The Windows Store
-version uses the command name `airclone-cli.exe` once the Store package provides it. The Copy button
-copies the whole text for the program you chose, with quotes and escapes in the form that program
-expects.
+version uses the command name `airclone-cli.exe`. The Copy button copies the whole text for the
+program you chose, with quotes and escapes in the form that program expects.
 
 If Assistant access is off, the program's connection is refused with a message that says so. If a
 call needs a question and no window can be shown, the call fails and nothing is done.
@@ -165,18 +163,29 @@ be brought back.
   second, so a click or key meant for something else is not taken for an answer. **Decline** has the
   keyboard focus at first. `Esc` or closing the window also declines.
 - **Without an answer within 2 minutes, nothing is done.**
-- The program cannot answer the question itself. If it gives up, cancels or closes, the question
-  goes away and nothing is done. If you change the permissions or switch access off while it waits,
-  or the thing you were shown changes, nothing is done either.
+- If the program gives up, cancels or closes, the question goes away and nothing is done. If you
+  change the permissions or switch access off while it waits, or the thing you were shown changes,
+  nothing is done either.
+- **Two questions without a yes.** If two questions in a row from assistants are not allowed —
+  declined, closed while it was up, nobody answered, or cancelled while it was up — assistants
+  cannot ask another question for 5 minutes, and nothing is done when they try. All assistant
+  programs share this pause; commands in a terminal do not. A yes, or changing a setting on the
+  Settings page, clears the pause.
+- Airclone never sends the question to the program, so a program cannot answer it through its
+  connection. A program that runs as you can still click the button for you; see
+  [Known limits](#known-limits).
 
 ## What an assistant can never do or see
 
 - **It cannot see or use a place you did not tick.** An unticked place is not in its list and calls
   about it are refused. In an assistant connection, a place that does not exist and a place that is
   not shared give the same answer, so the assistant cannot find out which places you have.
-- **It cannot leave a ticked place.** `..`, absolute paths and names with forbidden signs are
-  refused, and a link that leads outside the place is refused as well. Links inside a copied folder
-  are left out rather than followed.
+- **It cannot leave a ticked place by a path or a link Airclone can see.** `..`, absolute paths and
+  names with forbidden signs are refused, and on a disk of this computer, an SFTP server or a
+  remote built on one of those, a link that leads outside the place is refused too. Links inside a
+  copied folder are left out rather than followed. This is not a complete boundary: a shortcut in
+  Google Drive or a shared folder in OneDrive inside an allowed folder can lead outside it, and on
+  FTP, SMB and WebDAV the server does not say what is a link. See [Known limits](#known-limits).
 - **It cannot see credentials or your config.** It never gets your rclone config, tokens,
   passwords, access keys, engine flags, other remotes or the location of your home folder. `places`
   shows only names, kinds and ids; a folder of this computer is shown by its name, not its path.
@@ -192,7 +201,9 @@ be brought back.
   start and destination are both in ticked places with Run saved tasks, and only transfers it
   started itself. It cannot stop transfers through a connection limited with `--only look` or
   `--only read`.
-- **It cannot delete, replace or sync without the question**, and it cannot answer the question.
+- **It cannot delete, replace or sync without the question**, and it cannot answer the question
+  through its connection. A program that runs as you can click for you; see
+  [Known limits](#known-limits).
 
 A program that controls your whole computer can still change Airclone's settings on disk or use
 the terminal switch. Airclone cannot stop that; the Settings page says so too.
@@ -209,10 +220,10 @@ five newest of both together; **Show all** opens the two full lists. Each list k
 entries; repeated equal entries are joined with *N times*.
 
 A row shows the time, the name the program gave (any program can choose any name), what it did and
-where, and a status such as *You said no*, *Nobody answered*, *Cancelled*, *Failed*, *Not
-allowed* or *Not found*. Tap a row for details: time, client, action, place, path, other paths, where
-it went, the task or permissions note, outcome, whether you were asked (*You allowed this* or
-*Nobody was asked*), count, duration, repeats, kind, and error.
+where, and a status such as *You said no*, *Nobody answered*, *Not asked again*, *Cancelled*,
+*Failed*, *Not allowed* or *Not found*. Tap a row for details: time, client, action, place, path,
+other paths, where it went, the task or permissions note, outcome, whether you were asked (*You
+allowed this* or *Nobody was asked*), count, duration, repeats, kind, and error.
 
 Settings changes made from a terminal also appear there: *Allowed an assistant*, *Took permissions
 away*, *Turned assistant access off*, *Turned terminal commands on* and *Turned terminal commands
@@ -242,6 +253,15 @@ your user.
 
 ## Known limits
 
+- **Some shortcuts and links can lead outside a ticked place.** A shortcut in Google Drive or a
+  shared folder in OneDrive inside an allowed folder can lead outside it. On FTP, SMB and WebDAV
+  the server does not say what is a link, so Airclone cannot refuse one. A disk of this computer,
+  an SFTP server or a remote built on one of those is checked. Give an assistant access only to
+  places where that is acceptable.
+- **A program that runs as you can click for you.** The question is a window on your desktop, so a
+  program with your access can press Allow, close it or change Airclone's settings, as it can any
+  other window. The question stops an assistant from acting without your knowledge; it does not
+  stop a program you let control your computer.
 - **A program may give up before you answered.** Some AI programs stop waiting after a minute or
   their own shorter time. When the program cancels or closes, its question goes away and nothing is
   done. Airclone tells the program it is waiting for your answer every 5 seconds when the program
@@ -259,9 +279,10 @@ your user.
   are refused; download them first.
 - **More limits.** A folder list returns at most 500 entries per call (the MCP tool can ask for the
   next page with its cursor). A name search returns at most 100 hits and scans at most 250,000
-  entries. A folder size count runs for at most 300 seconds. A delete takes at most 100 paths. There
-  are at most 60 calls per minute, 8 calls at once on one connection and 2 long searches or size
-  counts at once. A question waits 2 minutes and at most 8 can wait.
+  entries. A folder size count runs for at most 300 seconds. A delete takes at most 100 paths.
+  Assistants have at most 60 calls per minute (commands in a terminal have 600), 8 calls at once on
+  one connection and 2 long searches or size counts at once. A question waits 2 minutes and at most
+  8 can wait.
 - **The hidden Airclone.** If Airclone is closed, it starts hidden for the command or assistant; a
   command waits up to 15 seconds for it. It ends by itself after five minutes with no call, no
   question, no running transfer and no mounted drive. If you open Airclone, you get the same window
