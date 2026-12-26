@@ -8,6 +8,7 @@ import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'bucket_folders.dart';
 import 'disk_identity.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
@@ -162,10 +163,31 @@ class TransferService {
           // The transfer will say what is wrong with it.
         }
       }
+      final links = _diskLinks(client);
+      // The engine has no word for a link that is to be moved.
+      final linked = isMove && !isDir && item == null
+          ? await links.isAt(from)
+                ? await links.moving(from, to)
+                : null
+          : null;
+      final inTheWay = !isDir && await links.isAt(to);
+      if (inTheWay && !replaces) {
+        jobs.markDone(job.id, JobStatus.failed, error: _thereByNow(isMove));
+        return;
+      }
+      if (linked != null) {
+        if (await links.onlyCase(from, to) case final why?) {
+          jobs.markDone(job.id, JobStatus.failed, error: why);
+          return;
+        }
+      }
       final keepsOld =
           replaces &&
           isMove &&
-          await _movesByItself(client, srcRemote, dstRemote);
+          (linked != null ||
+              await _movesByItself(client, srcRemote, dstRemote));
+      // The engine sets only a file aside, and only for another file.
+      final asideFirst = keepsOld && (linked != null || inTheWay);
       _Replacing? old;
       if (keepsOld) {
         old = isDir
@@ -180,11 +202,26 @@ class TransferService {
                 SetAside(client, dstRemote.fs, dstPath, tag),
                 srcRemote.fs,
                 srcPath,
+                asLink: linked != null,
               );
         // Of an attempt that was cut off. Another one could go over it.
         if (attempt > 1 && !await _tidied(job.id, old)) return;
         jobs.sayWhenCut(job.id, _cut(old));
         await old.begin(_ref.read(leftoverStoreProvider), tag);
+        if (asideFirst && old is _ReplacingFile) {
+          try {
+            await old.take();
+          } catch (e) {
+            final left = await old.putBack();
+            final why = e is RcloneException ? e.message : '$e';
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error: left == null ? why : '$why${Job.note}$left',
+            );
+            return;
+          }
+        }
       }
       // Where nothing is kept, a failed upload may have taken the old file along.
       final mayLose = replaces && old == null;
@@ -195,7 +232,10 @@ class TransferService {
               !await _hasTimes(client, [srcRemote, dstRemote]));
       final before = mayLose && !isDir ? await _look(client, to) : null;
       // Stopped meanwhile.
-      if (!jobs.isUnderWay(job.id, attempt)) return;
+      if (!jobs.isUnderWay(job.id, attempt)) {
+        if (asideFirst) await old?.putBack();
+        return;
+      }
 
       final Map<String, dynamic> params;
       final String method;
@@ -251,7 +291,11 @@ class TransferService {
         );
       } else {
         method = isMove ? 'operations/movefile' : 'operations/copyfile';
-        params = {...where, '_config': config, '_async': true};
+        params = {
+          ...linked ?? where,
+          '_config': {...config, if (linked != null) ...DiskLinks.renameOnly},
+          '_async': true,
+        };
         Future<String?> reason(String? error) async => error == null || !isMove
             ? error
             : await _orLink(client, srcRemote, srcPath, error);
@@ -283,10 +327,8 @@ class TransferService {
             }
             // Without a number the files have to say it.
             return !forgotten && files != null ||
-                    await _notThere(client, where, isMove: isMove)
-                ? 'There is a file with this name there by now. It was not '
-                      'replaced. ${isMove ? 'Move' : 'Copy'} it again to choose '
-                      'what to do.'
+                    await _notThere(client, linked ?? where, isMove: isMove)
+                ? _thereByNow(isMove)
                 : null;
           });
         }
@@ -318,6 +360,10 @@ class TransferService {
     }, many: true);
   }
 
+  static String _thereByNow(bool isMove) =>
+      'There is a file with this name there by now. It was not replaced. '
+      '${isMove ? 'Move' : 'Copy'} it again to choose what to do.';
+
   static String _cut(_Replacing old) =>
       'If an old file is missing in the destination, it is in "${old.aside}". '
       'Retry puts it back first.';
@@ -340,6 +386,12 @@ class TransferService {
         ? known
         : _known = SamePlace(client, identity: _ref.read(diskIdentityProvider));
   }
+
+  DiskLinks _diskLinks(RcloneClient client) => DiskLinks(
+    client,
+    places: _places(client),
+    isLink: _ref.read(linkCheckProvider),
+  );
 
   /// What [path] on [disk] leads to, when it is a link. Null when it is none, or
   /// one that leads nowhere or around in a circle: the engine refuses those.
@@ -373,19 +425,20 @@ class TransferService {
     String error,
   ) async {
     final shown = await _linkedAt(client, disk, path, null);
-    if (shown == null) return error;
-    if (!shown.isDir) {
-      final at = await _places(client).diskPath((fs: disk.fs, path: path));
-      if (at.path == null || !await isLinkAt(at.path!)) return error;
+    if (!(shown?.isDir ?? false) &&
+        !await _diskLinks(client).isAt((fs: disk.fs, path: path))) {
+      return error;
     }
     final what = [
-      shown.isDir
-          ? 'This is a link, or a folder that OneDrive looks after,'
-          : 'This is a link,',
-      'and it was left where it is. A link can only be moved within one disk. '
-          'Copy it instead: you get what it leads to.',
-    ].join(' ');
+      shown?.isDir ?? false
+          ? 'This is a link, or a folder that OneDrive looks after, '
+          : 'This is a link, ',
+      'and it was left where it is. A link can only be moved within one disk',
+      HostPlatform.isWeb ? ', and not from the Web UI.' : '.',
+      if (shown != null) ' Copy it instead: you get what it leads to.',
+    ].join();
     return error.contains('source file is being updated') ||
+            DiskLinks.isOtherDisk(error) ||
             error.contains('object not found')
         ? what
         : '$error${Job.note}$what';
@@ -1998,11 +2051,22 @@ abstract class _Replacing {
 }
 
 class _ReplacingFile extends _Replacing {
-  _ReplacingFile(this._client, this._old, this._srcFs, this._srcPath);
+  _ReplacingFile(
+    this._client,
+    this._old,
+    this._srcFs,
+    this._srcPath, {
+    this.asLink = false,
+  });
   final RcloneClient _client;
   final SetAside _old;
   final String _srcFs;
   final String _srcPath;
+
+  /// What takes its place is a link.
+  final bool asLink;
+
+  Future<void> take() => _old.take();
 
   @override
   Map<String, dynamic> get config => {'Suffix': _old.suffix};
@@ -2023,7 +2087,9 @@ class _ReplacingFile extends _Replacing {
   /// not be deleted.
   @override
   Future<String?> putBackNow() => _old.putBack(
+    asLink: asLink,
     arrived: (now) async {
+      if (asLink) return false; // What the engine sees is no link.
       final from = await RcApi(_client).operations.stat(_srcFs, _srcPath);
       return from == null || from.size >= 0 && from.size == now.size;
     },

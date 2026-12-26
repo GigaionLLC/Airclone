@@ -2551,7 +2551,10 @@ void _realEngine() {
             _container(client, [
               leftoverStoreProvider.overrideWithValue((last = _Run(own)).store),
             ]);
-        for (final wait in [250, 600]) {
+        final old = Directory('$root/w/a');
+        // When so many are left, not after a time: how many a second moves
+        // depends on the computer.
+        for (final left in [n * 9 ~/ 10, n ~/ 2]) {
           write(before);
           final first = await start(c.read(engineControllerProvider).client!);
           await first
@@ -2563,18 +2566,22 @@ void _realEngine() {
                 dstLabel: '',
                 options: const TransferOptions(mode: TransferMode.move),
               );
-          await Future<void>.delayed(Duration(milliseconds: wait));
+          final waiting = Stopwatch()..start();
+          while (old.listSync().length > left) {
+            expect(waiting.elapsed, lessThan(const Duration(seconds: 30)));
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
           engine.kill();
           await engine.exitCode;
           await last!.dies();
           c.dispose();
           final client = await launch(File('$root/empty.conf'));
           c = _container(client);
-          final left = (await start(client)).read(leftoversProvider);
-          final found = await left.find();
+          final kept = (await start(client)).read(leftoversProvider);
+          final found = await kept.find();
           if (found.isNotEmpty) {
-            final rest = await left.putBack(found.single);
-            if (rest != null) expect(await left.remove(rest), isNull);
+            final rest = await kept.putBack(found.single);
+            if (rest != null) expect(await kept.remove(rest), isNull);
           }
           final now = read();
           expect(

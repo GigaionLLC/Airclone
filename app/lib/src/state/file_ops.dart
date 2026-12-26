@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -168,11 +169,12 @@ class FileOps {
   }
 
   /// Whether there is anything called [name] in the folder [parentPath].
-  Future<bool> isThere(Remote r, String parentPath, String name) async =>
-      await RcApi(
-        _clientFor('operations/stat'),
-      ).operations.stat(r.fs, join(parentPath, name)) !=
-      null;
+  Future<bool> isThere(Remote r, String parentPath, String name) async {
+    final client = _clientFor('operations/stat');
+    final path = join(parentPath, name);
+    return await RcApi(client).operations.stat(r.fs, path) != null ||
+        await DiskLinks(client).isAt((fs: r.fs, path: path));
+  }
 
   /// Renames the entry at [path] within [r] to [newName], keeping it in place.
   ///
@@ -241,6 +243,20 @@ class FileOps {
       final names = {for (final e in there) e.name};
       await _renameFolder(client, r, parent, oldName, newName, names);
       return;
+    }
+    final links = DiskLinks(client);
+    final (from, to) = (
+      (fs: r.fs, path: path),
+      (fs: r.fs, path: join(parent, newName)),
+    );
+    if (await links.isUnseenAt(from)) return links.rename(from, to);
+    // One that leads nowhere is in no listing.
+    if (newName.toLowerCase() != oldName.toLowerCase() &&
+        await links.isAt(to)) {
+      throw RcloneException(
+        method,
+        'A link named "$newName" already exists here.',
+      );
     }
     await RcApi(client).operations.moveFile(
       srcFs: r.fs,

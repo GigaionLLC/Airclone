@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
+import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
@@ -262,7 +263,11 @@ void _test(
   late WidgetRef ref;
   await t.pumpWidget(
     ProviderScope(
-      overrides: [engineControllerProvider.overrideWith(() => _Engine(client))],
+      overrides: [
+        engineControllerProvider.overrideWith(() => _Engine(client)),
+        // The real disk does not answer while the clock of a test stands still.
+        linkCheckProvider.overrideWithValue((_) async => false),
+      ],
       child: MaterialApp(
         theme: AppTheme.light(),
         home: Scaffold(

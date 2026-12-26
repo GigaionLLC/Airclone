@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** new `app/lib/src/state/disk_links.dart`; `transfer_service.dart`, `file_ops.dart`, `set_aside.dart` and `archive_service.dart` next to it; `copy_links_test.dart`, `write_safety_test.dart`; the transfer guide and the file browser page.
+
+**Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
+
 ## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
 
 **Agent:** Claude Code (Claude Opus 5.6)
