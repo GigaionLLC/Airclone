@@ -54,7 +54,7 @@ if read line; then echo "stdin:got"; else echo "stdin:eof"; fi
       expect(out, contains('RCLONE_CONFIG=unset\n'));
       expect(out, contains('RCLONE_CONFIG_PASS=secret-pass\n'));
       expect(out, contains('EXTRA=yes\n'));
-      expect(out, contains('pwd:${work.path}\n'));
+      expect(out, contains('pwd:${work.resolveSymbolicLinksSync()}\n'));
       expect(out, contains('stdin:eof\n'));
     },
     skip: Platform.isWindows ? 'POSIX shell script' : false,

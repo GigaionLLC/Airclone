@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show min;
 
-import 'package:airclone_ipc/airclone_ipc.dart' show BridgeLimits;
+import 'package:airclone_ipc/limits.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:path/path.dart' as p;
 

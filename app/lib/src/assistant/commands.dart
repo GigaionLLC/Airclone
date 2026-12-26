@@ -2,7 +2,7 @@
 /// brings something else along, goes no further.
 library;
 
-import 'package:airclone_ipc/airclone_ipc.dart' show BridgeLimits;
+import 'package:airclone_ipc/limits.dart';
 
 import 'errors.dart';
 import 'settings.dart';
