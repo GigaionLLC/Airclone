@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 12:30] - Find what tests leave behind
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tool/check_test_leftovers.py`, `tool/test_check_test_leftovers.py`, `app/test/quick_connections_test.dart`, `.github/workflows/ci.yml`
+
+**Database/API Changes:** None
+
+**Summary:** A tool runs tests with empty home, config and temp folders and lists what is left; the Quick Connect tests clean up now, and one thumbnail test still leaves a folder, so CI does not run the tool over the suite yet.
+
 ## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
