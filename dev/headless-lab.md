@@ -126,6 +126,27 @@ candidates before copying them into the website. See the [1.3.1 picture refresh]
   lab's own volumes. A build reads `app/` and `packages/` of the checkout, read only, and has network
   for packages. The rest of the checkout, where secrets can be, is not mounted.
 
+## Startup timing
+
+Use a profile build with the same instrumentation on both revisions. A run
+pairs a fresh container and home with a second launch in the same container.
+It seeds a saved local folder and both a bundled and a managed rclone. This
+does not clear the host's filesystem cache.
+
+```sh
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup LAB_BUILD_MODE=profile \
+  tool/headless/build.sh . startup-base
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup \
+  tool/headless/startup.sh startup-base 10 > startup-base.log
+```
+
+Each line gives the pair, cold or warm, and a monotonic microsecond timestamp
+for a startup milestone. Subtract the run's `main` timestamp. The content mark
+is the first Flutter frame to finish building the browsing surface, and the
+first-frame mark waits for rasterization. Compare median and worst values
+separately for cold and warm, and count the `rclone` start marks per run.
+Release builds do not emit the marks.
+
 ## Time and space
 
 Measured 2026-12-22 on a 20-thread PC with Docker Desktop.

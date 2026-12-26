@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart' show visibleForTesting;
 
+import '../startup_trace.dart';
 import 'engine_exit.dart';
 import 'oauth_flow.dart';
 import 'platform.dart';
@@ -548,6 +549,7 @@ class HttpRcloneClient
       if (configPassword != null && configPassword!.isNotEmpty)
         'RCLONE_CONFIG_PASS': configPassword!,
     };
+    startupMark('rclone rcd');
     _process = await Process.start(
       rclonePath,
       args,

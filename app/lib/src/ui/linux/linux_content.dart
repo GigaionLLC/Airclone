@@ -21,6 +21,7 @@ import 'linux_places_page.dart';
 import 'linux_region.dart';
 import 'linux_side_head.dart';
 import 'linux_style.dart';
+import '../startup_content_trace.dart';
 
 /// The files, in one or two panes, with the details beside them and the jobs
 /// under them while those are open, and until the engine runs what it waits for.
@@ -45,6 +46,7 @@ class LinuxContent extends ConsumerWidget {
     if (!ref.watch(layoutSessionProvider(AppLayout.linux))) {
       return const SizedBox.expand();
     }
+    traceStartupContent();
     final files = KitSides(
       look: linuxSidesLook(context),
       head: (_, pane, {onShow}) => LinuxSideHead(pane: pane, onShow: onShow),

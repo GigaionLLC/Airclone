@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart' show WindowsChildJob;
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -156,6 +157,7 @@ class RcloneEngine {
       }
     }
     try {
+      startupMark('rclone config file');
       final res = await Process.run(rclonePath, ['config', 'file']);
       if (res.exitCode != 0) return false;
       final lines = (res.stdout as String)
@@ -507,6 +509,7 @@ class RcloneEngine {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     try {
+      startupMark('rclone version');
       final proc = await Process.start(path, const [
         'version',
       ], runInShell: false);

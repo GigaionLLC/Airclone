@@ -29,6 +29,7 @@ import 'explorer_regions.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart';
+import '../startup_content_trace.dart';
 
 /// What opens the menus, and what takes files dropped on a place.
 typedef ExplorerMenus = ({
@@ -71,6 +72,7 @@ class ExplorerContent extends ConsumerWidget {
     // What is open belongs to the layout before this one until the session has
     // begun.
     if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();
+    traceStartupContent();
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
       child: KitSides(

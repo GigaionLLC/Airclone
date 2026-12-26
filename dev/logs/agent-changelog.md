@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+
+## [2026-12-26] - Airclone startup baseline
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Startup trace points in the app and rclone package, plus the
+[headless lab](../headless-lab.md).
+
+**Summary:** Added opt-in debug and profile startup milestones and a repeatable
+Linux cold-launch and restart benchmark.
+
 ## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
 
 **Agent:** Claude Code (Claude Opus 5.6)

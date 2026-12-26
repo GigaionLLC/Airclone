@@ -1,3 +1,4 @@
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -24,6 +25,7 @@ import 'src/webui/webui_options.dart';
 import 'src/webui/webui_runner.dart';
 
 Future<void> main(List<String> args) async {
+  startupMark('main');
   // Headless background entrypoint (`--run-task <id>` / `--run-due`), invoked by
   // the OS scheduler registrations. It boots the engine and runs saved tasks
   // with NO UI, so it must branch before any window/backdrop init: the
@@ -76,7 +78,9 @@ Future<void> main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
   }
   // Before any window of ours is built, a pop-out included.
+  startupMark('binding initialized');
   await macPluginsReady();
+  startupMark('mac plugins ready');
   installVisibleErrorWidget();
   registerAppLicenses();
   if (HostPlatform.isWeb) registerWebFontLicenses();
@@ -101,9 +105,13 @@ Future<void> main(List<String> args) async {
   }
   // Before anything reads a setting: a damaged file must not stop the app. Not
   // in a pop-out, which leaves that to the window it came from.
+  startupMark('popout checked');
   final settingsStart = await openSettings();
+  startupMark('settings opened');
   scaled?.scale = await loadInitialInterfaceScale();
+  startupMark('interface size loaded');
   MediaKit.ensureInitialized(); // libmpv backend for video/audio previews
+  startupMark('media kit initialized');
   // Android: resolve the real shared-storage root (multi-user aware) before
   // the location providers build. No-op elsewhere.
   await initAndroidStorageRoot();
@@ -112,6 +120,7 @@ Future<void> main(List<String> args) async {
   // iOS: resolve the app's Documents directory, which is the whole of "local"
   // there. Same reason as above - the location providers stay synchronous.
   await initIosDocumentsRoot();
+  startupMark('device paths and form loaded');
   if (HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux) {
     // Prepare the window-effect plugin and apply the saved backdrop (if any)
     // before the first frame so there's no flash. Desktop only: on mobile the
@@ -120,17 +129,25 @@ Future<void> main(List<String> args) async {
     await initWindowBackdrop();
     await applyWindowBackdrop(await loadSavedBackdrop());
   }
+  startupMark('backdrop prepared');
   // --log-input: report every key event and where focus is, for working out
   // why a machine cannot type. Watches only; never consumes an event.
   if (inputLoggingRequested(args)) startInputLogging();
   // The chosen layout has to be known before the first frame, or the window
   // would open in one layout and change to another.
   final layoutPreferences = await loadLayoutPreferences();
+  startupMark('layout loaded');
   // Whether this is a new install has to be known before anything is stored.
   // When the stored ones cannot be read that is not known, and nobody is asked.
   final lookStart = settingsStart.stored
       ? await startLookIntro(layoutPreferences)
       : null;
+  startupMark('runApp');
+  if (startupTracing) {
+    WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
+      startupMark('first frame rasterized');
+    });
+  }
   runApp(
     ProviderScope(
       overrides: [

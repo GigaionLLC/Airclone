@@ -8,6 +8,7 @@ import '../inspector_panel.dart';
 import '../theme/tokens.dart';
 import 'pane_sides.dart';
 import 'with_jobs_dock.dart';
+import '../startup_content_trace.dart';
 
 /// The panes with the details panel beside them and the transfers dock below, or
 /// the engine gate until the engine runs.
@@ -25,6 +26,7 @@ class WorkArea extends ConsumerWidget {
     if (engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
+    traceStartupContent();
     final inspectorOpen = ref.watch(inspectorVisibleProvider);
     final panes = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

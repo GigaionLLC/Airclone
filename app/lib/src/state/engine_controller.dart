@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show File;
 
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1057,6 +1058,7 @@ class EngineController extends Notifier<EngineUi> {
       // Bind the at-rest cache key to the config password (null when the config
       // is unencrypted → the cache falls back to a per-remote-name key).
       ref.read(cachePassphraseProvider.notifier).state = password;
+      startupMark('engine ready');
       state = EngineUi(
         phase: EnginePhase.ready,
         version: status.version,

@@ -39,6 +39,7 @@ import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'tv.dart';
 import 'touch.dart';
+import 'startup_content_trace.dart';
 
 /// The phone shell: bottom navigation over Files · Transfers · Settings.
 /// Everything runs off the same providers as the desktop shell — the Files tab
@@ -250,6 +251,7 @@ class _MobileFiles extends ConsumerWidget {
     if (engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
+    traceStartupContent();
     return PaneSides(
       bars: _barHeight,
       orientation: ref.watch(paneSplitOrientationProvider),
