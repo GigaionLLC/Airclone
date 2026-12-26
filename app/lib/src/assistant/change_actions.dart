@@ -287,9 +287,6 @@ class ChangeActions {
                 : 'The source and the target are the same.',
           );
         }
-        if (await isWithin(self, goal, there.ignoresCase)) {
-          throw _exists(name, 'The source is inside it. Use another name.');
-        }
       }
     }
     if (file.isDir && move && src.followsLinks && src.mayHaveLinks) {

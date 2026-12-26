@@ -240,7 +240,7 @@ void main() {
 
     test('a new engine since the question deletes nothing', () async {
       final other = HttpRcloneClient(
-        instanceTag: 'assistantother',
+        instanceTag: 'assistantdelnew',
         rclonePath: _exe,
         configPath: '${disk.path}/r.conf',
       );

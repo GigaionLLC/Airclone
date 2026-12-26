@@ -488,7 +488,7 @@ void main() {
       );
       // Nor by a new one, which can have another config.
       final other = HttpRcloneClient(
-        instanceTag: 'assistantother',
+        instanceTag: 'assistantchgnew',
         rclonePath: _exe,
         configPath: '${disk.path}/r.conf',
       );
