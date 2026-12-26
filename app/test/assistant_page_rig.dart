@@ -148,7 +148,7 @@ class MemoryActivityLog extends ActivityLog {
 
   static String _key(ActivityEntry e) =>
       '${e.client}\u0000${e.action}\u0000${e.place}\u0000${e.path}\u0000'
-      '${e.note}\u0000${e.outcome.name}\u0000${e.error}';
+      '${e.note}\u0000${e.outcome.name}\u0000${e.error}\u0000${e.dryRun}';
 
   void _put(ActivityEntry e) {
     final list = e.looking ? _list : _list;
@@ -171,6 +171,7 @@ class MemoryActivityLog extends ActivityLog {
             outcome: e.outcome,
             error: e.error,
             looking: true,
+            dryRun: e.dryRun,
             count: e.count ?? old.count,
             ms: e.ms,
             repeats: old.repeats + e.repeats,
@@ -286,6 +287,7 @@ class AssistantPageRig {
     Set<Permission> allow, {
     String root = '',
     bool shared = false,
+    bool dryRunOnly = false,
   }) async {
     final catalog = await catalogOf(engine);
     final all = catalog.all.singleWhere((p) => p.label == label);
@@ -297,7 +299,13 @@ class AssistantPageRig {
         set: AssistantSet.custom,
         places: [
           ...now.places.where((g) => g.id != place.id),
-          PlaceGrant.of(place, binding: binding!, allow: allow, shared: shared),
+          PlaceGrant.of(
+            place,
+            binding: binding!,
+            allow: allow,
+            shared: shared,
+            dryRunOnly: dryRunOnly,
+          ),
         ],
       ),
     );

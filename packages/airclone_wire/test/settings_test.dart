@@ -216,6 +216,30 @@ void main() {
     },
   );
 
+  test('mcp status shows dry run only in text and JSON', () async {
+    status['assistant'] = true;
+    ((status['places'] as List).first as Map)['dryRunOnly'] = true;
+    final text = await run(
+      ['mcp', 'status'],
+      terminal: TestTerminal(stdinHasTerminal: false, stdoutHasTerminal: false),
+    );
+    expect(text.code, 0);
+    expect(
+      text.terminal.out.toString(),
+      'Assistant access: on\n'
+      'Places:\n'
+      '  Google Drive (p_3fa9c2d18a01)  look, read  dry run only\n',
+    );
+    final json = await run(
+      ['mcp', 'status'],
+      json: true,
+      terminal: TestTerminal(stdinHasTerminal: false, stdoutHasTerminal: false),
+    );
+    final decoded = jsonDecode(json.terminal.out.toString()) as Map;
+    final data = decoded['data'] as Map;
+    expect(((data['places'] as List).single as Map)['dryRunOnly'], isTrue);
+  });
+
   test(
     'settings changes refuse without a real terminal and send nothing',
     () async {

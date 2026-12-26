@@ -457,6 +457,26 @@ class _AuditRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (entry.dryRun)
+                    Container(
+                      key: const ValueKey('assistant.audit.dryRun'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.x2,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceRaised,
+                        borderRadius: BorderRadius.circular(Radii.sm),
+                      ),
+                      child: Text(
+                        'dry run',
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   for (final detail in details)
                     Text(
                       detail,
@@ -497,6 +517,7 @@ class _AuditDetail extends StatelessWidget {
       ('Duration', '${entry.ms} ms'),
       if (entry.repeats > 1) ('Repeats', '${entry.repeats}'),
       if (entry.looking) ('Kind', 'look or read'),
+      if (entry.dryRun) ('Dry run', 'yes'),
       if (entry.error != null && entry.error!.isNotEmpty)
         ('Error', displayName(entry.error!)),
     ];

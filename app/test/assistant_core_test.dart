@@ -208,6 +208,64 @@ void main() {
       Process.runSync('chmod', ['666', rig.settings.file.path]);
       expect((await rig.settings.load()).damaged, true);
     }, skip: Platform.isWindows);
+
+    test(
+      'dry run only is missing as false and survives rights edits',
+      () async {
+        final now = await rig.settings.load();
+        final grant = now.places.single;
+        expect(grant.dryRunOnly, false);
+
+        // An older file without the field reads as false.
+        final file = rig.settings.file;
+        final old = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        ((old['places'] as List).single as Map).remove('dryRunOnly');
+        file.writeAsStringSync(jsonEncode(old));
+        expect((await rig.settings.load()).places.single.dryRunOnly, false);
+
+        // A true one survives changing the rights and the ready-made set.
+        final catalog = await rig.catalogOf(rig.engine);
+        final whole = catalog.all.singleWhere((p) => p.label == 'gd');
+        final dry = PlaceGrant.of(
+          whole,
+          binding: (await catalog.binding(whole))!,
+          allow: grant.allow,
+          dryRunOnly: true,
+        );
+        await rig.settings.change(
+          (s) async => s.copyWith(set: AssistantSet.everything, places: [dry]),
+        );
+        var loaded = await rig.settings.load();
+        expect(loaded.places.single.dryRunOnly, true);
+        expect(loaded.allowed(loaded.places.single), {...Permission.values});
+        expect(loaded.asCustom.places.single.dryRunOnly, true);
+        expect(
+          loaded.places.single.allowing({Permission.look}).dryRunOnly,
+          true,
+        );
+        // And through the terminal's allow too.
+        await rig.core.changeSettings(terminal, 'mcp.allow', {
+          'place': 'gd',
+          'permissions': ['read'],
+        });
+        loaded = await rig.settings.load();
+        expect(loaded.places.single.dryRunOnly, true);
+        expect(loaded.allowed(loaded.places.single), {...Permission.values});
+        // Written in the status the command line shows.
+        final status = (await rig.core.changeSettings(
+          terminal,
+          'status',
+          {},
+        )).data;
+        expect((status['places'] as List).single['dryRunOnly'], true);
+
+        // A value that is not a bool damages the file like any other bad field.
+        final bad = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        ((bad['places'] as List).single as Map)['dryRunOnly'] = 'yes';
+        file.writeAsStringSync(jsonEncode(bad));
+        expect((await rig.settings.load()).damaged, true);
+      },
+    );
   });
 
   group('places', () {

@@ -68,6 +68,29 @@ Future<AssistantPageRig> _rigFor(String scenario) async {
         Permission.add,
       }, shared: true);
       break;
+    case 'e_dry_run_only':
+      await rig.allow('gd', {
+        Permission.look,
+        Permission.read,
+        Permission.add,
+      }, dryRunOnly: true);
+      await rig.settings.change(
+        (now) async => now.copyWith(set: AssistantSet.organize),
+      );
+      await rig.log.add(
+        ActivityEntry(
+          time: DateTime.now(),
+          client: 'robot 1',
+          action: 'copy',
+          place: 'gd',
+          path: 'Work/a.txt',
+          outcome: Outcome.done,
+          looking: true,
+          dryRun: true,
+          ms: 12,
+        ),
+      );
+      break;
     case 'd_full_list':
       await rig.allow('gd', {Permission.look});
       await rig.settings.change(
@@ -119,6 +142,8 @@ void main() {
     ('c_own_warning', 620),
     ('c_own_warning', 1000),
     ('d_full_list', 620),
+    ('e_dry_run_only', 620),
+    ('e_dry_run_only', 360),
   ];
 
   for (final skin in Skin.values) {

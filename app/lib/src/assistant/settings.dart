@@ -50,6 +50,7 @@ class PlaceGrant {
     required this.binding,
     this.allow = const {},
     this.shared = false,
+    this.dryRunOnly = false,
   }) : assert((remote == null) != (disk == null));
 
   /// The grant for [place] as it is now.
@@ -58,6 +59,7 @@ class PlaceGrant {
     required this.binding,
     this.allow = const {},
     this.shared = false,
+    this.dryRunOnly = false,
   }) : label = place.label,
        remote = place.remote.isLocal ? null : place.remote.name,
        disk = place.remote.isLocal ? place.remote.fs : null,
@@ -81,6 +83,9 @@ class PlaceGrant {
 
   /// Others can add files or see them.
   final bool shared;
+
+  /// The assistant may plan changes here, but Airclone does not make them.
+  final bool dryRunOnly;
 
   String get id => _asPlace(Remote(name: remote ?? '', type: '', fs: '')).id;
 
@@ -109,6 +114,7 @@ class PlaceGrant {
     binding: binding,
     allow: allow,
     shared: shared,
+    dryRunOnly: dryRunOnly,
   );
 
   Map<String, Object?> toJson() => {
@@ -119,6 +125,7 @@ class PlaceGrant {
     'binding': binding,
     'allow': [for (final p in allow) p.name],
     'shared': shared,
+    'dryRunOnly': dryRunOnly,
   };
 }
 
@@ -210,6 +217,7 @@ class AssistantSettings {
           Permission.values.byName(p as String),
       },
       shared: one.take('shared'),
+      dryRunOnly: one.takeOptionalBool('dryRunOnly') ?? false,
     );
     one.end();
     return grant;
@@ -222,6 +230,14 @@ class _Fields {
   final Map<String, dynamic> _left;
 
   T take<T>(String key) => _left.remove(key) as T;
+
+  bool? takeOptionalBool(String key) {
+    if (!_left.containsKey(key)) return null;
+    final value = _left.remove(key);
+    if (value is! bool) throw const FormatException();
+    return value;
+  }
+
   void end() {
     if (_left.isNotEmpty) throw const FormatException();
   }

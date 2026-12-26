@@ -37,6 +37,7 @@ const Set<String> _refusedCodes = {
   'busy',
   'handover',
   'settings_damaged',
+  'dry_run_only',
 };
 
 int exitCodeForErrorCode(String code) {

@@ -569,7 +569,8 @@ String renderSettingsStatusText(
         perms = permsValue;
       }
       final permText = perms.isEmpty ? 'no permissions' : perms;
-      lines.add('  $display$idText  $permText');
+      final dryOnly = p['dryRunOnly'] == true ? '  dry run only' : '';
+      lines.add('  $display$idText  $permText$dryOnly');
       if (p['paused'] == true) {
         lines.add(
           '    This place changed since it was allowed: $display. It is paused until you tick it again.',

@@ -78,6 +78,10 @@ enum AssistantCode {
     'Something changed after the question was asked, so nothing was done. Look '
         'again before you repeat this.',
   ),
+  dryRunOnly(
+    'dry_run_only',
+    'This place is set to dry run only now, so nothing was done.',
+  ),
   noWindow(
     'no_window',
     'Airclone has to ask the user first and could not show its window, so '

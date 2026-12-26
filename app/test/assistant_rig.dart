@@ -169,6 +169,7 @@ class AssistantRig {
     Set<Permission> allow, {
     String root = '',
     bool shared = false,
+    bool dryRunOnly = false,
   }) async {
     final catalog = await catalogOf(engine);
     final all = catalog.all.singleWhere((p) => p.label == label);
@@ -180,7 +181,13 @@ class AssistantRig {
         set: AssistantSet.custom,
         places: [
           ...now.places,
-          PlaceGrant.of(place, binding: binding!, allow: allow, shared: shared),
+          PlaceGrant.of(
+            place,
+            binding: binding!,
+            allow: allow,
+            shared: shared,
+            dryRunOnly: dryRunOnly,
+          ),
         ],
       ),
     );

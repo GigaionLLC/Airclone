@@ -288,6 +288,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
                   onPermission: (p, on) =>
                       ctrl.togglePermission(shown[i].id, p, on),
                   onShared: (on) => ctrl.setShared(shown[i].id, on),
+                  onDryRunOnly: (on) => ctrl.setDryRunOnly(shown[i].id, on),
                   onAddFolder: () => _addFolder(shown[i]),
                 ),
               ],
@@ -602,6 +603,7 @@ class _PlaceTile extends StatelessWidget {
     required this.onToggle,
     required this.onPermission,
     required this.onShared,
+    required this.onDryRunOnly,
     required this.onAddFolder,
   });
 
@@ -611,6 +613,7 @@ class _PlaceTile extends StatelessWidget {
   final VoidCallback onToggle;
   final void Function(Permission permission, bool on) onPermission;
   final ValueChanged<bool> onShared;
+  final ValueChanged<bool> onDryRunOnly;
   final VoidCallback onAddFolder;
 
   @override
@@ -619,6 +622,18 @@ class _PlaceTile extends StatelessWidget {
     final ticked = row.grant != null && !row.paused;
     final allow = ui.allowedFor(row);
     final shared = ui.sharedFor(row);
+    final dryRunOnly = ui.dryRunOnlyFor(row);
+    final canChange =
+        ticked &&
+        allow.any(
+          (p) =>
+              p == Permission.add ||
+              p == Permission.move ||
+              p == Permission.delete ||
+              p == Permission.tasks,
+        );
+    // Expanded rows show the tick below; a collapsed row says it here.
+    final showDryLabel = dryRunOnly && (!ticked || !canChange);
     final custom = ui.settings.set == AssistantSet.custom;
     final risky =
         ticked &&
@@ -671,6 +686,22 @@ class _PlaceTile extends StatelessWidget {
                         style: TextStyle(color: c.textFaint, fontSize: 11),
                       ),
                     ),
+                    if (showDryLabel) ...[
+                      const SizedBox(width: Space.x2),
+                      Flexible(
+                        child: Text(
+                          'Dry run only',
+                          key: ValueKey('assistant.dryRunOnlyLabel.${row.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -750,6 +781,27 @@ class _PlaceTile extends StatelessWidget {
                       style: TextStyle(color: c.text, fontSize: 12),
                     ),
                   ),
+                  if (canChange)
+                    CheckboxListTile(
+                      key: ValueKey('assistant.dryRunOnly.${row.id}'),
+                      value: dryRunOnly,
+                      onChanged: locked
+                          ? null
+                          : (v) => onDryRunOnly(v ?? false),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        'Dry run only',
+                        style: TextStyle(color: c.text, fontSize: 12),
+                      ),
+                      subtitle: Text(
+                        'The assistant can plan changes here, but Airclone does '
+                        'not make them.',
+                        style: TextStyle(color: c.textFaint, fontSize: 11),
+                      ),
+                    ),
                   if (wholeComputer)
                     Padding(
                       padding: const EdgeInsets.only(top: 2, bottom: Space.x1),

@@ -18,6 +18,7 @@ import '../state/task_run_gate.dart';
 import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
+import '../state/transfer_service.dart';
 import '../ui/format.dart';
 import 'approval.dart';
 import 'change_actions.dart';
@@ -109,6 +110,7 @@ Future<Found> runTask(
   Reader read, {
   required void Function(Caller caller, int job) started,
   required void Function(AllowedCall call, Job job) ended,
+  void Function(int job)? dryStarted,
 }) async {
   final id = call.args['taskId'];
   if (id == null) throw const AssistantError(AssistantCode.badRequest);
@@ -150,6 +152,23 @@ Future<Found> runTask(
   if (empty == null) throw const AssistantError(AssistantCode.notFound);
   if (empty && mode == TransferMode.sync) throw _nothingThere;
 
+  String fullPath(SavedPlace place, String rel) => rel.isEmpty
+      ? place.root
+      : place.root.isEmpty
+      ? rel
+      : '${place.root}/$rel';
+  final changed = <ChangeTarget>[
+    if (mode == TransferMode.move || mode == TransferMode.bisync)
+      (place: src.place, path: fullPath(src.place, src.rel)),
+    (place: dst.place, path: fullPath(dst.place, dst.rel)),
+  ];
+  final dryNow = await call.wouldBeDry(changed);
+  if (call.recheck && dryNow) {
+    throw const AssistantError(AssistantCode.dryRunOnly);
+  }
+  final forcedDry = dryNow;
+  if (forcedDry) options = options.copyWith(dryRun: true);
+
   final deletes = mode != TransferMode.copy;
   final replaces =
       !leavesExisting(options) && !options.keepReplaced && !options.immutable;
@@ -168,18 +187,29 @@ Future<Found> runTask(
   }
 
   Future<bool> still() async {
-    final now = await call.again();
-    final same = (await _tasksOf(now, read)).any(
-      (t) =>
-          t.task.id == id &&
-          t.task.srcFs == task.srcFs &&
-          t.task.dstFs == task.dstFs,
-    );
-    if (!same) return false;
-    final (target, gone) = await _targetOf(now, dst);
-    return (await now.resolve(src.place, src.rel)).onDisk == source.onDisk &&
-        target.onDisk == folder.onDisk &&
-        (shared || options.dryRun || !await now.othersSee(target, gone));
+    try {
+      final now = await call.again();
+      if (!options.dryRun) {
+        final dryNow = await now.wouldBeDry(changed);
+        if (dryNow) throw const MayNotStart(kDryRunOnlyStopped);
+      }
+      final same = (await _tasksOf(now, read)).any(
+        (t) =>
+            t.task.id == id &&
+            t.task.srcFs == task.srcFs &&
+            t.task.dstFs == task.dstFs,
+      );
+      if (!same) return false;
+      final (target, gone) = await _targetOf(now, dst);
+      return (await now.resolve(src.place, src.rel)).onDisk == source.onDisk &&
+          target.onDisk == folder.onDisk &&
+          (shared || options.dryRun || !await now.othersSee(target, gone));
+    } on AssistantError catch (e) {
+      if (e.code == AssistantCode.dryRunOnly) {
+        throw const MayNotStart(kDryRunOnlyStopped);
+      }
+      rethrow;
+    }
   }
 
   return Found(question: question, () async {
@@ -201,10 +231,17 @@ Future<Found> runTask(
       },
     );
     started(call.caller, job);
+    if (forcedDry) dryStarted?.call(job);
     return Answer(
-      {'jobId': job + 1, 'status': JobStatus.queued.name},
+      {
+        'jobId': job + 1,
+        'status': JobStatus.queued.name,
+        if (forcedDry) 'dryRun': true,
+        if (forcedDry) 'note': kDryRunOnlyNote,
+      },
       count: 1,
-      note: 'task “${task.name}”, job ${job + 1}',
+      note: forcedDry ? kDryRunOnlyNote : 'task “${task.name}”, job ${job + 1}',
+      dryRun: options.dryRun,
     );
   });
 }

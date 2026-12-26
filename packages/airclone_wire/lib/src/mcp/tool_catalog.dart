@@ -67,7 +67,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'places',
     description:
-        'List the places shared with the assistant, with ways to work in each.',
+        'List the places shared with the assistant, with ways to work in each. A place set to dry run only (dryRunOnly: true) only plans changes.',
     inputSchema: _objectSchema(properties: {}),
     annotations: const McpToolAnnotations(
       title: 'List shared places',
@@ -226,7 +226,8 @@ final List<McpToolDefinition> kMcpTools = [
   ),
   McpToolDefinition(
     name: 'new_folder',
-    description: 'Make one new folder inside a shared place.',
+    description:
+        'Make one new folder inside a shared place. A place set to dry run only plans; nothing changes.',
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
@@ -248,7 +249,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'copy',
     description:
-        'Copy a file or folder between shared places. Never replaces anything without asking in an Airclone window.',
+        'Copy a file or folder between shared places. Never replaces anything without asking in an Airclone window. A place set to dry run only plans; nothing changes.',
     inputSchema: _copyMoveSchema(),
     annotations: const McpToolAnnotations(
       title: 'Copy files or folders',
@@ -261,7 +262,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'move',
     description:
-        'Move a file or folder between shared places. Never replaces anything without asking in an Airclone window.',
+        'Move a file or folder between shared places. Never replaces anything without asking in an Airclone window. A place set to dry run only plans; nothing changes.',
     inputSchema: _copyMoveSchema(),
     annotations: const McpToolAnnotations(
       title: 'Move files or folders',
@@ -274,7 +275,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'rename',
     description:
-        'Rename one entry inside a shared place. Never replaces anything without asking in an Airclone window.',
+        'Rename one entry inside a shared place. Never replaces anything without asking in an Airclone window. A place set to dry run only plans; nothing changes.',
     inputSchema: _objectSchema(
       properties: {
         'place': _stringProp('Place id from places'),
@@ -319,7 +320,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'tasks',
     description:
-        'List saved tasks or run one. Only tasks whose places are all shared with the assistant are listed.',
+        'List saved tasks or run one. Only tasks whose places are all shared with the assistant are listed. A place set to dry run only plans; nothing changes.',
     inputSchema: _objectSchema(
       properties: {
         'action': {
@@ -342,7 +343,7 @@ final List<McpToolDefinition> kMcpTools = [
   McpToolDefinition(
     name: 'delete',
     description:
-        'Delete entries inside a shared place. Always asks you in an Airclone window.',
+        'Delete entries inside a shared place. Always asks you in an Airclone window. A place set to dry run only plans; nothing changes.',
     inputSchema: {
       'type': 'object',
       'additionalProperties': false,

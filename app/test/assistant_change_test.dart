@@ -445,13 +445,22 @@ void main() {
       toPath: 'y',
       allowed: true,
       outcome: Outcome.done,
+      dryRun: true,
     );
     final json = jsonDecode(jsonEncode(row.toJson())) as Map<String, dynamic>;
     final read = ActivityEntry.fromJson(json);
-    expect((read.toPlace, read.toPath, read.allowed), ('B', 'y', true));
-    json.removeWhere((k, _) => {'toPlace', 'toPath', 'allowed'}.contains(k));
+    expect(
+      (read.toPlace, read.toPath, read.allowed, read.dryRun),
+      ('B', 'y', true, true),
+    );
+    json.removeWhere(
+      (k, _) => {'toPlace', 'toPath', 'allowed', 'dryRun'}.contains(k),
+    );
     final old = ActivityEntry.fromJson(json);
-    expect((old.toPlace, old.toPath, old.allowed), ('', '', false));
+    expect(
+      (old.toPlace, old.toPath, old.allowed, old.dryRun),
+      ('', '', false, false),
+    );
   });
 }
 

@@ -46,6 +46,7 @@ class Answer {
     this.count,
     this.note,
     this.partly = false,
+    this.dryRun = false,
   });
 
   final Map<String, Object?> data;
@@ -64,6 +65,9 @@ class Answer {
 
   /// Some of it did not work.
   final bool partly;
+
+  /// Only planned; nothing was changed.
+  final bool dryRun;
 }
 
 typedef Progress = void Function(int done, int? total, String message);
@@ -117,6 +121,7 @@ Future<Answer> _places(AllowedCall call, CallStop _, Progress _) async {
           if (!place.remote.isLocal && place.root.isNotEmpty) place.root,
         ],
         'permissions': [for (final p in allow) p.name],
+        if (call.dryRunPlaces.contains(place.id)) 'dryRunOnly': true,
       },
   ]);
   return Answer(

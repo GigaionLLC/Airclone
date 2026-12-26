@@ -19,6 +19,7 @@ ActivityEntry entry(
   int ms = 12,
   String note = '',
   String? error,
+  bool dryRun = false,
   DateTime? time,
 }) => ActivityEntry(
   time: time ?? DateTime.now(),
@@ -29,6 +30,7 @@ ActivityEntry entry(
   note: note,
   outcome: outcome,
   looking: looking,
+  dryRun: dryRun,
   repeats: repeats,
   ms: ms,
   error: error,
@@ -93,6 +95,20 @@ void main() {
     ]) {
       expect(auditQuestionWords(none), null);
     }
+  });
+
+  testWidgets('a dry run call is marked dry run', (tester) async {
+    final rig = AssistantPageRig();
+    await rig.log.add(
+      entry('copy', path: 'Work/a.txt', looking: true, dryRun: true),
+    );
+    await pumpAssistant(tester, rig, child: const AssistantAuditView());
+    expect(find.text('Copied gd / Work/a.txt'), findsOneWidget);
+    expect(find.text('dry run'), findsOneWidget);
+    await tester.tap(find.text('Copied gd / Work/a.txt'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dry run'), findsOneWidget);
+    expect(find.text('yes'), findsOneWidget);
   });
 
   testWidgets('preview shows the newest five of both lists together', (
