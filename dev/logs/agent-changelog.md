@@ -28,6 +28,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 - `app/lib/src/assistant/window_actions.dart`
 - `app/lib/src/assistant/activity_log.dart`
 - `app/lib/src/assistant/errors.dart`
+- `app/lib/src/state/transfer_service.dart`
 - `app/lib/src/state/assistant_settings_provider.dart`
 - `app/lib/src/ui/assistant_section.dart`
 - `app/lib/src/ui/assistant_audit_view.dart`
@@ -43,6 +44,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 - `app/test/assistant_page_shots_test.dart`
 - `app/test/assistant_dryrun_engine_test.dart` (new)
 - `app/test/assistant_dryrun_page_test.dart` (new)
+- `app/test/transfer_may_not_start_test.dart` (new)
 - `app/test/assistant_rig.dart`
 - `app/test/assistant_page_rig.dart`
 - `packages/airclone_wire/test/mcp_catalog_test.dart`
@@ -51,7 +53,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Database/API Changes:** `assistant.json` grants gain optional `dryRunOnly` (missing = false); `places` rows and `mcp status` show it; dry results carry `dryRun: true` and a note.
 
-**Summary:** Added `PlaceGrant.dryRunOnly` for assistant places: one gate rule makes a call dry when any ticked dry-run-only grant covers a changed place, plans without a question, forces rclone dry run for saved tasks, re-reads the tick for waiting transfers, marks the audit list, and adds the Settings tick and CLI status.
+**Summary:** Added `PlaceGrant.dryRunOnly` for assistant places: one gate rule makes a call dry when any ticked dry-run-only grant covers a changed place, plans without a question, forces rclone dry run for saved tasks, re-reads the tick for waiting transfers, marks the audit list, and adds the Settings tick and CLI status. Review corrections: waiting transfers throw `MayNotStart` so `_mayStart` marks only its own job with the reason; alias/disk overlap is resolved with `SamePlace.diskPath` on both targets and dry grants only when dry grants exist, with name fallback.
 
 ## [2026-12-26 18:55] - A finished job's answer is let go after big folders
 
