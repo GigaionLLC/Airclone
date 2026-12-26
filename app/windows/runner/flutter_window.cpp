@@ -143,7 +143,14 @@ bool FlutterWindow::OnCreate() {
           ShowAndFocus();
           result->Success();
         } else if (method == "startedHidden") {
-          result->Success(flutter::EncodableValue(start_hidden_));
+          result->Success(
+              flutter::EncodableValue(start_hidden_ && !assistant_host_));
+        } else if (method == "untilShown") {
+          if (shown_) {
+            result->Success();
+          } else {
+            until_shown_ = std::move(result);  // ShowAndFocus answers.
+          }
         } else if (method == "trayHostAvailable") {
           // The notification area is always there on Windows.
           result->Success(flutter::EncodableValue(true));
@@ -198,9 +205,15 @@ void FlutterWindow::ShowAndFocus() {
   if (hwnd == nullptr) return;
   ::ShowWindow(hwnd, ::IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
   ::SetForegroundWindow(hwnd);
+  shown_ = true;
+  if (until_shown_) {
+    until_shown_->Success();
+    until_shown_ = nullptr;
+  }
 }
 
 void FlutterWindow::OnDestroy() {
+  until_shown_ = nullptr;
   title_bar_ = nullptr;
   window_channel_ = nullptr;
   if (flutter_controller_) {

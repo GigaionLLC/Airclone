@@ -37,15 +37,16 @@ static bool HasArg(const std::vector<std::string> &args, const char *want) {
 // The handle is deliberately never closed; the OS releases it at exit.
 // Debug builds (`flutter run`) stay out of it, so a developer can run one next
 // to an installed Airclone.
-static bool AnotherWindowedInstanceIsRunning(bool tray_launch) {
+static bool AnotherWindowedInstanceIsRunning(bool hidden_launch) {
 #ifdef _DEBUG
-  (void)tray_launch;
+  (void)hidden_launch;
   return false;
 #else
   ::CreateMutexW(nullptr, FALSE, L"Local\\Airclone.GigaionLLC.GUI");
   if (::GetLastError() != ERROR_ALREADY_EXISTS) return false;
-  // A sign-in launch finding the app already up has nothing to show.
-  if (!tray_launch) {
+  // A sign-in launch finding the app already up has nothing to show, nor has one
+  // for a program that wants to ask it something.
+  if (!hidden_launch) {
     // Let the running instance take the foreground: it is answering the user.
     ::AllowSetForegroundWindow(ASFW_ANY);
     ::PostMessageW(HWND_BROADCAST, AircloneShowWindowMessage(), 0, 0);
@@ -60,7 +61,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool headless = ContainsHeadlessFlag(command_line_arguments);
   const bool tray_launch =
       !headless && HasArg(command_line_arguments, kTrayLaunchFlag);
-  if (!headless && AnotherWindowedInstanceIsRunning(tray_launch)) {
+  const bool assistant_host =
+      !headless && HasArg(command_line_arguments, kAssistantHostFlag);
+  if (!headless &&
+      AnotherWindowedInstanceIsRunning(tray_launch || assistant_host)) {
     return EXIT_SUCCESS;
   }
 
@@ -88,7 +92,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // callback (which is what calls Win32Window::Show()) never fires — the window
   // stays hidden while the run proceeds and Dart exits the process when done.
   FlutterWindow window(project);
-  window.SetStartHidden(tray_launch);
+  window.SetStartHidden(tray_launch || assistant_host, assistant_host);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"airclone", origin, size)) {
