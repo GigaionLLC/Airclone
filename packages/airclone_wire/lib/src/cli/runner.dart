@@ -25,9 +25,13 @@ class CliEnvironment {
   final Duration retryDelay;
   final Duration askingProgressInterval;
 
-  /// How often `copy`, `move` and `task run` ask `transfers` while waiting.
-  /// At most once a second; shorter only for tests.
-  final Duration waitPollInterval;
+  /// Name for help examples; null keeps the name this executable was started
+  /// by (`airclone-cli` unless run as `airclone`).
+  final String? programName;
+
+  /// Delays after which `copy`, `move` and `task run` ask `transfers` while
+  /// waiting: 1 s, 1 s, 2 s, then every 5 s.
+  final List<Duration> waitPollDelays;
 
   const CliEnvironment({
     this.endpoint,
@@ -38,7 +42,12 @@ class CliEnvironment {
     this.retryWindow = const Duration(seconds: 15),
     this.retryDelay = const Duration(milliseconds: 100),
     this.askingProgressInterval = const Duration(seconds: 5),
-    this.waitPollInterval = const Duration(seconds: 1),
+    this.programName,
+    this.waitPollDelays = const [
+      Duration(seconds: 1),
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+    ],
   });
 }
 
@@ -49,9 +58,10 @@ Future<int> runAircloneCli(
   final env = environment ?? const CliEnvironment();
   final terminal = env.terminal ?? StdCliTerminal();
   final wantsJson = args.contains('--json');
+  final programName = env.programName ?? _startedProgramName();
   CliAction? action;
   try {
-    action = parseCliArguments(args);
+    action = parseCliArguments(args, programName: programName);
     final current = action;
     if (current is HelpAction) {
       final text = current.text.endsWith('\n')
@@ -69,7 +79,7 @@ Future<int> runAircloneCli(
       );
     }
     if (current is CallAction) {
-      return await _runCall(current, env, terminal);
+      return await _runCall(current, env, terminal, programName);
     }
     if (current is SettingsAction) {
       return await _runSettings(current, env, terminal);
@@ -82,7 +92,7 @@ Future<int> runAircloneCli(
         action.context.ambiguousColon) {
       effective = WireError(
         error.code,
-        '${error.message} If the place name contains ":", use its id from airclone places.',
+        '${error.message} If the place name contains ":", use its id from $programName places.',
         approval: error.approval,
         exitCodeOverride: error.exitCodeOverride,
       );
@@ -106,6 +116,19 @@ Future<int> runAircloneCli(
     await terminal.flush();
     return CliExit.failed;
   }
+}
+
+/// The name this executable was started by. Anything that is not one of our
+/// command words (the Dart VM in tests, for example) keeps `airclone-cli`.
+String _startedProgramName() {
+  final raw = Platform.executable;
+  final base = raw.split(RegExp(r'[/\\]')).last;
+  final withoutExe = base.toLowerCase().endsWith('.exe')
+      ? base.substring(0, base.length - 4)
+      : base;
+  final lower = withoutExe.toLowerCase();
+  if (lower == 'airclone' || lower == 'airclone-cli') return lower;
+  return 'airclone-cli';
 }
 
 BridgeEndpoint _endpointFor(CliEnvironment env) =>
@@ -140,6 +163,7 @@ Future<int> _runCall(
   CallAction action,
   CliEnvironment env,
   CliTerminal terminal,
+  String programName,
 ) async {
   final bridge = _bridgeFor(env, mode: 'cli');
   var toldAsking = false;
@@ -167,7 +191,14 @@ Future<int> _runCall(
         data['planned'] is! Map &&
         _isWaitingStatus(data['status']) &&
         data['jobId'] is num) {
-      final waited = await _waitForJob(action, env, terminal, bridge, data);
+      final waited = await _waitForJob(
+        action,
+        env,
+        terminal,
+        bridge,
+        data,
+        programName,
+      );
       data = waited.data;
       if (waited.interrupted) return CliExit.interrupted;
     }
@@ -243,6 +274,7 @@ Future<BridgeCallResult?> _callOrInterrupt(
   Map<String, Object?> args,
   _SigintWatcher interrupt, {
   Duration? timeout,
+  String timeoutMessage = 'Timed out.',
 }) async {
   if (interrupt.isInterrupted) return null;
   final call = await bridge.startCall(command, args);
@@ -269,7 +301,11 @@ Future<BridgeCallResult?> _callOrInterrupt(
       if (subject.isCompleted) return;
       call.cancel('Timed out.');
       subject.completeError(
-        WireError('cancelled', 'Timed out.', exitCodeOverride: CliExit.failed),
+        WireError(
+          'cancelled',
+          timeoutMessage,
+          exitCodeOverride: CliExit.failed,
+        ),
       );
     }
 
@@ -286,75 +322,169 @@ Future<BridgeCallResult?> _callOrInterrupt(
   }
 }
 
+bool _isHostGone(WireError error) {
+  final message = error.message.toLowerCase();
+  return error.code == 'host_unavailable' ||
+      error.code == 'could_not_start' ||
+      message.contains('no longer running') ||
+      message.contains('is gone') ||
+      message.contains('not reachable');
+}
+
+Future<void> _waitForPollDelay(
+  Duration delay,
+  _SigintWatcher interrupt,
+  DateTime? deadline,
+  String timeoutMessage,
+) async {
+  final until = DateTime.now().add(delay);
+  while (true) {
+    if (interrupt.isInterrupted) return;
+    final now = DateTime.now();
+    if (deadline != null && !now.isBefore(deadline)) {
+      throw WireError(
+        'cancelled',
+        timeoutMessage,
+        exitCodeOverride: CliExit.failed,
+      );
+    }
+    if (!now.isBefore(until)) return;
+    var wait = until.difference(now);
+    if (deadline != null) {
+      final left = deadline.difference(now);
+      if (left <= Duration.zero) {
+        throw WireError(
+          'cancelled',
+          timeoutMessage,
+          exitCodeOverride: CliExit.failed,
+        );
+      }
+      if (left < wait) wait = left;
+    }
+    await _sleepOrInterrupt(wait, interrupt);
+  }
+}
+
 Future<({Map<String, Object?> data, bool interrupted})> _waitForJob(
   CallAction action,
   CliEnvironment env,
   CliTerminal terminal,
   BridgeClient bridge,
   Map<String, Object?> initial,
+  String programName,
 ) async {
   final jobId = (initial['jobId'] as num).toInt();
   final interrupt = _SigintWatcher()..start();
   final deadline = action.options.timeoutSeconds == null
       ? null
       : DateTime.now().add(Duration(seconds: action.options.timeoutSeconds!));
-  var nextPoll = DateTime.now();
+  final timeoutMessage = 'Timed out waiting for job $jobId.';
+  final delays = env.waitPollDelays;
+  var poll = 0;
+  var missing = 0;
+  var failedPolls = 0;
   try {
     while (true) {
       if (interrupt.isInterrupted) {
-        await _sayStillRunning(terminal, jobId);
+        await _sayStillRunning(terminal, programName, jobId);
         return (data: initial, interrupted: true);
       }
-      final now = DateTime.now();
-      if (deadline != null && !now.isBefore(deadline)) {
-        throw WireError(
-          'cancelled',
-          'Timed out waiting for job $jobId.',
-          exitCodeOverride: CliExit.failed,
+      final delay = poll < delays.length
+          ? delays[poll]
+          : const Duration(seconds: 5);
+      await _waitForPollDelay(delay, interrupt, deadline, timeoutMessage);
+      if (interrupt.isInterrupted) {
+        await _sayStillRunning(terminal, programName, jobId);
+        return (data: initial, interrupted: true);
+      }
+      poll++;
+      if (!bridge.isConnected) {
+        throw const WireError(
+          'host_unavailable',
+          'Airclone is gone: Airclone is no longer running.',
+          exitCodeOverride: CliExit.refused,
         );
       }
-      if (now.isBefore(nextPoll)) {
-        await _sleepOrInterrupt(nextPoll.difference(now), interrupt);
+      BridgeCallResult? answer;
+      try {
+        final remaining = deadline?.difference(DateTime.now());
+        if (remaining != null && remaining <= Duration.zero) {
+          throw WireError(
+            'cancelled',
+            timeoutMessage,
+            exitCodeOverride: CliExit.failed,
+          );
+        }
+        answer = await _callOrInterrupt(
+          bridge,
+          'transfers',
+          const {'action': 'list'},
+          interrupt,
+          timeout: remaining,
+          timeoutMessage: timeoutMessage,
+        );
+      } on WireError catch (error) {
+        if (error.message.startsWith('Timed out')) rethrow;
+        if (_isHostGone(error)) {
+          throw WireError(
+            error.code,
+            'Airclone is gone: ${error.message}',
+            exitCodeOverride: error.exitCodeOverride,
+          );
+        }
+        failedPolls++;
+        if (failedPolls >= 2) rethrow;
         continue;
       }
-      final remaining = deadline?.difference(DateTime.now());
-      if (remaining != null && remaining <= Duration.zero) continue;
-      final poll = await _callOrInterrupt(
-        bridge,
-        'transfers',
-        const {'action': 'list'},
-        interrupt,
-        timeout: remaining,
-      );
-      if (poll == null) {
-        await _sayStillRunning(terminal, jobId);
+      if (answer == null) {
+        await _sayStillRunning(terminal, programName, jobId);
         return (data: initial, interrupted: true);
       }
-      final rows = poll.data['transfers'];
+      failedPolls = 0;
+      final rows = answer.data['transfers'];
+      Map<String, Object?>? found;
       if (rows is List) {
         for (final raw in rows) {
           if (raw is! Map) continue;
           final row = raw.cast<String, Object?>();
           final id = row['jobId'];
-          if (id is! num || id.toInt() != jobId) continue;
-          final state = row['state'] is String ? row['state'] as String : '';
-          if (!_isTerminalStatus(state)) continue;
-          final out = Map<String, Object?>.from(initial)..['status'] = state;
-          final error = row['error'];
-          if (error is String && error.isNotEmpty) out['error'] = error;
-          return (data: out, interrupted: false);
+          if (id is num && id.toInt() == jobId) {
+            found = row;
+            break;
+          }
         }
       }
-      nextPoll = DateTime.now().add(env.waitPollInterval);
+      if (found == null) {
+        missing++;
+        if (missing >= 3) {
+          throw WireError(
+            'not_found',
+            'Job $jobId is no longer in the list.',
+            exitCodeOverride: CliExit.failed,
+          );
+        }
+        continue;
+      }
+      missing = 0;
+      final state = found['state'] is String ? found['state'] as String : '';
+      if (!_isTerminalStatus(state)) continue;
+      final out = Map<String, Object?>.from(initial)..['status'] = state;
+      final error = found['error'];
+      if (error is String && error.isNotEmpty) out['error'] = error;
+      return (data: out, interrupted: false);
     }
   } finally {
     await interrupt.cancel();
   }
 }
 
-Future<void> _sayStillRunning(CliTerminal terminal, int jobId) async {
+Future<void> _sayStillRunning(
+  CliTerminal terminal,
+  String programName,
+  int jobId,
+) async {
   terminal.writeErr(
-    'airclone: job $jobId is still running. Stop it with: airclone stop $jobId\n',
+    'airclone: job $jobId is still running. Stop it with: $programName stop $jobId\n',
   );
   await terminal.flush();
 }
@@ -371,6 +501,13 @@ Future<int> _runPagedCall(
   var remaining = action.options.limit;
   final args = Map<String, Object?>.from(action.args);
   final interrupt = _SigintWatcher()..start();
+  final timeoutSeconds = action.options.timeoutSeconds;
+  final deadline = timeoutSeconds == null
+      ? null
+      : DateTime.now().add(Duration(seconds: timeoutSeconds));
+  final timeoutMessage = timeoutSeconds == null
+      ? 'Timed out.'
+      : 'Timed out after $timeoutSeconds seconds.';
   final collected = <Object?>[];
   Map<String, Object?>? combined;
   var truncated = false;
@@ -388,11 +525,21 @@ Future<int> _runPagedCall(
       } else {
         args.remove('limit');
       }
+      final remainingTime = deadline?.difference(DateTime.now());
+      if (remainingTime != null && remainingTime <= Duration.zero) {
+        throw WireError(
+          'cancelled',
+          timeoutMessage,
+          exitCodeOverride: CliExit.failed,
+        );
+      }
       final result = await _callOrInterrupt(
         bridge,
         action.command,
         args,
         interrupt,
+        timeout: remainingTime,
+        timeoutMessage: timeoutMessage,
       );
       if (result == null) {
         interrupted = true;

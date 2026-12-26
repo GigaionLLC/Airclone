@@ -6,25 +6,18 @@ name: MSIX console alias and Windows end to end
 #   * airclone-cli places starts the hidden app and gets its answer, both from
 #     the plain Release folder and from the registered MSIX.
 #
-# Push-only on the lane branch and scoped to the files this proves. No secrets:
-# dummy package identity, unsigned --store packages, local developer
-# registration.
+# Runs on main and by workflow_dispatch, only for the MSIX alias script, the
+# Windows app and this workflow itself. No secrets: dummy package identity,
+# unsigned --store packages, local developer registration.
 
 on:
+  workflow_dispatch:
   push:
-    branches: [lane/airclone-14-wire]
+    branches: [main]
     paths:
       - '.github/workflows/msix-alias.yml'
       - 'app/windows/**'
-      - 'app/lib/**'
-      - 'app/pubspec.yaml'
-      - 'app/pubspec.lock'
-      - 'packages/airclone_wire/**'
-      - 'packages/airclone_ipc/**'
-      - 'packages/airclone_rc/**'
-      - 'tool/build_cli.dart'
       - 'tool/msix_cli_alias.py'
-      - 'tool/test_msix_cli_alias.py'
 
 permissions:
   contents: read
@@ -121,6 +114,43 @@ jobs:
               Err = $errTask.GetAwaiter().GetResult()
             }
           }
+          function Stop-TestProcesses {
+            param([string[]]$Roots = @(), [string[]]$ConfigPaths = @())
+            $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+            $selected = New-Object 'System.Collections.Generic.HashSet[int]'
+            foreach ($p in $all) {
+              $procId = [int]$p.ProcessId
+              if ($procId -eq $PID) { continue }
+              $exe = [string]$p.ExecutablePath
+              $cmd = [string]$p.CommandLine
+              $hit = $false
+              foreach ($root in $Roots) {
+                if ([string]::IsNullOrEmpty($root)) { continue }
+                if ($exe -and $exe.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
+                if ($cmd -and $cmd.IndexOf($root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              foreach ($cfg in $ConfigPaths) {
+                if ([string]::IsNullOrEmpty($cfg)) { continue }
+                if ($cmd -and $cmd.IndexOf($cfg, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              if ($hit) { [void]$selected.Add($procId) }
+            }
+            $changed = $true
+            while ($changed) {
+              $changed = $false
+              foreach ($p in $all) {
+                $procId = [int]$p.ProcessId
+                if ($selected.Contains($procId)) { continue }
+                if ($selected.Contains([int]$p.ParentProcessId)) {
+                  [void]$selected.Add($procId)
+                  $changed = $true
+                }
+              }
+            }
+            foreach ($procId in $selected) {
+              Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+            }
+          }
           $rel = (Resolve-Path 'build/windows/x64/runner/Release').Path
           $cli = Join-Path $rel 'airclone-cli.exe'
           $tmp = Join-Path $env:RUNNER_TEMP 'plain-cli-test'
@@ -156,7 +186,7 @@ jobs:
           Write-Output "plain places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
           if ($places.Code -ne 0) { throw "plain airclone-cli places exited $($places.Code)" }
           if ($places.Text -notmatch 'TestPlace') { throw "plain airclone-cli places did not answer with TestPlace" }
-          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+          Stop-TestProcesses -Roots @($rel) -ConfigPaths @($conf)
       - name: Build the same MSIX two ways and compare files and manifests
         shell: pwsh
         run: |
@@ -231,6 +261,43 @@ jobs:
               Err = $errTask.GetAwaiter().GetResult()
             }
           }
+          function Stop-TestProcesses {
+            param([string[]]$Roots = @(), [string[]]$ConfigPaths = @())
+            $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+            $selected = New-Object 'System.Collections.Generic.HashSet[int]'
+            foreach ($p in $all) {
+              $procId = [int]$p.ProcessId
+              if ($procId -eq $PID) { continue }
+              $exe = [string]$p.ExecutablePath
+              $cmd = [string]$p.CommandLine
+              $hit = $false
+              foreach ($root in $Roots) {
+                if ([string]::IsNullOrEmpty($root)) { continue }
+                if ($exe -and $exe.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
+                if ($cmd -and $cmd.IndexOf($root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              foreach ($cfg in $ConfigPaths) {
+                if ([string]::IsNullOrEmpty($cfg)) { continue }
+                if ($cmd -and $cmd.IndexOf($cfg, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              if ($hit) { [void]$selected.Add($procId) }
+            }
+            $changed = $true
+            while ($changed) {
+              $changed = $false
+              foreach ($p in $all) {
+                $procId = [int]$p.ProcessId
+                if ($selected.Contains($procId)) { continue }
+                if ($selected.Contains([int]$p.ParentProcessId)) {
+                  [void]$selected.Add($procId)
+                  $changed = $true
+                }
+              }
+            }
+            foreach ($procId in $selected) {
+              Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+            }
+          }
           $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
           $aliasDir = Join-Path $realLocal 'Microsoft\WindowsApps'
           $pathWithAlias = "$aliasDir;$($env:PATH)"
@@ -276,10 +343,61 @@ jobs:
           Write-Output "packaged places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
           if ($places.Code -ne 0) { throw "packaged airclone-cli.exe places exited $($places.Code): $($places.Err)" }
           if ($places.Text -notmatch 'TestPlace') { throw "packaged airclone-cli.exe places did not answer with TestPlace" }
-          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+          $pkg = Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue
+          $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
+          $roots = @($unpacked)
+          if ($pkg -and $pkg.InstallLocation) { $roots += $pkg.InstallLocation }
+          Stop-TestProcesses -Roots $roots -ConfigPaths @($conf)
       - name: Remove the test package
         if: always()
         shell: pwsh
         run: |
-          Get-Process -Name airclone,rclone -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          function Stop-TestProcesses {
+            param([string[]]$Roots = @(), [string[]]$ConfigPaths = @())
+            $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+            $selected = New-Object 'System.Collections.Generic.HashSet[int]'
+            foreach ($p in $all) {
+              $procId = [int]$p.ProcessId
+              if ($procId -eq $PID) { continue }
+              $exe = [string]$p.ExecutablePath
+              $cmd = [string]$p.CommandLine
+              $hit = $false
+              foreach ($root in $Roots) {
+                if ([string]::IsNullOrEmpty($root)) { continue }
+                if ($exe -and $exe.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
+                if ($cmd -and $cmd.IndexOf($root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              foreach ($cfg in $ConfigPaths) {
+                if ([string]::IsNullOrEmpty($cfg)) { continue }
+                if ($cmd -and $cmd.IndexOf($cfg, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
+              }
+              if ($hit) { [void]$selected.Add($procId) }
+            }
+            $changed = $true
+            while ($changed) {
+              $changed = $false
+              foreach ($p in $all) {
+                $procId = [int]$p.ProcessId
+                if ($selected.Contains($procId)) { continue }
+                if ($selected.Contains([int]$p.ParentProcessId)) {
+                  [void]$selected.Add($procId)
+                  $changed = $true
+                }
+              }
+            }
+            foreach ($procId in $selected) {
+              Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+            }
+          }
+          $rel = Join-Path (Get-Location) 'build\windows\x64\runner\Release'
+          $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
+          $pkg = Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue
+          $roots = @($rel, $unpacked)
+          if ($pkg -and $pkg.InstallLocation) { $roots += $pkg.InstallLocation }
+          $configs = @(
+            (Join-Path $env:RUNNER_TEMP 'plain-cli-test\rclone.conf'),
+            (Join-Path $env:RUNNER_TEMP 'packaged-cli-test\rclone.conf')
+          )
+          Stop-TestProcesses -Roots $roots -ConfigPaths $configs
+          Start-Sleep -Seconds 1
           Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue

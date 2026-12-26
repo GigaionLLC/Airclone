@@ -1263,7 +1263,7 @@ void main() {
     clock.stop();
     expect(result.exitCode, 0);
     expect(polls, 2);
-    expect(clock.elapsedMilliseconds, greaterThanOrEqualTo(900));
+    expect(clock.elapsedMilliseconds, greaterThanOrEqualTo(1800));
     expect(result.stdout, 'Copied Photos → Backup/Photos (job 12): success\n');
   });
 
@@ -1314,7 +1314,7 @@ void main() {
       expect(code, 130);
       expect(
         await stderrFuture,
-        contains('job 12 is still running. Stop it with: airclone stop 12'),
+        contains('job 12 is still running. Stop it with: airclone-cli stop 12'),
       );
       expect(await stdoutFuture, isEmpty);
       final stops = [
@@ -1549,6 +1549,169 @@ void main() {
     skip: Platform.isWindows ? 'SIGINT on POSIX' : false,
   );
 
+  test(
+    'ls and find --timeout covers the whole command, not each page',
+    () async {
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        final cursor = args['cursor'];
+        if (frame['command'] == 'list') {
+          if (cursor == null) {
+            await Future<void>.delayed(const Duration(milliseconds: 600));
+            await session.sendResult(
+              id,
+              {
+                'place': 'p_1',
+                'path': '',
+                'entries': [
+                  {
+                    'name': 'a.txt',
+                    'isDir': false,
+                    'size': 1,
+                    'modTime': '2026-12-20T12:00:00Z',
+                    'mime': 'text/plain',
+                  },
+                ],
+              },
+              cursor: '1',
+              truncated: true,
+            );
+          } else {
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+            await session.sendResult(id, {
+              'place': 'p_1',
+              'path': '',
+              'entries': <Object?>[],
+            });
+          }
+        } else {
+          if (cursor == null) {
+            await Future<void>.delayed(const Duration(milliseconds: 600));
+            await session.sendResult(
+              id,
+              {
+                'hits': [
+                  {'name': 'a.txt', 'path': 'a.txt', 'isDir': false},
+                ],
+                'scanned': 2,
+              },
+              cursor: '1',
+              truncated: true,
+            );
+          } else {
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+            await session.sendResult(id, {'hits': <Object?>[], 'scanned': 2});
+          }
+        }
+      });
+      for (final args in [
+        ['ls', 'p:', '--timeout', '1'],
+        ['find', 'p:', 'a', '--timeout', '1'],
+      ]) {
+        final clock = Stopwatch()..start();
+        final result = await runCliBinary(binary, args, environment: ctx.env);
+        clock.stop();
+        expect(result.exitCode, 1, reason: '$args');
+        expect(
+          result.stderr,
+          contains('Timed out after 1 seconds.'),
+          reason: '$args',
+        );
+        expect(result.stdout, isNotEmpty, reason: '$args');
+        expect(
+          clock.elapsedMilliseconds,
+          inInclusiveRange(900, 1900),
+          reason: '$args',
+        );
+      }
+      // Neither command asks for the page after the deadline.
+      final calls = [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'call') frame,
+      ];
+      expect(calls.where((f) => f['command'] == 'list'), hasLength(2));
+      expect(calls.where((f) => f['command'] == 'search'), hasLength(2));
+    },
+  );
+
+  test('a job missing from three poll answers stops with exit 1', () async {
+    var polls = 0;
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      if (frame['command'] == 'copy') {
+        await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+      } else if (frame['command'] == 'transfers') {
+        polls++;
+        await session.sendResult(id, {'transfers': <Object?>[]});
+      }
+    });
+    final result = await runCliBinary(binary, [
+      'copy',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+    ], environment: ctx.env);
+    expect(result.exitCode, 1);
+    expect(result.stderr, contains('Job 12 is no longer in the list.'));
+    expect(polls, 3);
+  });
+
+  test('one failed poll is tried again; the next answer decides', () async {
+    var polls = 0;
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      if (frame['command'] == 'copy') {
+        await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+      } else if (frame['command'] == 'transfers') {
+        polls++;
+        if (polls == 1) {
+          await session.sendError(id, 'engine', 'Temporary poll failure.');
+          return;
+        }
+        await session.sendResult(id, {
+          'transfers': [
+            {
+              'jobId': 12,
+              'type': 'copy',
+              'state': 'success',
+              'bytes': 10,
+              'total': 10,
+              'speed': 0,
+              'error': null,
+            },
+          ],
+        });
+      }
+    });
+    final result = await runCliBinary(binary, [
+      'copy',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+    ], environment: ctx.env);
+    expect(result.exitCode, 0);
+    expect(polls, 2);
+    expect(result.stdout, 'Copied Photos → Backup/Photos (job 12): success\n');
+  });
+
+  test('when Airclone is gone during a wait, say so', () async {
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      if (frame['command'] == 'copy') {
+        await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await session.close();
+      }
+    });
+    final result = await runCliBinary(binary, [
+      'copy',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+    ], environment: ctx.env);
+    expect(result.exitCode, 4);
+    expect(result.stderr, contains('Airclone is gone'));
+  });
+
   test('exit codes follow the plan table for every error family', () async {
     const expectations = {
       'approval_declined': 3,
@@ -1707,6 +1870,20 @@ void main() {
       '${File('test/golden/help_ls.txt').readAsStringSync()}\n',
     );
     expect(lsHelp.stdout.split('\n').length - 1, inInclusiveRange(8, 20));
+
+    final renamed =
+        '${temp.path}/${Platform.isWindows ? 'airclone.exe' : 'airclone'}';
+    File(binary).copySync(renamed);
+    if (!Platform.isWindows) {
+      await Process.run('chmod', ['+x', renamed]);
+    }
+    final asAirclone = await runCliBinary(renamed, [
+      '--help',
+    ], environment: env);
+    expect(asAirclone.exitCode, 0);
+    expect(asAirclone.stdout, contains('Usage: airclone <command> [options]'));
+    expect(asAirclone.stdout, contains('Run airclone <command> --help'));
+    expect(asAirclone.stdout, isNot(contains('airclone-cli')));
 
     final mcpHelp = await runCliBinary(binary, [
       '--mcp',
@@ -1935,7 +2112,7 @@ except Exception:
       'Data (D:):Backups',
     ], environment: ctx.env);
     expect(text.exitCode, 1);
-    expect(text.stderr, contains('use its id from airclone places'));
+    expect(text.stderr, contains('use its id from airclone-cli places'));
 
     final json = await runCliBinary(binary, [
       'stat',
@@ -1945,7 +2122,7 @@ except Exception:
     expect(json.exitCode, 1);
     final error = (jsonDecode(json.stdout) as Map)['error'] as Map;
     expect(error['code'], 'not_found');
-    expect(error['message'], contains('use its id from airclone places'));
+    expect(error['message'], contains('use its id from airclone-cli places'));
 
     final single = await runCliBinary(binary, [
       'stat',

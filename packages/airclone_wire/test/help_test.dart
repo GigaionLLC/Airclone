@@ -35,7 +35,7 @@ void main() {
     final lines = text.split('\n');
     expect(
       lines[0],
-      'Usage: airclone ls <place>[:<path>] [--limit N] [--json]',
+      'Usage: airclone-cli ls <place>[:<path>] [--limit N] [--json]',
     );
     expect(
       lines[1],
@@ -47,7 +47,7 @@ void main() {
     );
     expect(
       text,
-      contains('Example: airclone ls "Google Drive:Backups" --json'),
+      contains('Example: airclone-cli ls "Google Drive:Backups" --json'),
     );
     expect(text, contains('Exit: 0 ok'));
   });
@@ -104,6 +104,37 @@ void main() {
     expect(
       helpTextFor('--mcp'),
       contains('stdout carries only protocol messages'),
+    );
+  });
+
+  test('help uses the name it was started by; default airclone-cli', () {
+    final root = rootHelpText();
+    expect(root, contains('Usage: airclone-cli <command> [options]'));
+    expect(root, contains('Run airclone-cli <command> --help'));
+    expect(root, isNot(contains('Usage: airclone <command>')));
+    final ls = helpTextFor('ls');
+    expect(ls, contains('Usage: airclone-cli ls'));
+    expect(
+      ls,
+      contains('Example: airclone-cli ls "Google Drive:Backups" --json'),
+    );
+
+    final asAirclone = rootHelpText(programName: 'airclone');
+    expect(asAirclone, contains('Usage: airclone <command> [options]'));
+    expect(asAirclone, contains('Run airclone <command> --help'));
+    expect(
+      helpTextFor('copy', programName: 'airclone'),
+      contains(
+        'Example: airclone copy "Google Drive:Photos" "NAS:Backup/Photos"',
+      ),
+    );
+    final mcp = helpTextFor('--mcp', programName: 'airclone');
+    expect(mcp, contains('"airclone":{"command":"airclone"'));
+    final mcpCli = helpTextFor('--mcp');
+    expect(mcpCli, contains('"airclone":{"command":"airclone-cli"'));
+    expect(
+      allCommandHelp.values.every((text) => !text.contains('airclone ')),
+      isTrue,
     );
   });
 
