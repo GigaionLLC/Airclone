@@ -18,7 +18,7 @@ name: macOS runner (window behaviour)
 
 on:
   push:
-    branches: [main]
+    branches: [main, lane/airclone-14-wire]
     paths:
       - 'app/macos/**'
       - 'app/lib/main.dart'
