@@ -27,6 +27,7 @@ import 'listing_error.dart';
 import 'listing_order.dart';
 import 'pane_search.dart';
 import 'remote_about.dart';
+import 'startup_browsing.dart';
 import 'tree_state.dart';
 import 'undecryptable_names.dart';
 import 'view_memory.dart';
@@ -540,6 +541,9 @@ class _Session {
   /// its number is higher, so an older one never replaces a newer one.
   int loadShown = 0;
 
+  /// Refresh startup rows in place once the normal listing backend is ready.
+  bool listedBeforeEngine = false;
+
   /// Forget every listing still in flight: this tab went somewhere else, or
   /// the engine that was asked is gone.
   void dropLoads() {
@@ -552,6 +556,7 @@ class _Session {
   /// paths on ONE remote, and forgetting their generations strands any listing
   /// still in flight for it.
   void leaveRemote() {
+    listedBeforeEngine = false;
     dropColumns();
     treeGen.clear();
     dropLoads();
@@ -693,15 +698,20 @@ class BrowserController extends Notifier<BrowserState> {
   /// waiting.
   void _retryUnfinished() {
     for (final ses in [..._sessions]) {
+      if (ses.state.remote == startupCloudFolder) continue;
       if (ses.columns case final view?) {
-        view.engineChanged();
+        view.engineChanged(refreshDevice: ses.state.remote?.isLocal == true);
         continue;
       }
       final s = ses.state;
+      final fromDevice = ses.listedBeforeEngine;
+      ses.listedBeforeEngine = false;
       final treeUnfinished =
           s.viewMode.byPath &&
           (s.tree.loading.isNotEmpty || s.tree.errors.isNotEmpty);
-      if (!s.loading && s.error == null && !treeUnfinished) continue;
+      if (!fromDevice && !s.loading && s.error == null && !treeUnfinished) {
+        continue;
+      }
       // Whatever the old engine still answers is about the old engine.
       ses.dropLoads();
       unawaited(refresh(tab: ses));
@@ -2026,14 +2036,16 @@ class BrowserController extends Notifier<BrowserState> {
     final ses = of ?? _s;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
-    if (remote == null) return;
-    if (client == null) {
+    if (remote == null || remote == startupCloudFolder) return;
+    final local = client == null ? listBeforeEngine(remote, folder) : null;
+    if (client == null && local == null) {
       _setTree(
         ses,
         (t) => t.copyWith(errors: {...t.errors, folder: 'Engine not ready'}),
       );
       return;
     }
+    if (local != null) ses.listedBeforeEngine = true;
     final gen = ++ses.treeSeq;
     ses.treeGen[folder] = gen;
     _setTree(
@@ -2055,9 +2067,10 @@ class BrowserController extends Notifier<BrowserState> {
           .listing(
             remote,
             folder,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
+            local ??
+                RcApi(
+                  client!,
+                ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
           );
       final flagged = flags == null ? null : await flags;
       if (superseded()) return;
@@ -2133,12 +2146,17 @@ class BrowserController extends Notifier<BrowserState> {
     bool outdated() => gen <= ses.loadShown;
     final remote = ses.state.remote;
     final client = ref.read(engineControllerProvider).client;
-    if (remote == null || client == null) {
+    if (remote == startupCloudFolder) return;
+    final path = ses.state.path;
+    final local = remote != null && client == null
+        ? listBeforeEngine(remote, path)
+        : null;
+    if (remote == null || (client == null && local == null)) {
       ses.loadShown = gen;
       fail('Engine not ready');
       return;
     }
-    final path = ses.state.path;
+    if (local != null) ses.listedBeforeEngine = true;
     // Sample the undecryptable-name counter across the request. rclone answers
     // 200 with the surviving entries and says nothing about the ones it dropped,
     // so the count of notices the engine emitted WHILE this listing ran is the
@@ -2151,17 +2169,20 @@ class BrowserController extends Notifier<BrowserState> {
           .listing(
             remote,
             path,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
+            local ??
+                RcApi(
+                  client!,
+                ).operations.list(remote.listFs, path, opt: Remote.listOpt),
           );
       final flagged = flags == null ? null : await flags;
       if (outdated()) return;
       ses.loadShown = gen;
       ses.listedAt = changes;
-      ref
-          .read(folderPreviewServiceProvider)
-          .folderListed(remote, path, entries);
+      if (local == null) {
+        ref
+            .read(folderPreviewServiceProvider)
+            .folderListed(remote, path, entries);
+      }
       final list = _knowing(ses, flagged).ordered(path, entries);
       final names = {for (final f in list) f.name};
       commit(

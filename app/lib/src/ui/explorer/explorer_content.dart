@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../../state/shell_layout.dart';
 import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
@@ -68,7 +69,8 @@ class ExplorerContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) return EngineGate(engine: engine);
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready)
+      return EngineGate(engine: engine);
     // What is open belongs to the layout before this one until the session has
     // begun.
     if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();

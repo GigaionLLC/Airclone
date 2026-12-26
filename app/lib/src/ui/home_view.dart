@@ -6,6 +6,7 @@ import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/device_form.dart';
+import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
@@ -94,6 +95,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final chrome = AircloneTheme.chromeOf(context);
+    final ready = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
     final bookmarks = ref.watch(orderedBookmarksProvider);
     final recents = ref.watch(recentLocationsProvider);
     final drives = ref.watch(drivesProvider);
@@ -188,14 +192,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
           icon: Icons.add,
           title: 'Add a remote',
           outlined: true,
-          onTap: () => showAddRemoteDialog(context),
+          onTap: ready ? () => showAddRemoteDialog(context) : null,
         ),
       if (!filtering && ref.watch(quickConnectAllowedProvider))
         _Tile(
           icon: Icons.bolt,
           title: 'Quick Connect',
           outlined: true,
-          onTap: () => showQuickConnect(context),
+          onTap: ready ? () => showQuickConnect(context) : null,
         ),
     ];
 
@@ -319,7 +323,7 @@ class _Tile extends StatelessWidget {
   final String? subtitle;
   final Color? iconColor;
   final bool outlined;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -353,7 +357,7 @@ class _Tile extends StatelessWidget {
                   OverflowName(
                     title,
                     style: TextStyle(
-                      color: c.text,
+                      color: onTap == null ? c.textFaint : c.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),

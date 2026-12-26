@@ -14,6 +14,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26] - Open the browser before rclone is ready
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Browse state and startup listing reader, shell and
+command surfaces, restoration preferences and startup widget coverage.
+
+**Summary:** Shows device folders while rclone starts, defers cloud identities
+and engine-dependent commands, and keeps the gate for user actions.
+
 ## [2026-12-26] - Faster rclone startup probes
 
 **Agent:** Codex (GPT-6)

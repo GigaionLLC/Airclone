@@ -68,7 +68,9 @@ extension PaneColumns on BrowserController {
   // ── inside ─────────────────────────────────────────────────────────────────
 
   bool _inColumns(_Session ses) =>
-      ses.state.viewMode == ViewMode.columns && ses.state.remote != null;
+      ses.state.viewMode == ViewMode.columns &&
+      ses.state.remote != null &&
+      ses.state.remote != startupCloudFolder;
 
   /// Made when it is first needed: a tab behind lists nothing.
   ColumnView _columnsOf(_Session ses) =>

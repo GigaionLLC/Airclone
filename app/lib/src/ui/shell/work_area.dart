@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../browser_pane.dart';
 import '../engine_gate.dart';
 import '../inspector_panel.dart';
@@ -23,7 +24,7 @@ class WorkArea extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AircloneTheme.of(context);
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) {
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
     traceStartupContent();

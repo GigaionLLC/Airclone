@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../../state/transfers_list.dart';
@@ -57,9 +58,10 @@ class _SidebarAndWorkAreaState extends ConsumerState<SidebarAndWorkArea> {
   Widget build(BuildContext context) {
     final chrome = AircloneTheme.chromeOf(context);
     final singlePane = ref.watch(singlePaneProvider);
-    final engineReady =
+    final showToolbar =
+        !HostPlatform.isWeb ||
         ref.watch(engineControllerProvider).phase == EnginePhase.ready;
-    final hoist = chrome.toolbarAboveSidebar && singlePane && engineReady;
+    final hoist = chrome.toolbarAboveSidebar && singlePane && showToolbar;
 
     final body = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

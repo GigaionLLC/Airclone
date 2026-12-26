@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/engine_controller.dart';
 import '../../state/quick/quick_connections.dart';
 import '../quick_connect_dialog.dart';
 import '../../state/browser_controller.dart';
@@ -451,13 +452,17 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
                       label: 'Add a remote\u2026',
                       height: s.size.button,
                       action: none ? LinuxAction.main : LinuxAction.other,
-                      onPressed: _add,
+                      onPressed: ref.watch(engineControllerProvider).isReady
+                          ? _add
+                          : null,
                     ),
                     if (ref.watch(quickConnectAllowedProvider))
                       LinuxTextButton(
                         label: 'Quick Connect\u2026',
                         height: s.size.button,
-                        onPressed: () => showQuickConnect(context),
+                        onPressed: ref.watch(engineControllerProvider).isReady
+                            ? () => showQuickConnect(context)
+                            : null,
                       ),
                   ],
                 ),

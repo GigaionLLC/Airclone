@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/engine_controller.dart';
 import '../../state/advanced_mode.dart';
 import '../../state/app_info.dart';
 import '../../state/build_flavor.dart';
@@ -36,6 +37,7 @@ class ShellTopBar extends ConsumerWidget {
     final advanced = ref.watch(advancedModeProvider);
     watchCommands(ref);
     final scope = CommandScope(context, ref);
+    final ready = ref.watch(engineControllerProvider).isReady;
     final consoleOpen = AppCommands.console.isOn!(scope);
     final noConsole = AppCommands.console.blocked(scope);
     return Container(
@@ -108,7 +110,7 @@ class ShellTopBar extends ConsumerWidget {
           ),
           if (advanced)
             IconButton(
-              onPressed: () => showTasksDialog(context),
+              onPressed: ready ? () => showTasksDialog(context) : null,
               icon: const Icon(Icons.checklist_rounded, size: 18),
               tooltip: 'Saved tasks',
               color: c.textMuted,
@@ -116,7 +118,7 @@ class ShellTopBar extends ConsumerWidget {
           // Serve/share — advanced-gated AND hidden when disabled by policy.
           if (advanced && ref.watch(serveEnabledProvider))
             IconButton(
-              onPressed: () => showServeDialog(context),
+              onPressed: ready ? () => showServeDialog(context) : null,
               icon: const Icon(Icons.cast_connected, size: 18),
               tooltip: 'Serve / Share on LAN',
               color: c.textMuted,
@@ -127,9 +129,11 @@ class ShellTopBar extends ConsumerWidget {
           if (advanced &&
               (ref.watch(mountEnabledProvider) || kRunningInFlatpak))
             IconButton(
-              onPressed: () => ref.read(mountEnabledProvider)
-                  ? showMountDialog(context)
-                  : showMountUnavailableInFlatpakDialog(context),
+              onPressed: ready
+                  ? () => ref.read(mountEnabledProvider)
+                        ? showMountDialog(context)
+                        : showMountUnavailableInFlatpakDialog(context)
+                  : null,
               icon: const Icon(Icons.usb, size: 18),
               tooltip: 'Mount as a drive',
               color: c.textMuted,

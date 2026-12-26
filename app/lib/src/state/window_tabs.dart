@@ -9,6 +9,7 @@ import 'device_form.dart';
 import 'engine_controller.dart';
 import 'pane_layout.dart';
 import 'remotes_provider.dart';
+import 'startup_browsing.dart';
 import 'view_memory.dart';
 
 /// Window tabs: one row of tabs for the whole window, each holding one or two
@@ -48,6 +49,7 @@ class WindowTabs extends Notifier<WindowTabsState> {
   final List<_Win> _wins = [];
   late _Win _current;
   final List<_Closed> _closed = [];
+  final Expando<_Place> _startingClouds = Expando();
   final List<ProviderSubscription<Object?>> _subs = [];
   bool _on = false;
 
@@ -394,11 +396,16 @@ class WindowTabs extends Notifier<WindowTabsState> {
   /// Open [saved] in place of the one empty tab the app starts with. Does
   /// nothing once anything else is open. Only what is in front is listed. A
   /// place on a remote that is no longer set up is left out.
-  void restore(OpenTabs saved) => _edit(() {
+  void restore(OpenTabs saved, {bool starting = false}) => _edit(() {
     final empty = _current;
     if (_wins.length > 1 || empty.split || !empty.a.isHome) return;
     PaneTab? open(({Remote remote, String path})? place) {
       if (place == null) return _home();
+      if (starting && !place.remote.isLocal) {
+        final tab = _tabAt(startupCloudFolder, '');
+        _startingClouds[tab as Object] = _Place(place.remote, place.path);
+        return tab;
+      }
       final remote = _stillThere(place.remote);
       return remote == null ? null : _tabAt(remote, place.path);
     }
@@ -418,6 +425,25 @@ class WindowTabs extends Notifier<WindowTabsState> {
     if (front == null) return;
     _close(empty);
     _current = front;
+  });
+
+  /// Replace only anonymous saved cloud sides. Local panes and their browse
+  /// state stay in the same tab even if the user has already started browsing.
+  void resolveStartingClouds() => _edit(() {
+    PaneTab resolve(PaneTab tab) {
+      final place = _startingClouds[tab as Object];
+      if (place == null || tab.view.remote != startupCloudFolder) return tab;
+      _startingClouds[tab as Object] = null;
+      final remote = _stillThere(place.remote);
+      return remote == null ? _home() : _tabAt(remote, place.path);
+    }
+
+    for (final win in _wins) {
+      win
+        ..a = resolve(win.a)
+        ..b = resolve(win.b);
+      if (win.aside case final aside?) win.aside = resolve(aside);
+    }
   });
 
   /// Show the current tab as two sides, or as one. The second starts on Home
@@ -720,7 +746,9 @@ class WindowTabs extends Notifier<WindowTabsState> {
 
   static _Place? _placeOf(PaneTab t) {
     final remote = t.view.remote;
-    return remote == null || t.kind == PaneKind.console
+    return remote == null ||
+            remote == startupCloudFolder ||
+            t.kind == PaneKind.console
         ? null
         : _Place(remote, t.view.openFolder);
   }

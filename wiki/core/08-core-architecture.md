@@ -155,6 +155,15 @@ header takes the normal probe path. The startup hints contain paths and
 version strings and are optional. RC readiness uses shorter initial polling
 with backoff for slow starts.
 
+### Read-only device browsing during startup
+
+The native shell can list device locations before the engine is ready.
+The startup reader supplies directory metadata through the same pane model.
+It does not read file bytes or perform file operations. When RC is ready,
+the browser refreshes in place so the pane keeps its tab, selection, focus
+and scroll state. Saved cloud tabs use anonymous placeholders until the
+remote list can be read, and the startup surface does not persist listings.
+
 ### The single internal interface
 
 Both transports satisfy this one Dart interface. **The UI/state layers depend only on this; they

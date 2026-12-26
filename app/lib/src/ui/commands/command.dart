@@ -17,6 +17,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/engine_controller.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
 import '../../state/pane_layout.dart';
@@ -229,6 +230,7 @@ const _mostBinFolders = 8;
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {
   watchConsoles(ref);
+  ref.watch(engineControllerProvider.select((e) => e.phase));
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
@@ -285,7 +287,7 @@ class AppCommand {
     this.glyph,
     this.part,
     this.applies = _always,
-    this.blocked = _never,
+    String? Function(CommandScope s) blocked = _never,
     this.children,
     this.points,
     this.mark,
@@ -297,7 +299,8 @@ class AppCommand {
     this.short,
     this.detail,
     this.run,
-  }) : assert((run == null) != (children == null));
+  }) : _blocked = blocked,
+       assert((run == null) != (children == null));
 
   final String id;
   final String Function(CommandScope s) label;
@@ -331,7 +334,55 @@ class AppCommand {
   final bool Function(CommandScope s) applies;
 
   /// Why it cannot run right now; shown disabled with this reason.
-  final String? Function(CommandScope s) blocked;
+  final String? Function(CommandScope s) _blocked;
+
+  String? blocked(CommandScope s) =>
+      unavailableBeforeEngine(s) ? 'The engine is still starting' : _blocked(s);
+
+  /// Keyboard handlers and buttons use the same startup permission. Safe
+  /// commands either change the view or navigate synthetic local folders.
+  bool unavailableBeforeEngine(CommandScope s) {
+    final engine = s.ref.read(engineControllerProvider);
+    if (engine.phase == EnginePhase.ready) return false;
+    if (id.startsWith('view.') || id.startsWith('group.')) return false;
+    return switch (id) {
+      'back' ||
+      'forward' ||
+      'up' ||
+      'goHome' ||
+      'refresh' ||
+      'selectAll' ||
+      'selectNone' ||
+      'invertSelection' ||
+      'selectPattern' ||
+      'editAddress' ||
+      'search' ||
+      'sort' ||
+      'view' ||
+      'show' ||
+      'groupBy' ||
+      'hiddenFiles' ||
+      'visibleColumns' ||
+      'details' ||
+      'navPane' ||
+      'newTab' ||
+      'closeTab' ||
+      'closeOtherTabs' ||
+      'closeTabsRight' ||
+      'nextTab' ||
+      'previousTab' ||
+      'splitView' ||
+      'tabOverview' ||
+      'keyboardHelp' ||
+      'settings' ||
+      'palette' => false,
+      'open' || 'openItem' || 'openNewTab' || 'openOtherPane' =>
+        s.place != null
+            ? !s.place!.remote.isLocal
+            : s.remote?.isLocal != true || s.one?.file.isDir != true,
+      _ => true,
+    };
+  }
 
   /// A command with children opens a menu of these groups instead of running.
   final List<List<AppCommand>> Function(CommandScope s)? children;

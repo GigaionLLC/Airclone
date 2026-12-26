@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_layout.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../console_pane.dart';
@@ -32,7 +33,8 @@ class MacContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) return EngineGate(engine: engine);
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready)
+      return EngineGate(engine: engine);
     // What is open belongs to the layout before this one until then.
     if (!ref.watch(layoutSessionProvider(AppLayout.mac))) {
       return const SizedBox.expand();

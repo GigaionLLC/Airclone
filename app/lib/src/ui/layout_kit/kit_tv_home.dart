@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/engine_controller.dart';
 import '../../state/android_native.dart' show needsFileAccessProvider;
 import '../../state/browser_controller.dart';
 import '../../state/pane_layout.dart' show singlePaneProvider;
@@ -198,15 +199,18 @@ class _KitTvHomeState extends ConsumerState<KitTvHome> {
                             () => ref.invalidate(remotesProvider),
                             top: top && places.length < columns,
                           ),
-                        _action(
-                          _add,
-                          KitTvIcon.addRemote,
-                          tv.words.addRemote,
-                          () => showAddRemoteDialog(context),
-                          top:
-                              top && places.length + (failed ? 1 : 0) < columns,
-                        ),
-                        if (ref.watch(quickConnectAllowedProvider))
+                        if (ref.watch(engineControllerProvider).isReady)
+                          _action(
+                            _add,
+                            KitTvIcon.addRemote,
+                            tv.words.addRemote,
+                            () => showAddRemoteDialog(context),
+                            top:
+                                top &&
+                                places.length + (failed ? 1 : 0) < columns,
+                          ),
+                        if (ref.watch(engineControllerProvider).isReady &&
+                            ref.watch(quickConnectAllowedProvider))
                           _action(
                             _quick,
                             KitTvIcon.quickConnect,

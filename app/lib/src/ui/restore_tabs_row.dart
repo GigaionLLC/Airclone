@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/restore_tabs.dart';
+import '../state/app_layout.dart';
 import 'theme/tokens.dart';
 
-/// The switch for [restoreTabsProvider], for the settings of a layout with
-/// window tabs.
+/// The switch for [restoreTabsProvider] in Appearance settings.
 class RestoreTabsSettingsRow extends ConsumerWidget {
   const RestoreTabsSettingsRow({super.key});
 
@@ -26,8 +26,10 @@ class RestoreTabsSettingsRow extends ConsumerWidget {
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   Text(
-                    'When Airclone starts, open the folders, tabs and split views '
-                    'of last time.',
+                    ref.watch(chosenLayoutProvider) == AppLayout.airclone
+                        ? 'When Airclone starts, open the last folder.'
+                        : 'When Airclone starts, open the folders, tabs and '
+                              'split views of last time.',
                     style: TextStyle(color: c.textFaint, fontSize: 11),
                   ),
                 ],

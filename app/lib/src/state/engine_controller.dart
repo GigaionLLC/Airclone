@@ -94,6 +94,19 @@ class EngineUi {
 
   bool get isReady => phase == EnginePhase.ready && client != null;
 
+  bool get needsAttention => switch (phase) {
+    EnginePhase.needsPassword ||
+    EnginePhase.notInstalled ||
+    EnginePhase.error ||
+    EnginePhase.provisioning => true,
+    _ => false,
+  };
+
+  bool get starting => switch (phase) {
+    EnginePhase.idle || EnginePhase.locating || EnginePhase.starting => true,
+    _ => false,
+  };
+
   EngineUi copyWith({
     EnginePhase? phase,
     String? version,

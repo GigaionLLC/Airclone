@@ -163,17 +163,28 @@ void main() {
     expect(r.listed, hasLength(2));
   });
 
-  test('they wait for the engine, and are not lost without it', () async {
-    final before = await _firstRun();
-    final stored = (await SharedPreferences.getInstance()).getString(_key);
-    final r = _Run(ready: false);
-    await _settle();
-    expect(r.tabs, ['This tablet']);
-    expect((await SharedPreferences.getInstance()).getString(_key), stored);
-    (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
-    await _settle();
-    expect(r.tabs, before);
-  });
+  test(
+    'local tabs open early, cloud identities wait, and settings survive',
+    () async {
+      final before = await _firstRun();
+      final stored = (await SharedPreferences.getInstance()).getString(_key);
+      final r = _Run(ready: false);
+      await _settle();
+      expect(r.tabs, [
+        for (final location in before)
+          location
+              .replaceAll('work:Photos', 'Cloud folder:')
+              .replaceAll('work:', 'Cloud folder:')
+              .replaceAll('box:', 'Cloud folder:'),
+      ]);
+      expect(r.listed, isEmpty);
+      expect(r.tabs[r.ui.current], 'C:/Work + Cloud folder: @1');
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+      (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
+      await _settle();
+      expect(r.tabs, before);
+    },
+  );
 
   test('a place on a remote that is gone is left out', () async {
     await _firstRun();

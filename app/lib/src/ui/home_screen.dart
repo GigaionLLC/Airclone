@@ -20,6 +20,7 @@ import '../state/device_form.dart';
 import '../state/engine_controller.dart';
 import '../state/external_config_backup.dart';
 import '../state/file_ops.dart';
+import '../state/host_platform.dart';
 import '../state/ios_background.dart';
 import '../state/jobs_controller.dart';
 import '../state/look_intro.dart';
@@ -29,9 +30,11 @@ import '../state/pane_layout.dart';
 import '../state/recent_locations.dart';
 import '../state/remote_about.dart';
 import '../state/remotes_provider.dart';
+import '../state/restore_tabs.dart';
 import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
+import '../state/startup_browsing.dart';
 import '../state/window_tabs.dart';
 import '../state/windows_disks.dart';
 import 'add_remote_dialog.dart';
@@ -44,6 +47,7 @@ import 'commands/side_panes.dart';
 import 'commands/split_commands.dart';
 import 'commands/thumbnail_commands.dart' show refreshPane;
 import 'commands/primary_key.dart';
+import 'engine_gate.dart';
 import 'external_backup_dialogs.dart';
 import 'file_op_dialogs.dart';
 import 'icons/glyphs.dart' show Glyph;
@@ -87,11 +91,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _typeBuffer = '';
   Timer? _typeTimer;
 
+  Timer? _engineTimer;
+  bool _slowEngine = false;
+
+  void _trackEngine(bool starting) {
+    if (starting) {
+      _engineTimer ??= Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _slowEngine = true);
+      });
+    } else {
+      _engineTimer?.cancel();
+      _engineTimer = null;
+      if (_slowEngine && mounted) setState(() => _slowEngine = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!HostPlatform.isWeb) {
+        _trackEngine(ref.read(engineControllerProvider).starting);
+      }
       ref.read(engineControllerProvider.notifier).bootstrap();
+      if (!HostPlatform.isWeb &&
+          ref.read(chosenLayoutProvider) == AppLayout.airclone) {
+        ref.read(classicStartFolderProvider.notifier).start();
+      }
       // Arm the lazy timer-owning providers (scheduled tasks + bandwidth
       // schedule) so they tick while the app is open.
       ref.read(schedulerProvider);
@@ -167,6 +193,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _typeTimer?.cancel();
+    _engineTimer?.cancel();
     super.dispose();
   }
 
@@ -295,6 +322,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Quick Look the active pane's selection (first selected file), navigable
   /// across the listing. No-op when nothing is selected.
   void _quickLookActive() {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     final idx = ref.read(activePaneProvider);
     final st = ref.read(paneProvider(idx));
     final remote = st.remote;
@@ -333,6 +361,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// F2 on the active pane: rename the single selected entry.
   Future<void> _renameActiveSelection() async {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     // This key is a binding, which text fields do not keep to themselves.
     if (ownKeysHaveFocus()) return;
     final idx = ref.read(activePaneProvider);
@@ -366,6 +395,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Ctrl+C / Ctrl+X: stage the active pane's selection on the shared clipboard.
   void _clipboardStage({required bool cut}) {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     final idx = ref.read(activePaneProvider);
     final st = ref.read(paneProvider(idx));
     if (st.remote == null) return;
@@ -380,6 +410,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Ctrl+V: paste the clipboard into the active pane (copy, or move for a cut),
   /// asking how to resolve name collisions. Shared with the per-pane menu.
   Future<void> _pasteIntoActive() async {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     final idx = ref.read(activePaneProvider);
     await pasteClipboardInto(
       context,
@@ -392,6 +423,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Delete on the active pane: every selected entry. (The tree view handles its
   /// own Delete key; its selection spans folders.)
   Future<void> _deleteActiveSelection({bool forGood = false}) async {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     await selectionDelete(
       context,
       ref,
@@ -404,6 +436,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// The text already typed is kept, so a This-folder search that came up
   /// short becomes a Subfolders one without retyping it.
   void _openSearch() {
+    if (ref.read(engineControllerProvider).phase != EnginePhase.ready) return;
     final idx = ref.read(activePaneProvider);
     if (ref.read(paneProvider(idx)).remote == null) return;
     ref.read(paneProvider(idx).notifier).setSearchScope(SearchScope.subfolders);
@@ -427,6 +460,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// captured immediately; ignores selection/loading-only state changes.
   void _recordNav(BrowserState? prev, BrowserState next) {
     final r = next.remote;
+    if (r == startupCloudFolder) return;
     if (r == null) {
       // Back on the page with the disks.
       if (prev?.remote != null) {
@@ -693,7 +727,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.watch(deviceFormProvider),
     );
     _follow(layout);
-    return KeysOnTop(child: _shell(context, layout));
+    final shell = _shell(context, layout);
+    if (HostPlatform.isWeb) return KeysOnTop(child: shell);
+    final engine = ref.watch(engineControllerProvider);
+    ref.listen(engineControllerProvider.select((e) => e.starting), (_, next) {
+      _trackEngine(next);
+    });
+    final color = AircloneTheme.of(context);
+    return KeysOnTop(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(
+            children: [
+              Expanded(child: shell),
+              if (_slowEngine && engine.starting)
+                ColoredBox(
+                  color: color.surfaceRaised,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.x4,
+                      vertical: Space.x1,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'Still starting the engine…',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: color.textMuted),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (engine.needsAttention)
+            EngineGate(engine: engine, alignment: Alignment.bottomRight),
+        ],
+      ),
+    );
   }
 
   Widget _shell(BuildContext context, AppLayout layout) {

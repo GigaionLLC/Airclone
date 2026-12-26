@@ -60,6 +60,7 @@ import 'photo_backup_section.dart';
 import 'tray_settings_section.dart';
 import 'config_import_dialog.dart';
 import 'dialog_body.dart';
+import 'restore_tabs_row.dart';
 import 'layouts/layout_spec.dart';
 import 'engine_restart_dialog.dart';
 import 'external_backup_dialogs.dart';
@@ -146,6 +147,9 @@ class SettingsContent extends ConsumerWidget {
         // The rows of the layout in use.
         const SizedBox(height: Space.x4),
         ...layoutSpec(ref.watch(chosenLayoutProvider)).settings,
+        if (!HostPlatform.isWeb &&
+            ref.watch(chosenLayoutProvider) != AppLayout.explorer)
+          const RestoreTabsSettingsRow(),
         if (desktop) _InterfaceSizeSection(),
         if (desktop) ...[const SizedBox(height: Space.x4), _BackdropSection()],
         const SizedBox(height: Space.x5),

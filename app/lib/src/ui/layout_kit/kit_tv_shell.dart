@@ -81,7 +81,10 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
   void _toFiles() => _show(KitTvPage.files);
 
   void _show(KitTvPage page) {
-    if (page == KitTvPage.transfers) closeTransfersList(ref);
+    if (page == KitTvPage.transfers) {
+      if (!ref.read(engineControllerProvider).isReady) return;
+      closeTransfersList(ref);
+    }
     ref.read(sidePanesProvider.notifier).close();
     ref.read(jobsDockExpandedProvider.notifier).state =
         page == KitTvPage.transfers;
@@ -333,10 +336,7 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     final (home, console) = ref.watch(
       paneProvider(pane).select((s) => (s.remote == null, s.activeIsConsole)),
     );
-    final ready =
-        ref.watch(engineControllerProvider.select((e) => e.isReady)) &&
-        widget.ready;
-    if (!ready || console) return widget.content;
+    if (!widget.ready || console) return widget.content;
     return home
         ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
         : KitTvFiles(key: ValueKey(('files', pane)), pane: pane);
