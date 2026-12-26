@@ -143,10 +143,6 @@ void main() {
         ...good,
         'client': {'name': 'robot'},
       },
-      {
-        ...good,
-        'client': {'name': 'r' * 101, 'version': ''},
-      },
     ]) {
       final wire = await door.open();
       await wire.put(bad);
@@ -189,9 +185,31 @@ void main() {
       final wire = await connected();
       await wire.put(bad);
       expect(wire.said.single['op'], 'error', reason: '$bad');
+      expect(wire.said.single['id'], null, reason: '$bad');
       expect(wire.said.single['code'], 'bad_request', reason: '$bad');
       expect(wire.closed, true, reason: '$bad');
     }
+  });
+
+  test('the name of a program is cut and cleaned', () async {
+    expect(shownName('robot 1'), 'robot 1');
+    expect(shownName('a\n\r\t\x00\x1b[1mb\x7f\x85\u2028c'), 'a[1mbc');
+    expect(shownName('\u202eevil\u2066\u200b\ufeff'), 'evil');
+    expect(shownName('\u{1f600}' * 90).runes.length, 80);
+    // Also on the way into the list.
+    final wire = await door.open();
+    await wire.put({
+      ..._hello(),
+      'client': {'name': 'x\n${'y' * 500}', 'version': '1'},
+    });
+    expect(wire.said.single['op'], 'welcome');
+    await wire.put({
+      'op': 'call',
+      'id': '1',
+      'command': 'places',
+      'args': <String, Object?>{},
+    });
+    expect((await rig.log.changes()).single.client, 'x${'y' * 79}');
   });
 
   test('what cannot be read ends it too', () async {
@@ -211,9 +229,9 @@ void main() {
       'args': <String, Object?>{},
     };
     await wire.put(frame('status'));
-    expect((wire.said.last['data']! as Map)['cli'], false);
+    expect((wire.said.last['data']! as Map)['cliEnabled'], false);
     await wire.put(frame('cli.on'));
-    expect((wire.said.last['data']! as Map)['cli'], true);
+    expect((wire.said.last['data']! as Map)['cliEnabled'], true);
     expect((await rig.settings.load()).cliEnabled, true);
     expect((await rig.log.changes()).single.action, 'cli.on');
   });

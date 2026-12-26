@@ -4,6 +4,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'bridge.dart';
 import 'core.dart';
 import 'errors.dart';
@@ -45,6 +47,17 @@ class BridgeServer {
 /// Not as agreed. The connection ends with it.
 class _Malformed implements Exception {
   const _Malformed();
+}
+
+/// What a program calls itself, fit for a list or a question: on one line, and
+/// with no sign that hides or turns around what comes after it.
+@visibleForTesting
+String shownName(String said) {
+  final clean = said.replaceAll(
+    RegExp(r'[\p{C}\p{Zl}\p{Zp}]', unicode: true),
+    '',
+  );
+  return String.fromCharCodes(clean.trim().runes.take(80));
 }
 
 class _Session {
@@ -91,7 +104,7 @@ class _Session {
     await _send(
       _caller == null
           ? {'op': 'refused', ...said}
-          : {'op': 'error', 'id': '', ...said},
+          : {'op': 'error', 'id': null, ...said},
     );
     await end();
   }
@@ -181,14 +194,11 @@ class _Session {
     final name = _get<String>(client, 'name');
     final version = _get<String>(client, 'version');
     final mode = _get<String>(frame, 'mode');
-    if (_get<int>(frame, 'v') != 1 ||
-        name.length > 100 ||
-        version.length > 100 ||
-        !const {'cli', 'mcp'}.contains(mode)) {
+    if (_get<int>(frame, 'v') != 1 || !const {'cli', 'mcp'}.contains(mode)) {
       throw const _Malformed();
     }
     _caller = Caller(
-      name: '$name $version'.trim(),
+      name: shownName('$name $version'),
       cli: mode == 'cli',
       only: switch (_get<Object?>(frame, 'only')) {
         null => null,

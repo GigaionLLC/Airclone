@@ -76,7 +76,10 @@ final _commands = <String, _Takes>{
     },
     may: const {'taskId': _text},
   ),
-  'delete': (must: const {'place': _text, 'paths': _paths}, may: const {}),
+  'delete': (
+    must: const {'place': _text, 'paths': _paths},
+    may: const {'dryRun': _flag},
+  ),
 };
 
 bool isCommand(String name) => _commands.containsKey(name);

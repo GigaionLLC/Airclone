@@ -446,6 +446,15 @@ void main() {
       ('search', {'place': id, 'path': '', 'query': ''}),
       ('folder_size', {'place': id, 'path': '', 'timeout': 301}),
       ('places', {'all': true}),
+      ('new_folder', {'place': id, 'parent': '', 'name': 'n', 'dryRun': true}),
+      (
+        'delete',
+        {
+          'place': id,
+          'paths': ['a'],
+          'dryRun': 1,
+        },
+      ),
       ('config/dump', {}),
       ('operations/list', {'fs': '/', 'remote': ''}),
     ]) {
@@ -455,6 +464,15 @@ void main() {
         reason: '$command $args',
       );
     }
+    // Known, so it gets as far as the permissions.
+    await expectLater(
+      rig.ask('delete', {
+        'place': id,
+        'paths': ['a'],
+        'dryRun': true,
+      }),
+      refused(AssistantCode.notAllowedPermission),
+    );
   });
 
   test('a path is names, and stays below where it starts', () {
@@ -597,13 +615,16 @@ void main() {
         'place': 'gd',
         'permissions': ['look', 'read'],
       });
-      expect((now['assistant'], now['cli']), (true, false));
+      expect((now['enabled'], now['cliEnabled']), (true, false));
       now = await change('mcp.deny', {
         'place': 'gd',
         'permissions': ['read'],
       });
       expect((now['places']! as List).single['permissions'], ['look']);
-      now = await change('mcp.deny', {'place': 'gd'});
+      now = await change('mcp.deny', {
+        'place': 'gd',
+        'permissions': <String>[],
+      });
       expect(now['places'], isEmpty);
 
       for (final (action, args) in <(String, Map<String, Object?>)>[

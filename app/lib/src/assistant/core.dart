@@ -245,7 +245,7 @@ class AssistantCore {
     if (!args.keys.every(takes.contains)) throw wrong;
     final permissions = <Permission>{};
     if (names != null) {
-      if (names is! List || names.isEmpty) throw wrong;
+      if (names is! List) throw wrong;
       for (final name in names) {
         permissions.add(Permission.values.asNameMap()[name] ?? (throw wrong));
       }
@@ -301,7 +301,8 @@ class AssistantCore {
       place = SavedPlace(
         remote: place.remote,
         root: at.path,
-        label: '${place.label}/${at.path}',
+        // As it is written in a terminal, so that the same words take it back.
+        label: '${place.label}:${at.path}',
       );
     }
     trace.place = place.label;
@@ -366,8 +367,8 @@ class AssistantCore {
       }
     }
     return {
-      'assistant': now.enabled,
-      'cli': now.cliEnabled,
+      'enabled': now.enabled,
+      'cliEnabled': now.cliEnabled,
       'damaged': now.damaged,
       'set': now.set.name,
       'places': [
