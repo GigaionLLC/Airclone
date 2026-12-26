@@ -127,10 +127,6 @@ class AssistantGate {
     calls.add(now);
   }
 
-  /// Throws an [AssistantError] unless [caller] may do this now. The order
-  /// matters: each check may say only what the ones before it allow to know.
-  ///
-  /// With [again] it is the same call as before, which counts once.
   /// Every path argument with `/` alone made the top of the place.
   static Args _withTopPaths(Args args) {
     final out = Map<String, Object?>.from(args);
@@ -143,6 +139,10 @@ class AssistantGate {
     return out;
   }
 
+  /// Throws an [AssistantError] unless [caller] may do this now. The order
+  /// matters: each check may say only what the ones before it allow to know.
+  ///
+  /// With [again] it is the same call as before, which counts once.
   Future<AllowedCall> check(
     Caller caller,
     String command,

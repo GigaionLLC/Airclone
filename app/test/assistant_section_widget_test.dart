@@ -41,7 +41,8 @@ const assistantLong =
     'computer only. Off until you turn it on.';
 const cliLong =
     'Commands you type in a terminal can use all saved places and actions. '
-    'Delete, replace and sync still ask in an Airclone window.';
+    'Delete, replace and sync still ask in an Airclone window. Any program '
+    'that can run commands on this computer can use this switch too.';
 const alwaysAsk =
     'Always ask me in an Airclone window: Delete · Replace · Sync';
 const honest =
