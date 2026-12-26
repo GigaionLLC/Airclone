@@ -1703,6 +1703,7 @@ class _PaneToolbar extends ConsumerWidget {
     final toOther = hasSel && other.remote != null;
     return MenuAnchor(
       menuChildren: [
+        _undoItem(context, ref, c),
         item(Icons.home_outlined, 'Home', hasRemote ? ctrl.clear : null),
         const Divider(height: 8),
         item(
@@ -1934,11 +1935,29 @@ class _PaneToolbar extends ConsumerWidget {
       ? Icon(Icons.check, size: 16, color: c.primary)
       : const SizedBox(width: 16);
 
+  /// Nothing while there is nothing to undo. For a remote control, which cannot
+  /// get to the button in the message after a rename or a move.
+  Widget _undoItem(BuildContext context, WidgetRef ref, AircloneColors c) =>
+      Consumer(
+        builder: (_, inMenu, _) {
+          final undo = inMenu.watch(undoHistoryProvider).firstOrNull;
+          if (undo == null || inMenu.watch(undoRunningProvider)) {
+            return const SizedBox.shrink();
+          }
+          return MenuItemButton(
+            leadingIcon: Icon(Icons.undo, size: 16, color: c.textMuted),
+            onPressed: () => undoFileAction(context, ref, expected: undo),
+            child: Text(undo.label),
+          );
+        },
+      );
+
   /// RC-powered folder/remote tools (compare · upload-from-URL · size · trash).
   Widget _toolsMenu(BuildContext context, WidgetRef ref, AircloneColors c) {
     final hasRemote = state.remote != null;
     return MenuAnchor(
       menuChildren: [
+        _undoItem(context, ref, c),
         MenuItemButton(
           leadingIcon: Icon(Icons.sync, size: 16, color: c.textMuted),
           onPressed: hasRemote

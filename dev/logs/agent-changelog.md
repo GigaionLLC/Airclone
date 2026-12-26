@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 18:35] - Undo can be reached with the remote of a TV
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `home_screen.dart`, `browser_pane.dart`, `app/test/file_undo_ui_test.dart`, `docs/guide/browsing.md`, `dev/releases/v1.3.1.md`
+
+The check of v1.3.1-rc3 on an Android TV emulator showed that no key of the remote gets to the button in the message
+after a rename. On a TV the message now has no button and says which menu holds Undo. The earlier Airclone look had it in
+no menu a remote can open; it is now in `Tools` and `More` there, on every device, while there is something to undo.
+
 ## [2026-12-26 14:30] - A link behind an alias or a crypt is deleted, not what it leads to
 
 **Agent:** Claude Code (Claude Opus 5.6)

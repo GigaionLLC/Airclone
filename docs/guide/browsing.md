@@ -612,8 +612,9 @@ behind. A link is no second copy.
 ## Undo a rename or move
 
 Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move**
-from the folder menu. On a phone, tablet or TV, you can also use **Undo** in the
-notice after the action. When a text field has focus, the shortcut edits its text.
+from the folder menu. On a TV it is in the menu **More**, and in the earlier Airclone look in **Tools** or
+**More**. On a phone or tablet, you can also use **Undo** in the notice after the action. When a text
+field has focus, the shortcut edits its text.
 
 Airclone remembers up to 20 actions while it is open. When you undo, it first checks that the item is
 still there, that the old folder is, and that the old name is free; a file must not have changed since.
