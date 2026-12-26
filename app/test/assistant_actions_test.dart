@@ -130,8 +130,9 @@ void main() {
         await endless([1])(to);
       };
       await expectLater(read(), refused(AssistantCode.notText));
-      // Not only when all that was asked for is there.
-      expect(sent, lessThan(5000));
+      // Not only when all that was asked for is there, which is 256 KiB. Some is
+      // on its way before the server sees that nobody reads any more.
+      expect(sent, lessThan(100000));
     });
 
     test('does not cut a letter in two', () async {

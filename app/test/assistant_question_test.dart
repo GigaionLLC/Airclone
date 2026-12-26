@@ -28,12 +28,16 @@ Question question({
   Caller by = assistant,
   String title = 'Move 2 items to the trash?',
   List<String> paths = const ['Reports/2025.xlsx', 'Reports/Old drafts'],
+  String from = '',
 }) => Question(
   caller: by,
   title: title,
   place: 'work',
   paths: paths,
-  warning: 'Old drafts is a folder with 214 files.',
+  from: from,
+  about: const ['', 'Folder with 214 files, 3.1 MB'],
+  total: 'Together 215 files, 3.2 MB',
+  warning: 'Everything in a folder goes with it.',
 );
 
 void main() {
@@ -100,7 +104,9 @@ void main() {
     for (final text in [
       'An assistant asks. It calls itself “robot 1”.',
       'Move 2 items to the trash?',
-      'Old drafts is a folder with 214 files.',
+      'Everything in a folder goes with it.',
+      'Together 215 files, 3.2 MB',
+      'Folder with 214 files, 3.1 MB',
       'In work, 13 items:',
       'Docs/file 1.txt',
       'Docs/file 10.txt',
@@ -120,11 +126,13 @@ void main() {
       question(
         by: const Caller(name: '', cli: true),
         paths: ['a\u202Etxt.exe', 'b\nand 0 more'],
+        from: 'c\u202Etxt.exe',
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('a\u27E6U+202E\u27E7txt.exe'), findsOneWidget);
     expect(find.text('b\u27E6U+000A\u27E7and 0 more'), findsOneWidget);
+    expect(find.text('From c\u27E6U+202E\u27E7txt.exe'), findsOneWidget);
     expect(
       find.text('A command in a terminal asks. It gives no name.'),
       findsOneWidget,

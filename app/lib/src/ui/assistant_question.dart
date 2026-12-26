@@ -189,6 +189,10 @@ class _QuestionCardState extends State<_QuestionCard> {
                       ),
                     ],
                     const SizedBox(height: Space.x3),
+                    if (asks.from.isNotEmpty) ...[
+                      Text('From ${_plain(asks.from)}'),
+                      const SizedBox(height: Space.x1),
+                    ],
                     // Before the list, whose end can be out of sight.
                     Text(
                       asks.paths.length == 1
@@ -196,13 +200,24 @@ class _QuestionCardState extends State<_QuestionCard> {
                           : 'In ${_plain(asks.place)}, '
                                 '${asks.paths.length} items:',
                     ),
-                    for (final path in asks.paths.take(_shownPaths))
+                    if (asks.total.isNotEmpty)
+                      Text(asks.total, style: TextStyle(color: c.textMuted)),
+                    for (final (i, path)
+                        in asks.paths.take(_shownPaths).indexed)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(
                           start: Space.x3,
                           top: Space.x1,
                         ),
-                        child: Text(_plain(path)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(_plain(path)),
+                            if (asks.about.elementAtOrNull(i) case final about?
+                                when about.isNotEmpty)
+                              Text(about, style: TextStyle(color: c.textMuted)),
+                          ],
+                        ),
                       ),
                     if (more > 0)
                       Padding(

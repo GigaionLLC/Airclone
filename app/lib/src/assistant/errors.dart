@@ -39,6 +39,10 @@ enum AssistantCode {
     'That link leads outside the places shared with assistants.',
   ),
   notFound('not_found', 'There is nothing with that name.'),
+  exists(
+    'exists',
+    'Something with that name is already there; nothing was replaced.',
+  ),
   notText('binary', 'That file is not text, so it was not read.'),
   onlineOnly(
     'online_only',

@@ -3,6 +3,7 @@
 library;
 
 import '../rclone/models/job.dart';
+import '../rclone/models/remote.dart';
 import '../state/entry_details.dart';
 import '../state/places.dart';
 import 'errors.dart';
@@ -17,6 +18,10 @@ abstract class AppWindow {
   /// Shows [folder] of [place] in a tab, with [file] selected, and brings the
   /// window up.
   Future<void> show(SavedPlace place, String folder, {String? file});
+
+  /// Something on [remote] has another name now, or is new: what is on screen of
+  /// it is out of date.
+  void changed(Remote remote);
 }
 
 Future<Answer> openInAirclone(AllowedCall call, AppWindow window) async {
