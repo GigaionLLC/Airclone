@@ -8,6 +8,7 @@ import 'package:airclone/src/assistant/approval.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/job.dart';
+import 'package:airclone/src/state/bucket_folders.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/task_kind.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
@@ -81,7 +82,8 @@ void main() {
             .resolveSymbolicLinksSync(),
       );
       addTearDown(() => disk.deleteSync(recursive: true));
-      put('r.conf', '');
+      // Nobody listens there.
+      put('r.conf', '[dead]\ntype = http\nurl = http://127.0.0.1:1/\n');
       put('a/new.txt', 'new');
       put('a/both.txt', 'longer now');
       put('b/both.txt', 'old');
@@ -203,7 +205,10 @@ void main() {
     test('what it would do is looked at again after the question', () async {
       save('sync', options: const TransferOptions(mode: TransferMode.sync));
       for (final change in [
-        () => put('b/more.txt'),
+        // As many as before, but another one.
+        () => File(
+          '${disk.path}/b/sub/only.txt',
+        ).renameSync('${disk.path}/b/sub/else.txt'),
         () => rig.app
             .read(tasksProvider.notifier)
             .update(save('x').copyWith(name: 'x')),
@@ -235,17 +240,21 @@ void main() {
       for (final n in ['1', '2']) {
         put('b/$n');
       }
-      Directory('${disk.path}/a/none').createSync();
+      // Only keeps the folder, and does not count.
+      put('a/none/$kFolderKeeper', '');
+      await rig.allow('dead', {Permission.tasks});
       Directory('${disk.path}/a/hollow/deep').createSync(recursive: true);
       const sync = TransferOptions(mode: TransferMode.sync);
       save('none', from: 'a/none', options: sync);
       save('hollow', from: 'a/hollow', options: sync);
       save('gone', from: 'a/gone', options: sync);
+      save('dead', from: 'dead:', kind: TaskKind.backup);
       save('much', options: sync.copyWith(maxDeleteFiles: 2));
       for (final (id, code, says) in [
         ('none', AssistantCode.badRequest, 'no files'),
         ('hollow', AssistantCode.badRequest, 'no files'),
         ('gone', AssistantCode.notFound, ''),
+        ('dead', AssistantCode.notFound, ''),
         ('much', AssistantCode.badRequest, 'delete 3 files'),
       ]) {
         await expectLater(
