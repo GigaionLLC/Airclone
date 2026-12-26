@@ -209,7 +209,10 @@ class BetaEngines {
   }
 
   /// Whether the program is there, runs, and is [version].
-  Future<bool> works(String version, {StartupProbeMemory? startupMemory}) async {
+  Future<bool> works(
+    String version, {
+    StartupProbeMemory? startupMemory,
+  }) async {
     final path = programPath(version);
     Future<String?> probe() => askVersion(path, timeout: _patience);
     final reported = await (startupMemory?.version(path, probe) ?? probe());

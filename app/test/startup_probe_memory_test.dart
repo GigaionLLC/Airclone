@@ -17,8 +17,9 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     memory = StartupProbeMemory(prefs);
     program = await File('${temp.path}/engine').writeAsString('one');
-    config = await File('${temp.path}/settings.conf')
-        .writeAsString('[Sample]\n');
+    config = await File(
+      '${temp.path}/settings.conf',
+    ).writeAsString('[Sample]\n');
   });
 
   tearDown(() => temp.delete(recursive: true));
@@ -97,8 +98,9 @@ void main() {
       expect(await lookup(program, config), isFalse);
       final other = await program.copy('${temp.path}/other');
       expect(await lookup(other, config), isFalse);
-      final encrypted = await File('${temp.path}/other.conf')
-          .writeAsString('RCLONE_ENCRYPT_V0:\n');
+      final encrypted = await File(
+        '${temp.path}/other.conf',
+      ).writeAsString('RCLONE_ENCRYPT_V0:\n');
       expect(await lookup(program, encrypted), isTrue);
       expect(probes, 3);
 
@@ -111,8 +113,9 @@ void main() {
   test(
     'a wrong cached config path never overrides rclone resolution',
     () async {
-      final encrypted = await File('${temp.path}/other.conf')
-          .writeAsString('RCLONE_ENCRYPT_V0:\n');
+      final encrypted = await File(
+        '${temp.path}/other.conf',
+      ).writeAsString('RCLONE_ENCRYPT_V0:\n');
       final environment = {'RCLONE_CONFIG': config.path};
       final key = 'rclone_start_config_v1.${program.path}';
       Future<bool?> lookup(File resolved) => memory.configEncryption(
@@ -132,8 +135,9 @@ void main() {
 
   test('a new portable config displaces the remembered home config', () async {
     final home = await Directory('${temp.path}/home').create();
-    final oldConfig = await File('${home.path}/.rclone.conf')
-        .writeAsString('[Sample]\n');
+    final oldConfig = await File(
+      '${home.path}/.rclone.conf',
+    ).writeAsString('[Sample]\n');
     final env = {'HOME': home.path};
     Future<bool?> lookup(File resolved) => memory.configEncryption(
       program.path,
@@ -143,8 +147,9 @@ void main() {
     );
 
     expect(await lookup(oldConfig), isFalse);
-    final portable = await File('${temp.path}/rclone.conf')
-        .writeAsString('RCLONE_ENCRYPT_V0:\n');
+    final portable = await File(
+      '${temp.path}/rclone.conf',
+    ).writeAsString('RCLONE_ENCRYPT_V0:\n');
     expect(await lookup(portable), isTrue);
   }, skip: Platform.isWindows);
 }
