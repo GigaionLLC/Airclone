@@ -511,8 +511,20 @@ void main() {
       'a\x00b',
       'x' * 4097,
       List.filled(65, 'a').join('/'),
+      // The engine writes a dot or a slash so where a name may not have one, and
+      // a remote can be set up to make the real ones of them. A server with
+      // Windows takes the other slash for one too.
+      '．',
+      'a/．．',
+      '..／b',
+      'a／．．／b',
+      r'a/..\..\b',
+      r'.. \b',
     ]) {
       expect(isPlainPath(bad), false, reason: bad);
+    }
+    for (final fine in ['a／b', '．a', r'\a', '…']) {
+      expect(isPlainPath(fine), true, reason: fine);
     }
     // Windows would make a way out of these.
     for (final bad in [r'..\..\x', r'a\b', 'C:', 'a:b', '.. ', '...', 'a.']) {

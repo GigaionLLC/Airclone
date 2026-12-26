@@ -80,6 +80,11 @@ class _Session {
   final _running = <String, CallStop>{};
   var _ended = false;
 
+  /// What the program has not taken yet. One that takes nothing would fill the
+  /// memory with it.
+  var _unsent = 0;
+  static const mostUnsent = 100;
+
   void start({required bool tooMany}) {
     if (tooMany) {
       unawaited(_refuse(AssistantCode.busy));
@@ -131,10 +136,14 @@ class _Session {
 
   Future<void> _send(Map<String, Object?> frame) async {
     if (_ended) return;
+    if (_unsent >= mostUnsent) return end();
+    _unsent++;
     try {
       await _connection.send(frame);
     } catch (_) {
       unawaited(end());
+    } finally {
+      _unsent--;
     }
   }
 

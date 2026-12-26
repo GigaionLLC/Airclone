@@ -135,7 +135,7 @@ Future<Found> runTask(
   );
   if (read(taskRunGateProvider.notifier).isRunning(task.id)) throw busy;
 
-  await call.resolve(src.place, src.rel);
+  final source = await call.resolve(src.place, src.rel);
   final (folder, missing) = await _targetOf(call, dst);
   var options = optionsToRun(task);
   final mode = options.mode;
@@ -167,6 +167,21 @@ Future<Found> runTask(
     }
   }
 
+  Future<bool> still() async {
+    final now = await call.again();
+    final same = (await _tasksOf(now, read)).any(
+      (t) =>
+          t.task.id == id &&
+          t.task.srcFs == task.srcFs &&
+          t.task.dstFs == task.dstFs,
+    );
+    if (!same) return false;
+    final (target, gone) = await _targetOf(now, dst);
+    return (await now.resolve(src.place, src.rel)).onDisk == source.onDisk &&
+        target.onDisk == folder.onDisk &&
+        (shared || options.dryRun || !await now.othersSee(target, gone));
+  }
+
   return Found(question: question, () async {
     if (!identical(read(engineControllerProvider).client, call.client)) {
       throw const AssistantError(AssistantCode.engineDown);
@@ -177,6 +192,7 @@ Future<Found> runTask(
       read,
       task,
       options,
+      mayStart: () => orNot(still),
       ended: (id) {
         final job = read(
           jobsControllerProvider,

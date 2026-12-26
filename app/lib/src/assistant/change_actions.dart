@@ -36,6 +36,15 @@ class Found {
   final Question? question;
 }
 
+/// What [still] says, or no when the gate does.
+Future<bool> orNot(Future<bool> Function() still) async {
+  try {
+    return await still();
+  } on Exception {
+    return false;
+  }
+}
+
 /// One thing, and where it is.
 typedef _Item = ({ResolvedPath at, RcloneFile file, List<List<String>> ways});
 
@@ -104,8 +113,15 @@ class ChangeActions {
         ? 'A name cannot contain that sign.'
         : newNameProblem(name, windowsDisk: isWindowsDisk(where.remote));
     if (wrong != null) throw _wrong(wrong);
+    if (!isPlainPath(name)) {
+      throw const AssistantError(AssistantCode.pathOutside);
+    }
 
     final folder = await call.resolve(where, parent);
+    // Where there can be links, a slash in the name could lead into one.
+    if (folder.mayHaveLinks && name.contains('／')) {
+      throw _wrong('A name cannot contain "／" here.');
+    }
     if (folder.path.isNotEmpty) {
       final found = await RcApi(
         call.client,
@@ -335,6 +351,16 @@ class ChangeActions {
       );
     }
 
+    /// It can wait for hours. Then all of this has to be as it was.
+    Future<bool> still() async {
+      final now = await call.again();
+      final source = await now.resolve(src.place, src.rel);
+      final target = await now.resolve(folder.place, folder.rel);
+      return source.onDisk == src.onDisk &&
+          target.onDisk == folder.onDisk &&
+          (shared || waits || !await now.othersSee(target, name));
+    }
+
     return Found(question: question, () async {
       _sameEngine(call);
       final from = !move && file.isDir ? _withoutLinks(src) : null;
@@ -349,6 +375,7 @@ class ChangeActions {
         type: move ? JobType.move : JobType.copy,
         replaces: check != null,
         approval: check,
+        mayStart: () => orNot(still),
         onArrival: !move || check != null
             ? null
             : (item) {

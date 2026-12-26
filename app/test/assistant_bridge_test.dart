@@ -20,10 +20,21 @@ class _Wire implements BridgeConnection {
   final said = <Map<String, Object?>>[];
   var closed = false;
 
+  /// Whether nobody takes what is sent: then it stays with the app.
+  var stuck = false;
+  var waiting = 0;
+
   @override
   Stream<Map<String, Object?>> get frames => _in.stream;
   @override
-  Future<void> send(Map<String, Object?> frame) async => said.add(frame);
+  Future<void> send(Map<String, Object?> frame) async {
+    if (stuck) {
+      waiting++;
+      return Completer<void>().future;
+    }
+    said.add(frame);
+  }
+
   @override
   Future<void> close() async => closed = true;
 
@@ -134,6 +145,39 @@ void main() {
     await wire.put({'op': 'ping'});
     expect(wire.said.last, {'op': 'pong'});
     expect((await rig.log.looks()).single.client, 'robot 1');
+  });
+
+  test('who does not take the answers does not get them kept', () async {
+    final wire = await connected();
+    wire.stuck = true;
+    for (var i = 0; i < 5000; i++) {
+      wire.tell({'op': 'ping'});
+    }
+    await until(() => wire.closed);
+    expect(wire.waiting, lessThan(200));
+  });
+
+  test('settings that are none have an answer too', () async {
+    final wire = await connected(mode: 'cli');
+    Object deep = 'x';
+    for (var i = 0; i < 100000; i++) {
+      deep = [deep];
+    }
+    final args = {
+      'place': 'x',
+      'permissions': [deep],
+    };
+    await wire.put({
+      'op': 'settings',
+      'id': '1',
+      'action': 'mcp.allow',
+      'args': args,
+    });
+    expect(
+      (wire.said.last['id'], wire.said.last['code']),
+      ('1', 'bad_request'),
+    );
+    expect(await rig.log.changes(), hasLength(1));
   });
 
   test('a hello that is not exactly one is refused, and that is it', () async {

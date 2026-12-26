@@ -472,6 +472,119 @@ void main() {
       );
     });
 
+    test('what waits is looked at again when its turn comes', () async {
+      final waits = rig.app.read(queuePausedProvider.notifier);
+      put('secret.txt', 'secret');
+      put('a/two.txt', 'two');
+      put('a/deep/three.txt', 'three');
+      put('deeper/three.txt', 'secret too');
+
+      /// Starts [command], and what [meanwhile] does comes before its turn.
+      Future<JobStatus> after(
+        String command,
+        Map<String, Object?> args,
+        Future<void> Function() meanwhile,
+      ) async {
+        waits.toggle();
+        final answer = await rig.ask(command, args);
+        await meanwhile();
+        waits.toggle();
+        return (await ended(answer)).status;
+      }
+
+      Future<void> change(
+        AssistantSettings Function(AssistantSettings now) how,
+      ) => rig.settings.change((now) async => how(now));
+
+      // A link that comes later leads out of the place as well.
+      expect(
+        await after('copy', fromTo('one.txt', 'x1.txt'), () async {
+          file('a/one.txt').deleteSync();
+          link('a/one.txt', '../secret.txt');
+        }),
+        JobStatus.failed,
+      );
+      expect(
+        await after('copy', fromTo('deep/three.txt', 'x2.txt'), () async {
+          Directory('${disk.path}/a/deep').deleteSync(recursive: true);
+          link('a/deep', '../deeper');
+        }),
+        JobStatus.failed,
+      );
+      final before = await rig.settings.load();
+      for (final (name, how)
+          in <(String, AssistantSettings Function(AssistantSettings))>[
+            ('off', (now) => now.copyWith(enabled: false)),
+            (
+              'the place is gone',
+              (now) => now.copyWith(
+                places: [
+                  for (final g in now.places)
+                    if (g.id != b) g,
+                ],
+              ),
+            ),
+            (
+              'no reading',
+              (now) => now.copyWith(
+                places: [
+                  for (final g in now.places)
+                    g.allowing(g.allow.difference({Permission.read})),
+                ],
+              ),
+            ),
+          ]) {
+        expect(
+          await after('move', fromTo('two.txt', 'x3.txt'), () => change(how)),
+          JobStatus.failed,
+          reason: name,
+        );
+        await change((_) => before);
+      }
+      expect([
+        for (final l in all())
+          if (l.startsWith('b/')) l,
+      ], isNot(anyElement(startsWith('b/x'))));
+      expect(text('a/two.txt'), 'two');
+      // And with nothing changed it goes on.
+      expect(
+        await after('move', fromTo('two.txt', 'x4.txt'), () async {}),
+        JobStatus.success,
+      );
+    });
+
+    test('a name is one name, however a remote writes it', () async {
+      file('r.conf').writeAsStringSync('''
+
+[odd]
+type = local
+encoding = None
+
+[raw]
+type = alias
+remote = odd:${disk.path}/a
+''', mode: FileMode.append);
+      final raw = await rig.allow('raw', _organize);
+      final before = all();
+      for (final name in ['..／new', '．．／new', '..／b／new']) {
+        for (final (command, args) in <(String, Map<String, Object?>)>[
+          ('copy', fromTo('one.txt', name, to: raw)),
+          ('new_folder', {'place': raw, 'parent': '', 'name': name}),
+          ('rename', {'place': raw, 'path': 'one.txt', 'newName': name}),
+        ]) {
+          await expectLater(
+            () async {
+              final answer = await rig.ask(command, args);
+              if (answer.containsKey('jobId')) await ended(answer);
+            }(),
+            throwsA(isA<AssistantError>()),
+            reason: '$command $name',
+          );
+        }
+      }
+      expect(all(), before);
+    });
+
     test('without its engine nothing is begun', () async {
       await mayReplace();
       put('b/one.txt', 'old');

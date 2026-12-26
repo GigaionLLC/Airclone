@@ -90,6 +90,9 @@ class TransferService {
   /// [SamePlace]), and another transfer can be busy with the target (see
   /// [_turnComes]).
   ///
+  /// [mayStart] is asked when its turn comes, for a transfer that somebody else
+  /// than the user has asked for. A [retry] is by the user.
+  ///
   /// Returns the job as soon as it is in the list.
   Future<int> transfer({
     required Remote srcRemote,
@@ -104,6 +107,7 @@ class TransferService {
     FileUndoChecks? undoChecks,
     void Function(Job)? finished,
     ReplacementCheck? approval,
+    Future<bool> Function()? mayStart,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
 
@@ -173,6 +177,7 @@ class TransferService {
       }
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
+      if (!await _mayStart(mayStart, job.id, attempt)) return;
       final one = link == null
           ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
           : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
@@ -487,6 +492,25 @@ class TransferService {
     if (!jobs.isUnderWay(id, attempt)) return;
     if (halt == _Halt.done) return jobs.wasDone(id, attempt);
     jobs.markDone(id, JobStatus.canceled);
+  }
+
+  /// Ends job [id] when it may not begin.
+  Future<bool> _mayStart(
+    Future<bool> Function()? asked,
+    int id,
+    int attempt,
+  ) async {
+    if (asked == null || attempt > 1 || await asked()) return true;
+    _ref
+        .read(jobsControllerProvider.notifier)
+        .markDone(
+          id,
+          JobStatus.failed,
+          error:
+              'While this was waiting, something changed: what assistants or '
+              'commands may do, or a file or folder. Nothing was done.',
+        );
+    return false;
   }
 
   static String _thereByNow(bool isMove) =>
@@ -1803,6 +1827,7 @@ class TransferService {
     required TransferOptions options,
     bool forceResync = false,
     bool inBackground = false,
+    Future<bool> Function()? mayStart,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -1852,6 +1877,7 @@ class TransferService {
         ],
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
+      if (!await _mayStart(mayStart, job.id, attempt)) return;
       // Always asked: what looks apart may have become one meanwhile.
       if (!options.dryRun) {
         final one = await _isItself(
