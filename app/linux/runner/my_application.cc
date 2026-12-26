@@ -204,12 +204,19 @@ static void hide_window(MyApplication* self) {
 static FlValue* show_question(MyApplication* self) {
   if (self->window == nullptr) return nullptr;
   GtkWidget* widget = GTK_WIDGET(self->window);
-  if (!gtk_widget_get_visible(widget)) {
-    constexpr gint width = 480, height = 440;
+  const gboolean hidden = !gtk_widget_get_visible(widget);
+  constexpr gint width = 480, height = 440;
+  if (hidden) {
     self->small = TRUE;
     gtk_window_unmaximize(self->window);
     gtk_window_resize(self->window, width, height);
-    // Wayland does not let a window choose its place, and ignores this.
+    gtk_widget_show(widget);
+  }
+  gtk_window_present(self->window);
+  if (!gtk_widget_get_mapped(widget)) return nullptr;
+  if (hidden) {
+    // Many window managers place a window themselves when it comes up, so it is
+    // moved only then. On Wayland it cannot choose its place: nothing happens.
     GdkDisplay* display = gtk_widget_get_display(widget);
     GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
     if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
@@ -219,24 +226,24 @@ static FlValue* show_question(MyApplication* self) {
       gtk_window_move(self->window, area.x + (area.width - width) / 2,
                       area.y + (area.height - height) / 2);
     }
-    gtk_widget_show(widget);
   }
-  gtk_window_present(self->window);
-  if (!gtk_widget_get_mapped(widget)) return nullptr;
   return fl_value_new_bool(self->small);
 }
 
 static void present_window(MyApplication* self) {
   if (self->window == nullptr) return;
-  if (self->small) {
+  const gboolean was_small = self->small;
+  if (was_small) {
     self->small = FALSE;
     gtk_window_resize(self->window, self->width > 0 ? self->width : kWidth,
                       self->height > 0 ? self->height : kHeight);
-    if (self->placed) gtk_window_move(self->window, self->x, self->y);
-    if (self->maximized) gtk_window_maximize(self->window);
   }
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  if (was_small) {
+    if (self->placed) gtk_window_move(self->window, self->x, self->y);
+    if (self->maximized) gtk_window_maximize(self->window);
+  }
   self->shown = TRUE;
   if (self->until_shown != nullptr) {
     fl_method_call_respond_success(self->until_shown, nullptr, nullptr);
