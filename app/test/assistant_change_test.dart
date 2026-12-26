@@ -204,6 +204,7 @@ void main() {
     }
     // Beside it nobody is asked.
     await rig.ask('copy', fromTo(gd, 'a.txt', gd, 'dir2.txt'));
+    await sent();
   });
 
   test('a place that leads elsewhere meanwhile is not written to', () async {

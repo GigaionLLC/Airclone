@@ -83,6 +83,10 @@ class Approvals extends ChangeNotifier {
   /// How many can wait. Nobody should have to decline more than that.
   static const most = 8;
 
+  /// How many are in the line, with the one that is open.
+  @visibleForTesting
+  int get waiting => _line.length;
+
   /// After so many questions of assistants in a row that were not allowed, they
   /// cannot ask for a while. Else one could ask until somebody gives in.
   static const mostNo = 2;

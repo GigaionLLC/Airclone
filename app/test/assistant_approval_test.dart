@@ -204,7 +204,10 @@ void main() {
       for (var i = 0; i < Approvals.most; i++) delete(['a']),
     ];
     await asked();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    for (var i = 0; i < 2000 && rig.approvals.waiting < all.length; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(rig.approvals.waiting, Approvals.most);
     expect(await delete(['a']), AssistantCode.busy);
     OpenQuestion? last;
     for (final answer in all) {
