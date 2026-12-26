@@ -280,6 +280,13 @@ void main() {
           },
           true,
         ),
+        // And what it found out about a server.
+        (
+          {
+            gd: {...its, 'shell_type': 'unix', 'md5sum_command': 'md5sum'},
+          },
+          true,
+        ),
         // Another account, folder, kind or target.
         (
           {

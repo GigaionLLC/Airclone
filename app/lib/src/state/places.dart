@@ -113,7 +113,8 @@ class PlaceCatalog {
 
   /// The engine writes these by itself, or they are only for the eye.
   static final _passing = RegExp(
-    'token|cookie|session|^client_(uid|salted)|^description\$|^$kCloudFolderKey\$',
+    'token|cookie|session|^client_(uid|salted)|^authorization|sum_command\$|'
+    '^(master_key|shell_type|host_keys|version|description|$kCloudFolderKey)\$',
   );
 
   _Lead _lead(String first) {
