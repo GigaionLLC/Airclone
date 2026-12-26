@@ -450,5 +450,7 @@ The phone shell has no keyboard shortcuts.
 - [Config and moving between devices](config-and-devices.md) — where your remotes are stored, and
   how to carry them to another machine.
 - [The command console](console.md) — running rclone commands inside Airclone.
+- [The command line](command-line.md) — Airclone's own commands from a terminal.
+- [AI assistants](ai-assistants.md) — letting an AI program on your computer use Airclone.
 - [Troubleshooting](troubleshooting.md) — when something does not work.
 - [All guide pages](README.md).

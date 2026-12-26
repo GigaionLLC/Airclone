@@ -124,4 +124,6 @@ Airclone has been stable since 1.0, which followed more than 70 beta releases. V
 
 - [Getting started](getting-started.md): the first launch and your first cloud
 - [What works on each platform](platforms.md): every feature on every build
+- [The command line](command-line.md): where `airclone-cli` is in each download
+- [AI assistants](ai-assistants.md): connecting an AI program to Airclone
 - [When something goes wrong](troubleshooting.md)

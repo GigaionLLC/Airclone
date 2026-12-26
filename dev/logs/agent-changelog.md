@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 16:30] - Guide matched to the merged 1.4.0 code
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md`
+- `docs/guide/ai-assistants.md`
+- `docs/guide/platforms.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Corrected the command-line and AI-assistant guides for feat/1.4.0: Microsoft Store `airclone-cli.exe`, AppImage/Flatpak/Mac start and command handover, copy/move/task run waiting by default with `--no-wait`, all pages for `ls`/`find` with `--limit`, `--timeout` for the whole command, exit 130, 600 terminal and 60 assistant calls a minute, the five-minute pause after two questions without a yes, and the link/shortcut and same-user limits.
+
 ## [2026-12-26 14:30] - A link behind an alias or a crypt is deleted, not what it leads to
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -22,6 +36,27 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** None
 
 **Summary:** A remote that leads to a disk with `copy_links` on followed links when a folder was deleted for good, and emptied what they lead to. The delete now follows none: one more call (`operations/rmdir`) for a remote on a disk, none for a cloud. A move or rename that would go into such a link is refused, as on SFTP.
+
+## [2026-12-26 14:15] - Guide for the command line and AI assistants
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md` (new)
+- `docs/guide/ai-assistants.md` (new)
+- `docs/guide/platforms.md`
+- `docs/guide/README.md`
+- `docs/guide/console.md`
+- `docs/guide/installing.md`
+- `docs/guide/config-and-devices.md`
+- `docs/guide/getting-started.md`
+- `docs/guide/troubleshooting.md`
+- `README.md`
+- `dev/releases/v1.4.0.md` (new)
+
+**Database/API Changes:** None
+
+**Summary:** Added user-guide pages for `airclone-cli` and AI assistants, two rows and missing-feature reasons in the platform checklist, links from the guide and README, and a draft v1.4.0 release note. Command-line and assistant behaviour was tried on Linux with a build of `airclone-cli`, a home and config of its own, and a bridge speaking the app's protocol.
 
 ## [2026-12-26 13:00] - Unpack over the other spelling of a name, and appended tars
 
