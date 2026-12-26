@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
+import 'src/headless/stdio_echo.dart';
 import 'src/state/android_native.dart';
 import 'src/state/app_layout.dart';
 import 'src/state/host_platform.dart';
@@ -40,6 +41,10 @@ Future<void> main(List<String> args) async {
   // missing libGLESv2 because the window came first. Never returns.
   if (!HostPlatform.isWeb && isCliInfoInvocation(args)) {
     await runCliInfo(args);
+  }
+  // Trial only (lane/airclone-14-proof): copy stdin to stdout, no window.
+  if (!HostPlatform.isWeb && isStdioEchoInvocation(args)) {
+    await runStdioEcho();
   }
   // `--update`: fetch, verify and install a newer release, then exit. Before the
   // headless runner and the Web UI for the same reason --version is before
