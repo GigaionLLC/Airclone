@@ -1,0 +1,209 @@
+/// How to connect: the command for each installation, and the setup text with
+/// that path quoted for JSON, TOML and the shell.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:airclone/src/assistant/client_snippets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('assistantCommand', () {
+    test('Linux plain install: airclone-cli beside the program', () {
+      final c = assistantCommand(
+        executable: '/opt/Airclone/airclone',
+        environment: const {},
+        operatingSystem: 'linux',
+      );
+      expect(c.program, '/opt/Airclone/airclone-cli');
+      expect(c.arguments, ['--mcp']);
+    });
+
+    test('Linux path with spaces and quotes stays one program', () {
+      final c = assistantCommand(
+        executable: "/home/me/My Apps/Air's clone/airclone",
+        environment: const {},
+        operatingSystem: 'linux',
+      );
+      expect(c.program, "/home/me/My Apps/Air's clone/airclone-cli");
+      expect(c.arguments, ['--mcp']);
+    });
+
+    test('AppImage: the AppImage file itself, not its changing mount path', () {
+      final c = assistantCommand(
+        executable: '/tmp/.mount_AirclXYZ/airclone',
+        environment: const {'APPIMAGE': '/home/me/Apps/Airclone 1.4.0.AppImage'},
+        operatingSystem: 'linux',
+      );
+      expect(c.program, '/home/me/Apps/Airclone 1.4.0.AppImage');
+      expect(c.arguments, ['--mcp']);
+    });
+
+    test('Flatpak: flatpak run with the app id', () {
+      final c = assistantCommand(
+        executable: '/app/bin/airclone',
+        environment: const {'FLATPAK_ID': 'app.airclone.Airclone'},
+        operatingSystem: 'linux',
+      );
+      expect(c.program, 'flatpak');
+      expect(c.arguments, [
+        'run',
+        '--command=airclone-cli',
+        'app.airclone.Airclone',
+        '--mcp',
+      ]);
+    });
+
+    test('macOS: airclone-cli in Contents/MacOS', () {
+      final c = assistantCommand(
+        executable: '/Applications/Airclone.app/Contents/MacOS/airclone',
+        environment: const {},
+        operatingSystem: 'macos',
+      );
+      expect(
+        c.program,
+        '/Applications/Airclone.app/Contents/MacOS/airclone-cli',
+      );
+      expect(c.arguments, ['--mcp']);
+    });
+
+    test('Windows installer/portable: airclone-cli.exe beside the program', () {
+      final c = assistantCommand(
+        executable: r'C:\Program Files\Airclone\airclone.exe',
+        environment: const {},
+        operatingSystem: 'windows',
+        windowsStore: false,
+      );
+      expect(c.program, r'C:\Program Files\Airclone\airclone-cli.exe');
+      expect(c.arguments, ['--mcp']);
+    });
+
+    test('Windows Store: the bare alias name, no package path', () {
+      final c = assistantCommand(
+        executable: r'C:\Program Files\WindowsApps\Airclone\airclone.exe',
+        environment: const {},
+        operatingSystem: 'windows',
+        windowsStore: true,
+      );
+      expect(c.program, 'airclone-cli.exe');
+      expect(c.arguments, ['--mcp']);
+    });
+  });
+
+  group('quoting', () {
+    const tricky = 'A "b" c\\d\'e\tf';
+
+    test('JSON round-trips spaces, quotes and backslashes', () {
+      final command = assistantCommand(
+        executable: '/home/me/$tricky/airclone',
+        environment: const {},
+        operatingSystem: 'linux',
+      );
+      final snippets = assistantSnippets(command, operatingSystem: 'linux');
+      for (final id in [
+        'claude-desktop',
+        'cursor',
+        'vscode',
+        'gemini',
+        'opencode',
+        'lm-studio',
+      ]) {
+        final text = snippets.singleWhere((s) => s.id == id).text;
+        final json = jsonDecode(text) as Map<String, dynamic>;
+        expect(json, isNotEmpty, reason: id);
+        expect(text, contains(r'\"b\"'), reason: id);
+        expect(text, contains(r'c\\d'), reason: id);
+        final Object? list = json['mcpServers'] ?? json['servers'] ?? json['mcp'];
+        final Object? commandText = id == 'opencode'
+            ? (((list! as Map)['servers'] as Map)['airclone'] as Map)['command']
+            : ((list! as Map)['airclone'] as Map)['command'];
+        if (id == 'opencode') {
+          expect((commandText! as List).first, command.program);
+          expect((commandText as List).skip(1), ['--mcp']);
+        } else {
+          expect(commandText, command.program);
+        }
+      }
+    });
+
+    test('TOML escapes quotes, backslashes and control signs', () {
+      final command = assistantCommand(
+        executable: '/home/me/$tricky/airclone',
+        environment: const {},
+        operatingSystem: 'linux',
+      );
+      final codex = assistantSnippets(
+        command,
+        operatingSystem: 'linux',
+      ).singleWhere((s) => s.id == 'codex').text;
+      expect(codex, contains('[mcp_servers.airclone]'));
+      expect(
+        codex,
+        contains('command = ${tomlString('/home/me/$tricky/airclone-cli')}'),
+      );
+      expect(codex, contains(r'\"b\"'));
+      expect(codex, contains(r'c\\d'));
+      expect(codex, contains(r'\te'));
+      expect(codex, contains('args = ["--mcp"]'));
+      // A bare tab in the value would be wrong; it is the escape.
+      expect(codex, isNot(contains('\t')));
+      expect(tomlString('a\u0001b'), r'"a\u0001b"');
+    });
+
+    test('shell keeps spaces, quotes and backslashes in one word', () async {
+      final command = assistantCommand(
+        executable: '/home/me/My Apps/Air\'s\\clone/airclone',
+        environment: const {},
+        operatingSystem: 'linux',
+      );
+      final line = assistantSnippets(
+        command,
+        operatingSystem: 'linux',
+      ).singleWhere((s) => s.id == 'claude-code').text;
+      expect(line, startsWith('claude mcp add airclone -- '));
+      final quoted = line.split(' -- ').last;
+      expect(quoted, contains(' --mcp'));
+      final programWord = quoted.substring(0, quoted.length - ' --mcp'.length);
+      if (!Platform.isWindows) {
+        final result = await Process.run('sh', ['-c', 'printf "%s" $programWord']);
+        expect(result.exitCode, 0);
+        expect(result.stdout, command.program);
+      }
+    });
+
+    test('Windows shell quotes a path with spaces', () {
+      expect(
+        shellQuote(r'C:\Program Files\Airclone\airclone-cli.exe',
+            operatingSystem: 'windows'),
+        r'"C:\Program Files\Airclone\airclone-cli.exe"',
+      );
+    });
+  });
+
+  test('every program has its own snippet and copyable command', () {
+    final command = assistantCommand(
+      executable: '/opt/Airclone/airclone',
+      environment: const {},
+      operatingSystem: 'linux',
+    );
+    final snippets = assistantSnippets(command, operatingSystem: 'linux');
+    expect(
+      [for (final s in snippets) s.name],
+      [
+        'Claude Desktop',
+        'Claude Code',
+        'Cursor',
+        'VS Code / Copilot',
+        'Codex',
+        'Gemini CLI',
+        'opencode',
+        'LM Studio',
+      ],
+    );
+    for (final s in snippets) {
+      expect(s.text, contains('airclone'), reason: s.id);
+      expect(s.text, contains('--mcp'), reason: s.id);
+    }
+  });
+}
