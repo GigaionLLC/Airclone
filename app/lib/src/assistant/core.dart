@@ -23,6 +23,7 @@ import 'look_actions.dart';
 import 'place_path.dart';
 import 'read_action.dart';
 import 'settings.dart';
+import 'task_actions.dart';
 import 'window_actions.dart';
 
 class AssistantCore {
@@ -68,11 +69,14 @@ class AssistantCore {
   late final _changes = ChangeActions(
     read: read,
     window: window,
-    started: (caller, job) {
-      if (!caller.cli) startedByAssistants.add(job);
-    },
+    started: _started,
     ended: _jobEnded,
   );
+  void _started(Caller caller, int job) {
+    if (!caller.cli) startedByAssistants.add(job);
+  }
+
+  static const _tryOutTime = Duration(minutes: 5);
   @visibleForTesting
   late final actions = <String, Action>{
     ...lookActions,
@@ -84,6 +88,14 @@ class AssistantCore {
     'copy': changing((call, _) => _changes.send(call)),
     'move': changing((call, _) => _changes.send(call)),
     'delete': changing((call, stop) => delete(call, stop, read, window)),
+    'tasks': (call, stop, progress) => call.args['action'] == 'list'
+        ? listTasks(call, read)
+        // To compare two folders can take minutes, the second time too.
+        : changing(
+            again: _tryOutTime,
+            (call, stop) =>
+                runTask(call, stop, read, started: _started, ended: _jobEnded),
+          )(call, stop, progress),
   };
 
   late final _gate = AssistantGate(
@@ -105,6 +117,7 @@ class AssistantCore {
     'read_file',
     'open_in_airclone',
     'transfers',
+    'tasks',
   };
 
   static const _long = {'search', 'folder_size'};
@@ -145,9 +158,12 @@ class AssistantCore {
           : _text(args['query']),
       looking:
           args['dryRun'] == true ||
-          _looks.contains(command) && args['action'] != 'stop',
+          _looks.contains(command) &&
+              !const {'stop', 'run'}.contains(args['action']),
       () => _inTime(
-        command == 'folder_size' ? const Duration(minutes: 6) : callTime,
+        command == 'folder_size' || args['action'] == 'run'
+            ? const Duration(minutes: 6)
+            : callTime,
         ending,
         () async {
           final long = _long.contains(command);
@@ -173,8 +189,9 @@ class AssistantCore {
 
   /// Does what [look] finds, once the user has allowed it where that is needed.
   Action changing(
-    Future<Found> Function(AllowedCall call, CallStop stop) look,
-  ) => (call, stop, _) async {
+    Future<Found> Function(AllowedCall call, CallStop stop) look, {
+    Duration again = const Duration(seconds: 60),
+  }) => (call, stop, _) async {
     var found = await look(call, stop);
     if (found.question case final shown?) {
       await approvals.ask(shown, stop);
@@ -191,7 +208,7 @@ class AssistantCore {
           again: true,
         );
         return look(now, stop);
-      }().timeout(const Duration(seconds: 60), onTimeout: () => throw changed);
+      }().timeout(again, onTimeout: () => throw changed);
       if (!(found.question?.sameAs(shown) ?? false)) throw changed;
     }
     if (stop.stopped) throw AssistantError(stop.why!);
@@ -250,9 +267,9 @@ class AssistantCore {
           client: call.caller.name,
           action: call.command,
           place: call.trace.place,
-          path: _pathOf(call.args),
+          path: call.trace.path ?? _pathOf(call.args),
           toPlace: call.trace.toPlace,
-          toPath: _toPathOf(call.args),
+          toPath: call.trace.toPath ?? _toPathOf(call.args),
           note: _job(job.id + 1),
           allowed: call.trace.allowed,
           outcome: job.status == JobStatus.canceled
@@ -339,9 +356,9 @@ class AssistantCore {
           client: caller.name,
           action: action,
           place: trace.place,
-          path: path,
+          path: trace.path ?? path,
           toPlace: trace.toPlace,
-          toPath: toPath,
+          toPath: trace.toPath ?? toPath,
           others: others,
           note: answer?.note ?? note,
           allowed: trace.allowed,

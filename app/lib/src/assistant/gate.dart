@@ -60,8 +60,9 @@ class AllowedCall {
   final Future<ResolvedPath> Function(SavedPlace place, String raw) resolve;
 
   /// Whether what is called [name] in a folder is in a place of which the user
-  /// has said that others see it.
-  final Future<bool> Function(ResolvedPath folder, String name) othersSee;
+  /// has said that others see it. Without a name it is the folder, and then also
+  /// whether there is such a place in it.
+  final Future<bool> Function(ResolvedPath folder, [String? name]) othersSee;
 }
 
 /// What the list of what was done says beside the answer. The label of a place is
@@ -69,6 +70,10 @@ class AllowedCall {
 class CallTrace {
   String place = '';
   String toPlace = '';
+
+  /// Where the arguments do not say it.
+  String? path;
+  String? toPath;
   bool allowed = false;
 }
 
@@ -174,7 +179,7 @@ class AssistantGate {
       trace,
       at,
       resolve,
-      (folder, name) => _othersSee(now, catalog, folder, name),
+      (folder, [name]) => _othersSee(now, catalog, folder, name),
     );
   }
 
@@ -184,7 +189,7 @@ class AssistantGate {
     AssistantSettings now,
     PlaceCatalog catalog,
     ResolvedPath folder,
-    String name,
+    String? name,
   ) async {
     Future<List<List<String>>> ways(List<String> named, String? disk) async => [
       named,
@@ -204,7 +209,10 @@ class AssistantGate {
         disk == null ? null : '$disk${grant.root}',
       )) {
         for (final way in to) {
-          if (await isWithin([...way, name], marked, () async => true)) {
+          Future<bool> within(List<String> a, List<String> b) =>
+              isWithin(a, b, () async => true);
+          if (await within([...way, ?name], marked) ||
+              name == null && await within(marked, way)) {
             return true;
           }
         }

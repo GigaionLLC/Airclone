@@ -396,6 +396,7 @@ void main() {
           'copy',
           'move',
           'delete',
+          'tasks',
         }.contains(e.key)) {
           continue;
         }
