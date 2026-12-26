@@ -36,6 +36,7 @@ class TransferService {
   Future<String?> undoMove(
     UndoItem item, {
     required bool Function() valid,
+    FileUndoChecks? checks,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     if (client == null || !valid()) return 'The location or engine changed.';
@@ -48,6 +49,7 @@ class TransferService {
       type: JobType.move,
       restore: item,
       validRestore: valid,
+      undoChecks: checks,
       finished: result.complete,
     );
     final job = await result.future;
@@ -96,6 +98,7 @@ class TransferService {
     void Function(UndoItem?)? onArrival,
     UndoItem? restore,
     bool Function()? validRestore,
+    FileUndoChecks? undoChecks,
     void Function(Job)? finished,
   }) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -279,15 +282,19 @@ class TransferService {
 
       final UndoPlace source = (remote: srcRemote, path: srcPath);
       final UndoPlace target = (remote: dstRemote, path: dstPath);
-      final checks = FileUndoChecks(client);
-      UndoSnapshot? undoBefore;
-      if (restore == null && onArrival != null && isMove && !replaces) {
+      final checks = undoChecks ?? FileUndoChecks(client);
+      // A move that replaces nothing has proof of its arrival in its success, so
+      // nothing is listed here. Only a folder that is already there has to be
+      // known: the move would go into it.
+      var records = restore == null && onArrival != null && isMove && !replaces;
+      var wasLink = false;
+      if (records) {
         try {
-          if (await checks.free(target)) {
-            undoBefore = await checks.snapshot(source);
-          }
+          wasLink = await checks.isLink(source);
+          if (isDir && await checks.current(target) != null) records = false;
         } catch (_) {
           // The move can still go ahead. There is no proof for undo in this case.
+          records = false;
         }
       }
 
@@ -295,15 +302,17 @@ class TransferService {
         jobs.onEnded(job.id, (error) async {
           final why = await settle(error);
           if (restore != null) {
+            if (why == null) return null;
             final where = await checks.result(restore, rename: false);
-            return where == null ? null : [?why, where].join(' ');
+            return where == null ? null : [why, where].join(' ');
           }
-          if (why == null && undoBefore != null) {
+          if (why == null && records) {
             arrival = await checks.arrival(
               source,
               target,
-              undoBefore,
-              rename: false,
+              isDir: isDir,
+              size: item?.size,
+              link: wasLink,
             );
           }
           return why;

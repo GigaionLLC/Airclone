@@ -35,14 +35,14 @@ final _action = UndoAction(
     UndoItem(
       (remote: kDrive, path: 'draft.txt'),
       (remote: kDrive, path: 'alpha.txt'),
-      UndoSnapshot({
-        '': RcloneFile(
+      UndoRecord(
+        RcloneFile(
           name: 'alpha.txt',
           path: 'alpha.txt',
           isDir: false,
           size: 2048,
         ),
-      }),
+      ),
     ),
   ],
 );

@@ -532,9 +532,13 @@ class WebUiServer {
 
     try {
       final engine = engineClient();
+      // Ours, not the engine's: taken out whatever the method is.
       final checkUndoLink =
-          method == 'operations/stat' &&
-          params.remove('aircloneUndoLink') == true;
+          method == 'operations/stat' && params['aircloneUndoLink'] == true;
+      // A request without parameters comes with a map that cannot be changed.
+      if (params.containsKey('aircloneUndoLink')) {
+        params.remove('aircloneUndoLink');
+      }
       final answer = engine.rpc(method, params);
       final result = method == 'operations/list'
           ? await closedFolders.check(

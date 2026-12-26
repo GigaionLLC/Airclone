@@ -15,7 +15,7 @@ class UndoItem {
 
   final UndoPlace old;
   final UndoPlace arrived;
-  final UndoSnapshot record;
+  final UndoRecord record;
 
   String get name => arrived.path.split('/').last;
   bool get changesCase =>
@@ -80,57 +80,54 @@ final undoHistoryProvider = NotifierProvider<UndoHistory, List<UndoAction>>(
 
 final undoRunningProvider = StateProvider<bool>((ref) => false);
 
-/// Names, kinds and metadata for the whole item. Keys below the root are paths
-/// relative to that root; a folder whose contents changed is a different item.
-class UndoSnapshot {
-  UndoSnapshot(this.entries, {this.link = false});
+/// What is known of an item where it arrived: enough to say at the moment of
+/// undoing that it is still that one. Of a folder only that it is a folder; what
+/// is in it may have changed and moves back as it is then.
+class UndoRecord {
+  const UndoRecord(this.file, {this.link = false});
 
-  final Map<String, RcloneFile> entries;
+  final RcloneFile file;
   final bool link;
-  bool get isDir => entries['']!.isDir;
+  bool get isDir => file.isDir;
 
-  bool matches(UndoSnapshot other, {bool traveled = false}) {
-    if (link != other.link || entries.length != other.entries.length) {
-      return false;
+  bool matches(UndoRecord other, {bool traveled = false}) {
+    if (link != other.link || isDir != other.isDir) return false;
+    if (isDir) return true;
+    if (file.size != other.file.size) return false;
+    // Between two remotes the time and the id may differ.
+    if (traveled) {
+      return file.hashes.entries.every(
+        (e) =>
+            !other.file.hashes.containsKey(e.key) ||
+            other.file.hashes[e.key] == e.value,
+      );
     }
-    for (final MapEntry(:key, :value) in entries.entries) {
-      final after = other.entries[key];
-      if (after == null ||
-          value.isDir != after.isDir ||
-          !value.isDir && value.size != after.size) {
-        return false;
-      }
-      if (!traveled &&
-          (value.modTime != after.modTime ||
-              value.id != after.id ||
-              !mapEquals(value.hashes, after.hashes))) {
-        return false;
-      }
-      if (traveled) {
-        for (final MapEntry(:key, :value) in value.hashes.entries) {
-          if (after.hashes.containsKey(key) && after.hashes[key] != value) {
-            return false;
-          }
-        }
-      }
-    }
-    return true;
+    return file.modTime == other.file.modTime &&
+        file.id == other.file.id &&
+        mapEquals(file.hashes, other.file.hashes);
   }
 }
 
-/// Reads only metadata and uses a real parent listing for name conflicts.
-/// Missing, unreadable and ambiguous are separate states.
+/// Reads only metadata. Recording costs one look at what arrived; the careful
+/// checks are made when something is undone, and the listing of a folder is
+/// asked for once however many of its items are put back.
 class FileUndoChecks {
   FileUndoChecks(this.client);
 
   final RcloneClient client;
   RcOperations get _ops => RcApi(client).operations;
   late final DiskLinks _links = DiskLinks(client);
+  final _listings = <(Remote, String), List<RcloneFile>>{};
+
+  Future<bool> isLink(UndoPlace place) =>
+      _links.isAt((fs: place.remote.fs, path: place.path));
 
   Future<List<RcloneFile>> _parent(UndoPlace place) async {
     final slash = place.path.lastIndexOf('/');
     final folder = slash < 0 ? '' : place.path.substring(0, slash);
     final remote = place.remote;
+    final known = _listings[(remote, folder)];
+    if (known != null) return known;
     final reply = await _ops.listOrNull(
       remote.isDisk ? remote.unlinkedFs : remote.fs,
       folder,
@@ -141,58 +138,26 @@ class FileUndoChecks {
             (await _ops.stat(remote.listFs, folder))?.isDir != true) {
       throw const _UndoUnclear('The folder could not be checked.');
     }
-    return reply;
+    return _listings[(remote, folder)] = reply;
   }
 
-  Future<UndoSnapshot?> snapshot(UndoPlace place) async {
-    final name = place.path.split('/').last;
+  /// What is at [place] now, or null when there is nothing. A link is looked at
+  /// itself, not what it leads to.
+  Future<UndoRecord?> current(UndoPlace place) async {
     final remote = place.remote;
-    final named = (await _parent(place)).where((e) => e.name == name);
-    if (named.length > 1) throw const _UndoUnclear('The name is shared.');
     final location = (fs: remote.fs, path: place.path);
-    final link = await _links.isAt(location);
-    final root = link ? await _links.stat(location) : named.firstOrNull;
-    if (root == null) {
-      if (link) throw const _UndoUnclear('The link could not be checked.');
-      return null;
-    }
-    final contents = <String, RcloneFile>{'': root};
-    if (root.isDir && !link) {
-      final fs = remote.isDisk && !HostPlatform.isWeb
-          ? remote.unlinkedFs.replaceFirst(
-              'copy_links=false',
-              'copy_links=false,links=true',
-            )
-          : remote.isDisk
-          ? remote.unlinkedFs
-          : remote.fs;
-      final children = await _ops.listOrNull(
-        fs,
-        place.path,
-        opt: {...Remote.listOpt, 'recurse': true},
-      );
-      if (children == null || children.length > 50000) {
-        throw const _UndoUnclear('The contents could not be checked.');
+    if (await _links.isAt(location)) {
+      final link = await _links.stat(location);
+      if (link == null) {
+        throw const _UndoUnclear('The link could not be checked.');
       }
-      final prefix = '${place.path}/';
-      for (final child in children) {
-        final path = child.path.startsWith(prefix)
-            ? child.path.substring(prefix.length)
-            : child.path;
-        if (path.isEmpty || contents.containsKey(path)) {
-          throw const _UndoUnclear('The contents could not be told apart.');
-        }
-        contents[path] = child;
-      }
+      return UndoRecord(link, link: true);
     }
-    if (contents.values.any(
-      (e) =>
-          !e.isDir &&
-          (e.size < 0 || e.modTime == null && e.id == null && e.hashes.isEmpty),
-    )) {
-      throw const _UndoUnclear('The item could not be identified.');
-    }
-    return UndoSnapshot(contents, link: link);
+    final file = await _ops.stat(
+      remote.isDisk ? remote.unlinkedFs : remote.fs,
+      place.path,
+    );
+    return file == null ? null : UndoRecord(file);
   }
 
   Future<bool> free(UndoPlace place, {UndoPlace? caseOf}) async {
@@ -215,21 +180,29 @@ class FileUndoChecks {
     return !await _links.hasName((fs: place.remote.fs, path: place.path));
   }
 
-  /// A failed or partial operation may have moved a folder's contents. Only
-  /// remember a whole arrival with its old name gone and no previous target.
+  /// One look at what arrived after a move or rename that succeeded and can have
+  /// replaced nothing. [size] and [link] are what was known of it before.
   Future<UndoItem?> arrival(
     UndoPlace old,
-    UndoPlace target,
-    UndoSnapshot? before, {
-    required bool rename,
+    UndoPlace target, {
+    required bool isDir,
+    int? size,
+    bool link = false,
   }) async {
-    if (before == null) return null;
     try {
-      final now = await snapshot(target);
-      if (now == null ||
-          !before.matches(now, traveled: !rename || before.isDir) ||
-          await snapshot(old) != null) {
-        return null;
+      final now = await current(target);
+      if (now == null || now.link != link) return null;
+      if (!link) {
+        if (now.isDir != isDir) return null;
+        final file = now.file;
+        if (!isDir &&
+            (file.size < 0 ||
+                size != null && size >= 0 && file.size != size ||
+                file.modTime == null &&
+                    file.id == null &&
+                    file.hashes.isEmpty)) {
+          return null;
+        }
       }
       return UndoItem(old, target, now);
     } catch (_) {
@@ -239,14 +212,20 @@ class FileUndoChecks {
 
   Future<String?> canRestore(UndoItem item) async {
     try {
-      final at = await snapshot(item.arrived);
+      final at = await current(item.arrived);
       if (at == null) return 'It is missing from its new place.';
       if (!item.record.matches(at)) return 'It has changed in its new place.';
+      final name = item.arrived.path.split('/').last;
+      final named = (await _parent(item.arrived)).where((e) => e.name == name);
+      if (named.length > 1) return 'Several items there share the name.';
       try {
         if (!await free(
-          item.old,
-          caseOf: item.changesCase ? item.arrived : null,
-        )) {
+              item.old,
+              caseOf: item.changesCase ? item.arrived : null,
+            ) ||
+            // A folder that has come since would be merged into, and the
+            // listing may be from before it did.
+            at.isDir && !item.changesCase && await current(item.old) != null) {
           return 'The old name is taken.';
         }
       } catch (_) {
@@ -258,11 +237,13 @@ class FileUndoChecks {
     }
   }
 
+  /// Where the item is after an undo that did not go through cleanly, or null
+  /// when it reached its old place after all.
   Future<String?> result(UndoItem item, {required bool rename}) async {
     String whereNew;
     try {
-      final now = await snapshot(item.arrived);
-      whereNew = now == null
+      final now = await current(item.arrived);
+      whereNew = now == null || item.changesCase
           ? 'The new place is empty.'
           : item.record.matches(now)
           ? 'The item is still in its new place.'
@@ -271,9 +252,9 @@ class FileUndoChecks {
       whereNew = 'The new place could not be checked.';
     }
     try {
-      final old = await snapshot(item.old);
+      final old = await current(item.old);
       if (old == null) return 'Nothing arrived in the old place. $whereNew';
-      if (!item.record.matches(old, traveled: !rename || item.record.isDir)) {
+      if (!item.record.matches(old, traveled: !rename)) {
         return 'The old place holds something different. $whereNew';
       }
       if (whereNew != 'The new place is empty.') {

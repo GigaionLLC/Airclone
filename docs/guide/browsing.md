@@ -601,12 +601,12 @@ Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move*
 from the folder menu. On a phone, tablet or TV, you can also use **Undo** in the
 notice after the action. When a text field has focus, the shortcut edits its text.
 
-Airclone remembers up to 20 actions while it is open. It checks that the item
-still matches, the old folder is there, and the old name is free. It checks
-again after putting it back and tells you about anything it could not put back.
-A file created by another program during the move can still race the engine.
+Airclone remembers up to 20 actions while it is open. When you undo, it first checks that the item is
+still there, that the old folder is, and that the old name is free; a file must not have changed since.
+A folder moves back with whatever is in it by then. Airclone tells you about anything it could not put
+back. A file created by another program during the move can still race the engine.
 
-Only verified renames and ordinary moves are remembered. A copy, delete, replaced
+Only renames and ordinary moves that succeeded are remembered. A copy, delete, replaced
 file, merged folder or scheduled transfer has no Undo. Changing the engine or
 removing or renaming a remote clears the history.
 

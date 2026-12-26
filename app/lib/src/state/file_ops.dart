@@ -198,7 +198,8 @@ class FileOps {
     bool recordUndo = false,
   }) async {
     if (!recordUndo || newName == path.split('/').last) {
-      return _rename(r, path, newName, isDir: isDir);
+      await _rename(r, path, newName, isDir: isDir);
+      return;
     }
     final client = _clientFor('operations/movefile');
     final checks = FileUndoChecks(client);
@@ -206,17 +207,26 @@ class FileOps {
     final generation = history.generation;
     final old = (remote: r, path: path);
     final target = (remote: r, path: join(_parentOf(path), newName));
-    UndoSnapshot? before;
+    var wasLink = false;
+    var known = true;
     try {
-      before = await checks.snapshot(old);
+      wasLink = await checks.isLink(old);
     } catch (_) {
       // A rename may still work even when there is too little proof for undo.
+      known = false;
     }
     if (!identical(_client, client)) {
       throw RcloneException('operations/movefile', 'The engine changed.');
     }
-    await _rename(r, path, newName, isDir: isDir);
-    final item = await checks.arrival(old, target, before, rename: true);
+    final was = await _rename(r, path, newName, isDir: isDir);
+    if (!known) return;
+    final item = await checks.arrival(
+      old,
+      target,
+      isDir: was?.isDir ?? isDir ?? false,
+      size: was?.size,
+      link: wasLink,
+    );
     if (item != null && identical(_client, client)) {
       history.remember(UndoAction(rename: true, items: [item]), generation);
     }
@@ -227,9 +237,9 @@ class FileOps {
     required bool Function() valid,
   }) async {
     final client = _clientFor('operations/movefile');
-    final checks = FileUndoChecks(client);
     Future<void> checkAgain() async {
-      final why = await checks.canRestore(item);
+      // Looked at afresh each time: nothing is kept from the check before.
+      final why = await FileUndoChecks(client).canRestore(item);
       if (why != null || !valid() || !identical(_client, client)) {
         throw RcloneException(
           'operations/movefile',
@@ -256,11 +266,13 @@ class FileOps {
     } on RcloneException catch (error) {
       engineError = error.message;
     }
-    final where = await checks.result(item, rename: true);
-    return where == null ? null : [?engineError, where].join(' ');
+    if (engineError == null) return null;
+    final where = await FileUndoChecks(client).result(item, rename: true);
+    return where == null ? null : [engineError, where].join(' ');
   }
 
-  Future<void> _rename(
+  /// Renames, and returns what the listing said of the entry before.
+  Future<RcloneFile?> _rename(
     Remote r,
     String path,
     String newName, {
@@ -272,7 +284,7 @@ class FileOps {
     final client = _clientFor(method);
     final parent = _parentOf(path);
     final oldName = path.substring(path.lastIndexOf('/') + 1);
-    if (newName == oldName) return;
+    if (newName == oldName) return null;
     if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
       throw RcloneException(method, '"$newName" cannot be used as a name.');
     }
@@ -312,6 +324,12 @@ class FileOps {
         'There is both a file and a folder with the name "$oldName".',
       );
     }
+    final was = there
+        .where(
+          (e) =>
+              e.name == oldName && e.isDir == (isDir ?? kinds.contains(true)),
+        )
+        .firstOrNull;
     if (isDir ?? kinds.contains(true)) {
       final names = {for (final e in there) e.name};
       await _renameFolder(
@@ -323,7 +341,7 @@ class FileOps {
         names,
         checkAgain: checkAgain,
       );
-      return;
+      return was;
     }
     final links = DiskLinks(client);
     final (from, to) = (
@@ -332,7 +350,8 @@ class FileOps {
     );
     if (await links.isUnseenAt(from)) {
       await checkAgain?.call();
-      return links.rename(from, to);
+      await links.rename(from, to);
+      return was;
     }
     // One that leads nowhere is in no listing.
     if (newName.toLowerCase() != oldName.toLowerCase() &&
@@ -362,6 +381,7 @@ class FileOps {
         'which was not replaced.',
       );
     }
+    return was;
   }
 
   /// Whether the file at [path] has kept its name. Where only the case was to

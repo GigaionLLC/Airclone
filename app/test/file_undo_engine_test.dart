@@ -12,6 +12,28 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+/// Counts what is asked about or done to files; not the watching of jobs.
+class _Counting extends HttpRcloneClient {
+  _Counting({
+    required super.instanceTag,
+    required super.rclonePath,
+    required super.configPath,
+  });
+
+  final calls = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? args,
+  ]) {
+    if (method.startsWith('operations/') || method.startsWith('sync/')) {
+      calls.add(method);
+    }
+    return super.rpc(method, args);
+  }
+}
+
 class _Ready extends EngineController {
   _Ready(this.client);
   final RcloneClient client;
@@ -30,6 +52,7 @@ void main() {
     late TransferService transfers;
     late Remote here;
     late Remote there;
+    late _Counting engine;
 
     File file(String path) => File('${root.path}/$path');
 
@@ -55,7 +78,7 @@ void main() {
       Directory('${root.path}/there').createSync();
       final cfg = file('rclone.conf')
         ..writeAsStringSync('[backups]\ntype = local\n');
-      final client = HttpRcloneClient(
+      final client = engine = _Counting(
         instanceTag: 'undo-test',
         rclonePath: exe,
         configPath: cfg.path,
@@ -98,17 +121,26 @@ void main() {
       expect(history(), isEmpty);
     });
 
-    test('a folder that changed after rename is left in place', () async {
+    test('a folder that changed after rename moves back as it is', () async {
       write('here/old/a.txt');
       await ops.rename(here, 'old', 'new', isDir: true, recordUndo: true);
       final item = last();
       write('here/new/b.txt');
+      expect(await ops.undoRename(item, valid: () => true), isNull);
+      expect(file('here/old/a.txt').readAsStringSync(), 'original');
+      expect(file('here/old/b.txt').readAsStringSync(), 'original');
+    });
+
+    test('a file that changed after rename is left in place', () async {
+      write('here/old.txt');
+      await ops.rename(here, 'old.txt', 'new.txt', recordUndo: true);
+      final item = last();
+      write('here/new.txt', 'something else entirely');
       expect(
         await ops.undoRename(item, valid: () => true),
         contains('changed'),
       );
-      expect(file('here/new/a.txt').readAsStringSync(), 'original');
-      expect(file('here/new/b.txt').readAsStringSync(), 'original');
+      expect(file('here/old.txt').existsSync(), isFalse);
     });
 
     test('a folder with its empty children moves back', () async {
@@ -161,6 +193,62 @@ void main() {
         JobStatus.success,
         JobStatus.success,
       ]);
+    });
+
+    test('recording a move costs one call for each file', () async {
+      Future<int> move(String from, {required bool record}) async {
+        for (var i = 0; i < 100; i++) {
+          write('here/$from/f$i');
+        }
+        engine.calls.clear();
+        final done = <Future<void>>[];
+        for (var i = 0; i < 100; i++) {
+          final ended = Completer<void>();
+          done.add(ended.future);
+          await transfers.transfer(
+            srcRemote: here,
+            srcPath: '$from/f$i',
+            dstRemote: there,
+            dstPath: '$from-f$i',
+            type: JobType.move,
+            onArrival: record
+                ? (item) {
+                    expect(item, isNotNull);
+                    ended.complete();
+                  }
+                : null,
+            finished: record ? null : (_) => ended.complete(),
+          );
+        }
+        await Future.wait(done);
+        return engine.calls.length;
+      }
+
+      final plain = await move('plain', record: false);
+      final recorded = await move('recorded', record: true);
+      expect(recorded - plain, lessThanOrEqualTo(100));
+    });
+
+    test('recording a folder rename costs no more for what is in it', () async {
+      Future<int> rename(String name, int files, {required bool record}) async {
+        for (var i = 0; i < files; i++) {
+          write('here/$name/deep/f$i');
+        }
+        engine.calls.clear();
+        await ops.rename(
+          here,
+          name,
+          '$name-renamed',
+          isDir: true,
+          recordUndo: record,
+        );
+        return engine.calls.length;
+      }
+
+      final plain = await rename('plain', 3, record: false);
+      final recorded = await rename('recorded', 300, record: true);
+      expect(history(), hasLength(1));
+      expect(recorded - plain, lessThanOrEqualTo(2));
     });
 
     test('a queued move stopped before dispatch is never recorded', () async {

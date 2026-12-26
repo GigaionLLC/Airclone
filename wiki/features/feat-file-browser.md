@@ -104,10 +104,10 @@ in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and,
 the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
-Rename and ordinary browser moves can enter [Undo history](../../docs/guide/browsing.md#undo-a-rename-or-move)
-once the new address and the disappearance of the old name are verified. Folder
-records include the contents. A reverse move is a regular transfer with a final
-check at dispatch and a readback at completion.
+Rename and ordinary browser moves can enter [Undo history](../../docs/guide/browsing.md#undo-a-rename-or-move).
+A move or rename that succeeded and replaced nothing is its own proof of arrival, so recording lists
+nothing: one `stat` of what arrived. The checks are made when undoing. A folder is recorded by kind and
+name only. A reverse move is a regular transfer with a final check at dispatch.
 
 Folder sizes use a memory-only cache and one count queue. Manual counts use the
 existing cancellable engine job. Desktop local counts read metadata in an isolate

@@ -36,6 +36,8 @@ Future<void> undoFileAction(
   try {
     final files = wref.read(fileOpsProvider);
     final transfers = wref.read(transferServiceProvider);
+    // One for the whole action, so that a folder is listed once for all of it.
+    final checks = FileUndoChecks(wref.read(engineControllerProvider).client!);
     for (final item in action.items) {
       if (!at.mounted) return;
       String? why;
@@ -44,7 +46,7 @@ Future<void> undoFileAction(
             ? 'The location or engine changed.'
             : action.rename
             ? await files.undoRename(item, valid: valid)
-            : await transfers.undoMove(item, valid: valid);
+            : await transfers.undoMove(item, valid: valid, checks: checks);
       } catch (_) {
         why = 'Refresh both folders to check where the item is.';
       }
