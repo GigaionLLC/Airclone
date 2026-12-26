@@ -3,6 +3,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -25,18 +26,28 @@ class _FakeClient implements RcloneClient {
   final bool listAnswersNothing;
   final transfers = <String>[];
 
+  Map<String, dynamic>? target = {
+    'Name': 'dup.txt',
+    'Path': 'sub/dup.txt',
+    'IsDir': false,
+    'Size': 1,
+    'ModTime': '2026-01-01T00:00:00Z',
+    'ID': 'previous',
+  };
+
   @override
   Future<Map<String, dynamic>> rpc(
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'operations/stat') {
+      return {'item': params?['remote'] == 'sub/dup.txt' ? target : null};
+    }
     if (method == 'operations/list') {
       if (listThrows) throw StateError('destination unreadable');
       if (listAnswersNothing) return const {};
       return {
-        'list': [
-          {'Name': 'dup.txt', 'Path': 'sub/dup.txt', 'IsDir': false, 'Size': 1},
-        ],
+        'list': [?target],
       };
     }
     if (method == 'operations/copyfile' || method == 'operations/movefile') {
@@ -59,6 +70,68 @@ class _FakeEngine extends EngineController {
 const _remote = Remote(name: 'gdrive', type: 'drive', fs: 'gdrive:');
 
 void main() {
+  for (final changed in ['changed', 'vanished', 'exchanged', 'same']) {
+    testWidgets('Replace checks whether the approved file $changed', (t) async {
+      final client = _FakeClient();
+      final container = ProviderContainer(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+        ],
+      );
+      addTearDown(container.dispose);
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Consumer(
+              builder: (ctx, ref, _) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => transferNamesIntoFolder(
+                    ctx,
+                    ref,
+                    srcRemote: _remote,
+                    srcParentPath: 'from',
+                    names: const ['dup.txt'],
+                    destRemote: _remote,
+                    destPath: 'sub',
+                    type: JobType.copy,
+                  ),
+                  child: const Text('copy'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('copy'));
+      await t.pumpAndSettle();
+      expect(find.text('Replace'), findsOneWidget);
+      switch (changed) {
+        case 'changed':
+          client.target!['ModTime'] = '2026-01-02T00:00:00Z';
+        case 'vanished':
+          client.target = null;
+        case 'exchanged':
+          client.target!['ID'] = 'another';
+      }
+      await t.tap(find.text('Replace'));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 500));
+      if (changed == 'same') {
+        expect(client.transfers, ['sub/dup.txt']);
+      } else {
+        expect(client.transfers, isEmpty);
+        expect(
+          container.read(jobsControllerProvider).last.error,
+          contains('The destination changed'),
+        );
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    });
+  }
+
   testWidgets('pasting into a subfolder lists it, detects the collision, and '
       'prompts', (tester) async {
     final client = _FakeClient();

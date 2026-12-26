@@ -16,6 +16,7 @@ import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/folder_outcome.dart';
 import '../state/name_conflict.dart';
+import '../state/replacement_check.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
@@ -137,7 +138,7 @@ Future<bool> transferNamesIntoFolder(
 
 /// Copies or moves everything in [sources] into [destPath] on [destRemote].
 ///
-/// The destination is asked for its names once, right before sending, and the
+/// The destination is asked for its names before planning, and the
 /// user is prompted (Skip / Replace / Keep both) about every name that is taken,
 /// once per source. [knownNames], what the caller has on screen, only adds to
 /// that. Nothing is sent before the last answer, and nothing at all when one of
@@ -186,7 +187,8 @@ Future<bool> transferSourcesInto(
         : '${move ? 'Moving' : 'Copying'} to ${addressOf(destRemote, destPath)}';
     var ran = false;
     final sent = <String>{};
-    final todo = <({TransferSource from, PastePlan step, bool replaces})>[];
+    final todo =
+        <({TransferSource from, PastePlan step, ReplacementCheck? approval})>[];
     var alreadyThere = false;
     var insideItself = false;
     final fromHere = <TransferSource>{};
@@ -229,20 +231,25 @@ Future<bool> transferSourcesInto(
       for (final step in plan) {
         // Gone from there since, or it would have another name.
         if (sameFolder && step.src == step.dst) continue;
-        // A name that is taken and still in the plan: "Replace" was chosen.
-        todo.add((from: s, step: step, replaces: await dest.has(step.dst)));
+        // Only a name explicitly approved by the person can be replaced.
+        todo.add((
+          from: s,
+          step: step,
+          approval: dest.approved.remove(step.dst),
+        ));
       }
       // The next source may have a file of the same name.
       plan.map((step) => step.dst).forEach(dest.takeForThis);
     }
-    for (final (i, (:from, :step, :replaces)) in todo.indexed) {
+    for (final (i, (:from, :step, :approval)) in todo.indexed) {
       await svc.transfer(
         srcRemote: from.remote,
         srcPath: joinPath(from.parentPath, step.src),
         dstRemote: destRemote,
         dstPath: joinPath(destPath, step.dst),
         type: type,
-        replaces: replaces,
+        replaces: approval != null,
+        approval: approval,
       );
       sent.add(step.dst);
       ran = true;
@@ -293,7 +300,7 @@ Future<void> uploadNamesIntoFolder(
   }
   if (names.isEmpty || !w.context.mounted) return;
   final uploads = w.ref.read(_uploadsProvider);
-  final sending = <(PastePlan, List<String>)>[];
+  final sending = <(PastePlan, List<String>, ReplacementCheck?)>[];
   await _whileBusy(w, () async {
     final dest = await _Destination.read(w, remote, folderPath);
     if (dest == null || !w.context.mounted) return;
@@ -303,17 +310,24 @@ Future<void> uploadNamesIntoFolder(
       kindsOf: (taken) async => {for (final n in taken) n: false},
     );
     for (final step in plan ?? const <PastePlan>[]) {
-      sending.add((step, [...dest.place, step.dst]));
+      sending.add((step, [...dest.place, step.dst], dest.approved[step.dst]));
     }
     uploads.addAll(sending.map((s) => s.$2));
   });
   try {
-    for (final (step, place) in sending) {
+    for (final (step, place, approval) in sending) {
+      if (approval != null &&
+          !await approval.stillApproved(
+            w.ref.read(engineControllerProvider).client,
+          )) {
+        if (w.context.mounted) _say(w.context, replacementChanged);
+        continue;
+      }
       await send(step);
       uploads.remove(place);
     }
   } finally {
-    for (final (_, place) in sending) {
+    for (final (_, place, _) in sending) {
       uploads.remove(place);
     }
   }
@@ -328,7 +342,8 @@ Future<void> uploadNamesIntoFolder(
 /// be replaced, as a folder by a file or one of the [sources] by what is made
 /// of it, is kept without a question. [nameInRoot] is for a second folder when
 /// [dest] is a whole remote, which has no name.
-Future<({String dest, bool replaces})?> askWhereToWrite(
+Future<({String dest, bool replaces, ReplacementCheck? approval})?>
+askWhereToWrite(
   BuildContext context,
   WidgetRef ref,
   String dest, {
@@ -364,7 +379,7 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
       return null;
     }
     if (name.isEmpty ? there.taken.isEmpty : !await there.has(name)) {
-      return (dest: dest, replaces: false);
+      return (dest: dest, replaces: false, approval: null);
     }
     Future<String> free(String n) async {
       var name = n;
@@ -385,7 +400,8 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
           place.length == there.place.length + 1 &&
           await isWithin(place, [...there.place, name], there.ignoresCase);
     }
-    if (keep) return (dest: await free(second), replaces: false);
+    if (keep)
+      return (dest: await free(second), replaces: false, approval: null);
     if (folder && name.isNotEmpty) {
       final inside = await _Destination.read(
         w,
@@ -394,8 +410,11 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
         mayBeNew: true,
       );
       if (inside == null) return null;
-      if (inside.taken.isEmpty) return (dest: dest, replaces: false);
+      if (inside.taken.isEmpty)
+        return (dest: dest, replaces: false, approval: null);
     }
+    if (!w.context.mounted) return null;
+    final approval = await there.snapshot(name);
     if (!w.context.mounted) return null;
     final shown = name.isEmpty ? dest : name;
     final choice = await showCopyConflictDialog(
@@ -406,8 +425,16 @@ Future<({String dest, bool replaces})?> askWhereToWrite(
     );
     if (!w.context.mounted) return null;
     return switch (choice) {
-      ConflictChoice.overwrite => (dest: dest, replaces: true),
-      ConflictChoice.keepBoth => (dest: await free(second), replaces: false),
+      ConflictChoice.overwrite => (
+        dest: dest,
+        replaces: true,
+        approval: approval,
+      ),
+      ConflictChoice.keepBoth => (
+        dest: await free(second),
+        replaces: false,
+        approval: null,
+      ),
       ConflictChoice.skip || ConflictChoice.cancel => null,
     };
   });
@@ -466,10 +493,25 @@ void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(
 
 /// The folder that is about to be written to, and the names taken there.
 class _Destination {
-  _Destination._(this.place, this.taken, this.ignoresCase)
-    : _folded = {for (final n in taken) n.toLowerCase()};
+  _Destination._(
+    this.place,
+    this.taken,
+    this.ignoresCase,
+    this._client,
+    this._fs,
+    this._path,
+  ) : _folded = {for (final n in taken) n.toLowerCase()};
 
   final List<String> place;
+  final RcloneClient _client;
+  final String _fs;
+  final String _path;
+  final approved = <String, ReplacementCheck>{};
+
+  Future<ReplacementCheck> snapshot(String name) => ReplacementCheck.capture(
+    _client,
+    (fs: _fs, path: name.isEmpty ? _path : joinPath(_path, name)),
+  );
 
   /// Added to by [take] only.
   final Set<String> taken;
@@ -538,7 +580,14 @@ class _Destination {
         if (!w.context.mounted) return null;
         if (entries != null) {
           taken.addAll(entries.map((f) => f.name));
-          return _Destination._(place, taken, ignoresCase)
+          return _Destination._(
+              place,
+              taken,
+              ignoresCase,
+              client,
+              remote.fs,
+              path,
+            )
             ..folders.addAll([
               for (final f in entries)
                 if (f.isDir) f.name,
@@ -628,6 +677,15 @@ class _Destination {
                   !(isFolder ? there : filesThere).contains(n))
             n,
       };
+      final checks = <String, ReplacementCheck>{};
+      final replaceable = collisions.where((n) => !unlike.contains(n)).toList();
+      for (var start = 0; start < replaceable.length; start += 12) {
+        await Future.wait([
+          for (final n in replaceable.skip(start).take(12))
+            snapshot(n).then((check) => checks[n] = check),
+        ]);
+      }
+      if (!context.mounted) return null;
       choice = await showCopyConflictDialog(
         context,
         collisions: collisions,
@@ -637,6 +695,7 @@ class _Destination {
         doing: doing,
       );
       if (!context.mounted || choice == ConflictChoice.cancel) return null;
+      if (choice == ConflictChoice.overwrite) approved.addAll(checks);
     }
     // Where the number goes depends on it only for a name with a dot.
     final unknown = [

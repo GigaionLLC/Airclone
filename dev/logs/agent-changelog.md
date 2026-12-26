@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 08:40] - Check the agreed destination again before replacing
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Replacement check, paste and archive dispatch, regression tests, and the transfer guide.
+
+**Database/API Changes:** None
+
+**Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
+
+
 ## [2026-12-26 08:32] - Check file operations with replayable random trees
 
 **Agent:** Codex (GPT-6)

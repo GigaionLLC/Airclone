@@ -10,6 +10,9 @@ using Sync.
 
 ## The four modes
 
+If something in the destination changes after the Replace question, Airclone
+stops that item and asks you to open the folder and try again.
+
 These are the four radio buttons in the transfer dialog, with the one-line
 description the app prints under each.
 

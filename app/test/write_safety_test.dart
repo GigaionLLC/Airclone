@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/replacement_check.dart';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
@@ -431,7 +432,11 @@ class _Archives extends ArchiveService {
   _Archives(super.ref);
   final ran = <(String, bool)>[];
   @override
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async {
     ran.add((cmd.destLabel, replaces));
     return 0;
   }
@@ -2363,6 +2368,43 @@ void _realEngine() {
       }
       expect(interruptions, greaterThanOrEqualTo(3));
     });
+
+    test(
+      'replace refuses a different disk file with the same size and time',
+      () async {
+        write({'from/item': 'new', 'to/item': 'old', 'to/other': 'alt'});
+        final client = c.read(engineControllerProvider).client!;
+        final approval = await ReplacementCheck.capture(client, (
+          fs: disk.fs,
+          path: 'to/item',
+        ));
+        expect(await approval.stillApproved(client), isTrue);
+        final original = File('$root/w/to/item');
+        final stamp = original.lastModifiedSync();
+        original.renameSync('$root/w/to/kept');
+        File(
+          '$root/w/to/other',
+        ).renameSync(original.path).setLastModifiedSync(stamp);
+        await c
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: disk,
+              srcPath: 'from/item',
+              dstRemote: disk,
+              dstPath: 'to/item',
+              type: JobType.copy,
+              replaces: true,
+              approval: approval,
+            );
+        expect((await _over(c)).error, replacementChanged);
+        expect(read(), {
+          'from/item': 'new',
+          'to/item': 'alt',
+          'to/kept': 'old',
+        });
+      },
+      skip: exe.isEmpty || !(Platform.isLinux || Platform.isMacOS),
+    );
 
     test('a search below the top finds the file itself, not one of the same '
         'name a folder deeper', () async {

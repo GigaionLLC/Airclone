@@ -112,6 +112,11 @@ along as the in-app marker, which is how a drop region tells our own drag from a
 
 ## 5. The transfer engine (stat-then-dispatch)
 
+A Replace answer records [the existing destination](../../app/lib/src/state/replacement_check.dart)
+before the question. The app checks the destination again at dispatch, and for
+staged extraction before putting the files in place. It refuses the replacement
+if the supported metadata has changed or cannot be read.
+
 1. **Stat the source** (`operations/stat` / list metadata) to learn `IsDir`.
 2. **Dispatch on that answer** (the source's shape, not the pair of ends):
    - A file → `operations/copyfile` / `operations/movefile`. Within one remote that is the

@@ -74,7 +74,7 @@ Future<void> compressGroup(
     fullPath: single && choice.fullPath,
     extraFlags: extraFlags,
   );
-  await archives.runJob(cmd, replaces: to.replaces);
+  await archives.runJob(cmd, replaces: to.replaces, approval: to.approval);
   if (context.mounted) archiveStarted(context, 'Compressing…');
 }
 
@@ -121,7 +121,7 @@ Future<void> extractArchive(
     source: source,
     dest: to.dest,
   );
-  await archives.runJob(cmd, replaces: to.replaces);
+  await archives.runJob(cmd, replaces: to.replaces, approval: to.approval);
   if (context.mounted) archiveStarted(context, 'Extracting…');
 }
 

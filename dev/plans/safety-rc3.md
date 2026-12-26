@@ -21,7 +21,7 @@ engine with isolated config, home, and temporary directories.
 
 - [x] Visible name formatting and rendering regressions.
 - [x] Seeded file operations against rclone 1.76.1.
-- [ ] Recheck a destination after replace approval.
+- [x] Recheck a destination after replace approval.
 - [ ] Canonical name equivalence on a normalizing Mac volume.
 - [ ] Archive containment and transparent extraction failures.
 - [ ] Update request and trust regressions.

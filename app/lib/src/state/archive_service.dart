@@ -15,6 +15,7 @@ import 'file_ops.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'replacement_check.dart';
 import '../rclone/models/remote.dart';
 import 'same_place.dart';
 import 'set_aside.dart';
@@ -140,7 +141,11 @@ class ArchiveService {
   /// full disk would leave a file cut off where a whole one was. Only where the
   /// remote can neither move nor copy by itself, everything would be sent twice,
   /// and it is written over directly.
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async {
     // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
     // store build must not be able to reach a spawn even if a future caller
     // forgets the UI gate. rclone has no RC method for archives, so there is
@@ -272,6 +277,10 @@ class ArchiveService {
 
     Future<String> discard(_Unpacking u) async =>
         await engineFor(u) == null ? _notDeleted(u) : _discard(u);
+    if (approval != null && !await approval.stillApproved(_client)) {
+      jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
+      return job.id;
+    }
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -415,7 +424,8 @@ class ArchiveService {
       String? error;
       if (code == 0) {
         final u = unpacking;
-        if (u != null && !await _putInPlace(u, job.id, () => engineFor(u))) {
+        if (u != null &&
+            !await _putInPlace(u, job.id, () => engineFor(u), approval)) {
           return await tidied();
         }
         error =
@@ -508,6 +518,7 @@ class ArchiveService {
     _Unpacking u,
     int jobId,
     Future<RcloneClient?> Function() engine,
+    ReplacementCheck? approval,
   ) async {
     final jobs = _ref.read(jobsControllerProvider.notifier);
     final ops = _ref.read(fileOpsProvider);
@@ -517,6 +528,10 @@ class ArchiveService {
       if (moving.cancelled) throw const ArchiveError('Stopped.');
       if (await engine() == null) {
         throw const ArchiveError('The engine was changed meanwhile.');
+      }
+      if (approval != null &&
+          !await approval.stillApproved(_client, ignoring: u.name)) {
+        throw const ArchiveError(replacementChanged);
       }
       await ops.moveUp(u.into, u.name, aside: u.aside, stop: moving);
       return true;
