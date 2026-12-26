@@ -79,7 +79,7 @@ class ExplorerContent extends ConsumerWidget {
         ref.watch(waitForLayoutContentProvider)) {
       return const SizedBox.expand();
     }
-    traceStartupContent();
+    traceStartupContent(ref);
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
       child: KitSides(

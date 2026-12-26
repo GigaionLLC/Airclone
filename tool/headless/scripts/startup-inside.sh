@@ -29,14 +29,13 @@ prefs = {
     "look_intro_seen": 1_000_000,
     "window_tabs_v1": json.dumps(window),
 }
-if prefs["layout_desktop"] == "airclone":
-    prefs["classic_start_folder_v1"] = prefs["window_tabs_v1"]
 if prefs["layout_desktop"] == "mac":
     prefs["mac_enter_hint_seen"] = True
 Path(sys.argv[1]).write_text(json.dumps({f"flutter.{k}": v for k, v in prefs.items()}))
 PY
 
 size="${LAB_STARTUP_SIZE:-1280x800}"
+times="${LAB_STARTUP_TIMES:-250 500 900}"
 framebuffer=()
 if [ -n "${LAB_STARTUP_CAPTURE:-}" ]; then
   mkdir -p /tmp/startup-frames
@@ -52,13 +51,17 @@ sed -e "s/LAB_WIDTH/${size%x*}/g; s/LAB_HEIGHT/${size#*x}/g" \
 openbox --config-file /tmp/openbox.xml >/tmp/openbox.log 2>&1 &
 timeout 10 bash -c 'until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q window; do sleep 0.05; done'
 
-for temperature in cold warm; do
+launches=(cold warm)
+# The software renderer keeps the shaders of a run for later ones. Without a run
+# in between the pictures would show how long it takes to make them.
+[ -z "${LAB_STARTUP_CAPTURE:-}" ] || launches=(cold prime warm)
+for temperature in "${launches[@]}"; do
   log="/tmp/$temperature.log"
   /work/bundle/airclone >"$log" 2>&1 &
   app=$!
   frames=""
   if [ "$temperature" = warm ] && [ -n "${LAB_STARTUP_CAPTURE:-}" ]; then
-    python3 - "$1" "$log" <<'PYTHON' &
+    python3 - "$1" "$log" "$times" <<'PYTHON' &
 from pathlib import Path
 import re
 import shutil
@@ -72,7 +75,7 @@ while not re.search(rb"^airclone-startup \d+ main$", log.read_bytes(), re.M):
         raise SystemExit("no Dart main timestamp")
     time.sleep(0.005)
 start = time.monotonic()
-for milliseconds in (250, 500, 900):
+for milliseconds in map(int, sys.argv[3].split()):
     deadline = start + milliseconds / 1000
     time.sleep(max(0, deadline - time.monotonic()))
     shutil.copyfile(
@@ -83,7 +86,7 @@ PYTHON
     frames=$!
   fi
   if ! timeout 20 bash -c '
-    until grep -q "airclone-startup .* content frame" "$1" &&
+    until grep -q "airclone-startup .* content shown" "$1" &&
           grep -q "airclone-startup .* first frame rasterized" "$1" &&
           grep -q "airclone-startup .* engine ready" "$1"; do
       kill -0 "$2" || exit 1
@@ -96,7 +99,7 @@ PYTHON
   awk -v prefix="$1 $temperature" '/^airclone-startup / { print prefix, $0 }' "$log"
   if [ -n "$frames" ]; then
     wait "$frames"
-    for milliseconds in 250 500 900; do
+    for milliseconds in $times; do
       convert "xwd:/tmp/startup-frames/$1-$milliseconds.xwd" \
         -crop "${size}+0+0" +repage "/out/$1-$milliseconds.png"
     done

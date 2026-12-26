@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -673,13 +674,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   AppLayout? _followed;
 
   /// Tabs, keys, remembered views and sizes follow the layout. Providers cannot
-  /// change during a build, so it happens right after the frame.
+  /// change during a build, so it happens right after the frame. The first time
+  /// it happens before the first frame is drawn: `runApp` builds the tree and
+  /// draws it in two steps, and a microtask runs between them. A first frame
+  /// without the files would be drawn for nothing, and that takes long.
   void _follow(AppLayout shown) {
     if (shown == _followed) return;
+    final first = _followed == null;
     _followed = shown;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) arrangeWindow(ref, _followed!);
-    });
+    void arrange() {
+      if (!mounted) return;
+      arrangeWindow(ref, _followed!);
+      if (first) startupMark('window arranged');
+    }
+
+    first
+        ? scheduleMicrotask(arrange)
+        : WidgetsBinding.instance.addPostFrameCallback((_) => arrange());
   }
 
   @override

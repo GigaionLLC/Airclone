@@ -215,6 +215,7 @@ Future<void> pumpApp(
   EnginePhase phase = EnginePhase.ready,
   ShellClient? client,
   List<Override> overrides = const [],
+  bool likeRunApp = false,
 }) async {
   leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues({...kSideOpen, ...prefs});
@@ -225,16 +226,19 @@ Future<void> pumpApp(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final loaded = await loadLayoutPreferences();
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        ..._overrides(client ?? ShellClient(), phase),
-        layoutPreferencesProvider.overrideWithValue(loaded),
-        ...overrides,
-      ],
-      child: const AircloneApp(),
-    ),
+  final app = ProviderScope(
+    overrides: [
+      ..._overrides(client ?? ShellClient(), phase),
+      layoutPreferencesProvider.overrideWithValue(loaded),
+      ...overrides,
+    ],
+    child: const AircloneApp(),
   );
+  if (!likeRunApp) return tester.pumpWidget(app);
+  final binding = tester.binding
+    ..attachRootWidget(tester.binding.wrapWithDefaultView(app));
+  binding.buildOwner!.buildScope(binding.rootElement!);
+  await tester.pump();
 }
 
 /// Pumps the shell at [size] with [open] open in the left (or only) pane and,

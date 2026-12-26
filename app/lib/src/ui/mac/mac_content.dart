@@ -41,7 +41,7 @@ class MacContent extends ConsumerWidget {
         ref.watch(waitForLayoutContentProvider)) {
       return const SizedBox.expand();
     }
-    traceStartupContent();
+    traceStartupContent(ref);
     if (only case final pane?) return _Pane(pane: pane);
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,

@@ -21,6 +21,7 @@ import 'src/headless/update_cli.dart';
 import 'src/ui/input_log.dart';
 import 'src/ui/licenses.dart';
 import 'src/webui/web_font_licenses.dart';
+import 'src/ui/startup_content_trace.dart';
 import 'src/webui/webui_options.dart';
 import 'src/webui/webui_runner.dart';
 
@@ -143,6 +144,7 @@ Future<void> main(List<String> args) async {
       : null;
   startupMark('runApp');
   if (startupTracing) {
+    traceStartupFrames();
     WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
       startupMark('first frame rasterized');
     });

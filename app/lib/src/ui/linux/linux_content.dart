@@ -50,7 +50,7 @@ class LinuxContent extends ConsumerWidget {
         ref.watch(waitForLayoutContentProvider)) {
       return const SizedBox.expand();
     }
-    traceStartupContent();
+    traceStartupContent(ref);
     final files = KitSides(
       look: linuxSidesLook(context),
       head: (_, pane, {onShow}) => LinuxSideHead(pane: pane, onShow: onShow),

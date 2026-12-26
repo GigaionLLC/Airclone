@@ -141,15 +141,21 @@ LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup \
 ```
 
 Each line gives the pair, cold or warm, and a monotonic microsecond timestamp
-for a startup milestone. Subtract the run's `main` timestamp. The content mark
-is the first Flutter frame to finish building the browsing surface, and the
-first-frame mark waits for rasterization. Compare median and worst values
-separately for cold and warm, and count the `rclone` start marks per run.
+for a startup milestone. Subtract the run's `main` timestamp. `content frame`
+is the first frame that was built with Home or with rows of the open folder in
+it, `content shown` is when that frame was on the screen. `frame N` gives the
+time to build and to draw each of the first 20 frames. Compare median and worst
+values separately for cold and warm, and count the `rclone` start marks per run.
 Release builds do not emit the marks.
 
+The lab draws without a GPU. The first frame with something new in it can take
+2 to 4 seconds, all of it drawing, while the shaders are made. They are kept for
+later launches in the same container.
+
 To inspect a warm launch, set `LAB_STARTUP_CAPTURE` to an output folder.
-The lab captures the window about 250, 500 and 900 ms after Dart enters
-`main()`.
+The lab captures the window 250, 500 and 900 ms after Dart enters `main()`, or
+at the times in `LAB_STARTUP_TIMES`. It launches once more in between, so that
+the pictures do not wait for shaders.
 Set `LAB_STARTUP_LAYOUT` to `explorer`, `mac`, `linux` or `airclone` and
 `LAB_STARTUP_SIZE` to a window size such as `390x800` for the phone layout.
 Keep capture off when comparing timings.

@@ -277,7 +277,8 @@ rows in Settings, its theme and title bar. **Ask the spec, never "is this Explor
 as `CommandScope.spec`.
 
 - A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
-- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
+- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame,
+  and arranges the first one before the first frame is drawn.
   Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
   still names the layout before.
 - **Window tabs and "Continue where I left off".** A layout with `windowTabs` (Explorer, macOS, Linux) starts

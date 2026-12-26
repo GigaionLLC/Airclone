@@ -11,6 +11,8 @@ layout="${LAB_STARTUP_LAYOUT:-explorer}"
 size="${LAB_STARTUP_SIZE:-1280x800}"
 [[ "$layout" =~ ^(explorer|mac|linux|airclone)$ ]] || die "invalid startup layout"
 [[ "$size" =~ ^[0-9]+x[0-9]+$ ]] || die "invalid startup window size"
+times="${LAB_STARTUP_TIMES:-250 500 900}"
+[[ "$times" =~ ^[0-9]+( [0-9]+)*$ ]] || die "LAB_STARTUP_TIMES must be milliseconds, in order"
 capture=()
 if [ -n "${LAB_STARTUP_CAPTURE:-}" ]; then
   mkdir -p "$LAB_STARTUP_CAPTURE"
@@ -24,6 +26,7 @@ for ((pair = 1; pair <= pairs; pair++)); do
     --network none --cap-drop ALL --security-opt no-new-privileges \
     --shm-size 256m --memory "$(memory 6g)" "${capture[@]}" \
     -e LAB_STARTUP_LAYOUT="$layout" -e LAB_STARTUP_SIZE="$size" \
+    -e LAB_STARTUP_TIMES="$times" \
     -v "$PREFIX-build-$build:/work:ro" \
     -v "$(hostpath "$LAB/scripts/startup-inside.sh"):/tmp/startup-inside.sh:ro" \
     -e HOME=/home/sample -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 \

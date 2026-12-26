@@ -251,7 +251,7 @@ class _MobileFiles extends ConsumerWidget {
     if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
-    traceStartupContent();
+    traceStartupContent(ref);
     return PaneSides(
       bars: _barHeight,
       orientation: ref.watch(paneSplitOrientationProvider),

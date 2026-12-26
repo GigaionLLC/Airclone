@@ -27,7 +27,7 @@ class WorkArea extends ConsumerWidget {
     if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
-    traceStartupContent();
+    traceStartupContent(ref);
     final inspectorOpen = ref.watch(inspectorVisibleProvider);
     final panes = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
