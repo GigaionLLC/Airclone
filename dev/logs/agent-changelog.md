@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 09:30] - Unpack ordinary tarballs again and test hostile archives with the engine
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/archive_inventory.dart`, `app/test/archive_inventory_test.dart`, `app/test/write_safety_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** A tarball whose names start with `./` was refused and is unpacked again; climbing, absolute, through-a-link, lying and oversized archives now have tests with the real engine.
+
 ## [2026-12-26 09:10] - Test the update request and redirected downloads
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

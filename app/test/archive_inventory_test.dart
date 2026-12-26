@@ -20,6 +20,23 @@ void main() {
     }
   });
 
+  test('archive inventory reads the "./" of an ordinary tarball', () {
+    final inventory = ArchiveInventory()
+      ..read('0 ./')
+      ..read('0 ./sub/')
+      ..read('3 ./sub/b.txt')
+      ..read('3 ./a.txt');
+    expect(inventory.checkNames(), isNull);
+    expect(inventory.paths, {'sub/', 'sub/b.txt', 'a.txt'});
+    inventory.read('3 a.txt');
+    expect(inventory.problem, contains('more than once'));
+
+    for (final label in ['./../outside.txt', './/absolute.txt', 'a/./b']) {
+      final hostile = ArchiveInventory()..read('5 $label');
+      expect(hostile.problem, contains('Nothing was extracted.'));
+    }
+  });
+
   test('archive inventory checks repeated files and implied folders', () {
     final duplicate = ArchiveInventory()
       ..read('0 notes/')

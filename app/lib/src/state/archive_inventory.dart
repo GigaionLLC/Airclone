@@ -24,7 +24,12 @@ class ArchiveInventory {
           'Could not read an entry in the archive. Nothing was extracted.';
       return;
     }
-    final path = item[2]!.replaceAll(r'\', '/');
+    // `tar -C folder .` names everything "./..."; rclone drops that itself.
+    var path = item[2]!.replaceAll(r'\', '/');
+    while (path.startsWith('./')) {
+      path = path.substring(2);
+    }
+    if (path.isEmpty && item[2]!.startsWith('.')) return;
     final directory = path.endsWith('/');
     final name = directory ? path.substring(0, path.length - 1) : path;
     if (name.isEmpty ||

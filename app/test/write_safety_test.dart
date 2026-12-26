@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -2372,7 +2373,9 @@ void _realEngine() {
         box.deleteSync(recursive: true);
       }
       expect(interruptions, greaterThanOrEqualTo(3));
-    });
+      // A hundred cases with a real engine: about half a minute, more on a
+      // busy machine, which is over the usual limit for one test.
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test(
       'replace refuses a different disk file with the same size and time',
@@ -2543,6 +2546,126 @@ void _realEngine() {
         expect(file.existsSync(), isTrue);
       },
     );
+
+    // Unpacks [archive] next to a neighbour that must not change, and says how
+    // the job ended. Everything that can be written lies under [root].
+    Future<Job> unpack(Archive archive, {bool tar = false}) async {
+      final file = File('$root/hostile.${tar ? 'tar' : 'zip'}')
+        ..writeAsBytesSync(
+          tar ? TarEncoder().encode(archive) : ZipEncoder().encode(archive),
+        );
+      write({'neighbor.txt': 'keep'});
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      return _over(c);
+    }
+
+    // Every file under [root] that the test did not put there itself.
+    List<String> written() => [
+      for (final e in Directory(root).listSync(recursive: true))
+        if (e is! Directory)
+          e.path.replaceAll(r'\', '/').substring(root.length + 1),
+    ].where((p) => p != 'empty.conf' && !p.startsWith('hostile.')).toList();
+
+    for (final name in [
+      '../outside.txt',
+      r'..\outside.txt',
+      'sub/../../outside.txt',
+      '/absolute.txt',
+    ]) {
+      test('a hostile archive entry "$name" writes nothing', () async {
+        final job = await unpack(
+          Archive()
+            ..addFile(ArchiveFile.string('first.txt', 'fine'))
+            ..addFile(ArchiveFile.string(name, 'hostile')),
+          tar: true,
+        );
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('Nothing was extracted.'));
+        expect(written(), ['w/neighbor.txt']);
+      });
+    }
+
+    test('a link followed by a file through it writes nothing', () async {
+      Directory('$root/elsewhere').createSync();
+      final job = await unpack(
+        Archive()
+          ..addFile(ArchiveFile.symlink('door', '$root/elsewhere'))
+          ..addFile(ArchiveFile.string('door/outside.txt', 'hostile')),
+        tar: true,
+      );
+      expect(job.status, JobStatus.failed);
+      expect(job.error, contains('Nothing was extracted.'));
+      expect(written(), ['w/neighbor.txt']);
+    });
+
+    test('an ordinary tarball of a folder is unpacked', () async {
+      final job = await unpack(
+        Archive()..addFile(ArchiveFile.string('./letter.txt', 'normal')),
+        tar: true,
+      );
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(read()['out/letter.txt'], 'normal');
+    });
+
+    test('an entry that lies about its size cannot grow past it', () async {
+      const real = 1 << 20;
+      final zip = ZipEncoder().encode(
+        Archive()..addFile(ArchiveFile('big.bin', real, List.filled(real, 0))),
+      );
+      // The size is written twice: before the data and in the directory.
+      final data = ByteData.sublistView(zip as Uint8List);
+      var patched = 0;
+      for (var i = 0; i + 28 < zip.length; i++) {
+        final mark = data.getUint32(i, Endian.little);
+        final at = mark == 0x04034b50 ? 22 : (mark == 0x02014b50 ? 24 : null);
+        if (at == null) continue;
+        data.setUint32(i + at, 8, Endian.little);
+        patched++;
+      }
+      expect(patched, 2);
+      final file = File('$root/hostile.zip')..writeAsBytesSync(zip);
+      write({'neighbor.txt': 'keep'});
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.failed, reason: job.error);
+      expect(job.error, startsWith('Unpacking stopped.'));
+      for (final path in written()) {
+        expect(path, anyOf('w/neighbor.txt', startsWith('w/out/')));
+        expect(File('$root/$path').lengthSync(), lessThanOrEqualTo(8));
+      }
+      expect(read()['neighbor.txt'], 'keep');
+    });
+
+    test('a huge file from a tiny archive needs the room first', () async {
+      const real = 1 << 22;
+      final client = c.read(engineControllerProvider).client! as _Rcd;
+      client.freeSpaceForTest = real - 1;
+      final job = await unpack(
+        Archive()..addFile(ArchiveFile('big.bin', real, List.filled(real, 0))),
+      );
+      expect(File('$root/hostile.zip').lengthSync(), lessThan(real ~/ 100));
+      expect(
+        job.error,
+        'There is not enough free space. Nothing was extracted.',
+      );
+      expect(written(), ['w/neighbor.txt']);
+    });
 
     test(
       'a benign archive link leaves an ordinary file inside the folder',
