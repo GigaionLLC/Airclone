@@ -225,6 +225,11 @@ class Workflows(unittest.TestCase):
             os.path.join(HERE, "..", "dev", "linux", "build-flatpak.sh")
         )
         self.assertIn("airclone-cli-launcher", flatpak)
+        # flatpak-spawn waits for its command: the launcher must return at once
+        # and leave the hidden app alive in the new sandbox, or the caller's
+        # sandbox (and any stdout pipe) stays open until the app ends.
+        self.assertIn('if [ "${1:-}" = "--assistant-host" ]; then', flatpak)
+        self.assertIn('/app/airclone/airclone "$@" </dev/null >/dev/null 2>&1 &', flatpak)
 
 
 if __name__ == "__main__":

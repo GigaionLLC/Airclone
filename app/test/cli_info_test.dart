@@ -238,6 +238,19 @@ void main() {
       expect(w, contains('orderFront'));
     });
 
+    /// A hidden app has no visible window. AppKit tries sudden/automatic
+    /// termination, asks the delegate, and quits before --assistant-host can
+    /// answer if that is not disabled while hidden.
+    test('the macOS hidden app disables automatic and sudden termination', () {
+      final f = File('macos/Runner/MainFlutterWindow.swift');
+      if (!f.existsSync()) return;
+      final src = f.readAsStringSync();
+      expect(src, contains('disableSuddenTermination()'));
+      expect(src, contains('disableAutomaticTermination('));
+      expect(src, contains('enableSuddenTermination()'));
+      expect(src, contains('enableAutomaticTermination('));
+    });
+
     test('the Windows runner', () {
       final f = File('windows/runner/main.cpp');
       if (!f.existsSync()) return;

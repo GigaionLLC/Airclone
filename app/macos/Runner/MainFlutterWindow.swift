@@ -72,35 +72,63 @@ class MainFlutterWindow: NSWindow {
   /// Dart timers that must not drift by minutes.
   private var hiddenActivity: NSObjectProtocol?
 
-  /// Starts hidden in the tray. The engine only runs once its view has been on
-  /// screen (see AppDelegate.startHeadlessEngine), so the window still goes up,
-  /// fully transparent and click-through, and Dart takes it down for real once
-  /// the tray icon exists. If there is no tray, Dart shows it instead.
-  func beginHidden() {
-    startedHidden = true
-    alphaValue = 0
-    ignoresMouseEvents = true
-  }
+  /// Pair the disable/enable calls that stop AppKit from terminating a hidden
+  /// app. `--assistant-host` hides immediately after its first frame; without
+  /// this, AppKit sees an app with no visible window, attempts sudden
+  /// termination, asks the delegate, gets NSTerminateNow, and exits before a
+  /// console program can reach the bridge.
+  private let hiddenAutomaticTerminationReason =
+    "Airclone keeps transferring and scheduling with its window hidden"
+  private var keepsAliveHidden = false
 
-  func hideToTray() {
-    orderOut(nil)
-    alphaValue = 1
-    ignoresMouseEvents = false
+  private func keepAliveWhileHidden() {
+    if keepsAliveHidden { return }
+    keepsAliveHidden = true
+    let info = ProcessInfo.processInfo
+    info.disableSuddenTermination()
+    info.disableAutomaticTermination(hiddenAutomaticTerminationReason)
     if hiddenActivity == nil {
-      hiddenActivity = ProcessInfo.processInfo.beginActivity(
+      hiddenActivity = info.beginActivity(
         options: [.userInitiatedAllowingIdleSystemSleep],
         reason: "Airclone keeps transferring and scheduling with its window closed"
       )
     }
   }
 
+  private func releaseHiddenKeepAlive() {
+    if !keepsAliveHidden { return }
+    keepsAliveHidden = false
+    let info = ProcessInfo.processInfo
+    if let a = hiddenActivity {
+      info.endActivity(a)
+      hiddenActivity = nil
+    }
+    info.enableAutomaticTermination(hiddenAutomaticTerminationReason)
+    info.enableSuddenTermination()
+  }
+
+  /// Starts hidden in the tray. The engine only runs once its view has been on
+  /// screen (see AppDelegate.startHeadlessEngine), so the window still goes up,
+  /// fully transparent and click-through, and Dart takes it down for real once
+  /// the tray icon exists. If there is no tray, Dart shows it instead.
+  func beginHidden() {
+    startedHidden = true
+    keepAliveWhileHidden()
+    alphaValue = 0
+    ignoresMouseEvents = true
+  }
+
+  func hideToTray() {
+    keepAliveWhileHidden()
+    orderOut(nil)
+    alphaValue = 1
+    ignoresMouseEvents = false
+  }
+
   func showFromTray() {
     alphaValue = 1
     ignoresMouseEvents = false
-    if let a = hiddenActivity {
-      ProcessInfo.processInfo.endActivity(a)
-      hiddenActivity = nil
-    }
+    releaseHiddenKeepAlive()
     if isMiniaturized { deminiaturize(nil) }
     makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
