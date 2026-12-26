@@ -442,10 +442,13 @@ class FileOps {
         'renamed from here, and nothing was changed.',
       );
     }
-    if (await links.linkInRename(from) case final link?) {
+    final link =
+        await links.linkInRename(from) ??
+        await links.following.linkInRename(from);
+    if (link != null) {
       throw RcloneException(
         method,
-        '"$link" in it is a link to another folder on the server, and renaming '
+        '"$link" in it is a link to another folder, and renaming '
         'would empty that folder: the files are moved one by one here. Nothing '
         'was changed.',
       );
@@ -837,27 +840,39 @@ class FileOps {
     CompareJob? job,
   ) async {
     final fs = r.unlinkedFs;
-    final ops = RcApi(client).operations;
-    try {
-      await ops.rmdir(fs, remote);
-      return;
-    } on RcloneException catch (e) {
-      // No system says that of a link. Another answer is not clear enough.
-      if (!e.message.toLowerCase().contains('not empty') &&
-          (await ops.stat(fs, remote))?.isDir != true) {
-        rethrow;
-      }
-    }
+    if (await _removeEmpty(client, fs, remote)) return;
     if (job?.cancelled ?? false) {
       throw RcloneException('operations/purge', 'Stopped.');
     }
     await _purge(client, fs, remote, job);
   }
 
-  /// On an SFTP server the same goes for every link in the folder too, and the
-  /// engine does not say what is one. So these go first (see [ServerLinks]). When
-  /// one cannot be removed, or it is not known what is behind the remote, this
-  /// throws and nothing is deleted.
+  /// Removes [remote] on [fs], which follows no links, when it is a link or an
+  /// empty folder. False when it is a folder with something in it.
+  Future<bool> _removeEmpty(
+    RcloneClient client,
+    String fs,
+    String remote,
+  ) async {
+    final ops = RcApi(client).operations;
+    try {
+      await ops.rmdir(fs, remote);
+      return true;
+    } on RcloneException catch (e) {
+      // No system says that of a link. Another answer is not clear enough.
+      if (!_notEmpty(e) && (await ops.stat(fs, remote))?.isDir != true) {
+        rethrow;
+      }
+      return false;
+    }
+  }
+
+  static bool _notEmpty(RcloneException e) =>
+      e.message.toLowerCase().contains('not empty');
+
+  /// A remote may lead to a disk of this computer, and follow the links there
+  /// (`copy_links`). So on such a one this goes on like [_deleteDiskFolder]. The
+  /// links in the folder are only looked for when they are what is left of it.
   Future<void> _deleteServerFolder(
     RcloneClient client,
     Remote r,
@@ -865,9 +880,50 @@ class FileOps {
     CompareJob? job,
   ) async {
     final links = ServerLinks(client);
-    final noLinks = await links.without(r.fs);
-    if (noLinks == r.fs) return _purge(client, r.fs, remote, job);
+    final fs = await links.onDisk.without(r.fs);
+    if (fs == r.fs) return _deleteBehind(client, links, fs, remote, job);
     final at = (fs: r.fs, path: remote);
+    bool stopped() => job?.cancelled ?? false;
+    try {
+      // Of a union, a part of it may still be in object storage, which has no
+      // empty folders to remove.
+      if (await _removeEmpty(client, fs, remote) &&
+          await RcApi(client).operations.stat(fs, remote) == null) {
+        return;
+      }
+    } on RcloneException {
+      // A union does not find a link that it is not to follow. Each of its
+      // remotes does.
+      if (!await links.onDisk.clear(at, stopped: stopped)) return;
+      rethrow;
+    }
+    if (stopped()) throw RcloneException('operations/purge', 'Stopped.');
+    try {
+      return await _deleteBehind(client, links, fs, remote, job);
+    } on _LostJob {
+      rethrow;
+    } on RcloneException catch (e) {
+      if (stopped() || !_notEmpty(e)) rethrow;
+    }
+    if (!await links.onDisk.clear(at, stopped: stopped, begun: true)) return;
+    // Links to files are left. Those are safe to delete.
+    await _purge(client, r.fs, remote, job);
+  }
+
+  /// On an SFTP server the same goes for every link in the folder too, and the
+  /// engine does not say what is one. So these go first (see [ServerLinks]). When
+  /// one cannot be removed, or it is not known what is behind the remote, this
+  /// throws and nothing is deleted.
+  Future<void> _deleteBehind(
+    RcloneClient client,
+    ServerLinks links,
+    String fs,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final noLinks = await links.without(fs);
+    if (noLinks == fs) return _purge(client, fs, remote, job);
+    final at = (fs: fs, path: remote);
     bool stopped() => job?.cancelled ?? false;
     if (!await links.clear(at, stopped: stopped)) return;
     try {
@@ -880,7 +936,7 @@ class FileOps {
     }
     // Links to files are left, which it did not see. Those are safe to delete.
     if (!await links.clear(at, stopped: stopped, begun: true)) return;
-    await _purge(client, r.fs, remote, job);
+    await _purge(client, fs, remote, job);
   }
 
   Future<void> _purge(
