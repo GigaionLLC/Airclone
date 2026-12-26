@@ -1,6 +1,5 @@
 Airclone 1.4.0
 
 • A command line: airclone-cli.exe uses your clouds and saved tasks from a terminal. Look around, search, copy, move, rename and delete, also while Airclone is closed.
-• AI assistants, with your permission: Settings, Assistant access lets an AI program on your computer use only the places and rights you tick. Deleting, replacing and syncing always ask you in an Airclone window. Off until you turn it on.
-• Text to copy for Claude Desktop, Cursor, VS Code, opencode and others is in Settings, Assistant access, How to connect.
+• Works with your own AI program: Airclone has no AI in it. If you already use a program such as Claude Desktop, Cursor or VS Code, you can let it use Airclone in Settings, Assistant access. It gets only the places and rights you tick, and deleting, replacing and syncing always ask you in an Airclone window. Off until you turn it on.
 • Airclone needs less memory after you open very big folders.

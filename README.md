@@ -78,7 +78,7 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.
-- **Use the command line or an AI assistant.** [The command line](docs/guide/command-line.md) works from a terminal, even while Airclone is closed; [AI assistants](docs/guide/ai-assistants.md) can use only the places and rights you give them, and ask before deleting, replacing or syncing.
+- **Use it from a terminal or from your own AI program**, on Windows, Linux and with the Mac download. [The command line](docs/guide/command-line.md) works even while Airclone is closed. Airclone has no AI in it, but [an AI program you already use](docs/guide/ai-assistants.md) can work with it: only in the places and with the rights you give it, and it asks you before deleting, replacing or syncing.
 
 ## A small tour
 
@@ -141,7 +141,6 @@ Most features are everywhere. These are the big differences:
 - **Phones, tablets and TVs** can't use a cloud as a drive, and can't show Airclone to other browsers.
 - **The Mac App Store version** can't use a cloud as a drive, and can't pack or unpack archives such as `.zip`.
 - **iPhone and iPad** run schedules in the background only when iOS allows it.
-- **The command line and AI assistants** are on Windows, macOS and Linux, not in the Mac App Store version, on phones or on TVs.
 
 The [full comparison](docs/guide/platforms.md) lists every feature on every version, with the reasons.
 

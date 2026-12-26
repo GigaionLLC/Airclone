@@ -349,6 +349,7 @@ jobs:
         # and the test reads the workflows so no package can leave it out.
         run: |
           python tool/test_release_cli.py
+          python tool/test_release_mobile.py
           python tool/test_msix_cli_alias.py
       - name: Check the workflow files
         working-directory: .

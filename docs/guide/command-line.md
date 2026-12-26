@@ -58,10 +58,6 @@ puts that command on your command line.
 The Linux files come for `x86_64` and for ARM64 (`aarch64` in the AppImage and ARM64 in the
 tarball).
 
-There is no command line program in the Mac App Store version, on Android, on Android TV, on
-iPhone or iPad, or in the Web UI. The Mac App Store version runs in Apple's sandbox, which does not
-allow a separate program.
-
 `airclone-cli --help` lists every command. `airclone-cli ls --help` explains one command.
 
 ## Places and paths

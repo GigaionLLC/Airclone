@@ -222,10 +222,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 ## Command line and AI assistants
 
-| Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Command line (`airclone-cli`) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| AI assistants (Assistant access) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+Both are for computers: Windows (installer, portable zip and Microsoft Store), the macOS download from the website, and Linux
+(AppImage, tar.gz and Flatpak).
 
 - **The command line** (including `airclone-cli console`, with **rclone commands in the terminal**
   in Settings → Assistant access) is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
@@ -236,11 +234,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   the AppImage and the Flatpak app. See [The command line](command-line.md).
 - **On the Microsoft Store version** the command is `airclone-cli.exe`; the package puts that name
   on your command line.
-- **AI assistants** use **Settings → Assistant access**. The switch **Let commands in a terminal use
+- **AI assistants** are programs of your own; Airclone has no AI in it. They use **Settings → Assistant access**. The switch **Let commands in a terminal use
   Airclone** is the second switch on that page and is on the same builds. See
   [AI assistants](ai-assistants.md).
-- **On the Web UI** Assistant access is not shown. The command line belongs to the computer that
-  runs Airclone.
 
 ## The rclone engine and updates
 
@@ -336,12 +332,6 @@ gap: it stays open with no window on screen, so schedules keep running.
 
 **Phones, tablets and the Web UI have no tray.** Android and iOS have no tray area for apps to sit
 in, and the Web UI is a browser tab. On Android, a running transfer shows a notification instead.
-
-**The command line and AI assistants are not in the Mac App Store version, on phones or on TV.**
-The Mac App Store build runs in Apple's App Sandbox, which does not allow an app to start a separate
-program. It has no `airclone-cli` and no Assistant access in Settings. Phones, tablets and
-televisions have no terminal and do not run the desktop engine that answers commands; the Settings
-group is not shown there, nor in the Web UI.
 
 ## Features that need some care
 

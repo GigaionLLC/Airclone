@@ -1193,6 +1193,7 @@ jobs:
           grep -qE 'Payload/[^/]+\.app/Info\.plist' <<<"$listing" \
             || { echo "::error::the .ipa has no Payload/*.app"; exit 1; }
           ls -l "$GITHUB_WORKSPACE/airclone-ios-unsigned.ipa"
+          python3 "$GITHUB_WORKSPACE/tool/release_mobile.py" "$GITHUB_WORKSPACE/airclone-ios-unsigned.ipa"
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-ios-unsigned
@@ -1775,6 +1776,8 @@ jobs:
         run: |
           ln -s app-release.aab build/app/outputs/bundle/release/airclone-playstore.aab
           python3 ../tool/release_engine.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
+      - name: The command line and Assistant access are in none of them
+        run: python3 ../tool/release_mobile.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
       # Publishing to Google Play is NOT automatic, and deliberately so.
       #
       # Until v0.8.3 this job uploaded the AAB to open testing on every `v*`

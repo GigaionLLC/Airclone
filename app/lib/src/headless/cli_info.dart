@@ -107,9 +107,7 @@ Options:
 Everything else - remotes, transfers, mounts, schedules - is configured in the
 interface, not here.
 
-For commands in a terminal, run `airclone-cli --help`.
-
-${websiteLinks ? 'User guide: $kGuideUrl' : 'Documentation: https://github.com/GigaionLLC/Airclone'}
+${HostPlatform.isDesktop && !kMacAppStoreBuild ? 'For commands in a terminal, run `airclone-cli --help`.\n\n' : ''}${websiteLinks ? 'User guide: $kGuideUrl' : 'Documentation: https://github.com/GigaionLLC/Airclone'}
 ''';
 
 /// What `--version` prints. The engine gets a line only when it is a [beta]:

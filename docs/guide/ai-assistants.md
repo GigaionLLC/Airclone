@@ -1,6 +1,6 @@
 # AI assistants on your computer
 
-AI apps on this computer (Claude Desktop, opencode and others) can use Airclone to look at and
+Airclone has no AI of its own. AI apps you use on this computer (Claude Desktop, opencode and others) can work with it: look at and
 change files in the places you choose. This uses **MCP**, a standard way for AI apps to use a tool.
 The setup button in Settings fills in the right values for the common programs.
 
@@ -22,9 +22,7 @@ Three things to know first:
   [What the assistant did](#the-list-of-what-was-done).
 
 Assistant access is on these builds: Windows (installer, portable zip and Microsoft Store), the
-macOS download from the website, and Linux (AppImage, tar.gz and Flatpak). It is **not** in the Mac
-App Store version, on Android, Android TV, iPhone, iPad or in the Web UI. The Mac App Store version
-runs in Apple's sandbox, which does not allow a separate program.
+macOS download from the website, and Linux (AppImage, tar.gz and Flatpak).
 
 ## Turning it on
 

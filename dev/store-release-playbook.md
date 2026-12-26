@@ -222,6 +222,11 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
   the table under "Downloads and price" in `README.md`, `docs/guide/installing.md` and `getting-started.md`, the bar of its system in
   `website/index.html`, `website/pages/downloads.json`, and `website/pages/corrections.json` while the newest release does not know it.
   First install with it once from scratch. Store texts never name a way outside the store.
+- **AI in store texts and store questions (the owner, 2026-12-26).** Airclone has no AI in it: no model, no AI service, and it makes no
+  content. On a computer it only has an interface that an AI program of the user can use. Where a store asks whether the app uses or
+  makes content with AI, the answer is no. Texts for Windows say first that Airclone has no AI of its own.
+  **Android, iPhone, iPad and the Mac App Store: the command line and Assistant access are not in these apps, so their store texts,
+  release notes and review notes do not name them at all, also not as missing.** `tool/release_mobile.py` checks the finished phone apps.
 - **Homebrew:** nothing to do. `GigaionLLC/homebrew-tap` takes a final release by itself within six hours, after it installed and
   started it on a Mac. Check: `gh run list -R GigaionLLC/homebrew-tap -L 3`.
 

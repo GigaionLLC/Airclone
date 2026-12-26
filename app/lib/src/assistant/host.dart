@@ -187,6 +187,9 @@ class _RealConsoleJobs implements ConsoleJobs {
 }
 
 final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
+  // Never asked for there. With this the compiler leaves all of it out of the
+  // phone apps, which tool/release_mobile.py looks after.
+  if (!assistantPossibleHere) throw UnsupportedError('Not in this app.');
   final folder = (await getApplicationSupportDirectory()).path;
   File file(String name) => File('$folder${Platform.pathSeparator}$name');
   return AssistantCore(

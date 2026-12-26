@@ -22,8 +22,8 @@ import 'overflow_name.dart';
 import 'theme/tokens.dart';
 
 const _assistantShort =
-    'AI apps on this computer (Claude Desktop, opencode and others) can use '
-    'Airclone.';
+    'Airclone has no AI of its own. This lets AI apps you use on this computer '
+    '(Claude Desktop, opencode and others) work with it.';
 const _cliShort =
     'Commands you type can use all your clouds and folders. Airclone still '
     'asks before it deletes, replaces or syncs.';

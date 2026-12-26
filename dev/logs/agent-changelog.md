@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 21:30] - Phone apps without the desktop-only part, and plain words about AI
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `tool/release_mobile.py` and its test (new), `release.yml`, `ci.yml`, `host.dart`, `cli_info.dart`, `assistant_section.dart`,
+the guide, `README.md`, `docs/store/store-release-notes-windows.txt`, the notes of 1.4.0, `dev/store-release-playbook.md`
+
+The command line and Assistant access were never shown on phones and TVs. Now the last two words of them are out of the compiled apps too,
+and every build of the Android and iPhone apps is checked for them. All texts say that Airclone has no AI of its own and only lets an AI
+program of the user work with it. Texts for phones do not name it, also not as missing; the playbook has the rule and the answers for stores.
+
 ## [2026-12-26 20:10] - Homebrew
 
 **Agent:** Claude Code (Claude Opus 5.6)
