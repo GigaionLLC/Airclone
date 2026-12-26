@@ -23,6 +23,8 @@ class ResolvedPath {
     required this.path,
     required this.noLinksFs,
     required this.mayHaveLinks,
+    required this.followsLinks,
+    this.disk,
     this.onDisk,
   });
 
@@ -43,6 +45,14 @@ class ResolvedPath {
 
   /// Whether [fs] can show more than [noLinksFs].
   final bool mayHaveLinks;
+
+  /// Whether the engine goes into links here by itself, by its flags or by the
+  /// settings of the remote.
+  final bool followsLinks;
+
+  /// The folder of this computer that [path] starts from, also where the remote
+  /// only leads to a disk. Null when it does not, or that is not known.
+  final String? disk;
 
   /// Where it really is on a disk of this computer, past every link. Null when
   /// it is not on one, or that is not known.
@@ -83,6 +93,7 @@ Future<ResolvedPath> resolveInPlace(
   final remote = place.remote;
   final path = [place.root, raw].where((p) => p.isNotEmpty).join('/');
 
+  final follows = followsLinks || catalog.followsLinks(place);
   var noLinks = remote.fs;
   // Where the remote is on a disk of this computer, if that is known.
   var disk = remote.isLocal ? remote.fs : null;
@@ -96,7 +107,7 @@ Future<ResolvedPath> resolveInPlace(
       if (at != null && RegExp('^(/|[A-Za-z]:/)').hasMatch(at)) {
         disk = at.endsWith('/') ? at : '$at/';
         noLinks = ':local,copy_links=false:$disk';
-      } else if (followsLinks || catalog.followsLinks(place)) {
+      } else if (follows) {
         // It cannot be told here to leave the links on the disk behind it out.
         throw const AssistantError(AssistantCode.engine);
       } else {
@@ -110,6 +121,8 @@ Future<ResolvedPath> resolveInPlace(
     path: path,
     noLinksFs: noLinks,
     mayHaveLinks: links,
+    followsLinks: follows,
+    disk: disk,
     onDisk: onDisk,
   );
   // The folder that the user has ticked can have become a link since.

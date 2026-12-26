@@ -6,13 +6,12 @@ import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/delete_service.dart';
 import '../state/recycle_bin.dart';
-import '../state/tree_state.dart';
 import 'file_op_dialogs.dart';
 import 'change_failure.dart';
 import 'op_failure.dart';
-import 'pane_drag.dart';
 
-export '../state/delete_service.dart' show DeleteItem, DeleteReport;
+export '../state/delete_service.dart'
+    show DeleteItem, DeleteReport, withoutNested;
 
 /// The known listing of a folder, unfiltered, or null when there is none.
 typedef FolderListing = List<RcloneFile>? Function(String folder);
@@ -154,27 +153,6 @@ String? binnedText(DeleteReport r, String bin) => switch (r.binned) {
   1 when r.total == 1 => 'Moved to $bin',
   final n => 'Moved ${n == 1 ? '1 item' : '$n items'} to $bin.',
 };
-
-/// [items] minus anything inside a folder that is itself being deleted. The
-/// tree can select both, and the folder takes its contents with it - deleting
-/// them again would only report failures for files that are rightly gone.
-List<DeleteItem> withoutNested(List<DeleteItem> items) {
-  final folders = {
-    for (final i in items)
-      if (i.file.isDir) joinPath(i.parentPath, i.file.name),
-  };
-  bool nested(String parent) {
-    for (var p = parent; p.isNotEmpty; p = parentOf(p)) {
-      if (folders.contains(p)) return true;
-    }
-    return false;
-  }
-
-  return [
-    for (final i in items)
-      if (!nested(i.parentPath)) i,
-  ];
-}
 
 /// The entries of [items] that share their name with another entry of the same
 /// kind in their folder that is staying. Google Drive allows that, and rclone

@@ -51,6 +51,7 @@ String auditActionWords(ActivityEntry entry) {
     'folder_size' => past ? 'Measured' : 'Measure',
     'open_in_airclone' => past ? 'Opened' : 'Open',
     'transfers' => 'Transfers',
+    'tasks' when !entry.looking => past ? 'Ran a task' : 'Run a task',
     'tasks' => 'Tasks',
     'places' => 'Places',
     'mcp.allow' => 'Allowed an assistant',
@@ -82,30 +83,22 @@ String auditStatusWords(ActivityEntry entry) {
   };
 }
 
-/// Whether the entry says the user allowed this in a question. Read from what
-/// the entry writes down, so the page shows it as soon as the core has it.
-bool auditAllowedInQuestion(ActivityEntry entry) {
-  final data = entry.toJson();
-  for (final item in data.entries) {
-    final key = item.key.toLowerCase();
-    if (!(key.contains('allow') ||
-        key.contains('approv') ||
-        key.contains('asked') ||
-        key.contains('question'))) {
-      continue;
-    }
-    final value = item.value;
-    if (value is bool) return value;
-    if (value is String) {
-      final lower = value.toLowerCase();
-      return lower == 'approved' ||
-          lower == 'allowed' ||
-          lower == 'you approved' ||
-          lower == 'you allowed';
-    }
-  }
-  return false;
+/// Whether the user was asked before something was done. Null where that is no
+/// question: nothing was done, only looked at, or it was typed in a terminal.
+String? auditQuestionWords(ActivityEntry entry) {
+  if (entry.allowed) return 'You allowed this';
+  final did = entry.outcome == Outcome.done || entry.outcome == Outcome.failed;
+  return did && !entry.looking && !entry.action.contains('.')
+      ? 'Nobody was asked'
+      : null;
 }
+
+const _shownOthers = 20;
+
+String _others(List<String> paths) => [
+  for (final p in paths.take(_shownOthers)) displayName(p),
+  if (paths.length > _shownOthers) 'and ${paths.length - _shownOthers} more',
+].join('\n');
 
 class AssistantAuditView extends ConsumerWidget {
   const AssistantAuditView({super.key, this.hideWhenEmpty = false});
@@ -493,9 +486,12 @@ class _AuditDetail extends StatelessWidget {
       ('Action', auditActionWords(entry)),
       if (entry.place.isNotEmpty) ('Place', displayName(entry.place)),
       if (entry.path.isNotEmpty) ('Path', displayName(entry.path)),
+      if (entry.others.isNotEmpty) ('Also', _others(entry.others)),
+      if (entry.toPlace.isNotEmpty) ('To place', displayName(entry.toPlace)),
+      if (entry.toPath.isNotEmpty) ('To', displayName(entry.toPath)),
       if (entry.note.isNotEmpty) ('Note', displayName(entry.note)),
       ('Outcome', status.isEmpty ? 'Done' : status),
-      if (auditAllowedInQuestion(entry)) ('Question', 'You allowed this'),
+      if (auditQuestionWords(entry) case final asked?) ('Question', asked),
       if (entry.count != null) ('Count', '${entry.count}'),
       ('Duration', '${entry.ms} ms'),
       if (entry.repeats > 1) ('Repeats', '${entry.repeats}'),

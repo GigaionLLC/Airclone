@@ -34,29 +34,6 @@ ActivityEntry entry(
   error: error,
 );
 
-class AllowedEntry extends ActivityEntry {
-  const AllowedEntry({
-    required super.time,
-    required super.client,
-    required super.action,
-    super.place,
-    super.path,
-    super.note,
-    required super.outcome,
-    super.error,
-    super.looking,
-    super.count,
-    super.ms,
-    super.repeats,
-    required this.allowed,
-  });
-
-  final bool allowed;
-
-  @override
-  Map<String, Object?> toJson() => {...super.toJson(), 'allowed': allowed};
-}
-
 void main() {
   test('auditTimeShort uses Today, Yesterday and a date', () {
     final now = DateTime(2026, 12, 26, 12);
@@ -102,6 +79,14 @@ void main() {
       'Not allowed',
     );
     expect(auditStatusWords(entry('copy', outcome: Outcome.failed)), 'Failed');
+    expect(auditActionWords(entry('tasks')), 'Ran a task');
+    for (final none in [
+      entry('list', looking: true),
+      entry('mcp.allow'),
+      entry('delete', outcome: Outcome.refused, error: 'approval_declined'),
+    ]) {
+      expect(auditQuestionWords(none), null);
+    }
   });
 
   testWidgets('preview shows the newest five of both lists together', (
@@ -184,42 +169,40 @@ void main() {
     tester,
   ) async {
     final rig = AssistantPageRig();
-    await rig.log.add(
-      AllowedEntry(
-        time: DateTime.now(),
-        client: 'robot 2',
-        action: 'delete',
-        place: 'gd',
-        path: 'Work/a.txt',
-        note: 'find me',
-        outcome: Outcome.done,
-        allowed: true,
-      ),
+    ActivityEntry moved({required bool allowed}) => ActivityEntry(
+      time: DateTime.now().subtract(Duration(minutes: allowed ? 0 : 1)),
+      client: 'robot 2',
+      action: allowed ? 'delete' : 'move',
+      place: 'gd',
+      path: allowed ? 'Work/a.txt' : 'Work/b.txt',
+      toPlace: allowed ? '' : 'nas',
+      toPath: allowed ? '' : 'Old/b.txt',
+      others: allowed ? [for (var i = 1; i < 23; i++) 'Work/$i.txt'] : [],
+      note: allowed ? 'find me' : '',
+      allowed: allowed,
+      outcome: Outcome.done,
     );
-    await rig.log.add(
-      AllowedEntry(
-        time: DateTime.now().subtract(const Duration(minutes: 1)),
-        client: 'robot 2',
-        action: 'delete',
-        place: 'gd',
-        path: 'Work/b.txt',
-        outcome: Outcome.done,
-        allowed: false,
-      ),
-    );
+    await rig.log.add(moved(allowed: true));
+    await rig.log.add(moved(allowed: false));
     await pumpAssistant(tester, rig, child: const AssistantAuditView());
     await tester.tap(find.text('Deleted gd / Work/a.txt'));
     await tester.pumpAndSettle();
     expect(find.text('Details'), findsOneWidget);
     expect(find.text('find me'), findsOneWidget);
     expect(find.text('You allowed this'), findsOneWidget);
+    expect(find.textContaining('Work/20.txt\nand 2 more'), findsOneWidget);
+    expect(find.text('To'), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Deleted gd / Work/b.txt'));
+    await tester.tap(find.text('Moved gd / Work/b.txt'));
     await tester.pumpAndSettle();
     expect(find.text('Details'), findsOneWidget);
     expect(find.text('You allowed this'), findsNothing);
+    expect(find.text('Nobody was asked'), findsOneWidget);
+    expect(find.text('nas'), findsOneWidget);
+    expect(find.text('Old/b.txt'), findsOneWidget);
+    expect(find.text('Also'), findsNothing);
   });
 
   testWidgets('Show all: Clear list asks first, then empties both lists', (

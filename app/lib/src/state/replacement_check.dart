@@ -31,6 +31,7 @@ class ReplacementCheck {
 
   /// Null where nothing could be looked at.
   final String? _before;
+  String? get seen => _before;
 
   static Future<ReplacementCheck> capture(RcloneClient client, Place at) async {
     String? local;
