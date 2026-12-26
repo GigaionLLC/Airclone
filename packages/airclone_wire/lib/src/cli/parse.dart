@@ -32,6 +32,10 @@ class RenderContext {
   final String? taskId;
   final String? jobId;
 
+  /// True when a place token had more than one ':' (the name itself may hold
+  /// one), so a not_found error should point at the place id instead.
+  final bool ambiguousColon;
+
   const RenderContext({
     this.srcLabel,
     this.dstLabel,
@@ -41,6 +45,7 @@ class RenderContext {
     this.newName,
     this.taskId,
     this.jobId,
+    this.ambiguousColon = false,
   });
 }
 
@@ -216,7 +221,11 @@ CliAction parseCliArguments(List<String> argv) {
         },
         options: o,
         renderKind: 'ls',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'find':
       if (rest.length < 2) {
@@ -234,7 +243,11 @@ CliAction parseCliArguments(List<String> argv) {
         },
         options: o,
         renderKind: 'find',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'stat':
       _expectCount(command, rest, 1);
@@ -244,7 +257,11 @@ CliAction parseCliArguments(List<String> argv) {
         args: {'place': place.place, 'path': place.path},
         options: o,
         renderKind: 'stat',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'size':
       _expectCount(command, rest, 1);
@@ -258,7 +275,11 @@ CliAction parseCliArguments(List<String> argv) {
         },
         options: o,
         renderKind: 'size',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'cat':
       _expectCount(command, rest, 1);
@@ -268,10 +289,17 @@ CliAction parseCliArguments(List<String> argv) {
         args: {'place': place.place, 'path': place.path},
         options: o,
         renderKind: 'cat',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'mkdir':
       _expectCount(command, rest, 1);
+      if (o.dryRun) {
+        throw _bad('mkdir does not support --dry-run.');
+      }
       final place = _parsePlace(rest[0]);
       if (place.path.isEmpty) {
         throw _bad('mkdir needs a folder path inside the place.');
@@ -284,15 +312,14 @@ CliAction parseCliArguments(List<String> argv) {
       }
       return CallAction(
         command: 'new_folder',
-        args: {
-          'place': place.place,
-          'parent': parent,
-          'name': name,
-          if (o.dryRun) 'dryRun': true,
-        },
+        args: {'place': place.place, 'parent': parent, 'name': name},
         options: o,
         renderKind: 'mkdir',
-        context: RenderContext(placeArg: place.place, pathArg: place.path),
+        context: RenderContext(
+          placeArg: place.place,
+          pathArg: place.path,
+          ambiguousColon: _manyColons(rest[0]),
+        ),
       );
     case 'copy':
       _expectCount(command, rest, 2);
@@ -312,6 +339,7 @@ CliAction parseCliArguments(List<String> argv) {
         context: RenderContext(
           srcLabel: _tokenLabel(rest[0], src),
           dstLabel: _tokenLabel(rest[1], dst),
+          ambiguousColon: _manyColons(rest[0]) || _manyColons(rest[1]),
         ),
       );
     case 'move':
@@ -332,6 +360,7 @@ CliAction parseCliArguments(List<String> argv) {
         context: RenderContext(
           srcLabel: _tokenLabel(rest[0], src),
           dstLabel: _tokenLabel(rest[1], dst),
+          ambiguousColon: _manyColons(rest[0]) || _manyColons(rest[1]),
         ),
       );
     case 'rename':
@@ -361,6 +390,7 @@ CliAction parseCliArguments(List<String> argv) {
           pathArg: place.path,
           oldName: oldName,
           newName: rest[1],
+          ambiguousColon: _manyColons(rest[0]),
         ),
       );
     case 'delete':
@@ -385,7 +415,10 @@ CliAction parseCliArguments(List<String> argv) {
         },
         options: o,
         renderKind: 'delete',
-        context: RenderContext(placeArg: place),
+        context: RenderContext(
+          placeArg: place,
+          ambiguousColon: rest.any(_manyColons),
+        ),
       );
     case 'task':
       if (rest.isEmpty) {
@@ -594,6 +627,8 @@ class _PlaceRef {
   final String path;
   const _PlaceRef(this.place, this.path);
 }
+
+bool _manyColons(String token) => ':'.allMatches(token).length > 1;
 
 _PlaceRef _parsePlace(String token) {
   final colon = token.indexOf(':');

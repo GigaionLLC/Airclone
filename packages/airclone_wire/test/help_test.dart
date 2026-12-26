@@ -71,6 +71,20 @@ void main() {
     },
   );
 
+  test(
+    'places help names the id for names with a colon; mkdir has no dry-run',
+    () {
+      final places = helpTextFor('places');
+      expect(places, contains('place id'));
+      expect(places, contains('id'));
+      expect(places, contains("Data (D:)"));
+      final mkdir = helpTextFor('mkdir');
+      expect(mkdir, isNot(contains('--dry-run')));
+      expect(mkdir, contains('--json'));
+      expect(rootHelpText(), contains("use the id when its name contains ':'"));
+    },
+  );
+
   test('mcp and cli help document typed yes and the switches', () {
     expect(helpTextFor('cli on'), contains('typed yes'));
     expect(

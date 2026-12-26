@@ -446,6 +446,50 @@ void main() {
     },
   );
 
+  test('cat shows control signs only when stdout is a terminal', () async {
+    const raw = 'a\u001b[31m\u2028b\nc\td\u202ee';
+    app.onCall = (session, frame) async {
+      await session.sendResult('${frame['id']}', {
+        'path': 'x',
+        'bytes': raw.length,
+        'mime': 'text/plain',
+        'text': raw,
+        'truncated': false,
+      });
+    };
+
+    final terminalOut = TestTerminal(stdoutHasTerminal: true);
+    final onTerminal = await run([
+      'cat',
+      'Google Drive:x',
+    ], terminal: terminalOut);
+    expect(onTerminal.code, 0);
+    expect(terminalOut.out.toString(), displayText(raw));
+    expect(
+      terminalOut.out.toString(),
+      'a\u27E6U+001B\u27E7[31m\u27E6U+2028\u27E7b\nc\td\u27E6U+202E\u27E7e',
+    );
+    expect(terminalOut.out.toString(), contains('\n'));
+    expect(terminalOut.out.toString(), contains('\t'));
+
+    final pipeOut = TestTerminal(stdoutHasTerminal: false);
+    final toPipe = await run(['cat', 'Google Drive:x'], terminal: pipeOut);
+    expect(toPipe.code, 0);
+    expect(pipeOut.out.toString(), raw);
+
+    final jsonOut = TestTerminal(stdoutHasTerminal: true);
+    final asJson = await run(
+      ['cat', 'Google Drive:x'],
+      terminal: jsonOut,
+      json: true,
+    );
+    expect(asJson.code, 0);
+    expect((jsonDecode(jsonOut.out.toString()) as Map)['data']['text'], raw);
+    expect(jsonOut.out.toString(), isNot(contains('\u001b')));
+    expect(jsonOut.out.toString(), isNot(contains('\u2028')));
+    expect(jsonOut.out.toString(), contains('\\u001b'));
+  });
+
   test(
     'compiled binary refuses settings change when stdin is a pipe, exit 4',
     () async {

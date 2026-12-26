@@ -44,36 +44,85 @@ class McpServerController {
     }
     _validateSemantics(name, arguments);
 
+    // Each tool call names the client that is talking; a new connection uses
+    // the latest identity. Startup only asked whether Assistant access is on.
+    bridge.clientName = cleanClientName(context.clientName);
+    bridge.clientVersion = cleanClientField(context.clientVersion);
+
     final emitter = _ProgressEmitter(
       context: context,
       throttle: progressThrottle,
       askingInterval: askingInterval,
     );
-    final BridgeCall call;
     try {
-      call = await bridge.startCall(
-        name,
-        arguments,
-        onProgress: emitter.onBridgeProgress,
-        onAsking: emitter.onAsking,
+      if (name == 'list') {
+        final fit = await _callListWithFit(arguments, emitter, context);
+        return McpToolResult(
+          text: '$kDataNotice\n${fit.contentJson}',
+          structuredContent: fit.structured,
+        );
+      }
+      final result = await _awaitCall(name, arguments, emitter, context);
+      final fit = _fitResult(name, _shapeData(name, result));
+      return McpToolResult(
+        text: '$kDataNotice\n${fit.contentJson}',
+        structuredContent: fit.structured,
       );
     } on WireError catch (error) {
-      emitter.finish();
       return _errorResult(error.code, error.message, approval: error.approval);
+    } finally {
+      emitter.finish();
     }
+  }
+
+  Future<BridgeCallResult> _awaitCall(
+    String name,
+    Map<String, Object?> args,
+    _ProgressEmitter emitter,
+    McpCallContext context,
+  ) async {
+    final call = await bridge.startCall(
+      name,
+      args,
+      onProgress: emitter.onBridgeProgress,
+      onAsking: emitter.onAsking,
+    );
     final removeCancel = context.addCancelListener(() {
       call.cancel();
     });
     try {
-      final result = await call.result;
-      final data = _shapeData(name, result);
-      return _successResult(tool, data);
-    } on WireError catch (error) {
-      return _errorResult(error.code, error.message, approval: error.approval);
+      return await call.result;
     } finally {
       removeCancel();
-      emitter.finish();
     }
+  }
+
+  Future<({Map<String, Object?> structured, String contentJson})>
+  _callListWithFit(
+    Map<String, Object?> arguments,
+    _ProgressEmitter emitter,
+    McpCallContext context,
+  ) async {
+    var args = Map<String, Object?>.from(arguments);
+    for (var attempt = 0; attempt < 4; attempt++) {
+      final result = await _awaitCall('list', args, emitter, context);
+      final fit = _fitResult('list', _shapeData('list', result));
+      if (!fit.cut) {
+        return (structured: fit.structured, contentJson: fit.contentJson);
+      }
+      final fitCount = fit.fitCount;
+      if (fitCount == null || fitCount < 1) break;
+      // Ask again for exactly what fits, from the same cursor, so the app's
+      // nextCursor points after the entries that are returned.
+      args = Map<String, Object?>.from(arguments)..['limit'] = fitCount;
+    }
+    // Even one entry did not fit (or the page shrank again): return an empty
+    // page with no cursor rather than a cursor that would skip entries.
+    final empty = _fitResult('list', {
+      'entries': <Object?>[],
+      'truncated': true,
+    });
+    return (structured: empty.structured, contentJson: empty.contentJson);
   }
 
   void _validateSemantics(String name, Map<String, Object?> args) {
@@ -120,15 +169,6 @@ class McpServerController {
     return data;
   }
 
-  McpToolResult _successResult(
-    McpToolDefinition tool,
-    Map<String, Object?> data,
-  ) {
-    final built = _fitResult(tool.name, data);
-    final text = '$kDataNotice\n${built.contentJson}';
-    return McpToolResult(text: text, structuredContent: built.structured);
-  }
-
   McpToolResult _errorResult(String code, String message, {String? approval}) {
     final error = <String, Object?>{'code': code, 'message': message};
     if (approval != null) error['approval'] = approval;
@@ -139,11 +179,15 @@ class McpServerController {
     );
   }
 
-  ({Map<String, Object?> structured, String contentJson}) _fitResult(
-    String toolName,
-    Map<String, Object?> data,
-  ) {
+  ({
+    Map<String, Object?> structured,
+    String contentJson,
+    bool cut,
+    int? fitCount,
+  })
+  _fitResult(String toolName, Map<String, Object?> data) {
     var current = Map<String, Object?>.from(data);
+    int? fitCount;
     String encodeFor(Object? structured) {
       final payload = toolName == 'read_file'
           ? (<String, Object?>{
@@ -157,9 +201,13 @@ class McpServerController {
     var contentJson = encodeFor(current);
     const overhead = kDataNotice.length + 1;
     if (overhead + contentJson.length <= maxResultChars) {
-      return (structured: current, contentJson: contentJson);
+      return (
+        structured: current,
+        contentJson: contentJson,
+        cut: false,
+        fitCount: null,
+      );
     }
-
     // First shrink one long text value (read_file and similar) so the JSON
     // stays valid and nothing is cut inside a code point.
     if (current['text'] is String) {
@@ -188,12 +236,19 @@ class McpServerController {
         current['text'] = String.fromCharCodes(runes.take(best));
         contentJson = encodeFor(current);
         if (overhead + contentJson.length <= maxResultChars) {
-          return (structured: current, contentJson: contentJson);
+          return (
+            structured: current,
+            contentJson: contentJson,
+            cut: true,
+            fitCount: null,
+          );
         }
       }
     }
 
-    // Then shrink list answers from the tail (entries, hits, ...).
+    // Then shrink list answers from the tail (entries, hits, ...). For list a
+    // second call with limit = fitCount fetches that many entries and its own
+    // cursor, so no entries are skipped.
     for (final key in const [
       'entries',
       'hits',
@@ -204,6 +259,10 @@ class McpServerController {
       final value = current[key];
       if (value is! List || value.isEmpty) continue;
       current['truncated'] = true;
+      if (toolName == 'list' && key == 'entries') {
+        // Reserve room for the app's cursor returned by the follow-up call.
+        current['nextCursor'] = '999999999';
+      }
       var low = 0;
       var high = value.length;
       var best = 0;
@@ -219,16 +278,27 @@ class McpServerController {
         }
       }
       current[key] = value.sublist(0, best);
+      if (toolName == 'list' && key == 'entries') fitCount = best;
       contentJson = encodeFor(current);
       if (overhead + contentJson.length <= maxResultChars) {
-        return (structured: current, contentJson: contentJson);
+        return (
+          structured: current,
+          contentJson: contentJson,
+          cut: true,
+          fitCount: fitCount,
+        );
       }
     }
 
     // Last resort: keep the envelope valid and small.
     current = {'truncated': true};
     contentJson = encodeFor(current);
-    return (structured: current, contentJson: contentJson);
+    return (
+      structured: current,
+      contentJson: contentJson,
+      cut: true,
+      fitCount: null,
+    );
   }
 }
 

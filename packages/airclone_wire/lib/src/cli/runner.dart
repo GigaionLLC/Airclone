@@ -5,6 +5,7 @@ import '../bridge/bridge_default.dart';
 import '../bridge/bridge_contract.dart';
 import '../bridge/host_spawn.dart';
 import '../exit_codes.dart';
+import '../json_safe.dart';
 import '../mcp/mcp_runner.dart';
 import '../wire_error.dart';
 import 'parse.dart';
@@ -42,40 +43,53 @@ Future<int> runAircloneCli(
   final env = environment ?? const CliEnvironment();
   final terminal = env.terminal ?? StdCliTerminal();
   final wantsJson = args.contains('--json');
+  CliAction? action;
   try {
-    final action = parseCliArguments(args);
-    if (action is HelpAction) {
-      final text = action.text.endsWith('\n')
-          ? action.text
-          : '${action.text}\n';
+    action = parseCliArguments(args);
+    final current = action;
+    if (current is HelpAction) {
+      final text = current.text.endsWith('\n')
+          ? current.text
+          : '${current.text}\n';
       terminal.writeOut(text);
       await terminal.flush();
       return CliExit.ok;
     }
-    if (action is McpAction) {
+    if (current is McpAction) {
       return await runMcpCommand(
-        only: action.only,
+        only: current.only,
         environment: env,
         terminal: terminal,
       );
     }
-    if (action is CallAction) {
-      return await _runCall(action, env, terminal);
+    if (current is CallAction) {
+      return await _runCall(current, env, terminal);
     }
-    if (action is SettingsAction) {
-      return await _runSettings(action, env, terminal);
+    if (current is SettingsAction) {
+      return await _runSettings(current, env, terminal);
     }
     return CliExit.failed;
   } on WireError catch (error) {
+    var effective = error;
+    if (error.code == 'not_found' &&
+        action is CallAction &&
+        action.context.ambiguousColon) {
+      effective = WireError(
+        error.code,
+        '${error.message} If the place name contains ":", use its id from airclone places.',
+        approval: error.approval,
+        exitCodeOverride: error.exitCodeOverride,
+      );
+    }
     if (wantsJson) {
       terminal.writeOut(
-        '${jsonError(error.code, error.message, approval: error.approval)}\n',
+        '${jsonError(effective.code, effective.message, approval: effective.approval)}\n',
       );
     } else {
-      terminal.writeErr('airclone: ${error.message}\n');
+      terminal.writeErr('airclone: ${effective.message}\n');
     }
     await terminal.flush();
-    return error.exitCode;
+    return effective.exitCode;
   } catch (error) {
     const message = 'Airclone command failed unexpectedly.';
     if (wantsJson) {
@@ -142,7 +156,9 @@ Future<int> _runCall(
     if (action.options.json) {
       terminal.writeOut('${jsonSuccess(data)}\n');
     } else if (action.renderKind == 'cat') {
-      terminal.writeOut(renderCallText(action, data));
+      var text = renderCallText(action, data);
+      if (terminal.stdoutHasTerminal) text = displayText(text);
+      terminal.writeOut(text);
     } else {
       final text = renderCallText(action, data);
       if (text.isNotEmpty) terminal.writeOut('$text\n');

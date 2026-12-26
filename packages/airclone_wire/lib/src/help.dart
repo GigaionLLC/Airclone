@@ -34,6 +34,7 @@ Usage: airclone <command> [options]
 
 $kCommandsBlock
 
+A place can be given by name or id; use the id when its name contains ':'.
 Commands and settings changes that ask need a real terminal and a typed yes.
 Run airclone <command> --help for details of one command.
 ''';
@@ -41,11 +42,12 @@ Run airclone <command> --help for details of one command.
 const Map<String, String> _commandHelp = {
   'places':
       '''Usage: airclone places [--json]
-Lists the saved places commands in a terminal may use.
+Lists the saved places commands in a terminal may use: name, kind and place id.
+Use the id when a place name contains ':' (for example Data (D:)).
 Options: --json prints one JSON envelope. --limit and --timeout do not apply.
 Example: airclone places
 Example: airclone places --json
-Shows no credentials or secrets, only names and kinds.
+Shows no credentials or secrets; only names, kinds and ids.
 $kAlwaysAskNote
 $kExitLine''',
   'ls':
@@ -95,11 +97,11 @@ Example: airclone cat "Google Drive:Notes/todo.txt" --json
 $kAlwaysAskNote
 $kExitLine''',
   'mkdir':
-      '''Usage: airclone mkdir <place>:<path> [--dry-run] [--json]
+      '''Usage: airclone mkdir <place>:<path> [--json]
 Makes one new folder inside a saved place; never replaces anything.
-Options: --dry-run plans only; --json prints one JSON envelope.
+Options: --json prints one JSON envelope.
 Example: airclone mkdir "Google Drive:Backups/New"
-Example: airclone mkdir "Google Drive:Backups/New" --dry-run --json
+Example: airclone mkdir "Google Drive:Backups/New" --json
 Names are checked for the target system; an existing name is refused.
 $kAlwaysAskNote
 $kExitLine''',

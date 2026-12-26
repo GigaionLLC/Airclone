@@ -21,5 +21,6 @@ Commands:
 Global: --json  --dry-run  --limit N  --timeout SEC  --wait
 Exit: 0 ok, 1 failed, 2 bad args/could not start, 3 asked and not approved, 4 refused by settings/permission
 
+A place can be given by name or id; use the id when its name contains ':'.
 Commands and settings changes that ask need a real terminal and a typed yes.
 Run airclone <command> --help for details of one command.

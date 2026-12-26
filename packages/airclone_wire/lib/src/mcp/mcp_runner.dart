@@ -28,14 +28,17 @@ Future<int> runMcpCommand({
     endpoint: endpoint,
     mode: 'mcp',
     only: only,
-    clientName: 'airclone-mcp',
-    clientVersion: aircloneWireVersion,
+    clientName: 'MCP client',
+    clientVersion: '',
     spawnHost: launcher.start,
     retryWindow: environment.retryWindow,
     retryDelay: environment.retryDelay,
   );
   try {
+    // One connection only learns whether Assistant access is on; the first
+    // tool call connects again with the MCP client's own name and version.
     await bridge.ensureConnected();
+    await bridge.close();
   } on WireError catch (error) {
     if (error.code == 'off') {
       terminal.writeErr(

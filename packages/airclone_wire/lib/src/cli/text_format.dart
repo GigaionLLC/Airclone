@@ -26,8 +26,7 @@ Map<String, Object?> normalizedCallData(
     ];
   }
   if (action.options.dryRun &&
-      (kind == 'mkdir' ||
-          kind == 'copy' ||
+      (kind == 'copy' ||
           kind == 'move' ||
           kind == 'rename' ||
           kind == 'delete')) {
@@ -154,7 +153,8 @@ String _renderPlaces(Map<String, Object?> data) {
     final kind = p['kind'] is String ? p['kind'] as String : '';
     final type = p['type'] is String ? p['type'] as String : '';
     final label = _placeKindText(kind, type);
-    lines.add(label.isEmpty ? display : '$display  $label');
+    final id = p['id'] is String ? p['id'] as String : '';
+    lines.add(label.isEmpty ? '$display  $id' : '$display  $label  $id');
   }
   return lines.join('\n');
 }
@@ -233,7 +233,6 @@ String _renderMkdir(CallAction action, Map<String, Object?> data) {
       ? data['path'] as String
       : (action.context.pathArg ?? '');
   final path = displayName(rawPath, shown: data['shown']);
-  if (data['dryRun'] == true) return 'Would create $path';
   if (data['created'] == false) return 'Nothing to do: $path';
   return 'Created $path';
 }

@@ -42,8 +42,8 @@ class BridgeClient {
   final BridgeEndpoint endpoint;
   final String mode; // cli or mcp
   final String? only; // look, read or null
-  final String clientName;
-  final String clientVersion;
+  String clientName;
+  String clientVersion;
   final Future<void> Function()? spawnHost;
   final Duration retryWindow;
   final Duration retryDelay;
@@ -399,6 +399,7 @@ class BridgeClient {
 
   Future<void> close() async {
     _connected = false;
+    _welcome = null;
     final connection = _connection;
     _connection = null;
     await _subscription?.cancel();

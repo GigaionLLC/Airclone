@@ -317,8 +317,11 @@ void main() {
       '--dry-run',
       '--json',
     ]);
-    expect(mkdirDry.exitCode, 0);
-    expect((jsonDecode(mkdirDry.stdout) as Map)['data']['dryRun'], true);
+    expect(mkdirDry.exitCode, 2);
+    expect(
+      ((jsonDecode(mkdirDry.stdout) as Map)['error'] as Map)['code'],
+      'bad_arguments',
+    );
     final copy = await run([
       'copy',
       'Google Drive:Photos',
@@ -348,6 +351,14 @@ void main() {
     ]);
     expect(delete.exitCode, 0);
     expect(delete.stdout, 'Moved 2 items to Trash\n');
+    final deleteDry = await run([
+      'delete',
+      'Google Drive:Temp/a.txt',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(deleteDry.exitCode, 0);
+    expect((jsonDecode(deleteDry.stdout) as Map)['data']['dryRun'], true);
     final taskList = await run(['task', 'list']);
     expect(taskList.exitCode, 0);
     expect(
@@ -416,15 +427,6 @@ void main() {
       hasLength(1),
     );
     expect(
-      argsFor('new_folder', {
-        'place': 'Google Drive',
-        'parent': 'Backups',
-        'name': 'New',
-        'dryRun': true,
-      }),
-      hasLength(1),
-    );
-    expect(
       argsFor('copy', {
         'srcPlace': 'Google Drive',
         'srcPath': 'Photos',
@@ -455,6 +457,14 @@ void main() {
       argsFor('delete', {
         'place': 'Google Drive',
         'paths': ['Temp/a.txt', 'Temp/b.txt'],
+      }),
+      hasLength(1),
+    );
+    expect(
+      argsFor('delete', {
+        'place': 'Google Drive',
+        'paths': ['Temp/a.txt'],
+        'dryRun': true,
       }),
       hasLength(1),
     );
@@ -711,7 +721,7 @@ exec python3 "\$FAKE_SERVER" "\$SOCKET_PATH"
 
       final result = await runCliBinary(helper, ['places'], environment: env);
       expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect(result.stdout, 'Spawned  cloud drive\n');
+      expect(result.stdout, 'Spawned  cloud drive  p_1\n');
       expect(
         File('${temp.path}/args.txt').readAsStringSync(),
         '--assistant-host',
@@ -771,6 +781,39 @@ exec python3 "\$FAKE_SERVER" "\$SOCKET_PATH"
     expect(result.exitCode, 0);
     final data = (jsonDecode(result.stdout) as Map)['data'] as Map;
     expect(data['timeoutSeen'], 12);
+  });
+
+  test('not_found with more than one colon points to the place id', () async {
+    final ctx = await startApp((session, frame) async {
+      await session.sendError(
+        '${frame['id']}',
+        'not_found',
+        'There is nothing with that name.',
+      );
+    });
+    final text = await runCliBinary(binary, [
+      'stat',
+      'Data (D:):Backups',
+    ], environment: ctx.env);
+    expect(text.exitCode, 1);
+    expect(text.stderr, contains('use its id from airclone places'));
+
+    final json = await runCliBinary(binary, [
+      'stat',
+      'Data (D:):Backups',
+      '--json',
+    ], environment: ctx.env);
+    expect(json.exitCode, 1);
+    final error = (jsonDecode(json.stdout) as Map)['error'] as Map;
+    expect(error['code'], 'not_found');
+    expect(error['message'], contains('use its id from airclone places'));
+
+    final single = await runCliBinary(binary, [
+      'stat',
+      'Data:Backups',
+    ], environment: ctx.env);
+    expect(single.exitCode, 1);
+    expect(single.stderr, isNot(contains('use its id')));
   });
 
   test('spawn retry gives up with exit 2 after no bridge appears', () async {

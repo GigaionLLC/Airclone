@@ -227,6 +227,62 @@ void main() {
     },
   );
 
+  test('idle app exit: next call starts the app and connects again', () async {
+    late FakeConnection first;
+    first = welcomeConnection(
+      extra: (c, frame) {
+        if (frame['op'] == 'call') {
+          scheduleMicrotask(() async {
+            c.emit({
+              'op': 'result',
+              'id': frame['id'],
+              'data': {'places': <Object?>[]},
+              'truncated': false,
+              'cursor': null,
+            });
+            await c.close();
+          });
+        }
+      },
+    );
+    final second = welcomeConnection(
+      extra: (c, frame) {
+        if (frame['op'] == 'call') {
+          scheduleMicrotask(() {
+            c.emit({
+              'op': 'result',
+              'id': frame['id'],
+              'data': {'places': <Object?>[]},
+              'truncated': false,
+              'cursor': null,
+            });
+          });
+        }
+      },
+    );
+    final endpoint = ScriptedEndpoint([first, null, second]);
+    var spawns = 0;
+    final client = BridgeClient(
+      endpoint: endpoint,
+      mode: 'mcp',
+      retryWindow: const Duration(seconds: 1),
+      retryDelay: const Duration(milliseconds: 5),
+      spawnHost: () async => spawns++,
+    );
+    final firstResult = await client.call('places', {});
+    expect(firstResult.data['places'], isEmpty);
+    final deadline = DateTime.now().add(const Duration(seconds: 1));
+    while (client.isConnected && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(client.isConnected, isFalse);
+    final secondResult = await client.call('places', {});
+    expect(secondResult.data['places'], isEmpty);
+    expect(spawns, 1);
+    expect(endpoint.connects, 3);
+    await client.close();
+  });
+
   test('progress and asking frames are routed to callbacks', () async {
     final connection = welcomeConnection(
       extra: (c, frame) {

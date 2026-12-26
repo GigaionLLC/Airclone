@@ -18,14 +18,17 @@ Map<String, Object?> modernMeta([Map<String, Object?> extra = const {}]) => {
   ...extra,
 };
 
-Map<String, Object?> legacyInit(int id) => {
+Map<String, Object?> legacyInit(
+  int id, {
+  Object? clientInfo = const {'name': 'probe-client', 'version': '1.0'},
+}) => {
   'jsonrpc': '2.0',
   'id': id,
   'method': 'initialize',
   'params': {
     'protocolVersion': '2025-11-25',
     'capabilities': <String, Object?>{},
-    'clientInfo': {'name': 'probe-client', 'version': '1.0'},
+    'clientInfo': ?clientInfo,
   },
 };
 
@@ -35,6 +38,7 @@ Map<String, Object?> toolCall(
   Map<String, Object?> arguments, {
   Object? progressToken,
   bool modern = false,
+  Map<String, Object?> extraMeta = const {},
 }) => {
   'jsonrpc': '2.0',
   'id': id,
@@ -42,12 +46,26 @@ Map<String, Object?> toolCall(
   'params': {
     'name': name,
     'arguments': arguments,
-    if (progressToken != null || modern)
+    if (progressToken != null || modern || extraMeta.isNotEmpty)
       '_meta': modern
-          ? modernMeta({'progressToken': ?progressToken})
+          ? modernMeta({...extraMeta, 'progressToken': ?progressToken})
           : {'progressToken': progressToken},
   },
 };
+
+FakeSession? sessionWithCall(FakeBridgeApp app, String command) {
+  for (final session in app.sessions) {
+    for (final frame in session.received) {
+      if (frame['op'] == 'call' && frame['command'] == command) {
+        return session;
+      }
+    }
+  }
+  return null;
+}
+
+Map<String, Object?> helloOf(FakeSession session) =>
+    session.received.firstWhere((f) => f['op'] == 'hello');
 
 Map<String, Object?> contentPayload(Map<String, Object?> response) {
   final result = response['result'] as Map;
@@ -245,9 +263,11 @@ void main() {
       ].first;
       expect(hello['mode'], 'mcp');
       expect(hello['only'], isNull);
-      final callFrame = ctx.app.sessions.first.received.firstWhere(
-        (f) => f['op'] == 'call',
-      );
+      final callFrame = [
+        for (final session in ctx.app.sessions)
+          for (final f in session.received)
+            if (f['op'] == 'call') f,
+      ].firstWhere((f) => f['command'] == 'places');
       expect(callFrame['command'], 'places');
       expect(callFrame['args'], isEmpty);
       expect((callFrame['id'] as String).length, lessThanOrEqualTo(64));
@@ -671,6 +691,18 @@ void main() {
         contains('no longer running'),
       );
 
+      // The lost call was sent once and never sent again, and no connection
+      // was opened for it.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final lostCalls = [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'call' && frame['command'] == 'folder_size')
+              frame,
+      ];
+      expect(lostCalls, hasLength(1));
+      expect(ctx.app.sessions, hasLength(2));
+
       // tools/list does not need the bridge and still answers.
       mcp.send({'jsonrpc': '2.0', 'id': 41, 'method': 'tools/list'});
       final listed = await readUntilId(mcp, 41);
@@ -845,6 +877,248 @@ void main() {
       expect(text, isNot(contains('\u001b')));
       expect(text, isNot(contains('\u202e')));
       expect(mcp.stderrBuffer.toString(), isEmpty);
+      await mcp.closeStdin();
+      expect(await mcp.finish(), 0);
+    },
+  );
+  test(
+    'list answers that do not fit re-ask with their fitted limit; no name is lost',
+    () async {
+      final names = [
+        for (var i = 0; i < 500; i++)
+          'file-${i.toString().padLeft(3, '0')}-${'x' * 240}',
+      ];
+      final ctx = await setUpApp((session, frame) async {
+        if (frame['command'] != 'list') return;
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        final from = int.parse(args['cursor'] as String? ?? '0');
+        final limit = args['limit'] as int? ?? 500;
+        final end = from + limit > names.length ? names.length : from + limit;
+        final page = names.sublist(from, end);
+        final next = from + page.length;
+        await session.sendResult(
+          '${frame['id']}',
+          {
+            'place': 'p_1',
+            'path': '',
+            'entries': [
+              for (final name in page)
+                {
+                  'name': name,
+                  'isDir': false,
+                  'size': 1,
+                  'modTime': '2026-12-20T12:00:00Z',
+                  'mime': 'text/plain',
+                },
+            ],
+          },
+          truncated: next < names.length,
+          cursor: next < names.length ? '$next' : null,
+        );
+      });
+      final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+      addTearDown(() => mcp.kill());
+      mcp.send(legacyInit(1));
+      await readUntilId(mcp, 1);
+      mcp.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'});
+
+      final got = <String>[];
+      String? cursor;
+      var pages = 0;
+      while (true) {
+        final id = 100 + pages;
+        mcp.send(
+          toolCall(id, 'list', {'place': 'p_1', 'path': '', 'cursor': ?cursor}),
+        );
+        final response = await readUntilId(mcp, id);
+        final result = response['result'] as Map;
+        expect(result['isError'] ?? false, false);
+        final text =
+            ((result['content'] as List).first as Map)['text'] as String;
+        expect(text.length, lessThanOrEqualTo(kMaxResultChars));
+        final payload = contentPayload(response);
+        final entries = (payload['entries'] as List).cast<Map>();
+        expect(entries, isNotEmpty);
+        got.addAll(entries.map((entry) => entry['name'] as String));
+        cursor = payload['nextCursor'] as String?;
+        pages++;
+        expect(pages, lessThan(20));
+        if (cursor == null) break;
+      }
+      expect(got, names);
+      expect(got.toSet(), hasLength(500));
+
+      await mcp.closeStdin();
+      expect(await mcp.finish(), 0);
+    },
+  );
+
+  test(
+    'MCP client name and version reach the bridge, cleaned and cut to 80',
+    () async {
+      final rawName = 'Bad\u001bName\u202e${'x' * 100}';
+      final rawVersion = '1.\u202e0${'v' * 100}';
+      final expectedName = 'BadName${'x' * 73}';
+      final expectedVersion = '1.0${'v' * 77}';
+      expect(expectedName.length, 80);
+      expect(expectedVersion.length, 80);
+
+      final ctx = await setUpApp((session, frame) async {
+        await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+      });
+      final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+      addTearDown(() => mcp.kill());
+      mcp.send(
+        legacyInit(1, clientInfo: {'name': rawName, 'version': rawVersion}),
+      );
+      await readUntilId(mcp, 1);
+      mcp.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'});
+      mcp.send(toolCall(2, 'places', {}));
+      final result = await readUntilId(mcp, 2);
+      expect(((result['result'] as Map)['isError'] ?? false), false);
+
+      final callSession = sessionWithCall(ctx.app, 'places');
+      expect(callSession, isNotNull);
+      final hello = helloOf(callSession!);
+      final client = (hello['client'] as Map).cast<String, Object?>();
+      expect(client['name'], expectedName);
+      expect(client['version'], expectedVersion);
+      expect((client['name'] as String).length, lessThanOrEqualTo(80));
+      expect((client['name'] as String), isNot(contains('\u001b')));
+      expect((client['name'] as String), isNot(contains('\u202e')));
+
+      // The startup probe connected once, closed, and the call reconnected.
+      expect(ctx.app.sessions.length, greaterThanOrEqualTo(2));
+      final probe = ctx.app.sessions.first;
+      expect(helloOf(probe)['mode'], 'mcp');
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (!probe.closed && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(probe.closed, isTrue);
+
+      await mcp.closeStdin();
+      expect(await mcp.finish(), 0);
+    },
+  );
+
+  test('MCP client name falls back to MCP client when none is given', () async {
+    final ctx = await setUpApp((session, frame) async {
+      await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+    });
+    final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+    addTearDown(() => mcp.kill());
+    mcp.send(
+      legacyInit(1, clientInfo: {'name': '\u001b\u202e', 'version': '1'}),
+    );
+    await readUntilId(mcp, 1);
+    mcp.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'});
+    mcp.send(toolCall(2, 'places', {}));
+    await readUntilId(mcp, 2);
+    final session = sessionWithCall(ctx.app, 'places')!;
+    final client = (helloOf(session)['client'] as Map).cast<String, Object?>();
+    expect(client['name'], 'MCP client');
+    expect(client['version'], '1');
+    await mcp.closeStdin();
+    expect(await mcp.finish(), 0);
+  });
+
+  test('modern per-request clientInfo names the bridge client', () async {
+    final ctx = await setUpApp((session, frame) async {
+      await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+    });
+    final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+    addTearDown(() => mcp.kill());
+    mcp.send({
+      'jsonrpc': '2.0',
+      'id': 1,
+      'method': 'server/discover',
+      'params': {'_meta': modernMeta()},
+    });
+    await readUntilId(mcp, 1);
+    mcp.send(
+      toolCall(
+        2,
+        'places',
+        {},
+        modern: true,
+        extraMeta: {
+          'io.modelcontextprotocol/clientInfo': {
+            'name': 'Modern\u202eClient',
+            'version': '2\u001b.0',
+          },
+        },
+      ),
+    );
+    final response = await readUntilId(mcp, 2);
+    expect(((response['result'] as Map)['isError'] ?? false), false);
+    final session = sessionWithCall(ctx.app, 'places')!;
+    final client = (helloOf(session)['client'] as Map).cast<String, Object?>();
+    expect(client['name'], 'ModernClient');
+    expect(client['version'], '2.0');
+    await mcp.closeStdin();
+    expect(await mcp.finish(), 0);
+  });
+
+  test('modern call without clientInfo falls back to MCP client', () async {
+    final ctx = await setUpApp((session, frame) async {
+      await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+    });
+    final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+    addTearDown(() => mcp.kill());
+    mcp.send({
+      'jsonrpc': '2.0',
+      'id': 1,
+      'method': 'server/discover',
+      'params': {'_meta': modernMeta()},
+    });
+    await readUntilId(mcp, 1);
+    mcp.send(toolCall(2, 'places', {}, modern: true));
+    await readUntilId(mcp, 2);
+    final session = sessionWithCall(ctx.app, 'places')!;
+    final client = (helloOf(session)['client'] as Map).cast<String, Object?>();
+    expect(client['name'], 'MCP client');
+    expect(client['version'], '');
+    await mcp.closeStdin();
+    expect(await mcp.finish(), 0);
+  });
+
+  test(
+    'idle session: the next call connects again after the app ends',
+    () async {
+      var calls = 0;
+      final ctx = await setUpApp((session, frame) async {
+        if (frame['command'] != 'places') return;
+        calls++;
+        await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+        if (calls == 1) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await session.close();
+        }
+      });
+      final mcp = await McpProcess.start(binary, ['--mcp'], ctx.env);
+      addTearDown(() => mcp.kill());
+      mcp.send(legacyInit(1));
+      await readUntilId(mcp, 1);
+      mcp.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'});
+      mcp.send(toolCall(2, 'places', {}));
+      final first = await readUntilId(mcp, 2);
+      expect(((first['result'] as Map)['isError'] ?? false), false);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      mcp.send(toolCall(3, 'places', {}));
+      final second = await readUntilId(mcp, 3);
+      expect(((second['result'] as Map)['isError'] ?? false), false);
+      expect(calls, 2);
+      final callSessions = ctx.app.sessions
+          .where((s) => s.received.any((f) => f['op'] == 'call'))
+          .toList();
+      expect(callSessions.length, 2);
+      final hellos = [
+        for (final session in ctx.app.sessions)
+          for (final frame in session.received)
+            if (frame['op'] == 'hello') frame,
+      ];
+      expect(hellos.length, greaterThanOrEqualTo(3));
       await mcp.closeStdin();
       expect(await mcp.finish(), 0);
     },

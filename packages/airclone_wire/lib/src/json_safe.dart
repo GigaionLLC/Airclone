@@ -60,9 +60,7 @@ void _writeJsonString(String value, StringBuffer out) {
       out.write(r'\"');
     } else if (unit == 0x5C) {
       out.write(r'\\');
-    } else if (unit < 0x20 || unit == 0x7F || (unit >= 0x80 && unit <= 0x9F)) {
-      _writeUnicodeEscape(unit, out);
-    } else if (_isDangerousInvisible(unit)) {
+    } else if (_isHiddenCodeUnit(unit)) {
       _writeUnicodeEscape(unit, out);
     } else if (unit >= 0xD800 && unit <= 0xDBFF) {
       final hasLow =
@@ -90,44 +88,113 @@ void _writeUnicodeEscape(int unit, StringBuffer out) {
   out.write(unit.toRadixString(16).padLeft(4, '0'));
 }
 
-bool _isDangerousInvisible(int unit) {
-  return unit == 0x00AD || // soft hyphen
-      unit == 0x061C || // Arabic letter mark
-      (unit >= 0x200B && unit <= 0x200F) || // zero width + bidi marks
-      (unit >= 0x202A && unit <= 0x202E) || // bidi embedding/override
-      (unit >= 0x2060 && unit <= 0x2064) ||
-      (unit >= 0x2066 && unit <= 0x206F) || // bidi isolates + invisible ops
-      unit == 0xFEFF || // zero width no-break space / BOM
-      (unit >= 0xE0000 && unit <= 0xE007F); // tags
+// Same signs as app/lib/src/state/display_name.dart (origin/lane/safety-rc3).
+final RegExp _hiddenNameCharacter = RegExp(
+  r'[\u0000-\u001F\u007F-\u009F\u00AD\u034F\u061C\u180E'
+  r'\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]',
+);
+
+bool _isHiddenCodeUnit(int unit) {
+  return unit <= 0x1F ||
+      (unit >= 0x7F && unit <= 0x9F) ||
+      unit == 0x00AD ||
+      unit == 0x034F ||
+      unit == 0x061C ||
+      unit == 0x180E ||
+      (unit >= 0x200B && unit <= 0x200F) ||
+      (unit >= 0x2028 && unit <= 0x202E) ||
+      (unit >= 0x2060 && unit <= 0x206F) ||
+      unit == 0xFEFF;
 }
 
-/// Text safe for a terminal: uses [shown] when the core provided one, else
-/// escapes control, bidi and invisible characters as U+XXXX.
+final RegExp _shapingLetter = RegExp(
+  r'^[\u0600-\u08FF\u0900-\u0DFF\u1000-\u109F\u1780-\u17FF'
+  r'\uA8E0-\uA8FF\uA9E0-\uA9FF\uAA60-\uAA7F]$',
+);
+final RegExp _letter = RegExp(r'^\p{Letter}$', unicode: true);
+final RegExp _markOrModifier = RegExp(
+  // ignore: valid_regexps
+  r'^[\p{Mark}\p{Emoji_Modifier}]$',
+  unicode: true,
+);
+final RegExp _pictograph = RegExp(
+  // ignore: valid_regexps
+  r'^\p{Extended_Pictographic}$',
+  unicode: true,
+);
+
+/// Shows invisible controls in a name or path as visible code points, using
+/// the same signs and rules as the app's display_name.dart. Uses [shown] when
+/// the core already sent one.
 String displayName(String exact, {Object? shown}) {
   if (shown is String && shown.isNotEmpty) return shown;
-  final out = StringBuffer();
-  for (final rune in exact.runes) {
-    if (_isDangerousCodePoint(rune)) {
-      out.write('U+');
-      out.write(rune.toRadixString(16).toUpperCase().padLeft(4, '0'));
-    } else {
-      out.writeCharCode(rune);
+  if (!_hiddenNameCharacter.hasMatch(exact)) return exact;
+  return exact.replaceAllMapped(_hiddenNameCharacter, (match) {
+    final sign = match[0]!.codeUnitAt(0);
+    if (sign == 0x200C || sign == 0x200D) {
+      final before = _neighbor(
+        exact.substring(0, match.start).runes.toList().reversed,
+      );
+      final after = _neighbor(exact.substring(match.end).runes);
+      if (before != null &&
+          after != null &&
+          (_shapes(before) && _shapes(after) ||
+              sign == 0x200D &&
+                  _pictograph.hasMatch(before) &&
+                  _pictograph.hasMatch(after))) {
+        return match[0]!;
+      }
     }
+    final hex = sign.toRadixString(16).toUpperCase().padLeft(4, '0');
+    return '\u27E6U+$hex\u27E7';
+  });
+}
+
+String? _neighbor(Iterable<int> runes) {
+  for (final rune in runes) {
+    final character = String.fromCharCode(rune);
+    if (!_markOrModifier.hasMatch(character)) return character;
+  }
+  return null;
+}
+
+bool _shapes(String character) =>
+    _shapingLetter.hasMatch(character) && _letter.hasMatch(character);
+
+/// [displayName] for a whole message, which may name files: line breaks and
+/// tabs of the message itself stay.
+String displayText(String text) => text.splitMapJoin(
+  RegExp(r'\r?\n|\t'),
+  onNonMatch: (match) => displayName(match),
+);
+
+/// Removes hidden/control signs from a value such as an MCP client name.
+String stripControlSigns(String text) =>
+    text.replaceAll(_hiddenNameCharacter, '');
+
+/// Cuts to at most [maxChars] Unicode code points without splitting one.
+String truncateToChars(String text, int maxChars) {
+  if (maxChars <= 0) return '';
+  if (text.runes.length <= maxChars) return text;
+  final out = StringBuffer();
+  var count = 0;
+  for (final rune in text.runes) {
+    if (count >= maxChars) break;
+    out.writeCharCode(rune);
+    count++;
   }
   return out.toString();
 }
 
-bool _isDangerousCodePoint(int rune) {
-  return rune < 0x20 ||
-      rune == 0x7F ||
-      (rune >= 0x80 && rune <= 0x9F) ||
-      rune == 0x00AD ||
-      rune == 0x061C ||
-      (rune >= 0x200B && rune <= 0x200F) ||
-      (rune >= 0x202A && rune <= 0x202E) ||
-      (rune >= 0x2060 && rune <= 0x206F) ||
-      rune == 0xFEFF ||
-      (rune >= 0xE0000 && rune <= 0xE007F);
+/// Sanitizes one MCP client field: control signs removed, cut to 80 chars.
+String cleanClientField(String? raw, {int maxChars = 80}) {
+  if (raw == null) return '';
+  return truncateToChars(stripControlSigns(raw), maxChars);
+}
+
+String cleanClientName(String? raw, {int maxChars = 80}) {
+  final cleaned = cleanClientField(raw, maxChars: maxChars);
+  return cleaned.trim().isEmpty ? 'MCP client' : cleaned;
 }
 
 /// Truncates [text] to at most [maxChars] characters without splitting a

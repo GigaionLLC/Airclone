@@ -30,6 +30,10 @@ class McpProtocolError implements Exception {
 abstract class McpCallContext {
   bool get hasProgressToken;
   bool get isCancelled;
+
+  /// Raw name and version the MCP client sent, or null when it sent none.
+  String? get clientName;
+  String? get clientVersion;
   void sendProgress(num progress, {num? total, String? message});
 
   /// Registers a cancellation listener; returns a function that removes it.

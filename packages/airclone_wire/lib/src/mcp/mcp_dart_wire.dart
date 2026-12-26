@@ -51,6 +51,8 @@ class McpDartWire implements McpWire {
         }),
     ];
 
+    final legacyIdentity = _ClientIdentity();
+
     server.server.setRequestHandler<JsonRpcListToolsRequest>(
       Method.toolsList,
       (request, extra) async {
@@ -77,7 +79,7 @@ class McpDartWire implements McpWire {
             'Invalid params for tools/call',
           );
         }
-        final context = _DartMcpContext(extra);
+        final context = _DartMcpContext(extra, legacyIdentity);
         try {
           final result = await onCall(
             callParams.name,
@@ -118,6 +120,17 @@ class McpDartWire implements McpWire {
       onClosed: () {
         if (!done.isCompleted) done.complete();
       },
+      onIncomingMessage: (message) {
+        if (message is JsonRpcRequest && message.method == Method.initialize) {
+          final info = message.params?['clientInfo'];
+          if (info is Map) {
+            final name = info['name'];
+            final version = info['version'];
+            legacyIdentity.name = name is String ? name : null;
+            legacyIdentity.version = version is String ? version : null;
+          }
+        }
+      },
     );
     await server.connect(transport);
     await done.future;
@@ -146,17 +159,35 @@ Map<String, dynamic> _toDynamicMap(Map<String, Object?> value) {
   return _toDynamic(value) as Map<String, dynamic>;
 }
 
+class _ClientIdentity {
+  String? name;
+  String? version;
+}
+
 class _DartMcpContext implements McpCallContext {
   final RequestHandlerExtra _extra;
+  final _ClientIdentity _legacy;
   final List<StreamSubscription<void>> _subscriptions = [];
 
-  _DartMcpContext(this._extra);
+  _DartMcpContext(this._extra, this._legacy);
 
   @override
   bool get hasProgressToken => _extra.meta?['progressToken'] != null;
 
   @override
   bool get isCancelled => _extra.signal.aborted;
+
+  @override
+  String? get clientName {
+    if (_extra.protocolVersion != null) return _extra.clientInfo?.name;
+    return _legacy.name;
+  }
+
+  @override
+  String? get clientVersion {
+    if (_extra.protocolVersion != null) return _extra.clientInfo?.version;
+    return _legacy.version;
+  }
 
   @override
   void sendProgress(num progress, {num? total, String? message}) {
@@ -205,12 +236,17 @@ class _ClosingStdioTransport
     implements Transport, ServerSubscriptionCancellationTransport {
   final StdioServerTransport _inner;
   final void Function() onClosed;
+  final void Function(JsonRpcMessage message)? onIncomingMessage;
   void Function()? _onclose;
   void Function(Error error)? _onerror;
   void Function(JsonRpcMessage message)? _onmessage;
   bool _notified = false;
 
-  _ClosingStdioTransport(this._inner, {required this.onClosed});
+  _ClosingStdioTransport(
+    this._inner, {
+    required this.onClosed,
+    this.onIncomingMessage,
+  });
 
   void _closed() {
     if (_notified) return;
@@ -243,7 +279,10 @@ class _ClosingStdioTransport
 
   @override
   Future<void> start() async {
-    _inner.onmessage = (message) => _onmessage?.call(message);
+    _inner.onmessage = (message) {
+      onIncomingMessage?.call(message);
+      _onmessage?.call(message);
+    };
     _inner.onerror = (error) => _onerror?.call(error);
     _inner.onclose = _closed;
     await _inner.start();

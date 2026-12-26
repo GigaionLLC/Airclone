@@ -339,6 +339,10 @@ final List<McpToolDefinition> kMcpTools = [
           'maxItems': 100,
           'items': {'type': 'string', 'description': 'Relative path'},
         },
+        'dryRun': {
+          'type': 'boolean',
+          'description': 'Plan only; change nothing',
+        },
       },
     },
     annotations: const McpToolAnnotations(
