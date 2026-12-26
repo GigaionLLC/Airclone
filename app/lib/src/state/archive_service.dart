@@ -196,6 +196,22 @@ class ArchiveService {
       );
       return job.id;
     }
+    if (extracts) {
+      final why = await _checkExtractNames(
+        cmd,
+        rclone,
+        first,
+        replaces: replaces,
+      );
+      if (why != null || stopped) {
+        jobs.markDone(
+          job.id,
+          stopped ? JobStatus.canceled : JobStatus.failed,
+          error: why,
+        );
+        return job.id;
+      }
+    }
     final config = replaces ? await _configOf(first) : null;
     // The archive program goes on when the engine is changed meanwhile. This is
     // the engine of now, or null when that is not known to read the same config:
@@ -631,6 +647,45 @@ class ArchiveService {
     return names.outcome(ignoresCase: ignoresCase);
   }
 
+  Future<String?> _checkExtractNames(
+    ArchiveCommand cmd,
+    String binary,
+    RcloneClient? client, {
+    required bool replaces,
+  }) async {
+    final names = <String>[];
+    try {
+      await _readList(
+        buildArchiveCommand(
+          op: ArchiveOp.list,
+          source: cmd.sourceLabel,
+          extraFlags: ['--plain'],
+        ),
+        names.add,
+        binary: binary,
+      );
+      if (replaces) {
+        if (client == null)
+          return 'Could not check the destination. Nothing was extracted.';
+        final current = await RcApi(client).operations.listOrNull(
+          cmd.destLabel,
+          '',
+          opt: const {'recurse': true, 'noModTime': true, 'noMimeType': true},
+        );
+        if (current == null)
+          return 'Could not check the destination. Nothing was extracted.';
+        names.addAll(current.map((entry) => entry.path));
+      }
+    } on ArchiveError catch (e) {
+      return 'Could not check the archive. Nothing was extracted. ${e.message}';
+    } on RcloneException {
+      return 'Could not check the destination. Nothing was extracted.';
+    }
+    return canonicalPathCollision(names)
+        ? 'Two names would land in the same place. Nothing was extracted.'
+        : null;
+  }
+
   /// Largest number of `archive list` lines kept in memory / rendered — a
   /// pathological archive (millions of entries) would otherwise buffer hundreds of
   /// MB and freeze the text layout. Beyond this we stop accumulating and note it.
@@ -641,14 +696,28 @@ class ArchiveService {
   /// child rather than orphan it holding the config + connections. Throws
   /// [ArchiveError] on a missing binary, timeout, or non-zero exit.
   Future<String> listContents(ArchiveCommand cmd) async {
-    // Belt-and-braces with archiveEnabledProvider, which hides the menu items: a
-    // store build must not be able to reach a spawn even if a future caller
-    // forgets the UI gate. rclone has no RC method for archives, so there is
-    // nothing to degrade to - refusing is the honest outcome.
+    final lines = <String>[];
+    var truncated = false;
+    await _readList(cmd, (line) {
+      if (lines.length < _listCap) {
+        lines.add(line);
+      } else {
+        truncated = true;
+      }
+    });
+    final out = lines.join('\n');
+    return truncated ? '$out\n… (truncated at $_listCap entries)' : out;
+  }
+
+  Future<void> _readList(
+    ArchiveCommand cmd,
+    void Function(String) onLine, {
+    String? binary,
+  }) async {
     if (!subprocessAllowedHere) {
       throw const ArchiveError('Archives are not available in this build.');
     }
-    final rclone = await _rclone();
+    final rclone = binary ?? await _rclone();
     if (rclone == null) {
       throw const ArchiveError('The rclone engine binary was not found.');
     }
@@ -665,19 +734,11 @@ class ArchiveService {
       throw ArchiveError('$e');
     }
     WindowsChildJob.adopt(proc.pid);
-    final lines = <String>[];
-    var truncated = false;
     final err = StringBuffer();
     final outDone = proc.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .forEach((l) {
-          if (lines.length < _listCap) {
-            lines.add(l);
-          } else {
-            truncated = true;
-          }
-        });
+        .forEach(onLine);
     final errDone = proc.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
         .forEach(err.write);
@@ -696,8 +757,6 @@ class ArchiveService {
         e.isEmpty ? 'rclone exited with code $code' : e.split('\n').last,
       );
     }
-    final out = lines.join('\n');
-    return truncated ? '$out\n… (truncated at $_listCap entries)' : out;
   }
 }
 

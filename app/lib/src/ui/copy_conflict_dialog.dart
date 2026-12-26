@@ -26,14 +26,16 @@ Future<ConflictChoice> showCopyConflictDialog(
   required int total,
   Set<String> folders = const {},
   Set<String> unlike = const {},
+  Set<String> equivalent = const {},
   String? doing,
 }) async {
   final c = AircloneTheme.of(context);
   final button = dialogButtonStyle(context);
   final n = collisions.length;
-  final apart = collisions.where(unlike.contains).length;
+  final separate = {...unlike, ...equivalent};
+  final apart = collisions.where(separate.contains).length;
   final merged = collisions
-      .where((name) => folders.contains(name) && !unlike.contains(name))
+      .where((name) => folders.contains(name) && !separate.contains(name))
       .length;
   Widget line(String name) =>
       Text(displayName(name), style: TextStyle(color: c.text, fontSize: 12));
@@ -104,7 +106,15 @@ Future<ConflictChoice> showCopyConflictDialog(
                 style: TextStyle(color: c.text, fontSize: 13),
               ),
             ],
-            if (apart > 0) ...[
+            if (equivalent.isNotEmpty) ...[
+              const SizedBox(height: Space.x3),
+              Text(
+                'Some names use a different spelling of the same name. '
+                'Keep both gives the incoming item another name.',
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
+            ],
+            if (unlike.isNotEmpty) ...[
               const SizedBox(height: Space.x3),
               Text(
                 apart < n

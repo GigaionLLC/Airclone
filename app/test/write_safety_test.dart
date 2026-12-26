@@ -34,6 +34,7 @@ import 'package:airclone/src/ui/delete_action.dart';
 import 'package:airclone/src/ui/leftovers_dialog.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -2405,6 +2406,75 @@ void _realEngine() {
       },
       skip: exe.isEmpty || !(Platform.isLinux || Platform.isMacOS),
     );
+
+    test(
+      'canonical equivalents on the macOS test volume keep both files',
+      () async {
+        const composed = 'caf\u00E9.txt';
+        const decomposed = 'cafe\u0301.txt';
+        write({'source/$decomposed': 'new', 'dest/$composed': 'old'});
+        final alias = File('$root/w/dest/$decomposed');
+        expect(
+          alias.existsSync(),
+          isTrue,
+          reason: 'requires a normalizing macOS test volume',
+        );
+        final ops = c.read(fileOpsProvider);
+        write({'dest/rename.txt': 'unchanged'});
+        await expectLater(
+          ops.rename(disk, 'dest/rename.txt', decomposed),
+          throwsA(isA<RcloneException>()),
+        );
+        expect(alias.readAsStringSync(), 'old');
+        expect(File('$root/w/dest/rename.txt').readAsStringSync(), 'unchanged');
+
+        for (final kind in [JobType.copy, JobType.move]) {
+          final existing = kind == JobType.copy
+              ? {composed}
+              : {composed, 'caf\u00E9 (2).txt'};
+          final plan = planPaste(
+            [decomposed],
+            existing,
+            ConflictChoice.keepBoth,
+          ).single;
+          final job = await _move(
+            c,
+            'source/${plan.src}',
+            'dest/${plan.dst}',
+            src: disk,
+            dst: disk,
+            type: kind,
+            replaces: false,
+          );
+          expect(job.status, JobStatus.success, reason: job.error);
+          expect(alias.readAsStringSync(), 'old');
+          expect(File('$root/w/dest/${plan.dst}').readAsStringSync(), 'new');
+        }
+      },
+      skip: exe.isEmpty || !Platform.isMacOS,
+    );
+
+    test('archive extraction refuses two spellings of the same name', () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('caf\u00E9/a.txt', 'one'))
+        ..addFile(ArchiveFile.string('cafe\u0301/b.txt', 'two'));
+      final zipped = File('$root/notes.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
+      final svc = c.read(archiveServiceProvider);
+      await svc.runJob(
+        buildArchiveCommand(
+          op: ArchiveOp.extract,
+          source: zipped.path,
+          dest: '${disk.fs}out',
+        ),
+      );
+      expect(
+        (await _over(c)).error,
+        contains('Two names would land in the same place'),
+      );
+      expect(Directory('${disk.fs}out').existsSync(), isFalse);
+      expect(zipped.existsSync(), isTrue);
+    });
 
     test('a search below the top finds the file itself, not one of the same '
         'name a folder deeper', () async {

@@ -189,6 +189,17 @@ class TransferService {
           (linked != null ||
               await _movesByItself(client, srcRemote, dstRemote));
       // The engine sets only a file aside, and only for another file.
+      if (approval != null && isDir) {
+        final why = await _checkFolderSpellings(
+          client,
+          folderFs(srcRemote, srcPath),
+          folderFs(dstRemote, dstPath),
+        );
+        if (why != null) {
+          jobs.markDone(job.id, JobStatus.failed, error: why);
+          return;
+        }
+      }
       if (approval != null && !await approval.stillApproved(client)) {
         jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
         return;
@@ -386,6 +397,35 @@ class TransferService {
 
   /// Puts back what an earlier attempt that was cut off has set aside. Ends job
   /// [jobId] and returns false when that does not work.
+  Future<String?> _checkFolderSpellings(
+    RcloneClient client,
+    String source,
+    String destination,
+  ) async {
+    try {
+      final ops = RcApi(client).operations;
+      final trees = await Future.wait([
+        for (final fs in [source, destination])
+          ops.listOrNull(
+            fs,
+            '',
+            opt: const {'recurse': true, 'noModTime': true, 'noMimeType': true},
+          ),
+      ]);
+      if (trees.every((entries) => entries != null)) {
+        return canonicalPathCollision([
+              for (final entries in trees)
+                for (final entry in entries!) entry.path,
+            ])
+            ? 'Two names would land in the same place. Nothing was replaced.'
+            : null;
+      }
+    } on RcloneException {
+      // The destination must still match the one that was approved.
+    }
+    return 'Could not check the names in both folders. Nothing was replaced.';
+  }
+
   Future<bool> _tidied(int jobId, _Replacing old) async {
     final left = await old.putBack();
     if (left == null) return true;

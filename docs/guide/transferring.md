@@ -10,9 +10,6 @@ using Sync.
 
 ## The four modes
 
-If something in the destination changes after the Replace question, Airclone
-stops that item and asks you to open the folder and try again.
-
 These are the four radio buttons in the transfer dialog, with the one-line
 description the app prints under each.
 
@@ -44,6 +41,11 @@ Airclone will not let a one-way Sync run without saying this to you first. See
 ## The quick ways to move files
 
 For everyday copying you do not need the transfer dialog at all.
+
+If something in the destination changes after the Replace question, Airclone
+stops that item and asks you to open the folder and try again. If two names
+use different spellings of the same accent, **Keep both** gives the incoming
+item a numbered name.
 
 **Copy, cut and paste.** Select files, `Copy` or `Cut`, open the destination
 folder, `Paste`. On the desktop shell those are `Ctrl + C`, `Ctrl + X` and

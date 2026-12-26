@@ -1,4 +1,6 @@
-/// Those of [paths] that are the same as another one but for their case, as in a
+import 'package:unorm_dart/unorm_dart.dart' show nfc;
+
+/// Those of [paths] that differ only in case or Unicode spelling, as in a
 /// listing of everything in the folder [below]. What is in a folder that is
 /// named already is not.
 List<String> namesAlike(Iterable<String> paths, {String below = ''}) {
@@ -30,8 +32,30 @@ enum ConflictChoice { skip, overwrite, keepBoth, cancel }
 /// A planned paste: copy/move source name [src] to destination name [dst].
 typedef PastePlan = ({String src, String dst});
 
-String _exact(String name) => name;
-String _folded(String name) => name.toLowerCase();
+/// Equality for a write decision. A name can have more than one Unicode
+/// spelling, so compare their canonical forms while retaining the original for
+/// the engine and for display.
+final _nonAscii = RegExp(r'[^\x00-\x7F]');
+
+String canonicalName(String name) =>
+    _nonAscii.hasMatch(name) ? nfc(name) : name;
+String _folded(String name) => canonicalName(name.toLowerCase());
+
+/// Whether two paths name the same entry under canonical normalization.
+/// Includes the implicit folders in archive listings and object stores.
+bool canonicalPathCollision(Iterable<String> paths) {
+  final spellings = <String, String>{};
+  for (final raw in paths) {
+    final path = raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+    for (var end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) {
+      final part = path.substring(0, end);
+      if (spellings.putIfAbsent(canonicalName(part), () => part) != part) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /// The [names] that cannot be written as they are: something in [destNames]
 /// has the name already, or an earlier one of [names] does.
@@ -42,7 +66,7 @@ List<String> collidingNames(
   Iterable<String> destNames, {
   bool ignoreCase = false,
 }) {
-  final key = ignoreCase ? _folded : _exact;
+  final key = ignoreCase ? _folded : canonicalName;
   final taken = destNames.map(key).toSet();
   return [
     for (final n in names)
@@ -76,14 +100,25 @@ List<PastePlan> planPaste(
   Set<String> folders = const {},
 }) {
   if (choice == ConflictChoice.cancel) return const [];
-  final key = ignoreCase ? _folded : _exact;
+  final key = ignoreCase ? _folded : canonicalName;
   final there = destNames.map(key).toSet();
+  final destinationSpellings = <String, Set<String>>{};
+  for (final name in destNames) {
+    (destinationSpellings[key(name)] ??= {}).add(
+      ignoreCase ? name.toLowerCase() : name,
+    );
+  }
   final used = {...destNames.map(_folded), ...names.map(_folded)};
   final incoming = <String>{};
   final coming = ours.map(key).toSet();
   final out = <PastePlan>[];
   for (final name in names) {
     final inFolder = there.contains(key(name));
+    final alternateSpelling =
+        inFolder &&
+        destinationSpellings[key(name)]!.any(
+          (spelling) => spelling != (ignoreCase ? name.toLowerCase() : name),
+        );
     final twice = !incoming.add(key(name));
     var dst = name;
     if (coming.contains(key(name))) {
@@ -91,7 +126,10 @@ List<PastePlan> planPaste(
       used.add(_folded(dst));
     } else if (inFolder || twice) {
       if (choice == ConflictChoice.skip) continue;
-      if (twice || choice == ConflictChoice.keepBoth || unlike.contains(name)) {
+      if (twice ||
+          alternateSpelling ||
+          choice == ConflictChoice.keepBoth ||
+          unlike.contains(name)) {
         dst = _free(name, used, folders.contains(name));
         used.add(_folded(dst));
       }
@@ -121,7 +159,7 @@ final _ending = RegExp(r'(\.tar)?\.[^.]*$', caseSensitive: false);
 /// The new name differs from every one in [existing] by more than its case, so
 /// it is free on every remote.
 String uniqueName(String name, Set<String> existing, {bool isFolder = false}) =>
-    existing.contains(name)
+    existing.any((other) => canonicalName(other) == canonicalName(name))
     ? _free(name, existing.map(_folded).toSet(), isFolder)
     : name;
 
@@ -204,6 +242,7 @@ Future<bool> isWithin(
     if (place[i] == folder[i]) continue;
     // The names of remotes are always told apart by case.
     if (i == 0 || _folded(place[i]) != _folded(folder[i])) return false;
+    if (canonicalName(place[i]) == canonicalName(folder[i])) continue;
     sameCase = false;
   }
   return sameCase || await ignoresCase();

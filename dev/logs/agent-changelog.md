@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 08:43] - Keep both when accents are written in different ways
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Name conflict checks, rename, paste, archive preflight, regression tests, and the macOS test workflow.
+
+**Database/API Changes:** None
+
+**Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
+
+
 ## [2026-12-26 08:40] - Check the agreed destination again before replacing
 
 **Agent:** Codex (GPT-6)

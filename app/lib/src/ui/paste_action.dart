@@ -393,7 +393,9 @@ askWhereToWrite(
     final isFolder =
         name.isEmpty ||
         there.folders.any((f) => f.toLowerCase() == name.toLowerCase());
-    var keep = isFolder != folder;
+    var keep =
+        isFolder != folder ||
+        there._differentSpelling(name, byCase: await there.ignoresCase());
     for (final s in sources) {
       final place = placeOf(s);
       keep |=
@@ -500,7 +502,8 @@ class _Destination {
     this._client,
     this._fs,
     this._path,
-  ) : _folded = {for (final n in taken) n.toLowerCase()};
+  ) : _canonical = {for (final n in taken) canonicalName(n)},
+      _folded = {for (final n in taken) canonicalName(n.toLowerCase())};
 
   final List<String> place;
   final RcloneClient _client;
@@ -515,11 +518,13 @@ class _Destination {
 
   /// Added to by [take] only.
   final Set<String> taken;
+  final Set<String> _canonical;
   final Set<String> _folded;
 
   void take(String name) {
     taken.add(name);
-    _folded.add(name.toLowerCase());
+    _canonical.add(canonicalName(name));
+    _folded.add(canonicalName(name.toLowerCase()));
   }
 
   /// Names that what is being sent now will have there.
@@ -617,8 +622,18 @@ class _Destination {
 
   /// Whether [name] is taken.
   Future<bool> has(String name) async =>
-      taken.contains(name) ||
-      (_folded.contains(name.toLowerCase()) && await ignoresCase());
+      _canonical.contains(canonicalName(name)) ||
+      (_folded.contains(canonicalName(name.toLowerCase())) &&
+          await ignoresCase());
+
+  bool _differentSpelling(String name, {required bool byCase}) {
+    final compare = byCase ? name.toLowerCase() : name;
+    final key = canonicalName(compare);
+    return taken.any((old) {
+      final spelling = byCase ? old.toLowerCase() : old;
+      return spelling != compare && canonicalName(spelling) == key;
+    });
+  }
 
   /// What to send of [names] and under which names, once the user has been asked
   /// about those that are taken. Null when they cancel. [keepBoth] is the answer
@@ -635,19 +650,21 @@ class _Destination {
     var byCase = false;
     final alike = collidingNames(names, taken, ignoreCase: true);
     // A name can be taken as it is, and be one of ours but for its case.
-    final oursFolded = {for (final n in _ours) n.toLowerCase()};
+    final oursFolded = {for (final n in _ours) canonicalName(n.toLowerCase())};
     final likeOurs = names.any(
-      (n) => !_ours.contains(n) && oursFolded.contains(n.toLowerCase()),
+      (n) =>
+          !_ours.contains(n) &&
+          oursFolded.contains(canonicalName(n.toLowerCase())),
     );
     if ((alike.length > collisions.length || likeOurs) && await ignoresCase()) {
       byCase = true;
       collisions = alike;
     }
     // Those get a name of their own, so there is nothing to ask about them.
-    final ours = byCase ? oursFolded : _ours;
+    final ours = byCase ? oursFolded : _ours.map(canonicalName).toSet();
     collisions = [
       for (final n in collisions)
-        if (!ours.contains(byCase ? n.toLowerCase() : n)) n,
+        if (!ours.contains(canonicalName(byCase ? n.toLowerCase() : n))) n,
     ];
     if (!context.mounted) return null;
     var here = const <String, bool>{};
@@ -657,11 +674,11 @@ class _Destination {
       choice = ConflictChoice.keepBoth;
     } else if (collisions.isNotEmpty) {
       Set<String> among(Set<String> known) {
-        final folded = {for (final f in known) f.toLowerCase()};
+        String key(String n) => canonicalName(byCase ? n.toLowerCase() : n);
+        final keys = known.map(key).toSet();
         return {
           for (final n in collisions)
-            if (known.contains(n) || byCase && folded.contains(n.toLowerCase()))
-              n,
+            if (keys.contains(key(n))) n,
         };
       }
 
@@ -677,8 +694,15 @@ class _Destination {
                   !(isFolder ? there : filesThere).contains(n))
             n,
       };
+      final equivalent = {
+        for (final name in collisions)
+          if (_differentSpelling(name, byCase: byCase)) name,
+      };
+      unlike = unlike.difference(equivalent);
       final checks = <String, ReplacementCheck>{};
-      final replaceable = collisions.where((n) => !unlike.contains(n)).toList();
+      final replaceable = collisions
+          .where((n) => !unlike.contains(n) && !equivalent.contains(n))
+          .toList();
       for (var start = 0; start < replaceable.length; start += 12) {
         await Future.wait([
           for (final n in replaceable.skip(start).take(12))
@@ -692,6 +716,7 @@ class _Destination {
         total: names.length,
         folders: there,
         unlike: unlike,
+        equivalent: equivalent,
         doing: doing,
       );
       if (!context.mounted || choice == ConflictChoice.cancel) return null;
