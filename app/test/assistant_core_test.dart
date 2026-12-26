@@ -1,0 +1,720 @@
+/// Who may do what: the switches, places, permissions, limits, and the list of
+/// what was done.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/commands.dart';
+import 'package:airclone/src/assistant/errors.dart';
+import 'package:airclone/src/assistant/gate.dart';
+import 'package:airclone/src/assistant/look_actions.dart';
+import 'package:airclone/src/assistant/place_path.dart';
+import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone/src/webui/webui_param_guards.dart';
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'assistant_rig.dart';
+
+const _config = {
+  'gd': {'type': 'drive', 'token': '{"refresh_token":"one","expiry":"a"}'},
+  's3': {'type': 's3', 'provider': 'Other', 'secret_access_key': 'k'},
+};
+
+Map<String, dynamic> _file(String path, {bool dir = false}) => {
+  'Name': path.split('/').last,
+  'Path': path,
+  'IsDir': dir,
+  'Size': dir ? -1 : 3,
+};
+
+FakeEngine _engine([Map<String, Object?> config = _config]) => FakeEngine(
+  config: config,
+  (method, params) => switch (method) {
+    'operations/list' when (params['opt'] as Map)['recurse'] == true => {
+      'jobid': 7,
+    },
+    'operations/list' => {
+      'list': [
+        _file([params['remote'], 'a.txt'].where((p) => p != '').join('/')),
+      ],
+    },
+    'operations/stat' => {'item': _file(params['remote'] as String)},
+    'operations/fsinfo' => {
+      'Features': {'Copy': true, 'About': false},
+      'Root': '/home/me/secret',
+    },
+    'job/status' => {
+      'finished': true,
+      'success': true,
+      'output': {
+        'list': [_file('Work/a.txt')],
+      },
+    },
+    _ => <String, dynamic>{},
+  },
+);
+
+/// Every command with arguments it takes, for the place [id].
+Map<String, Map<String, Object?>> _all(String id) => {
+  'places': {},
+  'list': {'place': id, 'path': ''},
+  'search': {'place': id, 'path': '', 'query': 'a'},
+  'details': {'place': id, 'path': 'a.txt'},
+  'folder_size': {'place': id, 'path': ''},
+  'open_in_airclone': {'place': id, 'path': ''},
+  'read_file': {'place': id, 'path': 'a.txt'},
+  'new_folder': {'place': id, 'parent': '', 'name': 'n'},
+  'copy': {'srcPlace': id, 'srcPath': 'a', 'dstPlace': id, 'dstPath': 'b'},
+  'move': {'srcPlace': id, 'srcPath': 'a', 'dstPlace': id, 'dstPath': 'b'},
+  'rename': {'place': id, 'path': 'a', 'newName': 'b'},
+  'transfers': {'action': 'list'},
+  'tasks': {'action': 'list'},
+  'delete': {
+    'place': id,
+    'paths': ['a'],
+  },
+};
+
+void main() {
+  group('switches', () {
+    test(
+      'at first everything is refused, and the engine is not asked',
+      () async {
+        final engine = _engine();
+        final rig = AssistantRig(engine);
+        for (final e in _all('p_000000000000').entries) {
+          await expectLater(
+            rig.ask(e.key, e.value),
+            refused(AssistantCode.off),
+            reason: e.key,
+          );
+          await expectLater(
+            rig.ask(e.key, e.value, by: terminal),
+            refused(AssistantCode.cliOff),
+            reason: e.key,
+          );
+        }
+        expect(engine.asked, isEmpty);
+      },
+    );
+
+    test('one switch does not count for the other', () async {
+      final rig = AssistantRig(_engine());
+      await rig.cliOn();
+      await expectLater(rig.ask('places', {}), refused(AssistantCode.off));
+      await rig.ask('places', {}, by: terminal);
+
+      final other = AssistantRig(_engine());
+      await other.allow('gd', {Permission.look});
+      await expectLater(
+        other.ask('places', {}, by: terminal),
+        refused(AssistantCode.cliOff),
+      );
+      await other.ask('places', {});
+    });
+
+    test('turning it off counts for the next call', () async {
+      final rig = AssistantRig(_engine());
+      await rig.allow('gd', {Permission.look});
+      await rig.ask('places', {});
+      await rig.core.changeSettings(terminal, 'mcp.off', {});
+      await expectLater(rig.ask('places', {}), refused(AssistantCode.off));
+    });
+  });
+
+  group('the settings file', () {
+    late AssistantRig rig;
+    setUp(() async {
+      rig = AssistantRig(_engine());
+      await rig.allow('gd', {Permission.look, Permission.add}, root: 'Work');
+      await rig.cliOn();
+    });
+
+    test('comes back as it was, readable for the user alone', () async {
+      final now = await rig.settings.load();
+      expect((now.enabled, now.cliEnabled, now.damaged), (true, true, false));
+      expect(now.places.single.root, 'Work');
+      expect(now.allowed(now.places.single), {Permission.look, Permission.add});
+      if (!Platform.isWindows) {
+        expect(rig.settings.file.statSync().modeString(), 'rw-------');
+        expect(rig.settings.file.parent.statSync().modeString(), 'rwx------');
+      }
+      expect(File('${rig.settings.file.path}.new').existsSync(), false);
+    });
+
+    test('anything odd in it turns everything off', () async {
+      final file = rig.settings.file;
+      final good = file.readAsStringSync();
+      String changed(void Function(Map<String, dynamic> all) how) {
+        final all = jsonDecode(good) as Map<String, dynamic>;
+        how(all);
+        return jsonEncode(all);
+      }
+
+      Map<String, dynamic> grant(Map<String, dynamic> all) =>
+          (all['places'] as List).single as Map<String, dynamic>;
+      final bad = {
+        'empty': '',
+        'cut off': good.substring(0, good.length - 5),
+        'a list': '[]',
+        'newer': changed((a) => a['schema'] = 2),
+        'a new field': changed((a) => a['more'] = 1),
+        'a field less': changed((a) => a.remove('cliEnabled')),
+        'text for a switch': changed((a) => a['enabled'] = 'true'),
+        'unknown set': changed((a) => a['set'] = 'all'),
+        'unknown permission': changed((a) => grant(a)['allow'] = ['root']),
+        'no place': changed((a) => grant(a).remove('remote')),
+        'a way out': changed((a) => grant(a)['root'] = '../x'),
+        'twice': changed((a) => (a['places'] as List).add(grant(a))),
+      };
+      for (final MapEntry(:key, :value) in bad.entries) {
+        file.writeAsStringSync(value);
+        final now = await rig.settings.load();
+        expect(
+          (now.damaged, now.enabled, now.cliEnabled, now.places.length),
+          (true, false, false, 0),
+          reason: key,
+        );
+        for (final by in [assistant, terminal]) {
+          await expectLater(
+            rig.ask('places', {}, by: by),
+            refused(AssistantCode.settingsDamaged),
+            reason: key,
+          );
+        }
+        // Not made good by a command either.
+        await expectLater(
+          rig.core.changeSettings(terminal, 'cli.on', {}),
+          refused(AssistantCode.settingsDamaged),
+        );
+        final said = await rig.core.changeSettings(terminal, 'status', {});
+        expect(said.data['damaged'], true);
+        expect(file.readAsStringSync(), value, reason: key);
+      }
+      await rig.settings.startAnew();
+      expect((await rig.settings.load()).damaged, false);
+      expect(File('${file.path}.damaged').existsSync(), true);
+    });
+
+    test('one that others may write does not count', () async {
+      Process.runSync('chmod', ['666', rig.settings.file.path]);
+      expect((await rig.settings.load()).damaged, true);
+    }, skip: Platform.isWindows);
+  });
+
+  group('places', () {
+    test('an unknown one and one that is not ticked look the same', () async {
+      final rig = AssistantRig(_engine());
+      await rig.allow('gd', {Permission.look});
+      final s3 = (await rig.place('s3')).id;
+      final said = <String>{};
+      for (final id in [s3, 'p_123456789abc', 's3', 'gd', '']) {
+        try {
+          await rig.ask('list', {'place': id.isEmpty ? 'x' : id, 'path': ''});
+        } on AssistantError catch (e) {
+          said.add('${e.code} ${e.message}');
+        }
+      }
+      expect(said, hasLength(1));
+      expect(said.single, contains('not shared with assistants'));
+      final shown = await rig.ask('places', {});
+      expect((shown['places']! as List).single['name'], 'gd');
+    });
+
+    test('in a terminal a name will do, if only one place has it', () async {
+      final rig = AssistantRig(
+        _engine(),
+        local: [folderAt('/one', 'Pictures'), folderAt('/two', 'Pictures')],
+      );
+      await rig.cliOn();
+      final args = {'place': 'gd', 'path': ''};
+      expect((await rig.ask('list', args, by: terminal))['path'], '');
+      await expectLater(
+        rig.ask('list', {'place': 'Pictures', 'path': ''}, by: terminal),
+        refused(AssistantCode.placeUnclear),
+      );
+    });
+
+    Future<bool> stillOpen(
+      Map<String, Object?> later, {
+      String at = 'x',
+    }) async {
+      final config = <String, Object?>{
+        'x': {'type': 'alias', 'remote': 'gd:Work'},
+        'gd': {..._config['gd']!},
+      };
+      final engine = _engine(config);
+      final rig = AssistantRig(engine);
+      final id = await rig.allow(at, {Permission.look});
+      config.addAll(later);
+      try {
+        await rig.ask('list', {'place': id, 'path': ''});
+        return true;
+      } on AssistantError catch (e) {
+        expect(e.code, AssistantCode.notAllowedPlace);
+        final status = await rig.core.changeSettings(terminal, 'status', {});
+        expect((status.data['places']! as List).single['paused'], true);
+        return false;
+      }
+    }
+
+    test('one that leads elsewhere by now is paused', () async {
+      expect(await stillOpen({}), true);
+      const gd = 'gd';
+      final its = _config[gd]!;
+      for (final (later, open) in <(Map<String, Object?>, bool)>[
+        // The engine writes a new token every hour.
+        (
+          {
+            gd: {...its, 'token': '{"refresh_token":"one","expiry":"b"}'},
+          },
+          true,
+        ),
+        (
+          {
+            gd: {...its, 'airclone_folder': 'Clouds'},
+          },
+          true,
+        ),
+        // Another account, folder, kind or target.
+        (
+          {
+            gd: {...its, 'token': '{"refresh_token":"two","expiry":"a"}'},
+          },
+          false,
+        ),
+        (
+          {
+            gd: {...its, 'root_folder_id': 'z'},
+          },
+          false,
+        ),
+        (
+          {
+            gd: {'type': 's3'},
+          },
+          false,
+        ),
+        (
+          {
+            'x': {'type': 'alias', 'remote': 'gd:Other'},
+          },
+          false,
+        ),
+        (
+          {
+            'x': {'type': 'alias', 'remote': '/home/me'},
+          },
+          false,
+        ),
+      ]) {
+        expect(await stillOpen(later), open, reason: '$later');
+      }
+    });
+  });
+
+  group('permissions', () {
+    test('each command needs its own, and none of them does more', () async {
+      const needed = {
+        'list': Permission.look,
+        'search': Permission.look,
+        'details': Permission.look,
+        'folder_size': Permission.look,
+        'open_in_airclone': Permission.look,
+        'read_file': Permission.read,
+        'new_folder': Permission.add,
+        'copy': Permission.add,
+        'move': Permission.move,
+        'rename': Permission.move,
+        'delete': Permission.delete,
+      };
+      for (final e in needed.entries) {
+        final rig = AssistantRig(_engine());
+        final id = await rig.allow(
+          'gd',
+          {...Permission.values}..remove(e.value),
+        );
+        await expectLater(
+          rig.ask(e.key, _all(id)[e.key]!),
+          refused(AssistantCode.notAllowedPermission),
+          reason: e.key,
+        );
+      }
+    });
+
+    test('what goes into another place has to be readable', () {
+      Set<Object> needs(String c, bool same) => {
+        ...needsOf(c, samePlace: same),
+      };
+      const add = ('dstPlace', Permission.add);
+      const read = ('srcPlace', Permission.read);
+      const move = ('srcPlace', Permission.move);
+      expect(needs('copy', true), {add});
+      expect(needs('copy', false), {add, read});
+      expect(needs('move', true), {move, add});
+      expect(needs('move', false), {move, add, read});
+    });
+
+    test('a connection can only narrow them', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {Permission.read});
+      const only = Caller(name: 'r', cli: false, only: {Permission.look});
+      await expectLater(
+        rig.ask('list', {'place': id, 'path': ''}, by: only),
+        refused(AssistantCode.notAllowedPlace),
+      );
+      final other = await rig.allow('s3', {...Permission.values});
+      await rig.ask('list', {'place': other, 'path': ''}, by: only);
+      await expectLater(
+        rig.ask('read_file', {'place': other, 'path': 'a'}, by: only),
+        refused(AssistantCode.notAllowedPermission),
+      );
+    });
+
+    test('what cannot be done yet is refused with everything allowed', () async {
+      final engine = _engine();
+      final rig = AssistantRig(engine);
+      final id = await rig.allow('gd', {...Permission.values});
+      await rig.cliOn();
+      for (final e in _all(id).entries) {
+        if (lookActions.containsKey(e.key)) {
+          await rig.ask(e.key, e.value);
+          continue;
+        }
+        for (final by in [assistant, terminal]) {
+          await expectLater(
+            rig.ask(e.key, e.value, by: by),
+            refused(AssistantCode.notAvailable),
+            reason: e.key,
+          );
+        }
+      }
+      // Nothing that changes anything, nothing with options, and no text of the
+      // caller but as a path.
+      const looks = {
+        'config/dump',
+        'operations/list',
+        'operations/stat',
+        'operations/fsinfo',
+        'job/status',
+      };
+      for (final (method, params) in engine.asked) {
+        expect(looks, contains(method));
+        expect(rcParamsViolation(method, params), null);
+        expect(params.keys, isNot(contains('_config')));
+        expect(params.keys, isNot(contains('_filter')));
+      }
+    });
+
+    test('typed text is never part of an fs', () async {
+      final engine = _engine();
+      final rig = AssistantRig(engine);
+      final id = await rig.allow('gd', {Permission.look});
+      const typed = 'x,copy_links=true:y';
+      for (final command in ['list', 'details', 'folder_size', 'search']) {
+        await rig.ask(command, {
+          'place': id,
+          'path': typed,
+          if (command == 'search') 'query': typed,
+        });
+      }
+      expect(engine.asked.where((a) => a.$2['remote'] == typed), isNotEmpty);
+      for (final (method, params) in engine.asked) {
+        if (params['fs'] case final Object fs) {
+          expect(fs, 'gd:', reason: method);
+        }
+      }
+    });
+  });
+
+  test('arguments have to be exactly those', () async {
+    final rig = AssistantRig(_engine());
+    final id = await rig.allow('gd', {Permission.look});
+    for (final (command, args) in <(String, Map<String, Object?>)>[
+      ('list', {'place': id}),
+      ('list', {'place': id, 'path': null}),
+      ('list', {'place': id, 'path': 1}),
+      ('list', {'place': id, 'path': '', 'fs': '/'}),
+      ('list', {'place': id, 'path': '', 'limit': 501}),
+      ('list', {'place': id, 'path': '', 'limit': 0}),
+      ('list', {'place': id, 'path': '', 'limit': '5'}),
+      ('list', {'place': id, 'path': '', 'cursor': '-1'}),
+      ('search', {'place': id, 'path': '', 'query': ''}),
+      ('folder_size', {'place': id, 'path': '', 'timeout': 301}),
+      ('places', {'all': true}),
+      ('config/dump', {}),
+      ('operations/list', {'fs': '/', 'remote': ''}),
+    ]) {
+      await expectLater(
+        rig.ask(command, args),
+        refused(AssistantCode.badRequest),
+        reason: '$command $args',
+      );
+    }
+  });
+
+  test('a path is names, and stays below where it starts', () {
+    for (final fine in ['', 'a', 'a/b', r'a\b', 'a:b', 'a.', ' ', '...', '-']) {
+      expect(isPlainPath(fine), true, reason: fine);
+    }
+    for (final bad in [
+      '/',
+      '/a',
+      'a/',
+      'a//b',
+      '.',
+      '..',
+      'a/..',
+      'a/./b',
+      'a\x00b',
+      'x' * 4097,
+      List.filled(65, 'a').join('/'),
+    ]) {
+      expect(isPlainPath(bad), false, reason: bad);
+    }
+    // Windows would make a way out of these.
+    for (final bad in [r'..\..\x', r'a\b', 'C:', 'a:b', '.. ', '...', 'a.']) {
+      expect(isPlainPath(bad, onWindowsDisk: true), false, reason: bad);
+    }
+  });
+
+  group('limits', () {
+    test('60 calls a minute, for all programs together', () async {
+      var now = DateTime(2026);
+      final rig = AssistantRig(_engine(), now: () => now);
+      await rig.allow('gd', {Permission.look});
+      await rig.cliOn();
+      for (var i = 0; i < 60; i++) {
+        await rig.ask('places', {}, by: i.isEven ? assistant : terminal);
+      }
+      const another = Caller(name: 'another', cli: false);
+      await expectLater(
+        rig.ask('places', {}, by: another),
+        refused(AssistantCode.tooMany),
+      );
+      // It can still be turned off.
+      await rig.core.changeSettings(terminal, 'mcp.off', {});
+      await rig.core.changeSettings(terminal, 'cli.on', {});
+      now = now.add(const Duration(minutes: 1));
+      await rig.ask('places', {}, by: terminal);
+    });
+
+    test('an answer has an end, and says so', () async {
+      final many = [for (var i = 0; i < 900; i++) _file('$i${'ü"' * 100}')];
+      final rig = AssistantRig(
+        FakeEngine(config: _config, (_, _) => {'list': many}),
+      );
+      final id = await rig.allow('gd', {Permission.look});
+      final page = await rig.core.call(assistant, 'list', {
+        'place': id,
+        'path': '',
+      });
+      final rows = page.data['entries']! as List;
+      expect(rows.length, inInclusiveRange(10, 499));
+      expect(jsonEncode(page.data).length, lessThanOrEqualTo(kMaxAnswerChars));
+      expect((page.truncated, page.cursor), (true, '${rows.length}'));
+    });
+
+    test('two long ones at a time, and time runs out', () async {
+      final never = Completer<Map<String, dynamic>>();
+      final rig = AssistantRig(
+        FakeEngine(config: _config, (_, _) => never.future),
+        callTime: const Duration(milliseconds: 300),
+      );
+      final id = await rig.allow('gd', {Permission.look});
+      final args = {'place': id, 'path': '', 'query': 'a'};
+      final two = [for (var i = 0; i < 2; i++) rig.ask('search', args)];
+      final late = [
+        for (final one in two) expectLater(one, refused(AssistantCode.limit)),
+      ];
+      expect(rig.core.running, 2);
+      await expectLater(rig.ask('search', args), refused(AssistantCode.busy));
+      await Future.wait(late);
+      expect(rig.core.running, 0);
+      // The engine is still at it.
+      await expectLater(rig.ask('search', args), refused(AssistantCode.busy));
+    });
+
+    test('a search that is given up stops in the engine', () async {
+      final engine = FakeEngine(
+        config: _config,
+        (method, _) =>
+            method == 'operations/list' ? {'jobid': 7} : {'finished': false},
+      );
+      final rig = AssistantRig(engine);
+      final id = await rig.allow('gd', {Permission.look});
+      final stop = CallStop();
+      final asked = expectLater(
+        rig.core.call(assistant, 'search', {
+          'place': id,
+          'path': '',
+          'query': 'a',
+        }, stop: stop),
+        refused(AssistantCode.cancelled),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      stop.stop(AssistantCode.cancelled);
+      await asked;
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.asked.map((a) => a.$1), contains('job/stop'));
+    });
+  });
+
+  test('what the engine says is not passed on', () async {
+    final rig = AssistantRig(
+      FakeEngine(
+        config: _config,
+        (method, _) => throw RcloneException(
+          method,
+          'token=abc123 at https://me:pw@example.com for /home/me/x',
+        ),
+      ),
+    );
+    final id = await rig.allow('gd', {Permission.look});
+    for (final command in ['list', 'search', 'details', 'folder_size']) {
+      try {
+        await rig.ask(command, _all(id)[command]!);
+        fail(command);
+      } on AssistantError catch (e) {
+        expect(e.message, AssistantCode.engine.text);
+      }
+    }
+  });
+
+  group('settings from a terminal', () {
+    test('allow, deny and what is left', () async {
+      final rig = AssistantRig(_engine());
+      Future<Map<String, Object?>> change(
+        String action, [
+        Map<String, Object?> args = const {},
+      ]) async => (await rig.core.changeSettings(terminal, action, args)).data;
+
+      var now = await change('mcp.allow', {
+        'place': 'gd',
+        'permissions': ['look', 'read'],
+      });
+      expect((now['assistant'], now['cli']), (true, false));
+      now = await change('mcp.deny', {
+        'place': 'gd',
+        'permissions': ['read'],
+      });
+      expect((now['places']! as List).single['permissions'], ['look']);
+      now = await change('mcp.deny', {'place': 'gd'});
+      expect(now['places'], isEmpty);
+
+      for (final (action, args) in <(String, Map<String, Object?>)>[
+        ('mcp.on', {}),
+        ('status', {'x': 1}),
+        ('cli.on', {'place': 'gd'}),
+        ('mcp.allow', {'place': 'gd'}),
+        ('mcp.allow', {'place': 'gd', 'permissions': <String>[]}),
+        (
+          'mcp.allow',
+          {
+            'place': 'gd',
+            'permissions': ['look', 'root'],
+          },
+        ),
+      ]) {
+        await expectLater(
+          change(action, args),
+          refused(AssistantCode.badRequest),
+          reason: '$action $args',
+        );
+      }
+      // Each change is in the list, also those that were refused.
+      final list = await rig.log.changes();
+      expect([
+        for (final e in list) e.action,
+      ], containsAll(['mcp.allow', 'mcp.deny', 'cli.on', 'unknown']));
+      expect(await rig.log.looks(), isEmpty);
+    });
+
+    test('taking one right away does not add those of a ready set', () async {
+      final rig = AssistantRig(_engine());
+      await rig.allow('gd', {...Permission.values});
+      await rig.settings.change(
+        (now) async => now.copyWith(set: AssistantSet.lookOnly),
+      );
+      final now = await rig.core.changeSettings(terminal, 'mcp.deny', {
+        'place': 'gd',
+        'permissions': ['read'],
+      });
+      expect((now.data['places']! as List).single['permissions'], ['look']);
+    });
+  });
+
+  group('the list of what was done', () {
+    ActivityEntry entry(
+      String path, {
+      bool looking = false,
+      Outcome outcome = Outcome.done,
+    }) => ActivityEntry(
+      time: DateTime(2026),
+      client: 'r',
+      action: looking ? 'list' : 'copy',
+      path: path,
+      outcome: outcome,
+      looking: looking,
+    );
+
+    test('every call is in it, and the same one is one row', () async {
+      final rig = AssistantRig(_engine());
+      final id = await rig.allow('gd', {Permission.look});
+      for (var i = 0; i < 3; i++) {
+        await rig.ask('list', {'place': id, 'path': 'Work'});
+      }
+      await expectLater(
+        rig.ask('list', {'place': 'p_x', 'path': '../x'}),
+        throwsA(anything),
+      );
+      final look = (await rig.log.looks()).single;
+      expect((look.place, look.path, look.repeats), ('gd', 'Work', 3));
+      final no = (await rig.log.changes()).single;
+      expect((no.place, no.outcome), ('', Outcome.refused));
+      expect(no.error, 'not_allowed_place');
+      // Also after the app was started again.
+      final again = ActivityLog(rig.log.file);
+      expect((await again.looks()).single.repeats, 3);
+      expect(await again.changes(), hasLength(1));
+      if (!Platform.isWindows) {
+        expect(rig.log.file.statSync().modeString(), 'rw-------');
+      }
+      await rig.log.clear();
+      expect(await ActivityLog(rig.log.file).looks(), isEmpty);
+    });
+
+    test('neither looking nor refusals push a change out', () async {
+      final rig = AssistantRig(_engine());
+      await rig.log.add(entry('the change'));
+      for (var i = 0; i < 600; i++) {
+        await rig.log.add(entry('$i', looking: true));
+        await rig.log.add(entry('$i', outcome: Outcome.refused));
+      }
+      for (final log in [rig.log, ActivityLog(rig.log.file)]) {
+        final changes = await log.changes();
+        expect(changes, hasLength(500));
+        expect(changes.last.path, 'the change');
+        expect(await log.looks(), hasLength(500));
+      }
+    });
+
+    test('no sign-in gets into it', () async {
+      final rig = AssistantRig(_engine());
+      await rig.cliOn();
+      await expectLater(
+        rig.ask('list', {
+          'place': 'none',
+          'path': 'x?access_token=abcdef123456&y',
+        }, by: const Caller(name: 'Bearer abcdef123456', cli: true)),
+        throwsA(anything),
+      );
+      final text = rig.log.file.readAsStringSync();
+      expect(text, isNot(contains('abcdef123456')));
+    });
+  });
+}
