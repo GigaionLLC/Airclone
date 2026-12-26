@@ -26,6 +26,7 @@ import 'quick/quick_client.dart';
 import 'settings_controller.dart';
 import 'settings_file.dart';
 import 'undecryptable_names.dart';
+import 'webui_activity.dart';
 
 /// Resolves the `--config` path the engine should spawn with (null = "let rclone
 /// use its own default location"). Pure and platform-parameterised so the
@@ -1093,6 +1094,8 @@ class EngineController extends Notifier<EngineUi> {
         parseEngineFlags(ref.read(engineFlagsProvider)),
       ),
       extraEnv: extraEnv,
+      // The Web UI's pages follow their own jobs; no expiry sweep while it is on.
+      sweepsBlocked: () => ref.read(webUiOnProvider),
       logSink: logEngineEvent,
       // The pane counts hidden entries; the ring only records that the
       // condition happened. See undecryptable_names.dart.

@@ -25,6 +25,7 @@ export 'src/oauth_flow.dart';
 export 'src/ffi_rclone_client.dart';
 export 'src/engine_exit.dart';
 export 'src/http_rclone_client.dart';
+export 'src/job_expiry_sweep.dart';
 export 'src/librclone_ffi.dart';
 export 'src/librclone_object_server.dart';
 export 'src/models/mount_info.dart';

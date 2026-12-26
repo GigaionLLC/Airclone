@@ -8,6 +8,7 @@ import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../startup_trace.dart';
 import 'engine_exit.dart';
+import 'job_expiry_sweep.dart';
 import 'oauth_flow.dart';
 import 'platform.dart';
 import 'rclone_client.dart';
@@ -195,10 +196,24 @@ class HttpRcloneClient
     this.onUndecryptableName,
     this.echoEngineLines = false,
     this.requestTimeout = const Duration(seconds: 30),
+    this.sweepsBlocked,
+    @visibleForTesting this.jobSweepFactory,
   }) : assert(
          _tagShape.hasMatch(instanceTag),
          'instanceTag must be a short filename-safe token: $instanceTag',
        );
+
+  /// Whether the finished-job sweep must wait now (the Web UI is on: its pages
+  /// follow their own jobs).
+  final bool Function()? sweepsBlocked;
+
+  /// Test seam for a sweep with a fake clock or other thresholds. Null builds
+  /// the normal one: 32 MiB, 30 s for 45 s, normal value 24h.
+  final RcJobExpirySweep Function(
+    RcJobSweepSend send,
+    bool Function()? sweepsBlocked,
+  )?
+  jobSweepFactory;
 
   /// Names this host's `rcd` children apart from every other host's.
   ///
@@ -274,6 +289,7 @@ class HttpRcloneClient
   String? _rcPass;
   String? _version;
   bool _quitting = false;
+  RcJobExpirySweep? _jobSweep;
   // Created on demand and CLOSED when the engine stops, rather than living as
   // long as the object. One client per process is fine for an app that starts
   // one engine and keeps it; a host that creates and quits clients — a test
@@ -582,6 +598,8 @@ class HttpRcloneClient
           _process = null;
           _port = null;
           _authHeader = null;
+          _jobSweep?.dispose();
+          _jobSweep = null;
           _noteUnexpectedExit(code, DateTime.now().difference(startedAt));
           onDied?.call();
         }
@@ -603,6 +621,13 @@ class HttpRcloneClient
       await _teardown();
       rethrow;
     }
+    _jobSweep =
+        jobSweepFactory?.call(_rpcUnwatched, sweepsBlocked) ??
+        RcJobExpirySweep(
+          send: _rpcUnwatched,
+          normalExpire: '24h',
+          sweepsBlocked: sweepsBlocked,
+        );
   }
 
   /// Stops the child if there is one and returns this object to its
@@ -610,6 +635,8 @@ class HttpRcloneClient
   /// no reap marker, no reap lock. Idempotent, and safe when nothing started.
   Future<void> _teardown() async {
     _quitting = true;
+    _jobSweep?.dispose();
+    _jobSweep = null;
     final proc = _process;
     if (proc != null) {
       proc.kill();
@@ -785,8 +812,44 @@ class HttpRcloneClient
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    final p = params ?? const <String, dynamic>{};
+    final sweep = _jobSweep;
+    await sweep?.beforeCall(method, p);
+    final result = await _rawCall(method, p);
+    sweep?.afterCall(
+      method,
+      p,
+      body: result.body,
+      error: result.error,
+      bytes: result.bytes,
+    );
+    final error = result.error;
+    if (error != null) throw error;
+    return result.body!;
+  }
+
+  /// One rc call without the job sweep seeing it, for the sweep's own calls.
+  Future<Map<String, dynamic>> _rpcUnwatched(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
+    final result = await _rawCall(method, params);
+    final error = result.error;
+    if (error != null) throw error;
+    return result.body!;
+  }
+
+  /// Sends one call and returns its body or error plus the answer's byte count.
+  Future<({Map<String, dynamic>? body, int bytes, Object? error})> _rawCall(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
     if (_port == null) {
-      throw RcloneException(method, 'engine not started');
+      return (
+        body: null,
+        bytes: 0,
+        error: RcloneException(method, 'engine not started'),
+      );
     }
     http.Response res;
     try {
@@ -799,26 +862,37 @@ class HttpRcloneClient
                 'Authorization': _authHeader!,
                 'Content-Type': 'application/json',
               },
-              body: jsonEncode(params ?? const {}),
+              body: jsonEncode(params),
             )
             .timeout(requestTimeout),
         onTransportFailure: (e, {required recovered}) =>
             _noteTransportFailure(method, e, recovered: recovered),
       );
     } on Object catch (e) {
-      throw RcloneException(method, 'transport error: $e');
+      return (
+        body: null,
+        bytes: 0,
+        error: RcloneException(method, 'transport error: $e'),
+      );
     }
-
-    final body = res.body.isEmpty
-        ? const <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
-
-    if (res.statusCode ~/ 100 != 2) {
-      final msg = (body['error'] ?? res.reasonPhrase ?? 'unknown error')
-          .toString();
-      throw RcloneException(method, msg, statusCode: res.statusCode);
+    final bytes = res.bodyBytes.length;
+    try {
+      final body = res.body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode ~/ 100 != 2) {
+        final msg = (body['error'] ?? res.reasonPhrase ?? 'unknown error')
+            .toString();
+        return (
+          body: body,
+          bytes: bytes,
+          error: RcloneException(method, msg, statusCode: res.statusCode),
+        );
+      }
+      return (body: body, bytes: bytes, error: null);
+    } on Object catch (e) {
+      return (body: null, bytes: bytes, error: e);
     }
-    return body;
   }
 
   // Rate limits kept SEPARATE by severity on purpose: a recovered blip must
@@ -956,6 +1030,8 @@ class HttpRcloneClient
     // NOT `if (_process == null) return`: the child may have died on its own,
     // and the marker, the lock and the HTTP client would then outlive it.
     // Asking rclone to exit is the only part that needs a live process.
+    _jobSweep?.dispose();
+    _jobSweep = null;
     if (_process != null) {
       _quitting = true;
       try {
