@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 20:10] - Homebrew
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `README.md`, `docs/guide/installing.md`, `docs/guide/getting-started.md`
+
+Airclone can be installed on a Mac with `brew install --cask gigaionllc/tap/airclone`. The list is its own project,
+GigaionLLC/homebrew-tap: every six hours its workflow takes the newest final release, installs and starts it on a GitHub Mac, and only
+then puts it in. Nothing has to be done for it at a release. From 1.4.0 the cask can also link `airclone-cli`. The readme
+said macOS 10.15, the guide 12; the engine needs 12.
+
 ## [2026-12-26 18:35] - Undo can be reached with the remote of a TV
 
 **Agent:** Claude Code (Claude Opus 5.6)
