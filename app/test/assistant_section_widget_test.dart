@@ -55,9 +55,15 @@ void main() {
     final rig = AssistantPageRig();
     await pumpAssistant(tester, rig);
 
-    expect(find.text('Let an assistant on this computer use Airclone'), findsOneWidget);
+    expect(
+      find.text('Let an assistant on this computer use Airclone'),
+      findsOneWidget,
+    );
     expect(find.text(assistantShort), findsOneWidget);
-    expect(find.text('Let commands in a terminal use Airclone'), findsOneWidget);
+    expect(
+      find.text('Let commands in a terminal use Airclone'),
+      findsOneWidget,
+    );
     expect(find.text(cliShort), findsOneWidget);
     expect(find.text('More about this'), findsOneWidget);
     for (final hidden in [
@@ -78,7 +84,10 @@ void main() {
     expect(find.text(assistantLong), findsOneWidget);
     expect(find.text(cliLong), findsOneWidget);
     expect(find.text(honest), findsOneWidget);
-    expect(find.text('Turning this off stops new requests at once.'), findsOneWidget);
+    expect(
+      find.text('Turning this off stops new requests at once.'),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'airclone-cli --mcp --only look can only narrow what is allowed here.',
@@ -160,7 +169,10 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.byTooltip('See names, sizes and dates, and search.'), findsOneWidget);
+    expect(
+      find.byTooltip('See names, sizes and dates, and search.'),
+      findsOneWidget,
+    );
     expect(find.text('See names, sizes and dates, and search.'), findsNothing);
     final tick = find.byKey(ValueKey('assistant.tick.$id'));
     expect(tester.widget<Checkbox>(tick).value, isTrue);
@@ -183,8 +195,7 @@ void main() {
     tester,
   ) async {
     final config = <String, Object?>{
-      for (var i = 1; i <= 9; i++)
-        'r$i': {'type': 's3', 'provider': 'Other'},
+      for (var i = 1; i <= 9; i++) 'r$i': {'type': 's3', 'provider': 'Other'},
     };
     final rig = AssistantPageRig(config: config);
     await rig.allow('r9', {Permission.look});
@@ -214,9 +225,7 @@ void main() {
         'g\u202Ed': {'type': 's3'},
       },
     );
-    await rig.settings.change(
-      (now) async => now.copyWith(enabled: true),
-    );
+    await rig.settings.change((now) async => now.copyWith(enabled: true));
     await pumpAssistant(tester, rig);
     expect(find.textContaining('U+202E'), findsOneWidget);
   });
@@ -233,9 +242,7 @@ void main() {
           return null;
         });
     addTearDown(
-      () => TestDefaultBinaryMessengerBinding
-          .instance
-          .defaultBinaryMessenger
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
     final rig = AssistantPageRig();
@@ -246,9 +253,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
-    final expected = assistantSnippets(assistantCommand())
-        .singleWhere((s) => s.id == 'claude-desktop')
-        .text;
+    final expected = assistantSnippets(
+      assistantCommand(),
+    ).singleWhere((s) => s.id == 'claude-desktop').text;
     expect(copied, expected);
     expect(copied, contains('airclone-cli'));
     expect(copied, contains('"--mcp"'));
@@ -260,11 +267,11 @@ void main() {
         tester,
       ) async {
         final rig = AssistantPageRig();
-        await rig.allow(
-          'gd',
-          {Permission.look, Permission.read, Permission.add},
-          shared: true,
-        );
+        await rig.allow('gd', {
+          Permission.look,
+          Permission.read,
+          Permission.add,
+        }, shared: true);
         await rig.settings.change(
           (now) async => now.copyWith(enabled: true, cliEnabled: true),
         );
@@ -296,22 +303,14 @@ void main() {
 
   testWidgets('narrow window does not overflow', (tester) async {
     final rig = AssistantPageRig();
-    await rig.allow('gd', {
-      Permission.look,
-      Permission.read,
-      Permission.add,
-    });
+    await rig.allow('gd', {Permission.look, Permission.read, Permission.add});
     await pumpAssistant(tester, rig, size: const Size(320, 800));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('large Interface size does not overflow', (tester) async {
     final rig = AssistantPageRig();
-    await rig.allow('gd', {
-      Permission.look,
-      Permission.read,
-      Permission.add,
-    });
+    await rig.allow('gd', {Permission.look, Permission.read, Permission.add});
     await pumpAssistant(
       tester,
       rig,
@@ -336,10 +335,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(RegExp('gd')), findsWidgets);
-    expect(
-      find.bySemanticsLabel(RegExp('Names and details')),
-      findsWidgets,
-    );
+    expect(find.bySemanticsLabel(RegExp('Names and details')), findsWidgets);
     await tester.ensureVisible(find.byKey(const ValueKey('assistant.copy')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Add folder'), findsWidgets);
@@ -374,11 +370,7 @@ void main() {
     tester,
   ) async {
     final rig = AssistantPageRig();
-    final id = await rig.allow(
-      'gd',
-      {...Permission.values},
-      shared: true,
-    );
+    final id = await rig.allow('gd', {...Permission.values}, shared: true);
     await pumpAssistant(tester, rig);
     final tick = find.byKey(ValueKey('assistant.tick.$id'));
     expect(tester.widget<Checkbox>(tick).value, isTrue);
@@ -407,7 +399,10 @@ void main() {
     expect(now.places.single.allow, {Permission.look});
     expect(now.places.single.shared, isTrue);
     expect(now.places.single.binding, isNot(oldBinding));
-    expect(await now.places.single.placeIn(await rig.catalogOf(rig.engine)), isNotNull);
+    expect(
+      await now.places.single.placeIn(await rig.catalogOf(rig.engine)),
+      isNotNull,
+    );
   });
 
   testWidgets('changes made outside show on focus and on the list revision', (
@@ -481,53 +476,56 @@ void main() {
     expect(now.places.single.root, 'Work');
   });
 
-  test('Add folder keeps old permissions only when the binding is the same', () async {
-    final rig = AssistantPageRig();
-    final container = ProviderContainer(
-      overrides: [assistantCoreProvider.overrideWith((_) async => rig.core)],
-    );
-    addTearDown(container.dispose);
-    final sub = container.listen(assistantSettingsProvider, (_, _) {});
-    addTearDown(sub.close);
-    final ctrl = container.read(assistantSettingsProvider.notifier);
-    await ctrl.reload();
-    final gd = await rig.place('gd');
-    expect(await ctrl.addFolder(gd, 'Work'), isNull);
-    await rig.settings.change((now) async {
-      final g = now.places.single;
-      return now.copyWith(
-        set: AssistantSet.custom,
-        places: [
-          PlaceGrant(
-            label: g.label,
-            remote: g.remote,
-            root: g.root,
-            binding: g.binding,
-            allow: {Permission.look, Permission.delete},
-            shared: true,
-          ),
-        ],
+  test(
+    'Add folder keeps old permissions only when the binding is the same',
+    () async {
+      final rig = AssistantPageRig();
+      final container = ProviderContainer(
+        overrides: [assistantCoreProvider.overrideWith((_) async => rig.core)],
       );
-    });
-    // Same folder, same binding: its permissions stay.
-    expect(await ctrl.addFolder(gd, 'Work'), isNull);
-    var now = await rig.settings.load();
-    expect(now.places.single.allow, {Permission.look, Permission.delete});
-    expect(now.places.single.shared, isTrue);
-    final oldBinding = now.places.single.binding;
+      addTearDown(container.dispose);
+      final sub = container.listen(assistantSettingsProvider, (_, _) {});
+      addTearDown(sub.close);
+      final ctrl = container.read(assistantSettingsProvider.notifier);
+      await ctrl.reload();
+      final gd = await rig.place('gd');
+      expect(await ctrl.addFolder(gd, 'Work'), isNull);
+      await rig.settings.change((now) async {
+        final g = now.places.single;
+        return now.copyWith(
+          set: AssistantSet.custom,
+          places: [
+            PlaceGrant(
+              label: g.label,
+              remote: g.remote,
+              root: g.root,
+              binding: g.binding,
+              allow: {Permission.look, Permission.delete},
+              shared: true,
+            ),
+          ],
+        );
+      });
+      // Same folder, same binding: its permissions stay.
+      expect(await ctrl.addFolder(gd, 'Work'), isNull);
+      var now = await rig.settings.load();
+      expect(now.places.single.allow, {Permission.look, Permission.delete});
+      expect(now.places.single.shared, isTrue);
+      final oldBinding = now.places.single.binding;
 
-    // The place leads elsewhere now: the folder starts over as new.
-    rig.engine.config['gd'] = {
-      'type': 'drive',
-      'token': '{"refresh_token":"two","expiry":"a"}',
-    };
-    await ctrl.reload();
-    expect(await ctrl.addFolder(gd, 'Work'), isNull);
-    now = await rig.settings.load();
-    expect(now.places.single.allow, {Permission.look});
-    expect(now.places.single.shared, isFalse);
-    expect(now.places.single.binding, isNot(oldBinding));
-  });
+      // The place leads elsewhere now: the folder starts over as new.
+      rig.engine.config['gd'] = {
+        'type': 'drive',
+        'token': '{"refresh_token":"two","expiry":"a"}',
+      };
+      await ctrl.reload();
+      expect(await ctrl.addFolder(gd, 'Work'), isNull);
+      now = await rig.settings.load();
+      expect(now.places.single.allow, {Permission.look});
+      expect(now.places.single.shared, isFalse);
+      expect(now.places.single.binding, isNot(oldBinding));
+    },
+  );
 
   testWidgets('whole disk or home folder warning when more than look', (
     tester,

@@ -55,8 +55,7 @@ AssistantCommand assistantCommand({
   final environmentHere = environment ?? HostPlatform.environment;
   final os = operatingSystem ?? HostPlatform.operatingSystem;
   final exe =
-      executable ??
-      (HostPlatform.isWeb ? '' : Platform.resolvedExecutable);
+      executable ?? (HostPlatform.isWeb ? '' : Platform.resolvedExecutable);
 
   if (os == 'windows') {
     final packaged = windowsStore ?? native.isWindowsPackagedApp();
@@ -75,10 +74,7 @@ AssistantCommand assistantCommand({
   if (os == 'linux') {
     final appImage = environmentHere['APPIMAGE']?.trim() ?? '';
     if (appImage.isNotEmpty) {
-      return AssistantCommand(
-        program: appImage,
-        arguments: const ['--mcp'],
-      );
+      return AssistantCommand(program: appImage, arguments: const ['--mcp']);
     }
     final flatpak = environmentHere['FLATPAK_ID']?.trim() ?? '';
     if (flatpak.isNotEmpty) {
@@ -121,7 +117,9 @@ String tomlString(String value) {
         out.write(r'\\');
       default:
         if (rune < 0x20 || rune == 0x7F) {
-          out.write('\\u${rune.toRadixString(16).toUpperCase().padLeft(4, '0')}');
+          out.write(
+            '\\u${rune.toRadixString(16).toUpperCase().padLeft(4, '0')}',
+          );
         } else {
           out.write(String.fromCharCode(rune));
         }
@@ -271,11 +269,12 @@ String snippetHowTo(AssistantSnippet snippet, {String? operatingSystem}) {
   final sep = os == 'windows' ? r'\' : '/';
   String path(String rest) => rest.replaceAll('/', sep);
   return switch (snippet.id) {
-    'claude-desktop' => os == 'windows'
-        ? r'Paste this into %APPDATA%\Claude\claude_desktop_config.json, then restart Claude Desktop.'
-        : os == 'macos'
-        ? 'Paste this into ~/Library/Application Support/Claude/claude_desktop_config.json, then restart Claude Desktop.'
-        : 'Paste this into ~/.config/Claude/claude_desktop_config.json, then restart Claude Desktop.',
+    'claude-desktop' =>
+      os == 'windows'
+          ? r'Paste this into %APPDATA%\Claude\claude_desktop_config.json, then restart Claude Desktop.'
+          : os == 'macos'
+          ? 'Paste this into ~/Library/Application Support/Claude/claude_desktop_config.json, then restart Claude Desktop.'
+          : 'Paste this into ~/.config/Claude/claude_desktop_config.json, then restart Claude Desktop.',
     'claude-code' => 'Run this in a terminal, then start Claude Code again.',
     'cursor' =>
       'Paste this into .cursor/mcp.json in your project (or ~/.cursor/mcp.json for every project), then reload Cursor.',

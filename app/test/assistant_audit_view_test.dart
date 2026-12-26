@@ -80,21 +80,28 @@ void main() {
       'Copied gd / Work/report.txt',
     );
     expect(
-      auditStatusWords(entry('delete', outcome: Outcome.refused, error: 'approval_declined')),
+      auditStatusWords(
+        entry('delete', outcome: Outcome.refused, error: 'approval_declined'),
+      ),
       'You said no',
     );
     expect(
-      auditStatusWords(entry('delete', outcome: Outcome.refused, error: 'approval_timeout')),
+      auditStatusWords(
+        entry('delete', outcome: Outcome.refused, error: 'approval_timeout'),
+      ),
       'Nobody answered',
     );
     expect(
-      auditStatusWords(entry('delete', outcome: Outcome.refused, error: 'not_allowed_permission')),
+      auditStatusWords(
+        entry(
+          'delete',
+          outcome: Outcome.refused,
+          error: 'not_allowed_permission',
+        ),
+      ),
       'Not allowed',
     );
-    expect(
-      auditStatusWords(entry('copy', outcome: Outcome.failed)),
-      'Failed',
-    );
+    expect(auditStatusWords(entry('copy', outcome: Outcome.failed)), 'Failed');
   });
 
   testWidgets('preview shows the newest five of both lists together', (
@@ -104,19 +111,46 @@ void main() {
     final base = DateTime.now();
     await rig.log.add(entry('copy', path: 'one.txt', time: base));
     await rig.log.add(
-      entry('delete', path: 'two.txt', outcome: Outcome.refused, error: 'approval_declined', time: base.subtract(const Duration(minutes: 1))),
+      entry(
+        'delete',
+        path: 'two.txt',
+        outcome: Outcome.refused,
+        error: 'approval_declined',
+        time: base.subtract(const Duration(minutes: 1)),
+      ),
     );
     await rig.log.add(
-      entry('delete', path: 'three.txt', outcome: Outcome.refused, error: 'approval_timeout', time: base.subtract(const Duration(minutes: 2))),
+      entry(
+        'delete',
+        path: 'three.txt',
+        outcome: Outcome.refused,
+        error: 'approval_timeout',
+        time: base.subtract(const Duration(minutes: 2)),
+      ),
     );
     await rig.log.add(
-      entry('copy', path: 'four.txt', outcome: Outcome.failed, time: base.subtract(const Duration(minutes: 3))),
+      entry(
+        'copy',
+        path: 'four.txt',
+        outcome: Outcome.failed,
+        time: base.subtract(const Duration(minutes: 3)),
+      ),
     );
     await rig.log.add(
-      entry('list', path: 'Work', looking: true, repeats: 3, time: base.subtract(const Duration(minutes: 4))),
+      entry(
+        'list',
+        path: 'Work',
+        looking: true,
+        repeats: 3,
+        time: base.subtract(const Duration(minutes: 4)),
+      ),
     );
     await rig.log.add(
-      entry('rename', path: 'old.txt', time: base.subtract(const Duration(minutes: 5))),
+      entry(
+        'rename',
+        path: 'old.txt',
+        time: base.subtract(const Duration(minutes: 5)),
+      ),
     );
     await pumpAssistant(tester, rig, child: const AssistantAuditView());
 
@@ -139,7 +173,8 @@ void main() {
     // Built lazily.
     expect(
       find.byWidgetPredicate(
-        (w) => w is ListView && w.childrenDelegate is SliverChildBuilderDelegate,
+        (w) =>
+            w is ListView && w.childrenDelegate is SliverChildBuilderDelegate,
       ),
       findsNWidgets(2),
     );
@@ -199,17 +234,11 @@ void main() {
     await tester.pumpAndSettle();
     final inDialog = find.byType(Dialog);
     expect(
-      find.descendant(
-        of: inDialog,
-        matching: find.text('Copied gd / a.txt'),
-      ),
+      find.descendant(of: inDialog, matching: find.text('Copied gd / a.txt')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: inDialog,
-        matching: find.text('Looked in gd / Work'),
-      ),
+      find.descendant(of: inDialog, matching: find.text('Looked in gd / Work')),
       findsOneWidget,
     );
 

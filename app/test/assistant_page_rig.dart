@@ -87,12 +87,7 @@ class PageEngine implements RcloneClient {
         return {
           'list': [
             for (final name in children)
-              {
-                'Name': name,
-                'Path': '$prefix$name',
-                'IsDir': true,
-                'Size': -1,
-              },
+              {'Name': name, 'Path': '$prefix$name', 'IsDir': true, 'Size': -1},
           ],
         };
       default:
@@ -158,9 +153,7 @@ class MemoryActivityLog extends ActivityLog {
   void _put(ActivityEntry e) {
     final list = e.looking ? _list : _list;
     if (e.looking) {
-      final at = list.indexWhere(
-        (x) => x.looking && _key(x) == _key(e),
-      );
+      final at = list.indexWhere((x) => x.looking && _key(x) == _key(e));
       if (at >= 0) {
         final old = list.removeAt(at);
         list.add(
@@ -285,12 +278,7 @@ class AssistantPageRig {
         set: AssistantSet.custom,
         places: [
           ...now.places.where((g) => g.id != place.id),
-          PlaceGrant.of(
-            place,
-            binding: binding!,
-            allow: allow,
-            shared: shared,
-          ),
+          PlaceGrant.of(place, binding: binding!, allow: allow, shared: shared),
         ],
       ),
     );
@@ -332,10 +320,7 @@ Future<void> pumpAssistant(
         theme: AppTheme.build(skin, brightness),
         home: Scaffold(
           body: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: child,
-            ),
+            child: Padding(padding: const EdgeInsets.all(16), child: child),
           ),
         ),
       ),

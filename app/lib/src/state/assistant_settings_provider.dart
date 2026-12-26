@@ -133,7 +133,8 @@ class AssistantSettingsUi {
   bool sharedFor(AssistantPlaceRow row) => row.grant?.shared ?? false;
 }
 
-class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsUi> {
+class AssistantSettingsController
+    extends AutoDisposeNotifier<AssistantSettingsUi> {
   AssistantCore? _core;
   ValueNotifier<int>? _revision;
   PlaceCatalog? _catalog;
@@ -289,7 +290,8 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     return rows;
   }
 
-  static bool _isInside(PlaceGrant grant, SavedPlace base) => grant.remote != null
+  static bool _isInside(PlaceGrant grant, SavedPlace base) =>
+      grant.remote != null
       ? grant.remote == base.remote.name
       : grant.disk == base.remote.fs;
 
@@ -299,7 +301,9 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     return 'Folder of this computer';
   }
 
-  Future<void> _change(Future<Object?> Function(AssistantCore core) work) async {
+  Future<void> _change(
+    Future<Object?> Function(AssistantCore core) work,
+  ) async {
     if (state.busy) return;
     state = state.copyWith(busy: true, error: null);
     try {
@@ -349,8 +353,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
   );
 
   Future<void> setCliEnabled(bool on) => _change(
-    (core) =>
-        core.settings.change((now) async => now.copyWith(cliEnabled: on)),
+    (core) => core.settings.change((now) async => now.copyWith(cliEnabled: on)),
   );
 
   Future<void> chooseSet(AssistantSet choice) {
@@ -421,7 +424,11 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     });
   }
 
-  Future<void> togglePermission(String id, Permission permission, bool on) async {
+  Future<void> togglePermission(
+    String id,
+    Permission permission,
+    bool on,
+  ) async {
     if (state.busy) return;
     final row = state.rows.where((r) => r.id == id).firstOrNull;
     if (row == null) return;
@@ -510,7 +517,11 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
       );
       final binding = await catalog.binding(place);
       if (binding == null) {
-        return (error: 'That folder cannot be used.', place: null, binding: null);
+        return (
+          error: 'That folder cannot be used.',
+          place: null,
+          binding: null,
+        );
       }
       return (error: null, place: place, binding: binding);
     } on AssistantError catch (e) {

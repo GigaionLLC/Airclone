@@ -33,7 +33,9 @@ void main() {
     test('AppImage: the AppImage file itself, not its changing mount path', () {
       final c = assistantCommand(
         executable: '/tmp/.mount_AirclXYZ/airclone',
-        environment: const {'APPIMAGE': '/home/me/Apps/Airclone 1.4.0.AppImage'},
+        environment: const {
+          'APPIMAGE': '/home/me/Apps/Airclone 1.4.0.AppImage',
+        },
         operatingSystem: 'linux',
       );
       expect(c.program, '/home/me/Apps/Airclone 1.4.0.AppImage');
@@ -114,7 +116,8 @@ void main() {
         expect(json, isNotEmpty, reason: id);
         expect(text, contains(r'\"b\"'), reason: id);
         expect(text, contains(r'c\\d'), reason: id);
-        final Object? list = json['mcpServers'] ?? json['servers'] ?? json['mcp'];
+        final Object? list =
+            json['mcpServers'] ?? json['servers'] ?? json['mcp'];
         final Object? commandText = id == 'opencode'
             ? (((list! as Map)['servers'] as Map)['airclone'] as Map)['command']
             : ((list! as Map)['airclone'] as Map)['command'];
@@ -166,7 +169,10 @@ void main() {
       expect(quoted, contains(' --mcp'));
       final programWord = quoted.substring(0, quoted.length - ' --mcp'.length);
       if (!Platform.isWindows) {
-        final result = await Process.run('sh', ['-c', 'printf "%s" $programWord']);
+        final result = await Process.run('sh', [
+          '-c',
+          'printf "%s" $programWord',
+        ]);
         expect(result.exitCode, 0);
         expect(result.stdout, command.program);
       }
@@ -174,8 +180,10 @@ void main() {
 
     test('Windows shell quotes a path with spaces', () {
       expect(
-        shellQuote(r'C:\Program Files\Airclone\airclone-cli.exe',
-            operatingSystem: 'windows'),
+        shellQuote(
+          r'C:\Program Files\Airclone\airclone-cli.exe',
+          operatingSystem: 'windows',
+        ),
         r'"C:\Program Files\Airclone\airclone-cli.exe"',
       );
     });
@@ -188,13 +196,10 @@ void main() {
       operatingSystem: 'linux',
     );
     final snippets = assistantSnippets(command, operatingSystem: 'linux');
-    final cursor = jsonDecode(
-      snippets.singleWhere((s) => s.id == 'cursor').text,
-    ) as Map<String, dynamic>;
-    expect(
-      ((cursor['mcpServers'] as Map)['airclone'] as Map)['type'],
-      'stdio',
-    );
+    final cursor =
+        jsonDecode(snippets.singleWhere((s) => s.id == 'cursor').text)
+            as Map<String, dynamic>;
+    expect(((cursor['mcpServers'] as Map)['airclone'] as Map)['type'], 'stdio');
     final opencodeSnippet = snippets.singleWhere((s) => s.id == 'opencode');
     expect(opencodeSnippet.where, 'opencode.json');
     final opencode = jsonDecode(opencodeSnippet.text) as Map<String, dynamic>;
@@ -220,7 +225,9 @@ void main() {
     );
     expect(
       snippetHowTo(desktop, operatingSystem: 'macos'),
-      contains('~/Library/Application Support/Claude/claude_desktop_config.json'),
+      contains(
+        '~/Library/Application Support/Claude/claude_desktop_config.json',
+      ),
     );
     expect(
       snippetHowTo(desktop, operatingSystem: 'windows'),

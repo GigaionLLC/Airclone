@@ -160,10 +160,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
           value: settings.cliEnabled,
           onChanged: locked ? null : (v) => ctrl.setCliEnabled(v),
         ),
-        _MoreLink(
-          open: _more,
-          onTap: () => setState(() => _more = !_more),
-        ),
+        _MoreLink(open: _more, onTap: () => setState(() => _more = !_more)),
         if (_more) _MoreBlock(),
         if (on) ...[
           const SizedBox(height: Space.x4),
@@ -269,9 +266,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
       ...ui.rows.where((r) => r.grant == null),
     ];
     final many = ordered.length > 8;
-    final shown = many && !_showAllPlaces
-        ? ordered.take(8).toList()
-        : ordered;
+    final shown = many && !_showAllPlaces ? ordered.take(8).toList() : ordered;
     final c = AircloneTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -314,9 +309,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
                 padding: const EdgeInsets.symmetric(horizontal: Space.x2),
               ),
               child: Text(
-                _showAllPlaces
-                    ? 'Show fewer'
-                    : 'Show all (${ordered.length})',
+                _showAllPlaces ? 'Show fewer' : 'Show all (${ordered.length})',
               ),
             ),
           ),
@@ -350,8 +343,8 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
     final os = HostPlatform.operatingSystem;
     final snippets = assistantSnippets(command, operatingSystem: os);
     final selected = snippets.where((s) => s.id == _program).firstOrNull;
-    final text = selected?.text ??
-        '${command.program}\n${command.arguments.join(' ')}';
+    final text =
+        selected?.text ?? '${command.program}\n${command.arguments.join(' ')}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -372,10 +365,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
             borderRadius: BorderRadius.circular(Radii.md),
             items: [
               for (final snippet in snippets)
-                DropdownMenuItem(
-                  value: snippet.id,
-                  child: Text(snippet.name),
-                ),
+                DropdownMenuItem(value: snippet.id, child: Text(snippet.name)),
               const DropdownMenuItem(
                 value: 'another',
                 child: Text('Another program'),
@@ -462,10 +452,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
           child: OutlinedButton.icon(
             key: const ValueKey('assistant.copy'),
             onPressed: () => _copy(text),
-            icon: Icon(
-              _copied ? Icons.check : Icons.copy_outlined,
-              size: 16,
-            ),
+            icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 16),
             label: const Text('Copy'),
           ),
         ),
@@ -644,11 +631,13 @@ class _PlaceTile extends StatelessWidget {
     final allow = ui.allowedFor(row);
     final shared = ui.sharedFor(row);
     final custom = ui.settings.set == AssistantSet.custom;
-    final risky = ticked &&
+    final risky =
+        ticked &&
         allow.contains(Permission.read) &&
         (allow.contains(Permission.add) || allow.contains(Permission.move)) &&
         (row.cloud || shared);
-    final wholeComputer = ticked &&
+    final wholeComputer =
+        ticked &&
         allow.any((permission) => permission != Permission.look) &&
         _isWholeComputerPlace(row);
 
@@ -704,14 +693,21 @@ class _PlaceTile extends StatelessWidget {
                   iconSize: 16,
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.all(Space.x1),
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   icon: const Icon(Icons.create_new_folder_outlined),
                 ),
             ],
           ),
           if (row.paused)
             Padding(
-              padding: const EdgeInsets.only(left: 32, top: 2, bottom: Space.x1),
+              padding: const EdgeInsets.only(
+                left: 32,
+                top: 2,
+                bottom: Space.x1,
+              ),
               child: Text(
                 'This place changed since it was allowed: '
                 '${displayName(row.label)}. It is paused until you tick it '
@@ -767,10 +763,7 @@ class _PlaceTile extends StatelessWidget {
                   ),
                   if (wholeComputer)
                     Padding(
-                      padding: const EdgeInsets.only(
-                        top: 2,
-                        bottom: Space.x1,
-                      ),
+                      padding: const EdgeInsets.only(top: 2, bottom: Space.x1),
                       child: Text(
                         'This is your whole disk. Better tick only the folders '
                         'that are needed.',
@@ -905,10 +898,7 @@ class _SwitchRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  help,
-                  style: TextStyle(color: c.textFaint, fontSize: 11),
-                ),
+                Text(help, style: TextStyle(color: c.textFaint, fontSize: 11)),
               ],
             ),
           ),

@@ -54,11 +54,7 @@ void main() {
 
   testWidgets('shown for read and move too', (tester) async {
     final rig = AssistantPageRig();
-    await rig.allow('gd', {
-      Permission.look,
-      Permission.read,
-      Permission.move,
-    });
+    await rig.allow('gd', {Permission.look, Permission.read, Permission.move});
     await pumpAssistant(tester, rig);
     expect(find.text(warningText), findsOneWidget);
   });
@@ -88,10 +84,11 @@ void main() {
       isLocal: true,
     );
     rig.local = [remote];
-    await rig.allow(
-      'Projects',
-      {Permission.look, Permission.read, Permission.add},
-    );
+    await rig.allow('Projects', {
+      Permission.look,
+      Permission.read,
+      Permission.add,
+    });
     await pumpAssistant(tester, rig);
     expect(find.text(warningText), findsNothing);
 

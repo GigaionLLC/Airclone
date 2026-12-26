@@ -62,11 +62,11 @@ Future<AssistantPageRig> _rigFor(String scenario) async {
       );
       break;
     case 'c_own_warning':
-      await rig.allow(
-        'gd',
-        {Permission.look, Permission.read, Permission.add},
-        shared: true,
-      );
+      await rig.allow('gd', {
+        Permission.look,
+        Permission.read,
+        Permission.add,
+      }, shared: true);
       break;
     case 'd_full_list':
       await rig.allow('gd', {Permission.look});
@@ -126,89 +126,63 @@ void main() {
       for (final (scenario, width) in scenarios) {
         final name =
             '${scenario}_${skin.name}_${brightness.name}_${width.round()}';
-        testWidgets(
-          name,
-          (tester) async {
-            final rig = await _rigFor(scenario);
-            debugDisableShadows = false;
-            tester.view.physicalSize = Size(width, 820);
-            tester.view.devicePixelRatio = 1.0;
-            addTearDown(tester.view.reset);
-            tester.platformDispatcher.textScaleFactorTestValue = 1.0;
-            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        testWidgets(name, (tester) async {
+          final rig = await _rigFor(scenario);
+          debugDisableShadows = false;
+          tester.view.physicalSize = Size(width, 820);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-            final colors = AircloneColors.forSkin(skin, brightness);
-            Future<void> pump(double height) async {
-              tester.view.physicalSize = Size(width, height);
-              await tester.pumpWidget(
-                ProviderScope(
-                  overrides: [
-                    assistantCoreProvider.overrideWith((_) async => rig.core),
-                  ],
-                  child: MaterialApp(
-                    theme: AppTheme.build(skin, brightness),
-                    home: Scaffold(
-                      backgroundColor: colors.surface,
-                      body: SingleChildScrollView(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'ASSISTANT ACCESS',
-                                style: TextStyle(
-                                  color: colors.textFaint,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.6,
-                                ),
+          final colors = AircloneColors.forSkin(skin, brightness);
+          Future<void> pump(double height) async {
+            tester.view.physicalSize = Size(width, height);
+            await tester.pumpWidget(
+              ProviderScope(
+                overrides: [
+                  assistantCoreProvider.overrideWith((_) async => rig.core),
+                ],
+                child: MaterialApp(
+                  theme: AppTheme.build(skin, brightness),
+                  home: Scaffold(
+                    backgroundColor: colors.surface,
+                    body: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'ASSISTANT ACCESS',
+                              style: TextStyle(
+                                color: colors.textFaint,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
                               ),
-                              const SizedBox(height: Space.x3),
-                              const AssistantSection(),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: Space.x3),
+                            const AssistantSection(),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              );
-              await tester.pumpAndSettle();
-            }
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
 
-            if (scenario == 'd_full_list') {
-              await pump(820);
-              final showAll = find.byKey(const ValueKey('assistant.showAll'));
-              await tester.ensureVisible(showAll);
-              await tester.pumpAndSettle();
-              await tester.tap(showAll);
-              await tester.pumpAndSettle();
-              final height = 820.0;
-              expect(tester.takeException(), isNull);
-              await tester.runAsync(() async {
-                final view = tester.binding.renderViews.first;
-                final layer = view.debugLayer! as OffsetLayer;
-                final image = await layer.toImage(
-                  Offset.zero & Size(width, height),
-                );
-                final png = await image.toByteData(
-                  format: ui.ImageByteFormat.png,
-                );
-                image.dispose();
-                File('build/assistant_shots/$name.png')
-                  ..createSync(recursive: true)
-                  ..writeAsBytesSync(png!.buffer.asUint8List());
-              });
-              debugDisableShadows = true;
-              return;
-            }
-
-            await pump(900);
-            final contentHeight =
-                tester.getSize(find.byType(Column).first).height + 48;
-            final height = contentHeight.ceilToDouble();
-            await pump(height);
+          if (scenario == 'd_full_list') {
+            await pump(820);
+            final showAll = find.byKey(const ValueKey('assistant.showAll'));
+            await tester.ensureVisible(showAll);
+            await tester.pumpAndSettle();
+            await tester.tap(showAll);
+            await tester.pumpAndSettle();
+            final height = 820.0;
             expect(tester.takeException(), isNull);
             await tester.runAsync(() async {
               final view = tester.binding.renderViews.first;
@@ -225,9 +199,29 @@ void main() {
                 ..writeAsBytesSync(png!.buffer.asUint8List());
             });
             debugDisableShadows = true;
-          },
-          skip: !_wanted,
-        );
+            return;
+          }
+
+          await pump(900);
+          final contentHeight =
+              tester.getSize(find.byType(Column).first).height + 48;
+          final height = contentHeight.ceilToDouble();
+          await pump(height);
+          expect(tester.takeException(), isNull);
+          await tester.runAsync(() async {
+            final view = tester.binding.renderViews.first;
+            final layer = view.debugLayer! as OffsetLayer;
+            final image = await layer.toImage(
+              Offset.zero & Size(width, height),
+            );
+            final png = await image.toByteData(format: ui.ImageByteFormat.png);
+            image.dispose();
+            File('build/assistant_shots/$name.png')
+              ..createSync(recursive: true)
+              ..writeAsBytesSync(png!.buffer.asUint8List());
+          });
+          debugDisableShadows = true;
+        }, skip: !_wanted);
       }
     }
   }
