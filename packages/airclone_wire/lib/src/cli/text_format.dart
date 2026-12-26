@@ -25,13 +25,8 @@ Map<String, Object?> normalizedCallData(
           raw,
     ];
   }
-  if (action.options.dryRun &&
-      (kind == 'copy' ||
-          kind == 'move' ||
-          kind == 'rename' ||
-          kind == 'delete')) {
-    data.putIfAbsent('dryRun', () => true);
-  }
+  // The app's answer is shown as it came: dry runs carry `planned`
+  // (delete also carries its dry-run `report`), never a made-up `dryRun`.
   return data;
 }
 
@@ -44,15 +39,14 @@ int exitCodeForCallData(CallAction action, Map<String, Object?> data) {
         final failed = report['failed'];
         final stopped = report['stopped'] == true;
         final refused = report['refused'];
-        final deleted = report['deleted'];
         if (failed is num && failed > 0) return 1;
         if (refused is num && refused > 0) return 1;
         if (stopped) return 1;
-        if (deleted is num && deleted == 0 && failed == 0) {
-          // Nothing deleted is still "nothing to do" unless something failed.
-          return 0;
-        }
       }
+      // Partly done: what is left, or a folder that may be only in part gone.
+      final left = data['left'];
+      if (left is List && left.isNotEmpty) return 1;
+      if (data['maybeInPart'] == true || data['partly'] == true) return 1;
       return 0;
     case 'copy':
     case 'move':
@@ -61,7 +55,9 @@ int exitCodeForCallData(CallAction action, Map<String, Object?> data) {
           (status == 'failed' ||
               status == 'partial' ||
               status == 'stopped' ||
-              status == 'cancelled')) {
+              status == 'cancelled' ||
+              status == 'canceled' ||
+              status == 'timeout')) {
         return 1;
       }
       return 0;
@@ -77,6 +73,7 @@ int exitCodeForCallData(CallAction action, Map<String, Object?> data) {
           (status == 'failed' ||
               status == 'partial' ||
               status == 'cancelled' ||
+              status == 'canceled' ||
               status == 'timeout' ||
               status == 'stopped')) {
         return 1;
@@ -245,17 +242,32 @@ String _renderCopyMove(
   final src = displayName(action.context.srcLabel ?? '');
   final dst = displayName(action.context.dstLabel ?? '');
   final arrow = '$src → $dst';
-  final dryRun = data['dryRun'] == true;
-  if (dryRun) {
-    return move ? 'Would move $arrow' : 'Would copy $arrow';
+  final planned = data['planned'];
+  if (planned is Map) {
+    return _renderPlannedChange(
+      planned.cast<String, Object?>(),
+      move ? 'move' : 'copy',
+      fallback: arrow,
+    );
   }
   final status = data['status'];
+  final jobId = data['jobId'];
   if (status is String &&
       (status == 'failed' ||
           status == 'partial' ||
           status == 'stopped' ||
-          status == 'cancelled')) {
+          status == 'cancelled' ||
+          status == 'canceled' ||
+          status == 'timeout')) {
     return move ? 'Move failed: $arrow' : 'Copy failed: $arrow';
+  }
+  final done = status == 'done' || status == 'success';
+  if (!done && ((status is String && status.isNotEmpty) || jobId != null)) {
+    final job = jobId == null ? '' : ' (job $jobId)';
+    final state = status is String && status.isNotEmpty
+        ? ': ${displayName(status)}'
+        : '';
+    return 'Started ${move ? 'move' : 'copy'} $arrow$job$state';
   }
   final files = data['files'];
   final bytes = data['bytes'];
@@ -266,16 +278,75 @@ String _renderCopyMove(
   return move ? 'Moved $arrow$suffix' : 'Copied $arrow$suffix';
 }
 
+/// What a dry run (`planned`) of copy, move, rename or delete says, in words.
+/// Every field the app returned is named: path(s), kind and bytes, whether it
+/// replaces, and whether it asks in a window.
+String _renderPlannedChange(
+  Map<String, Object?> planned,
+  String verb, {
+  String? fallback,
+}) {
+  final path = planned['path'];
+  final newPath = planned['newPath'];
+  final from = path is String ? displayName(path) : (fallback ?? '');
+  final to = newPath is String ? displayName(newPath) : null;
+  final shown = to == null ? from : '$from → $to';
+  final details = <String>[];
+  final isDir = planned['isDir'];
+  if (isDir == true) {
+    details.add('folder');
+  } else if (isDir == false) {
+    final bytes = planned['bytes'];
+    details.add(bytes is num ? 'file, ${humanBytes(bytes)}' : 'file');
+  }
+  final replaces = planned['replaces'];
+  if (replaces is bool) details.add('replaces: ${replaces ? 'yes' : 'no'}');
+  final asks = planned['asks'];
+  if (asks is bool) details.add('asks: ${asks ? 'yes' : 'no'}');
+  final head = to == null && fallback == null
+      ? 'Would $verb ${displayName(from)}'
+      : 'Would $verb $shown';
+  return details.isEmpty ? head : '$head\n  ${details.join('; ')}';
+}
+
 String _renderRename(CallAction action, Map<String, Object?> data) {
   final oldName = displayName(action.context.oldName ?? '');
   final newName = displayName(action.context.newName ?? '');
-  final dryRun = data['dryRun'] == true;
+  final planned = data['planned'];
+  if (planned is Map) {
+    return _renderPlannedChange(
+      planned.cast<String, Object?>(),
+      'rename',
+      fallback: '$oldName → $newName',
+    );
+  }
   if (data['ok'] == false) return 'Rename failed: $oldName';
-  if (dryRun) return 'Would rename $oldName → $newName';
   return 'Renamed $oldName → $newName';
 }
 
 String _renderDelete(Map<String, Object?> data) {
+  final planned = data['planned'];
+  if (planned is Map) {
+    final p = planned.cast<String, Object?>();
+    final items = p['items'] is num ? (p['items'] as num).toInt() : 0;
+    final files = p['files'] is num ? (p['files'] as num).toInt() : 0;
+    final bytes = p['bytes'] is num ? p['bytes'] as num : null;
+    final complete = p['complete'] == true;
+    final toTrash = p['toTrash'] == true;
+    final asks = p['asks'] == true;
+    final head = toTrash
+        ? 'Would move ${plural(items, 'item')} to Trash: '
+              '${plural(files, 'file')}, ${humanBytes(bytes)}'
+        : 'Would delete ${plural(items, 'item')} for good: '
+              '${plural(files, 'file')}, ${humanBytes(bytes)}';
+    final details = <String>[
+      'to Trash: ${toTrash ? 'yes' : 'no'}',
+      'complete: ${complete ? 'yes' : 'no'}',
+      'asks: ${asks ? 'yes' : 'no'}',
+      if (!complete) 'some folders were not counted to the end',
+    ];
+    return '$head\n  ${details.join('; ')}';
+  }
   final rawReport = data['report'];
   final report = rawReport is Map
       ? rawReport.cast<String, Object?>()
@@ -290,12 +361,20 @@ String _renderDelete(Map<String, Object?> data) {
   final failed = count('failed');
   final refused = count('refused');
   final stopped = report['stopped'] == true;
-  if (data['dryRun'] == true) {
-    return deleted > 0
-        ? 'Would delete ${plural(deleted, 'item')}'
-        : 'Nothing to delete';
-  }
-  if (deleted == 0 && failed == 0 && refused == 0 && !stopped) {
+  final rawLeft = data['left'];
+  final left = rawLeft is List
+      ? [
+          for (final item in rawLeft)
+            if (item is String) displayName(item) else displayName('$item'),
+        ]
+      : const <String>[];
+  final maybeInPart = data['maybeInPart'] == true || data['partly'] == true;
+  if (deleted == 0 &&
+      failed == 0 &&
+      refused == 0 &&
+      !stopped &&
+      left.isEmpty &&
+      !maybeInPart) {
     return 'Nothing was deleted';
   }
   String base;
@@ -312,7 +391,17 @@ String _renderDelete(Map<String, Object?> data) {
   if (failed > 0) extras.add('$failed failed');
   if (refused > 0) extras.add('$refused refused');
   if (stopped) extras.add('stopped');
-  return extras.isEmpty ? base : '$base (${extras.join(', ')})';
+  final lines = <String>[
+    extras.isEmpty ? base : '$base (${extras.join(', ')})',
+  ];
+  if (left.isNotEmpty || maybeInPart) {
+    lines.add('Partly done.');
+    if (left.isNotEmpty) lines.add('Left: ${left.join(', ')}');
+    if (maybeInPart) {
+      lines.add('Some of what is in a folder may be gone.');
+    }
+  }
+  return lines.join('\n');
 }
 
 String _renderTaskList(Map<String, Object?> data) {
@@ -346,15 +435,22 @@ String _renderTaskList(Map<String, Object?> data) {
 String _renderTaskRun(CallAction action, Map<String, Object?> data) {
   final id = displayName(action.context.taskId ?? '');
   final status = data['status'];
-  if (status == 'failed') return 'Task $id failed';
-  if (status is String && status.isNotEmpty && status != 'done') {
-    final jobId = data['jobId'];
-    final job = jobId == null ? '' : ' (job $jobId)';
-    return 'Started task $id$job: ${displayName(status)}';
+  if (status is String &&
+      (status == 'failed' ||
+          status == 'partial' ||
+          status == 'stopped' ||
+          status == 'cancelled' ||
+          status == 'canceled' ||
+          status == 'timeout')) {
+    return 'Task $id failed';
   }
-  if (status == 'done') return 'Finished task $id';
+  if (status == 'done' || status == 'success') return 'Finished task $id';
   final jobId = data['jobId'];
-  return jobId == null ? 'Started task $id' : 'Started task $id (job $jobId)';
+  final job = jobId == null ? '' : ' (job $jobId)';
+  final state = status is String && status.isNotEmpty
+      ? ': ${displayName(status)}'
+      : '';
+  return 'Started task $id$job$state';
 }
 
 String _renderTransfers(Map<String, Object?> data) {

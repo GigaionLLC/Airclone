@@ -205,42 +205,69 @@ void main() {
           await session.sendResult(id, {
             'path': 'Backups/New',
             'created': true,
-            'dryRun': args['dryRun'] ?? false,
           });
         case 'copy':
-          await session.sendResult(id, {
-            'jobId': 12,
-            'status': 'done',
-            'files': 3,
-            'bytes': 4200000,
-            'dryRun': args['dryRun'] ?? false,
-          });
+          if (args['dryRun'] == true) {
+            await session.sendResult(id, {
+              'planned': {
+                'path': args['srcPath'],
+                'newPath': args['dstPath'],
+                'isDir': false,
+                'bytes': 4200000,
+                'replaces': false,
+                'asks': false,
+              },
+            });
+          } else {
+            await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+          }
         case 'move':
-          await session.sendResult(id, {
-            'jobId': 13,
-            'status': 'done',
-            'files': 3,
-            'bytes': 4200000,
-            'dryRun': args['dryRun'] ?? false,
-          });
+          if (args['dryRun'] == true) {
+            await session.sendResult(id, {
+              'planned': {
+                'path': args['srcPath'],
+                'newPath': args['dstPath'],
+                'isDir': true,
+                'replaces': false,
+                'asks': false,
+              },
+            });
+          } else {
+            await session.sendResult(id, {'jobId': 13, 'status': 'queued'});
+          }
         case 'rename':
-          await session.sendResult(id, {
-            'path': 'Docs/report-2026.pdf',
-            'ok': true,
-            'dryRun': args['dryRun'] ?? false,
-          });
+          await session.sendResult(id, {'ok': true});
         case 'delete':
-          await session.sendResult(id, {
-            'report': {
-              'deleted': 2,
-              'binned': 2,
-              'failed': 0,
-              'refused': 0,
-              'stopped': false,
-            },
-            'approval': 'approved',
-            if (args['dryRun'] == true) 'dryRun': true,
-          });
+          if (args['dryRun'] == true) {
+            await session.sendResult(id, {
+              'planned': {
+                'items': 1,
+                'files': 1,
+                'bytes': 12,
+                'complete': true,
+                'toTrash': true,
+                'asks': true,
+              },
+              'report': {
+                'deleted': 1,
+                'binned': 1,
+                'failed': 0,
+                'refused': 0,
+                'stopped': false,
+              },
+            });
+          } else {
+            await session.sendResult(id, {
+              'report': {
+                'deleted': 2,
+                'binned': 2,
+                'failed': 0,
+                'refused': 0,
+                'stopped': false,
+              },
+              'approval': 'allowed',
+            });
+          }
         case 'tasks':
           if (args['action'] == 'list') {
             await session.sendResult(id, {
@@ -257,7 +284,7 @@ void main() {
               ],
             });
           } else {
-            await session.sendResult(id, {'jobId': 16, 'status': 'done'});
+            await session.sendResult(id, {'jobId': 16, 'status': 'queued'});
           }
         case 'transfers':
           if (args['action'] == 'list') {
@@ -328,7 +355,22 @@ void main() {
       'NAS:Backup/Photos',
     ]);
     expect(copy.exitCode, 0);
-    expect(copy.stdout, 'Copied Photos → Backup/Photos (3 files, 4.2 MB)\n');
+    expect(
+      copy.stdout,
+      'Started copy Photos → Backup/Photos (job 12): queued\n',
+    );
+    final copyDry = await run([
+      'copy',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+      '--dry-run',
+    ]);
+    expect(copyDry.exitCode, 0);
+    expect(
+      copyDry.stdout,
+      'Would copy Photos → Backup/Photos\n'
+      '  file, 4.2 MB; replaces: no; asks: no\n',
+    );
     final move = await run([
       'move',
       'Google Drive:Photos',
@@ -336,7 +378,21 @@ void main() {
       '--dry-run',
     ]);
     expect(move.exitCode, 0);
-    expect(move.stdout, 'Would move Photos → Backup/Photos\n');
+    expect(
+      move.stdout,
+      'Would move Photos → Backup/Photos\n'
+      '  folder; replaces: no; asks: no\n',
+    );
+    final moveQueued = await run([
+      'move',
+      'Google Drive:Photos',
+      'NAS:Backup/Photos',
+    ]);
+    expect(moveQueued.exitCode, 0);
+    expect(
+      moveQueued.stdout,
+      'Started move Photos → Backup/Photos (job 13): queued\n',
+    );
     final rename = await run([
       'rename',
       'Google Drive:Docs/report.pdf',
@@ -358,7 +414,24 @@ void main() {
       '--json',
     ]);
     expect(deleteDry.exitCode, 0);
-    expect((jsonDecode(deleteDry.stdout) as Map)['data']['dryRun'], true);
+    final deleteDryData = (jsonDecode(deleteDry.stdout) as Map)['data'] as Map;
+    expect(deleteDryData, {
+      'planned': {
+        'items': 1,
+        'files': 1,
+        'bytes': 12,
+        'complete': true,
+        'toTrash': true,
+        'asks': true,
+      },
+      'report': {
+        'deleted': 1,
+        'binned': 1,
+        'failed': 0,
+        'refused': 0,
+        'stopped': false,
+      },
+    });
     final taskList = await run(['task', 'list']);
     expect(taskList.exitCode, 0);
     expect(
@@ -369,7 +442,7 @@ void main() {
     expect(taskRun.exitCode, 0);
     expect((jsonDecode(taskRun.stdout) as Map)['data'], {
       'jobId': 16,
-      'status': 'done',
+      'status': 'queued',
     });
     final transfers = await run(['transfers']);
     expect(transfers.exitCode, 0);
@@ -475,6 +548,564 @@ void main() {
     );
     expect(argsFor('transfers', {'action': 'list'}), hasLength(1));
     expect(argsFor('transfers', {'action': 'stop', 'jobId': 12}), hasLength(1));
+  });
+
+  test(
+    'queued copy, move and task run say started with their job number',
+    () async {
+      final ctx = await startApp((session, frame) async {
+        final id = '${frame['id']}';
+        final command = frame['command'] as String;
+        final args = (frame['args'] as Map).cast<String, Object?>();
+        switch (command) {
+          case 'copy':
+            await session.sendResult(id, {'jobId': 12, 'status': 'queued'});
+          case 'move':
+            await session.sendResult(id, {'jobId': 13, 'status': 'queued'});
+          case 'tasks':
+            await session.sendResult(id, {'jobId': 16, 'status': 'queued'});
+          default:
+            fail('unexpected $command $args');
+        }
+      });
+      Future<ProcessResult> cli(List<String> args) =>
+          runCliBinary(binary, args, environment: ctx.env);
+
+      final copy = await cli([
+        'copy',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+      ]);
+      expect(copy.exitCode, 0);
+      expect(
+        copy.stdout,
+        'Started copy Photos → Backup/Photos (job 12): queued\n',
+      );
+      expect(copy.stdout, isNot(contains('Copied')));
+
+      final move = await cli([
+        'move',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+      ]);
+      expect(move.exitCode, 0);
+      expect(
+        move.stdout,
+        'Started move Photos → Backup/Photos (job 13): queued\n',
+      );
+      expect(move.stdout, isNot(contains('Moved')));
+
+      final copyJson = await cli([
+        'copy',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+        '--json',
+      ]);
+      expect(copyJson.exitCode, 0);
+      expect(jsonDecode(copyJson.stdout), {
+        'ok': true,
+        'data': {'jobId': 12, 'status': 'queued'},
+      });
+
+      final moveJson = await cli([
+        'move',
+        'Google Drive:Photos',
+        'NAS:Backup/Photos',
+        '--json',
+      ]);
+      expect(moveJson.exitCode, 0);
+      expect(jsonDecode(moveJson.stdout), {
+        'ok': true,
+        'data': {'jobId': 13, 'status': 'queued'},
+      });
+
+      final task = await cli(['task', 'run', 't_ab12']);
+      expect(task.exitCode, 0);
+      expect(task.stdout, 'Started task t_ab12 (job 16): queued\n');
+      expect(task.stdout, isNot(contains('Finished')));
+
+      final taskJson = await cli(['task', 'run', 't_ab12', '--json']);
+      expect(taskJson.exitCode, 0);
+      expect(jsonDecode(taskJson.stdout), {
+        'ok': true,
+        'data': {'jobId': 16, 'status': 'queued'},
+      });
+    },
+  );
+
+  test('a dry run shows every planned field in words and in JSON', () async {
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      final command = frame['command'] as String;
+      final args = (frame['args'] as Map).cast<String, Object?>();
+      switch (command) {
+        case 'copy':
+          await session.sendResult(id, {
+            'planned': {
+              'path': 'Photos/2026',
+              'newPath': 'Backup/Photos/2026',
+              'isDir': false,
+              'bytes': 4200000,
+              'replaces': true,
+              'asks': true,
+            },
+          });
+        case 'move':
+          await session.sendResult(id, {
+            'planned': {
+              'path': 'sub',
+              'newPath': 'new',
+              'isDir': true,
+              'replaces': false,
+              'asks': false,
+            },
+          });
+        case 'rename':
+          if (args['newName'] == 'taken.pdf') {
+            await session.sendResult(id, {
+              'planned': {
+                'path': 'Docs/report.pdf',
+                'newPath': 'Docs/taken.pdf',
+                'isDir': false,
+                'bytes': 2100000,
+                'replaces': true,
+                'asks': true,
+              },
+            });
+          } else {
+            await session.sendResult(id, {
+              'planned': {
+                'path': 'Docs/report.pdf',
+                'newPath': 'Docs/report-2026.pdf',
+                'isDir': false,
+                'bytes': 2100000,
+              },
+            });
+          }
+        case 'delete':
+          if ((args['paths'] as List).contains('Temp/a.txt')) {
+            await session.sendResult(id, {
+              'planned': {
+                'items': 2,
+                'files': 3,
+                'bytes': 8,
+                'complete': false,
+                'toTrash': true,
+                'asks': true,
+              },
+              'report': {
+                'deleted': 2,
+                'binned': 2,
+                'failed': 0,
+                'refused': 0,
+                'stopped': false,
+              },
+            });
+          } else {
+            await session.sendResult(id, {
+              'planned': {
+                'items': 1,
+                'files': 1,
+                'bytes': 5,
+                'complete': true,
+                'toTrash': false,
+                'asks': true,
+              },
+              'report': {
+                'deleted': 1,
+                'binned': 0,
+                'failed': 0,
+                'refused': 0,
+                'stopped': false,
+              },
+            });
+          }
+      }
+    });
+    Future<ProcessResult> cli(List<String> args) =>
+        runCliBinary(binary, args, environment: ctx.env);
+
+    final copy = await cli([
+      'copy',
+      'Google Drive:Photos/2026',
+      'NAS:Backup/Photos/2026',
+      '--dry-run',
+    ]);
+    expect(copy.exitCode, 0);
+    expect(
+      copy.stdout,
+      'Would copy Photos/2026 → Backup/Photos/2026\n'
+      '  file, 4.2 MB; replaces: yes; asks: yes\n',
+    );
+    final copyJson = await cli([
+      'copy',
+      'Google Drive:Photos/2026',
+      'NAS:Backup/Photos/2026',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(copyJson.exitCode, 0);
+    expect(jsonDecode(copyJson.stdout), {
+      'ok': true,
+      'data': {
+        'planned': {
+          'path': 'Photos/2026',
+          'newPath': 'Backup/Photos/2026',
+          'isDir': false,
+          'bytes': 4200000,
+          'replaces': true,
+          'asks': true,
+        },
+      },
+    });
+
+    final move = await cli([
+      'move',
+      'Google Drive:sub',
+      'NAS:new',
+      '--dry-run',
+    ]);
+    expect(move.exitCode, 0);
+    expect(
+      move.stdout,
+      'Would move sub → new\n'
+      '  folder; replaces: no; asks: no\n',
+    );
+
+    final rename = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'report-2026.pdf',
+      '--dry-run',
+    ]);
+    expect(rename.exitCode, 0);
+    expect(
+      rename.stdout,
+      'Would rename Docs/report.pdf → Docs/report-2026.pdf\n'
+      '  file, 2.1 MB\n',
+    );
+    final renameJson = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'report-2026.pdf',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(renameJson.exitCode, 0);
+    expect(jsonDecode(renameJson.stdout), {
+      'ok': true,
+      'data': {
+        'planned': {
+          'path': 'Docs/report.pdf',
+          'newPath': 'Docs/report-2026.pdf',
+          'isDir': false,
+          'bytes': 2100000,
+        },
+      },
+    });
+
+    final taken = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'taken.pdf',
+      '--dry-run',
+    ]);
+    expect(taken.exitCode, 0);
+    expect(
+      taken.stdout,
+      'Would rename Docs/report.pdf → Docs/taken.pdf\n'
+      '  file, 2.1 MB; replaces: yes; asks: yes\n',
+    );
+
+    final delete = await cli([
+      'delete',
+      'Google Drive:Temp/a.txt',
+      '--dry-run',
+    ]);
+    expect(delete.exitCode, 0);
+    expect(
+      delete.stdout,
+      'Would move 2 items to Trash: 3 files, 8 B\n'
+      '  to Trash: yes; complete: no; asks: yes; '
+      'some folders were not counted to the end\n',
+    );
+    final deleteJson = await cli([
+      'delete',
+      'Google Drive:Temp/a.txt',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(deleteJson.exitCode, 0);
+    expect(jsonDecode(deleteJson.stdout), {
+      'ok': true,
+      'data': {
+        'planned': {
+          'items': 2,
+          'files': 3,
+          'bytes': 8,
+          'complete': false,
+          'toTrash': true,
+          'asks': true,
+        },
+        'report': {
+          'deleted': 2,
+          'binned': 2,
+          'failed': 0,
+          'refused': 0,
+          'stopped': false,
+        },
+      },
+    });
+
+    final permanent = await cli([
+      'delete',
+      'Google Drive:Temp/only.txt',
+      '--dry-run',
+    ]);
+    expect(permanent.exitCode, 0);
+    expect(
+      permanent.stdout,
+      'Would delete 1 item for good: 1 file, 5 B\n'
+      '  to Trash: no; complete: yes; asks: yes\n',
+    );
+  });
+
+  test('new folder, rename and saved task answers match the app', () async {
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      final command = frame['command'] as String;
+      final args = (frame['args'] as Map).cast<String, Object?>();
+      switch (command) {
+        case 'new_folder':
+          await session.sendResult(id, {
+            'path': 'Backups/New',
+            'created': true,
+          });
+        case 'rename':
+          if (args['newName'] == 'taken.txt') {
+            await session.sendResult(id, {'jobId': 5, 'ok': true});
+          } else {
+            await session.sendResult(id, {'ok': true});
+          }
+        case 'tasks':
+          await session.sendResult(id, {
+            'tasks': [
+              {
+                'id': 't_ab12',
+                'name': 'Nightly backup',
+                'src': 'Drive:Photos',
+                'dst': 'NAS:Backup',
+                'mode': 'copy',
+                'schedule': '',
+                'lastRun': null,
+              },
+            ],
+          });
+      }
+    });
+    Future<ProcessResult> cli(List<String> args) =>
+        runCliBinary(binary, args, environment: ctx.env);
+
+    final mkdir = await cli(['mkdir', 'Google Drive:Backups/New']);
+    expect(mkdir.exitCode, 0);
+    expect(mkdir.stdout, 'Created Backups/New\n');
+    final mkdirJson = await cli([
+      'mkdir',
+      'Google Drive:Backups/New',
+      '--json',
+    ]);
+    expect(mkdirJson.exitCode, 0);
+    expect(jsonDecode(mkdirJson.stdout), {
+      'ok': true,
+      'data': {'path': 'Backups/New', 'created': true},
+    });
+
+    final rename = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'report-2026.pdf',
+    ]);
+    expect(rename.exitCode, 0);
+    expect(rename.stdout, 'Renamed report.pdf → report-2026.pdf\n');
+    final renameJson = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'report-2026.pdf',
+      '--json',
+    ]);
+    expect(renameJson.exitCode, 0);
+    expect(jsonDecode(renameJson.stdout), {
+      'ok': true,
+      'data': {'ok': true},
+    });
+
+    // A rename over a taken name waits for the move inside the app, and its
+    // answer has both the job number and ok.
+    final taken = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'taken.txt',
+    ]);
+    expect(taken.exitCode, 0);
+    expect(taken.stdout, 'Renamed report.pdf → taken.txt\n');
+    final takenJson = await cli([
+      'rename',
+      'Google Drive:Docs/report.pdf',
+      'taken.txt',
+      '--json',
+    ]);
+    expect(takenJson.exitCode, 0);
+    expect(jsonDecode(takenJson.stdout), {
+      'ok': true,
+      'data': {'jobId': 5, 'ok': true},
+    });
+
+    final tasks = await cli(['task', 'list']);
+    expect(tasks.exitCode, 0);
+    expect(tasks.stdout, 't_ab12  Nightly backup  copy    never\n');
+    final tasksJson = await cli(['task', 'list', '--json']);
+    expect(tasksJson.exitCode, 0);
+    expect(jsonDecode(tasksJson.stdout), {
+      'ok': true,
+      'data': {
+        'tasks': [
+          {
+            'id': 't_ab12',
+            'name': 'Nightly backup',
+            'src': 'Drive:Photos',
+            'dst': 'NAS:Backup',
+            'mode': 'copy',
+            'schedule': '',
+            'lastRun': null,
+          },
+        ],
+      },
+    });
+  });
+
+  test('a partly done delete says what is left and exits non-zero', () async {
+    final ctx = await startApp((session, frame) async {
+      final id = '${frame['id']}';
+      final args = (frame['args'] as Map).cast<String, Object?>();
+      final paths = (args['paths'] as List).cast<String>();
+      switch (paths.first) {
+        case 'dir':
+          await session.sendResult(id, {
+            'report': {
+              'deleted': 0,
+              'binned': 0,
+              'failed': 1,
+              'refused': 0,
+              'stopped': false,
+            },
+            'left': ['dir'],
+            'maybeInPart': true,
+            'approval': 'allowed',
+          });
+        case 'many':
+          await session.sendResult(id, {
+            'report': {
+              'deleted': 97,
+              'binned': 0,
+              'failed': 3,
+              'refused': 0,
+              'stopped': false,
+            },
+            'left': ['locked/0.txt', 'locked/1.txt'],
+            'approval': 'allowed',
+          });
+        case 'leftOnly':
+          await session.sendResult(id, {
+            'report': {
+              'deleted': 1,
+              'binned': 0,
+              'failed': 0,
+              'refused': 0,
+              'stopped': false,
+            },
+            'left': ['kept'],
+            'approval': 'allowed',
+          });
+        case 'maybeOnly':
+          await session.sendResult(id, {
+            'report': {
+              'deleted': 1,
+              'binned': 0,
+              'failed': 0,
+              'refused': 0,
+              'stopped': false,
+            },
+            'maybeInPart': true,
+            'approval': 'allowed',
+          });
+        default:
+          await session.sendResult(id, {
+            'report': {
+              'deleted': 2,
+              'binned': 0,
+              'failed': 0,
+              'refused': 0,
+              'stopped': false,
+            },
+            'approval': 'allowed',
+          });
+      }
+    });
+    Future<ProcessResult> cli(List<String> args) =>
+        runCliBinary(binary, args, environment: ctx.env);
+
+    final linkInFolder = await cli(['delete', 'Google Drive:dir']);
+    expect(linkInFolder.exitCode, 1);
+    expect(
+      linkInFolder.stdout,
+      'Nothing was deleted (1 failed)\n'
+      'Partly done.\n'
+      'Left: dir\n'
+      'Some of what is in a folder may be gone.\n',
+    );
+
+    final many = await cli(['delete', 'Google Drive:many']);
+    expect(many.exitCode, 1);
+    expect(
+      many.stdout,
+      'Deleted 97 items (3 failed)\n'
+      'Partly done.\n'
+      'Left: locked/0.txt, locked/1.txt\n',
+    );
+
+    final leftOnly = await cli(['delete', 'Google Drive:leftOnly']);
+    expect(leftOnly.exitCode, 1);
+    expect(
+      leftOnly.stdout,
+      'Deleted 1 item\n'
+      'Partly done.\n'
+      'Left: kept\n',
+    );
+
+    final maybeOnly = await cli(['delete', 'Google Drive:maybeOnly']);
+    expect(maybeOnly.exitCode, 1);
+    expect(
+      maybeOnly.stdout,
+      'Deleted 1 item\n'
+      'Partly done.\n'
+      'Some of what is in a folder may be gone.\n',
+    );
+
+    final ok = await cli(['delete', 'Google Drive:gone', '--json']);
+    expect(ok.exitCode, 0);
+    expect(jsonDecode(ok.stdout), {
+      'ok': true,
+      'data': {
+        'report': {
+          'deleted': 2,
+          'binned': 0,
+          'failed': 0,
+          'refused': 0,
+          'stopped': false,
+        },
+        'approval': 'allowed',
+      },
+    });
   });
 
   test('exit codes follow the plan table for every error family', () async {

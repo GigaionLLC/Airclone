@@ -12,11 +12,11 @@ const String kCommandsBlock = '''Commands:
   copy|move <src> <dst>                    Copy or move between places (never replaces unasked)
   rename <place>:<path> <newName>          Rename one entry
   delete <place>:<path>...                 Always asks in an Airclone window
-  task list | task run <id> [--wait]       Saved tasks
+  task list | task run <id>                Saved tasks
   transfers | stop <jobId>                 Running transfers
   cli status|on|off                        Let commands in a terminal use Airclone (typed yes)
   mcp status|allow|deny|off                Assistant access for MCP (typed yes)
-Global: --json  --dry-run  --limit N  --timeout SEC  --wait
+Global: --json  --dry-run  --limit N  --timeout SEC
 Exit: 0 ok, 1 failed, 2 bad args/could not start, 3 asked and not approved, 4 refused by settings/permission''';
 
 const String kExitLine =
@@ -152,21 +152,21 @@ Running a task is done with: airclone task run <id>
 $kAlwaysAskNote
 $kExitLine''',
   'task run':
-      '''Usage: airclone task run <id> [--wait] [--timeout SEC] [--json]
-Runs one saved task and waits for its result by default.
-Options: --wait is accepted (waiting is the default); --timeout SEC; --json.
+      '''Usage: airclone task run <id> [--timeout SEC] [--json]
+Runs one saved task and prints its job number; use airclone transfers to see it.
+Options: --timeout SEC; --json prints one JSON envelope.
 Example: airclone task run t_ab12
-Example: airclone task run t_ab12 --wait --json
+Example: airclone task run t_ab12 --json
 Tasks that sync, move or can delete always ask in an Airclone window.
 $kAlwaysAskNote
 $kExitLine''',
   'task':
-      '''Usage: airclone task list [--json] | airclone task run <id> [--wait] [--json]
-Lists saved tasks or runs one by id.
-Options: --wait (waiting is the default for run); --timeout SEC; --json.
-Running a task waits for its result by default.
+      '''Usage: airclone task list [--json] | airclone task run <id> [--json]
+Lists saved tasks or runs one by id and prints its job number.
+Options: --timeout SEC; --json prints one JSON envelope.
 Example: airclone task list
-Example: airclone task run t_ab12 --wait
+Example: airclone task run t_ab12
+Use airclone transfers to see the running transfer.
 $kAlwaysAskNote
 $kExitLine''',
   'transfers':
