@@ -2,6 +2,7 @@
 /// as real controls, and an honest ending.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -216,7 +217,7 @@ class _GuidedQuestionState extends ConsumerState<GuidedQuestion> {
               const SizedBox(height: Space.x4),
               if (!q.isBool)
                 LabeledField(
-                  label: q.name,
+                  label: displayName(q.name),
                   help: '',
                   child: q.isSelect
                       ? SelectEntry(
@@ -331,8 +332,9 @@ class SuccessStep extends ConsumerWidget {
                       switch ((failed, state.reconnect)) {
                         (true, true) => 'Signed in, but it did not answer',
                         (true, false) => 'Added, but it did not answer',
-                        (false, true) => 'Signed in to $name again',
-                        (false, false) => '$name is ready',
+                        (false, true) =>
+                          'Signed in to ${displayName(name)} again',
+                        (false, false) => '${displayName(name)} is ready',
                       },
                       style: TextStyle(
                         color: c.text,

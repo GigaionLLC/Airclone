@@ -72,7 +72,7 @@ class KitTransfer {
       all.length == 1
           ? '1 of them is not complete.'
           : '${all.length} of them are not complete. The first:',
-      '${nameOfPlace(first.source)}. ${first.notice}',
+      '${displayName(nameOfPlace(first.source))}. ${first.notice}',
     ].join(' ');
   }
 
@@ -104,7 +104,7 @@ class KitTransfer {
   String get title {
     final one = jobs.length == 1;
     final what = one ? nameOfPlace(jobs.first.source) : '${jobs.length} items';
-    if (isCommand) return 'Command: ${jobs.first.source}';
+    if (isCommand) return 'Command: ${displayName(jobs.first.source)}';
     if (type == JobType.archive) return 'Archive: $what';
     final (doing, did, verb) = switch (type) {
       JobType.move => ('Moving', 'Moved', 'move'),

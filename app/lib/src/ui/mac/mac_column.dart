@@ -449,7 +449,10 @@ class MacColumnRow extends StatelessWidget {
                       ExcludeSemantics(
                         child: Padding(
                           padding: const EdgeInsetsDirectional.only(start: pad),
-                          child: Text(note, style: s.text(11, color: color)),
+                          child: Text(
+                            displayText(note),
+                            style: s.text(11, color: color),
+                          ),
                         ),
                       ),
                     if (file.isDir)

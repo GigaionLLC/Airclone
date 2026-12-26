@@ -154,7 +154,7 @@ String _handOffMessage(Object e) {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.maybeOf(
     context,
-  )?.showSnackBar(SnackBar(content: Text(message)));
+  )?.showSnackBar(SnackBar(content: Text(displayText(message))));
 }
 
 /// Result of the staging dialog: exactly one of [path]/[error] is set unless
@@ -257,7 +257,10 @@ class _StagingDialogState extends State<_StagingDialog> {
             child: LinearProgressIndicator(value: value, minHeight: 6),
           ),
           const SizedBox(height: Space.x2),
-          Text(detail, style: TextStyle(color: c.textFaint, fontSize: 12)),
+          Text(
+            displayText(detail),
+            style: TextStyle(color: c.textFaint, fontSize: 12),
+          ),
         ],
       ),
       actions: [

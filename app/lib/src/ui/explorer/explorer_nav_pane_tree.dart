@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -694,7 +695,7 @@ List<ExplorerNavItem> explorerNavItems({
           ExplorerNavItem(
             kind: ExplorerNavKind.folder,
             id: 'cloud:${row.key}',
-            label: row.name,
+            label: displayName(row.name),
             depth: 1 + row.depth,
             canExpand: !row.empty,
             expanded: row.open && !row.empty,

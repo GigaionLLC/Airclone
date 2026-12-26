@@ -316,8 +316,11 @@ Future<void> showFolderSizeDialog(
   final fs = '${state.remote!.fs}${state.openFolder}';
   await showDialog<void>(
     context: context,
-    builder: (dctx) =>
-        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.openFolder}'),
+    builder: (dctx) => _SizeDialog(
+      fs: fs,
+      label:
+          '${displayName(state.remote!.name)}:${displayName(state.openFolder)}',
+    ),
   );
 }
 

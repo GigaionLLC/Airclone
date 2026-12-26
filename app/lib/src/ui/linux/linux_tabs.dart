@@ -469,7 +469,7 @@ class _TabState extends ConsumerState<_Tab> {
                     child: LinuxButton(
                       glyph: Glyph.close,
                       label: 'Close tab',
-                      tooltip: 'Close $name',
+                      tooltip: 'Close ${displayName(name)}',
                       iconSize: 12,
                       width: LinuxSizes.searchWidth,
                       onPressed: _close,

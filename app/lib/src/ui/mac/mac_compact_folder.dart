@@ -115,7 +115,7 @@ mixin _Finds<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             onSelected: () => go(i),
           ),
         KitMenuItem(
-          label: remote.name,
+          label: displayName(remote.name),
           art: ServiceLogo(remote, child: MacIcon(macFolderGlyph(remote, ''))),
           on: names.isEmpty,
           mark: CommandMark.radio,

@@ -344,7 +344,7 @@ class ExplorerFileItem extends StatelessWidget {
                 width: folderWidth,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  folder,
+                  displayName(folder),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,

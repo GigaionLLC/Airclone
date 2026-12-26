@@ -270,7 +270,7 @@ class _CardState extends State<_Card> {
                 width: close,
                 height: close,
                 child: LinuxCloseButton(
-                  label: 'Close $name',
+                  label: 'Close ${displayName(name)}',
                   onPressed: widget.onClose,
                 ),
               ),

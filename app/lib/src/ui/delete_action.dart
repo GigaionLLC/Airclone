@@ -59,7 +59,11 @@ Future<({bool ran, int failed})> confirmAndDelete(
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(said, maxLines: 5, overflow: TextOverflow.ellipsis),
+          content: Text(
+            displayText(said),
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       );
   }

@@ -71,7 +71,7 @@ extension _Changing on _ExplorerFileAreaState {
     if (name == file.name) return null;
     if (name.contains('/')) return 'A name cannot contain "/".';
     if (name == '.' || name == '..') {
-      return '"$name" cannot be used as a name.';
+      return '"${displayName(name)}" cannot be used as a name.';
     }
     final there = s.entries.where((e) => e.name == name).firstOrNull;
     return there == null
@@ -104,7 +104,7 @@ extension _Changing on _ExplorerFileAreaState {
     _redraw(() => _renames[key] = name);
     final done = await runOrReport(
       _window.context,
-      "Couldn't rename ${file.name}",
+      "Couldn't rename ${displayName(file.name)}",
       () => ops.rename(
         remote,
         joinPath(s.path, file.name),

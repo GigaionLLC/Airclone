@@ -253,7 +253,7 @@ String linuxSelectionText(List<RcloneFile> files) {
   }
 
   if (files.length == 1) {
-    return sized('"${files.single.name}" selected', files);
+    return sized('"${displayName(files.single.name)}" selected', files);
   }
   final folders = files.where((f) => f.isDir).length;
   final others = files.where((f) => !f.isDir);

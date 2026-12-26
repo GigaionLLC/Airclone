@@ -74,7 +74,7 @@ class PopoutImageApp extends StatelessWidget {
     return MaterialApp(
       // OS window title = the first image (paging updates the in-window bar,
       // not the native chrome title, which is fine for a viewer).
-      title: args.initialName,
+      title: displayName(args.initialName),
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       home: _PopoutImageWindow(args: args),

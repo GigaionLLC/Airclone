@@ -39,7 +39,7 @@ Future<void> createFolderIn(
   if (name == null || !context.mounted) return;
   final made = await runOrReport(
     context,
-    "Couldn't create $name",
+    "Couldn't create ${displayName(name)}",
     () => ops.newFolder(remote, folder, name),
     reason: (e) => changeFailureReason(
       '$e',

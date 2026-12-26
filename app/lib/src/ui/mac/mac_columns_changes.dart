@@ -96,7 +96,7 @@ extension _Changing on _MacColumnsState {
         final w = _window;
         ScaffoldMessenger.maybeOf(
           w.context,
-        )?.showSnackBar(SnackBar(content: Text(problem)));
+        )?.showSnackBar(SnackBar(content: Text(displayText(problem))));
       },
       onDone: (name) => unawaited(
         _rename(
@@ -118,7 +118,7 @@ extension _Changing on _MacColumnsState {
   ) {
     if (name == file.name) return null;
     if (name == '.' || name == '..' || name.contains('/')) {
-      return '"$name" cannot be used as a name.';
+      return '"${displayName(name)}" cannot be used as a name.';
     }
     final taken = there.where((f) => f.name == name).firstOrNull;
     return taken == null
@@ -143,7 +143,7 @@ extension _Changing on _MacColumnsState {
     final ops = ref.read(fileOpsProvider);
     final done = await runOrReport(
       _window.context,
-      "Couldn't rename ${file.name}",
+      "Couldn't rename ${displayName(file.name)}",
       () => ops.rename(remote, from, name, isDir: file.isDir),
     );
     // Also after a failure: what was in the way may not be on screen yet.

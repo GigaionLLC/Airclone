@@ -53,8 +53,8 @@ int? linuxFree(RemoteAbout? about) => switch (about) {
 /// it somewhere.
 KitPlace? linuxPlaceNamed(List<KitPlace> places, String typed) {
   final t = typed.toLowerCase();
-  return places.where((p) => p.label.toLowerCase().startsWith(t)).firstOrNull ??
-      places.where((p) => p.label.toLowerCase().contains(t)).firstOrNull;
+  return places.where((p) => p.name.toLowerCase().startsWith(t)).firstOrNull ??
+      places.where((p) => p.name.toLowerCase().contains(t)).firstOrNull;
 }
 
 /// What stands on the page: a title, a card, or something said about a group.

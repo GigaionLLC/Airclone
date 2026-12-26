@@ -1,4 +1,5 @@
 import 'quick_connect_dialog.dart';
+import '../state/display_name.dart';
 import '../state/quick/quick_connections.dart';
 import 'network_stream_dialog.dart';
 import 'package:flutter/material.dart';
@@ -608,7 +609,11 @@ Future<void> showMobileRemoteSheet(
       ..._moves(
         c,
         ref,
-        KitPlace(kind: KitPlaceKind.remote, remote: remote, label: remote.name),
+        KitPlace(
+          kind: KitPlaceKind.remote,
+          remote: remote,
+          label: displayName(remote.name),
+        ),
         close,
       ),
     ],

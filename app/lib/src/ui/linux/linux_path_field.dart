@@ -273,7 +273,11 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
     try {
       final all = await files.list(remote.listFs, folder, opt: Remote.listOpt);
       return among(all) ??
-          (found: null, problem: 'There is no "$name" in $where.');
+          (
+            found: null,
+            problem:
+                'There is no "${displayName(name)}" in ${displayName(where)}.',
+          );
     } catch (_) {
       try {
         await files.list(remote.listFs, path, opt: Remote.listOpt);
@@ -282,8 +286,8 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
         return (
           found: null,
           problem: looksLikeMissingFolder('$e')
-              ? 'There is no ${addressOf(remote, path)}.'
-              : '${addressOf(remote, path)} could not be opened: ${failureReason(e)}',
+              ? 'There is no ${displayName(addressOf(remote, path))}.'
+              : '${displayName(addressOf(remote, path))} could not be opened: ${failureReason(e)}',
         );
       }
     }
@@ -415,7 +419,9 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
                           children: [
                             LinuxIcon(Glyph.error, color: s.color.dangerText),
                             const SizedBox(width: LinuxSizes.pathText),
-                            Expanded(child: Text(problem, style: s.body)),
+                            Expanded(
+                              child: Text(displayText(problem), style: s.body),
+                            ),
                           ],
                         ),
                       ),
@@ -457,7 +463,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
           TextSpan(
             children: [
               TextSpan(text: offer.head, style: s.second),
-              TextSpan(text: '${offer.name}${offer.tail}'),
+              TextSpan(text: '${displayName(offer.name)}${offer.tail}'),
             ],
           ),
           textDirection: TextDirection.ltr,

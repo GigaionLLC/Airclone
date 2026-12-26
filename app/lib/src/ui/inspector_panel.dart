@@ -216,7 +216,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         _preview(c, state, f),
         const SizedBox(height: Space.x3),
         Text(
-          f.name,
+          displayName(f.name),
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,

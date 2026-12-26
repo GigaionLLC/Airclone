@@ -9,11 +9,17 @@ final _shapingLetter = RegExp(
   r'\uA8E0-\uA8FF\uA9E0-\uA9FF\uAA60-\uAA7F]$',
 );
 final _letter = RegExp(r'^\p{Letter}$', unicode: true);
+// The analyzer does not know these Unicode property names; Dart does.
 final _markOrModifier = RegExp(
+  // ignore: valid_regexps
   r'^[\p{Mark}\p{Emoji_Modifier}]$',
   unicode: true,
 );
-final _pictograph = RegExp(r'^\p{Extended_Pictographic}$', unicode: true);
+final _pictograph = RegExp(
+  // ignore: valid_regexps
+  r'^\p{Extended_Pictographic}$',
+  unicode: true,
+);
 
 /// Shows invisible controls in a name or path as visible code points.
 /// Use the original string for operations, matching, sorting and clipboard.
@@ -50,3 +56,8 @@ String? _neighbor(Iterable<int> runes) {
 
 bool _shapes(String character) =>
     _shapingLetter.hasMatch(character) && _letter.hasMatch(character);
+
+/// [displayName] for a whole message, which may name files: line breaks and
+/// tabs of the message itself stay.
+String displayText(String text) =>
+    text.splitMapJoin(RegExp(r'\r?\n|\t'), onNonMatch: displayName);

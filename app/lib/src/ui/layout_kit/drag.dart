@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../state/display_name.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -78,7 +79,7 @@ class KitDropTarget {
 
   String get label {
     final place = path.isEmpty ? remote.name : path.split('/').last;
-    return '${moves ? 'Move' : 'Copy'} to $place';
+    return '${moves ? 'Move' : 'Copy'} to ${displayName(place)}';
   }
 
   @override
@@ -574,7 +575,7 @@ class KitDropLabel extends StatelessWidget {
         const SizedBox(width: 5),
         Flexible(
           child: sentence
-              ? Text(text, style: style)
+              ? Text(displayText(text), style: style)
               : OverflowName(text, style: style),
         ),
       ],

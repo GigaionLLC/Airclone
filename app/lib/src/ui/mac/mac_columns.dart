@@ -13,6 +13,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/column_view.dart';
+import '../../state/display_name.dart';
 import '../../state/column_widths.dart';
 import '../../state/entry_selection.dart';
 import '../../state/explorer_view.dart'

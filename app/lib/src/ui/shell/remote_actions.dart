@@ -140,7 +140,11 @@ Future<void> duplicateRemote(
   final messenger = ScaffoldMessenger.of(context);
   if (existing.contains(newName)) {
     messenger.showSnackBar(
-      SnackBar(content: Text('A remote named "$newName" already exists.')),
+      SnackBar(
+        content: Text(
+          'A remote named "${displayName(newName)}" already exists.',
+        ),
+      ),
     );
     return;
   }
@@ -150,9 +154,11 @@ Future<void> duplicateRemote(
     await duplicateRemoteRpc(client, source: source.name, newName: newName);
     ref.invalidate(remotesProvider);
     messenger.showSnackBar(
-      SnackBar(content: Text('Duplicated to "$newName".')),
+      SnackBar(content: Text('Duplicated to "${displayName(newName)}".')),
     );
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Duplicate failed: $e')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(displayText('Duplicate failed: $e'))),
+    );
   }
 }

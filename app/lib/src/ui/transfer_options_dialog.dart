@@ -1,5 +1,6 @@
 import 'dart:math' show min;
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -843,7 +844,10 @@ class _SettingsTab extends ConsumerWidget {
         for (final (mode, text) in items)
           DropdownMenuItem<CompareMode?>(
             value: mode,
-            child: Text(text, style: TextStyle(color: c.text, fontSize: 13)),
+            child: Text(
+              displayText(text),
+              style: TextStyle(color: c.text, fontSize: 13),
+            ),
           ),
       ],
       onChanged: (v) => onChanged(options.copyWith(compare: v)),

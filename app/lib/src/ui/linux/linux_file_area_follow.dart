@@ -194,7 +194,10 @@ extension _Following on _LinuxFileAreaState {
       final name = o.path.isEmpty
           ? _state.remote!.name
           : o.path.split('/').last;
-      showLinuxMessage(context, 'Put into "$name", the open folder.');
+      showLinuxMessage(
+        context,
+        'Put into "${displayName(name)}", the open folder.',
+      );
     }
     // Delete must not take the originals of a copy.
     if (_state.hasSelection) _ctrl.clearSelection();
@@ -488,7 +491,7 @@ extension _Following on _LinuxFileAreaState {
             showLinuxMessage(
               context,
               'More than one item here is called '
-              '"${_rows.row(id)!.file!.name}". Right-click the one you mean.',
+              '"${displayName(_rows.row(id)!.file!.name)}". Right-click the one you mean.',
             );
           }
           hit = null;
@@ -591,7 +594,10 @@ extension _Following on _LinuxFileAreaState {
             ) ??
             failureReason(e);
         if (!open && mounted) {
-          showLinuxMessage(context, 'Not renamed: ${file.name}. $why');
+          showLinuxMessage(
+            context,
+            'Not renamed: ${displayName(file.name)}. $why',
+          );
         }
       }
       // Also after a failure: what was in the way may not be on screen yet.

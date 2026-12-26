@@ -140,7 +140,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                 onSelected: () => ctrl.goToSegment(i),
               ),
             KitMenuItem(
-              label: remote.name,
+              label: displayName(remote.name),
               icon: remote.isLocal ? FluentIcons.hard_drive_20_regular : null,
               art: remote.isLocal
                   ? null
@@ -612,7 +612,10 @@ class _TransfersButton extends ConsumerWidget {
             children: [
               icon,
               const SizedBox(width: 3),
-              Text(note, style: TextStyle(fontSize: 11, color: c.text)),
+              Text(
+                displayText(note),
+                style: TextStyle(fontSize: 11, color: c.text),
+              ),
             ],
           ),
         );

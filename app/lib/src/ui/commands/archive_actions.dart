@@ -1,6 +1,7 @@
 /// Compress and extract, through the `rclone archive` command.
 library;
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,7 @@ Future<void> compressGroup(
     context,
     initialDest: '${remote.fs}$dirPrefix$leaf${ArchiveFormat.zip.ext}',
     what: single
-        ? 'Compressing "${targets.first.name}"'
+        ? 'Compressing "${displayName(targets.first.name)}"'
         : 'Compressing ${targets.length} items',
     singleSource: single,
   );
@@ -91,7 +92,7 @@ Future<void> extractArchiveTo(
   final dest = await showExtractToDialog(
     context,
     initialDest: into,
-    what: 'Extracting "${file.name}"',
+    what: 'Extracting "${displayName(file.name)}"',
   );
   if (dest == null || !context.mounted) return;
   await extractArchive(context, ref, state, loc, dest: dest);

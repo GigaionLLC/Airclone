@@ -132,8 +132,9 @@ String sharedNameWarning(List<RcloneFile> shared) {
 /// folders when they come from several.
 String deletePlace(Remote remote, Iterable<String> folders) {
   final all = folders.toSet();
-  if (all.length > 1)
+  if (all.length > 1) {
     return '${all.length} folders of ${displayName(remote.name)}';
+  }
   final path = all.isEmpty ? '' : all.single;
   if (!remote.isLocal) return '${remote.name}:$path';
   if (path.isEmpty) return remote.name;
@@ -186,10 +187,16 @@ Future<bool> showDeleteConfirm(
             ),
             const SizedBox(height: Space.x2),
             if (why != null) ...[
-              Text(why, style: TextStyle(color: c.text, fontSize: 13)),
+              Text(
+                displayText(why),
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
               const SizedBox(height: Space.x2),
             ],
-            Text(warning, style: TextStyle(color: c.textMuted, fontSize: 13)),
+            Text(
+              displayText(warning),
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
             if (alsoBinned != null) ...[
               const SizedBox(height: Space.x2),
               Text(
@@ -248,7 +255,10 @@ Future<void> showOpFailed(BuildContext context, String message) =>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.md),
           ),
-          content: Text(message, style: TextStyle(color: c.text, fontSize: 13)),
+          content: Text(
+            displayText(message),
+            style: TextStyle(color: c.text, fontSize: 13),
+          ),
           actions: [
             TextButton(
               autofocus: true,

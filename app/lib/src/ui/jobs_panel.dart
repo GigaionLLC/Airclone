@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -319,7 +320,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
                         child: OverflowName(
                           job.dest.isEmpty
                               ? job.source
-                              : '${job.source}  →  ${job.dest}',
+                              : '${displayName(job.source)}  →  ${displayName(job.dest)}',
                           style: TextStyle(
                             color: colors.text,
                             fontSize: 12,
@@ -374,7 +375,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
                         children: [
                           Expanded(
                             child: Text(
-                              t.name,
+                              displayName(t.name),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -433,7 +434,7 @@ class _JobRowState extends ConsumerState<_JobRow> {
                     job.error != null) ...[
                   const SizedBox(height: Space.x1),
                   Text(
-                    job.error!,
+                    displayText(job.error!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: colors.error, fontSize: 11),
