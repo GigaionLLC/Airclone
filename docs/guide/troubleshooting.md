@@ -532,8 +532,8 @@ a card instead of your files:
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your
 config`, with "Your rclone config is encrypted. Enter its password to unlock."
-Type the password and press `Unlock`. A wrong one comes back as `Incorrect
-password (or the engine failed to start). Try again.` The password is not
+Type the password and press `Unlock`. After a wrong one the
+card asks again: `Wrong password, try again`. The password is not
 persisted unless you have turned on `Remember config password` in Settings →
 Security. Nothing can browse, transfer, mount or serve while the config is
 locked — the remotes are literally unreadable until it opens.

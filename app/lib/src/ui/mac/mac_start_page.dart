@@ -295,12 +295,18 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
   );
 
   Widget _cloudEnd(MacStyle s, AsyncValue<List<KitPlace>> remotes) {
-    final failed = remotes.hasError && !remotes.hasValue;
+    final note = ref.watch(cloudsNoteProvider);
+    final failed = note == null && remotes.hasError && !remotes.hasValue;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.x2),
+              child: Text(note, style: s.text(13, color: s.detail)),
+            ),
           if (failed) ...[
             Text(
               'The remotes could not be read.',

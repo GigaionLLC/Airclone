@@ -7,6 +7,14 @@ listing you see is fetched from the remote when you open the folder.
 
 If you have not connected anything yet, start with [getting started](getting-started.md).
 
+## When Airclone opens
+
+The sidebar and your device folders are available while the engine starts.
+Actions that change files and connections are available after the engine starts.
+A saved cloud folder shows a loading indicator until its connection can be
+read. If your config is locked, the unlock card appears and cloud names stay
+hidden until it is unlocked. Your device folders can be used beside the card.
+
 ## Which design this page is about
 
 Airclone has three styles, and you pick one the first time you open it: [Windows Style](#windows-style),

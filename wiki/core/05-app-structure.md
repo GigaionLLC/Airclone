@@ -277,7 +277,8 @@ rows in Settings, its theme and title bar. **Ask the spec, never "is this Explor
 as `CommandScope.spec`.
 
 - A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
-- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame.
+- [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame,
+  and arranges the first one before the first frame is drawn.
   Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
   still names the layout before.
 - **Window tabs and "Continue where I left off".** A layout with `windowTabs` (Explorer, macOS, Linux) starts
@@ -285,8 +286,9 @@ as `CommandScope.spec`.
   [restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart)). The setting is `restoreTabsProvider`
   (`restore_tabs`), named "Continue where I left off" (formerly "Restore tabs when Airclone starts"): on by
   default for phones and tablets, off on a desktop, and its switch is in Windows Style's Settings → Appearance.
-  It restores the places and split sides from `window_tabs_v1` once the engine and remotes are ready (and, on
-  a Mac that needs it, the folder grants), then writes them back; switched off, it keeps no list. A preview
+  It restores the places and split sides from `window_tabs_v1` at once, a cloud as an unnamed "Cloud folder"
+  until the engine and remotes are ready (on a Mac that needs it, all of it waits for the folder grants), and only
+  then writes them back; switched off, it keeps no list. The Airclone layout starts on Home. A preview
   look and temporary Quick Connect remotes are not written.
 - Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
   others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple

@@ -141,6 +141,34 @@ The original design put `librclone` on Android too, via a gomobile `.aar`. That 
 bundled-executable route landed first, works, and avoids a second engine build to maintain. The
 librclone constraints in §3.1 therefore bind **iOS and the Mac App Store**, not Android.
 
+### Binary startup probes
+
+The desktop controller remembers successful version probes for a binary's
+resolved path, size and timestamps. When managed and bundled copies both
+exist, their probes run concurrently. The reported version from the running
+engine still determines whether it meets the minimum.
+
+Airclone can reuse a witnessed config location when it can revalidate the
+resolution inputs and the first matching file. It reads the current header
+to check encryption. An unfamiliar search path, flags, or an unreadable
+header takes the normal probe path. The startup hints contain paths and
+version strings and are optional. When the engine does not start after a hint
+was used, all hints are dropped and rclone is asked again, once, so a program
+that no longer runs gives way to the other one. RC readiness uses shorter
+initial polling with backoff for slow starts.
+
+### Read-only device browsing during startup
+
+The native shell can list device locations before the engine is ready.
+The startup reader supplies directory metadata through the same pane model.
+It does not read file bytes or perform file operations. Its rows are those
+rclone lists with `copy_links`: links are followed, dead ones left out. A command
+works before the engine only if its id is in `AppCommand._windowOnly`, or it is
+about a folder of the device; any other id waits. When RC is ready,
+the browser refreshes in place so the pane keeps its tab, selection, focus
+and scroll state. Saved cloud tabs use anonymous placeholders until the
+remote list can be read, and the startup surface does not persist listings.
+
 ### The single internal interface
 
 Both transports satisfy this one Dart interface. **The UI/state layers depend only on this; they

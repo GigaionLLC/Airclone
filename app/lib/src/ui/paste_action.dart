@@ -161,7 +161,10 @@ Future<bool> transferSourcesInto(
   int? refreshPaneIndex,
   Iterable<String>? knownNames,
 }) async {
-  if (sources.every((s) => s.names.isEmpty)) return false;
+  if (!ref.read(engineControllerProvider).isReady ||
+      sources.every((s) => s.names.isEmpty)) {
+    return false;
+  }
   final w = windowOf(context, ref);
   if (w.ref.read(_transferInFlightProvider) != null) {
     _say(

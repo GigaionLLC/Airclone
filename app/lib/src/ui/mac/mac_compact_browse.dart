@@ -203,7 +203,18 @@ class MacCompactBrowse extends ConsumerWidget {
                       ),
                     ),
                   if (title == 'Cloud') ...[
-                    if (remotes.hasError && places.isEmpty)
+                    if (ref.watch(cloudsNoteProvider) case final note?)
+                      Padding(
+                        key: const ValueKey('note'),
+                        padding: const EdgeInsets.all(Space.x4),
+                        child: Text(
+                          note,
+                          style: MacStyle.of(
+                            context,
+                          ).text(15, color: MacStyle.of(context).detail),
+                        ),
+                      )
+                    else if (remotes.hasError && places.isEmpty)
                       MacPlaceLine(
                         key: const ValueKey('retry'),
                         glyph: Glyph.warning,

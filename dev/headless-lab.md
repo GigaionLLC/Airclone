@@ -126,6 +126,40 @@ candidates before copying them into the website. See the [1.3.1 picture refresh]
   lab's own volumes. A build reads `app/` and `packages/` of the checkout, read only, and has network
   for packages. The rest of the checkout, where secrets can be, is not mounted.
 
+## Startup timing
+
+Use a profile build with the same instrumentation on both revisions. A run
+pairs a fresh container and home with a second launch in the same container.
+It seeds a saved local folder and both a bundled and a managed rclone. This
+does not clear the host's filesystem cache.
+
+```sh
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup LAB_BUILD_MODE=profile \
+  tool/headless/build.sh . startup-base
+LAB_CPUS=6 LAB_IMAGE=airclone-headless-startup \
+  tool/headless/startup.sh startup-base 10 > startup-base.log
+```
+
+Each line gives the pair, cold or warm, and a monotonic microsecond timestamp
+for a startup milestone. Subtract the run's `main` timestamp. `content frame`
+is the first frame that was built with Home or with rows of the open folder in
+it, `content shown` is when that frame was on the screen. `frame N` gives the
+time to build and to draw each of the first 20 frames. Compare median and worst
+values separately for cold and warm, and count the `rclone` start marks per run.
+Release builds do not emit the marks.
+
+The lab draws without a GPU. The first frame with something new in it can take
+2 to 4 seconds, all of it drawing, while the shaders are made. They are kept for
+later launches in the same container.
+
+To inspect a warm launch, set `LAB_STARTUP_CAPTURE` to an output folder.
+The lab captures the window 250, 500 and 900 ms after Dart enters `main()`, or
+at the times in `LAB_STARTUP_TIMES`. It launches once more in between, so that
+the pictures do not wait for shaders.
+Set `LAB_STARTUP_LAYOUT` to `explorer`, `mac`, `linux` or `airclone` and
+`LAB_STARTUP_SIZE` to a window size such as `390x800` for the phone layout.
+Keep capture off when comparing timings.
+
 ## Time and space
 
 Measured 2026-12-22 on a 20-thread PC with Docker Desktop.

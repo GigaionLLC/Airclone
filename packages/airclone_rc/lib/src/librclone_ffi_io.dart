@@ -121,6 +121,11 @@ class LibrcloneEngine {
   SendPort? _commands;
   ReceivePort? _fromWorker;
   bool _started = false;
+
+  /// Whether rclone was given a config password. The library stays loaded and
+  /// keeps the key after [stop], so this is about the process, not one engine.
+  static bool _keyHeld = false;
+
   int _nextId = 0;
 
   final _pending = <int, Completer<(int, String)>>{};
@@ -129,8 +134,8 @@ class LibrcloneEngine {
 
   bool get isStarted => _started;
 
-  /// Spawn the worker, open [libPath], set the config password env (if any),
-  /// `RcloneInitialize`, and — when [configPath] is set — point rclone at it via
+  /// Spawn the worker, open [libPath], `RcloneInitialize`, hand over the config
+  /// password (if any), and — when [configPath] is set — point rclone at it via
   /// the `config/setpath` RC method. Throws [LibrcloneFfiException] if the worker
   /// cannot initialize (missing lib/symbols, bad config path).
   Future<void> start({
@@ -176,12 +181,22 @@ class LibrcloneEngine {
       errorsAreFatal: true,
     );
     _commands = await ready.future;
-    _commands!.send(['init', libPath, configPath, configPass]);
+    final unlocks = configPass != null && configPass.isNotEmpty;
+    _commands!.send([
+      'init',
+      libPath,
+      configPath,
+      configPass,
+      _keyHeld && !unlocks,
+    ]);
+    // Also when it fails: how far it came is not known.
+    if (unlocks) _keyHeld = true;
     final err = await _initReply!.future;
     if (err != null) {
       await stop();
       throw LibrcloneFfiException(err);
     }
+    if (!unlocks) _keyHeld = false;
     _started = true;
   }
 
@@ -246,6 +261,7 @@ void _workerEntry(SendPort toMain) {
             list[1] as String, // libPath
             list[2] as String?, // configPath
             list[3] as String?, // configPass
+            forgetKey: list[4] as bool,
           );
           toMain.send(const ['inited', null]);
         } catch (e) {
@@ -290,8 +306,9 @@ class _Bindings {
   static _Bindings load(
     String libPath,
     String? configPath,
-    String? configPass,
-  ) {
+    String? configPass, {
+    required bool forgetKey,
+  }) {
     // An empty path means the archive is linked into this executable (iOS).
     // `process()` searches the whole loaded image, `open('')` would fail.
     final lib = libPath.isEmpty
@@ -305,30 +322,82 @@ class _Bindings {
     final free = lib.lookupFunction<_FreeNative, _FreeDart>('RcloneFreeString');
     final b = _Bindings._(init, finalize, rpc, free);
 
-    // The encryption password must be visible to rclone's config load, which
-    // happens during/after Initialize. Set it on the LIVE process environment
-    // (Go reads it via GetEnvironmentVariableW / getenv, not a CRT snapshot)
-    // BEFORE Initialize, then it can be cleared.
-    if (configPass != null && configPass.isNotEmpty) {
-      _setProcessEnv('RCLONE_CONFIG_PASS', configPass);
-    }
     b._init();
-    if (configPass != null && configPass.isNotEmpty) {
-      _setProcessEnv('RCLONE_CONFIG_PASS', '');
-    }
+
+    // A config is read at the first question about it, not here. Without this,
+    // one that cannot be opened asks for its password on a terminal that is not
+    // there, and that call never returns.
+    b._must('options/set', {
+      'main': {'AskPassword': false},
+    });
+    if (forgetKey) b._forgetKey();
 
     // Point rclone at a specific config file via the first-class RC method
     // (cleaner than an env var; runs after Initialize, before any config read).
     if (configPath != null && configPath.isNotEmpty) {
-      final (status, output) = b.rpc(
-        'config/setpath',
-        jsonEncode({'path': configPath}),
-      );
-      if (status ~/ 100 != 2) {
-        throw LibrcloneFfiException('config/setpath failed [$status]: $output');
-      }
+      b._must('config/setpath', {'path': configPath});
+    }
+    // By RC and not by RCLONE_CONFIG_PASS: that one is looked up when the config
+    // is read, so it would have to stay in the environment for all to see.
+    if (configPass != null && configPass.isNotEmpty) {
+      b._unlock(configPass);
     }
     return b;
+  }
+
+  /// An RPC the engine cannot do without. Its error leaves out what was sent,
+  /// which rclone repeats in its answer: that can be the password.
+  Map<String, dynamic> _must(String method, Map<String, dynamic> params) {
+    final (status, output) = rpc(method, jsonEncode(params));
+    Object? body;
+    try {
+      body = jsonDecode(output);
+    } on FormatException {
+      // Not an answer of rclone; the status says it.
+    }
+    final answer = body is Map<String, dynamic> ? body : <String, dynamic>{};
+    if (status ~/ 100 != 2) {
+      throw LibrcloneFfiException(
+        '$method failed [$status]: ${answer['error'] ?? 'no reason given'}',
+      );
+    }
+    return answer;
+  }
+
+  /// Hands over the config password. At its most detailed, rclone's log shows
+  /// what every call was sent, so it goes one step down for this one.
+  void _unlock(String password) {
+    final options = _must('options/get', const {})['main'];
+    final tells = options is Map && '${options['LogLevel']}' == 'DEBUG';
+    void log(String level) => _must('options/set', {
+      'main': {'LogLevel': level},
+    });
+    if (tells) log('INFO');
+    try {
+      _must('config/unlock', {'configPassword': password});
+    } finally {
+      if (tells) log('DEBUG');
+    }
+  }
+
+  /// Makes rclone drop the key of the config it had open before. It has no call
+  /// for that, and with the key it would encrypt the next config it saves, also
+  /// one without a password. It does drop a key that does not fit, so it gets a
+  /// file that no key fits.
+  void _forgetKey() {
+    final path = _must('config/paths', const {})['config'] as String;
+    final dir = Directory.systemTemp.createTempSync('airclone');
+    try {
+      final file = File('${dir.path}${Platform.pathSeparator}none.conf')
+        ..writeAsStringSync(
+          'RCLONE_ENCRYPT_V0:\n${base64Encode(List.filled(64, 0))}\n',
+        );
+      _must('config/setpath', {'path': file.path});
+      rpc('config/listremotes', '{}'); // Fails, as it should.
+    } finally {
+      _must('config/setpath', {'path': path});
+      dir.deleteSync(recursive: true);
+    }
   }
 
   (int, String) rpc(String method, String input) {
@@ -347,56 +416,4 @@ class _Bindings {
   }
 
   void finalize() => _finalize();
-}
-
-/// Sets a process environment variable that rclone (Go) will read. Go's
-/// `os.Getenv` reads the LIVE environment block on every platform, so on Windows
-/// we must use kernel32 `SetEnvironmentVariableW` (a CRT `_putenv` would only
-/// touch the calling CRT's snapshot); on POSIX libc `setenv` is process-wide.
-void _setProcessEnv(String name, String value) {
-  if (Platform.isWindows) {
-    final k32 = DynamicLibrary.open('kernel32.dll');
-    final setEnv = k32
-        .lookupFunction<
-          Int32 Function(Pointer<Utf16>, Pointer<Utf16>),
-          int Function(Pointer<Utf16>, Pointer<Utf16>)
-        >('SetEnvironmentVariableW');
-    final n = name.toNativeUtf16();
-    final v = value.toNativeUtf16();
-    try {
-      setEnv(n, v);
-    } finally {
-      malloc.free(n);
-      malloc.free(v);
-    }
-  } else {
-    final libc = DynamicLibrary.process();
-    if (value.isEmpty) {
-      final unsetenv = libc
-          .lookupFunction<
-            Int32 Function(Pointer<Utf8>),
-            int Function(Pointer<Utf8>)
-          >('unsetenv');
-      final n = name.toNativeUtf8();
-      try {
-        unsetenv(n);
-      } finally {
-        malloc.free(n);
-      }
-      return;
-    }
-    final setenv = libc
-        .lookupFunction<
-          Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32),
-          int Function(Pointer<Utf8>, Pointer<Utf8>, int)
-        >('setenv');
-    final n = name.toNativeUtf8();
-    final v = value.toNativeUtf8();
-    try {
-      setenv(n, v, 1);
-    } finally {
-      malloc.free(n);
-      malloc.free(v);
-    }
-  }
 }

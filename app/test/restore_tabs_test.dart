@@ -66,13 +66,16 @@ class _Run {
     DeviceForm form = DeviceForm.tablet,
     List<Remote> remotes = const [kDrive, kBox],
     bool ready = true,
+    bool listFails = false,
     Future<void>? grants,
   }) {
     c = ProviderContainer(
       overrides: [
         deviceFormProvider.overrideWith(() => _Device(form)),
         engineControllerProvider.overrideWith(() => _Engine(client, ready)),
-        remotesProvider.overrideWith((_) async => remotes),
+        remotesProvider.overrideWith(
+          (_) async => listFails ? throw StateError('no list') : remotes,
+        ),
         if (grants != null) ...[
           foldersNeedGrantProvider.overrideWithValue(true),
           userLocationsProvider.overrideWith(() => _Folders(grants)),
@@ -163,16 +166,68 @@ void main() {
     expect(r.listed, hasLength(2));
   });
 
-  test('they wait for the engine, and are not lost without it', () async {
+  test(
+    'local tabs open early, cloud identities wait, and settings survive',
+    () async {
+      final before = await _firstRun();
+      final stored = (await SharedPreferences.getInstance()).getString(_key);
+      final r = _Run(ready: false);
+      await _settle();
+      expect(r.tabs, [
+        for (final location in before)
+          location
+              .replaceAll('work:Photos', 'Cloud folder:')
+              .replaceAll('work:', 'Cloud folder:')
+              .replaceAll('box:', 'Cloud folder:'),
+      ]);
+      expect(r.listed, isEmpty);
+      expect(r.tabs[r.ui.current], 'C:/Work + Cloud folder: @1');
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+      (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
+      await _settle();
+      expect(r.tabs, before);
+    },
+  );
+
+  test('while the list of clouds fails, tabs are still kept', () async {
     final before = await _firstRun();
-    final stored = (await SharedPreferences.getInstance()).getString(_key);
+    final r = _Run(listFails: true);
+    await _settle();
+    expect(r.tabs, before, reason: 'it is not known that a cloud is gone');
+    r.win.openNew(
+      remote: const Remote(
+        name: 'Other',
+        type: 'local',
+        fs: 'E:/',
+        isLocal: true,
+      ),
+    );
+    await _settle();
+    final next = _Run();
+    await _settle();
+    expect(next.tabs, r.tabs);
+    expect(next.tabs, containsAll([...before, 'E:/']));
+  });
+
+  test('a cloud tab copied, closed and reopened before the engine runs is '
+      'the cloud it was', () async {
+    await _firstRun();
     final r = _Run(ready: false);
     await _settle();
-    expect(r.tabs, ['This tablet']);
-    expect((await SharedPreferences.getInstance()).getString(_key), stored);
+    final cloud = r.ui.tabs.firstWhere(
+      (t) => t.sides.first.location != 'C:/Work' && !t.sides.first.isHome,
+    );
+    final waiting = r.tabs.where((t) => t == 'Cloud folder:').length;
+    r.win.duplicate(cloud.id);
+    r.win.close(r.ui.tabs[r.ui.current].id);
+    expect(r.ui.canReopen, isTrue);
+    expect(r.win.reopenClosed().reopened, isTrue);
+    expect(r.tabs.where((t) => t == 'Cloud folder:'), hasLength(waiting + 1));
+    expect(r.tabs.join(), isNot(contains('work')));
     (r.c.read(engineControllerProvider.notifier) as _Engine).isReady();
     await _settle();
-    expect(r.tabs, before);
+    expect(r.tabs.join(), isNot(contains('Cloud folder')));
+    expect(r.tabs.where((t) => t == 'work:Photos'), hasLength(2));
   });
 
   test('a place on a remote that is gone is left out', () async {

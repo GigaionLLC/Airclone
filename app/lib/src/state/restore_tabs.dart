@@ -15,6 +15,7 @@ import 'arranged_layout.dart';
 import 'device_form.dart';
 import 'device_words.dart';
 import 'engine_controller.dart';
+import 'host_platform.dart';
 import 'local_locations.dart';
 import 'look_preview.dart';
 import 'remotes_provider.dart';
@@ -69,14 +70,15 @@ final restoreTabsProvider = NotifierProvider<RestoreTabs, bool>(
   RestoreTabs.new,
 );
 
-/// Brings the tabs back once, when the engine is there to list them, and from
-/// then on writes down what is open. Until then nothing is written: a start
-/// that gets no further must not lose the tabs of the one before.
+/// Brings back device folders immediately and holds saved cloud names until
+/// the engine can read the config. Until then nothing is written: a start that
+/// gets no further must not lose the tabs of the one before.
 class TabKeeper extends Notifier<void> {
   static const _key = 'window_tabs_v1';
 
   bool _started = false;
   bool _trying = false;
+  bool _staged = false;
 
   /// The tabs were brought back, or there was nothing to bring back.
   bool _settled = false;
@@ -96,6 +98,13 @@ class TabKeeper extends Notifier<void> {
       ..listen(restoreTabsProvider, (_, _) => _changed())
       ..listen(engineControllerProvider, (_, _) => _changed())
       ..listen(remotesProvider, (_, _) => _changed());
+    final prefs = ref.read(layoutPreferencesProvider);
+    if (prefs != null &&
+        !_onlyTried &&
+        _canRestore &&
+        !ref.read(foldersNeedGrantProvider)) {
+      _stage(prefs);
+    }
     _changed();
   }
 
@@ -117,36 +126,48 @@ class TabKeeper extends Notifier<void> {
     return ref.read(windowTabsProvider).enabled &&
         ref.read(engineControllerProvider).isReady &&
         !remotes.isLoading &&
+        // A list that failed counts: the clouds are then opened as they were
+        // saved, and say themselves why they cannot be listed.
         (remotes.hasValue || remotes.hasError);
   }
 
+  bool get _canRestore =>
+      ref.read(windowTabsProvider).enabled && (!HostPlatform.isWeb || _canList);
+
   Future<void> _restore() async {
-    if (_trying || !_canList) return;
+    if (_trying || !_canRestore) return;
     _trying = true;
     try {
-      await ref.read(restoreTabsProvider.notifier).ready;
-      // Before that macOS refuses the folders, which reads as if the user had to
-      // add them again.
-      if (ref.read(foldersNeedGrantProvider)) {
-        await ref.read(userLocationsProvider.notifier).ready;
+      if (!_staged) {
+        await ref.read(restoreTabsProvider.notifier).ready;
         if (_gone) return;
-      }
-      final p = await SharedPreferences.getInstance();
-      if (_gone || _onlyTried || !_canList) return;
-      _settled = true;
-      if (ref.read(restoreTabsProvider)) {
-        final saved = _parse(p.get(_key));
-        if (saved != null) {
-          ref.read(windowTabsProvider.notifier).restore(saved);
+        // The Mac App Store has to regain permission for saved device folders.
+        if (ref.read(foldersNeedGrantProvider)) {
+          await ref.read(userLocationsProvider.notifier).ready;
+          if (_gone) return;
         }
+        final p = await SharedPreferences.getInstance();
+        if (_gone || _onlyTried || !_canRestore) return;
+        _stage(p);
       }
+      if (!_canList) return;
+      _settled = true;
+      ref.read(windowTabsProvider.notifier).resolveStartingClouds();
       await _write();
     } catch (_) {
-      // It starts with an empty tab.
-      _settled = true;
+      // A failed early read must not overwrite the previous session.
+      _settled = _canList;
     } finally {
       _trying = false;
     }
+  }
+
+  void _stage(SharedPreferences prefs) {
+    _staged = true;
+    if (!ref.read(restoreTabsProvider)) return;
+    final saved = _parse(prefs.get(_key));
+    if (saved == null) return;
+    ref.read(windowTabsProvider.notifier).restore(saved, starting: !_canList);
   }
 
   Future<void> _write() async {

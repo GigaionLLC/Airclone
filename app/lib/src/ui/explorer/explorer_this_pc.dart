@@ -416,6 +416,23 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
               ),
           ],
         );
+        // Below the last group, so that no tile moves.
+        if (ref.watch(cloudsNoteProvider) case final note?
+            when !folded.contains(ExplorerPcGroup.cloud)) {
+          slivers.add(
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.x2),
+                child: Text(
+                  note,
+                  style: TextStyle(
+                    color: ExplorerStyle.of(context).c.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         _spots = spots;
         _names.sweep();
 

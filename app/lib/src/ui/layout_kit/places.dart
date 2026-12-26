@@ -6,6 +6,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/cloud_folders.dart';
 import '../../state/explorer_places.dart';
+import '../../state/engine_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
@@ -98,20 +99,31 @@ final locationsThenPinsProvider = Provider<List<KitPlace>>(
   (ref) => _pinned(ref, locationsFirst: true),
 );
 
+/// Remote names stored in favorites are private until the config is open.
+final visibleBookmarksProvider = Provider<List<Bookmark>>((ref) {
+  final all = ref.watch(bookmarksProvider);
+  if (ref.watch(
+    engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+  )) {
+    return all;
+  }
+  return all.where((b) => b.remote.isLocal).toList();
+});
+
 /// The favorites alone, in that order.
 final orderedBookmarksProvider = Provider<List<Bookmark>>(
   (ref) => ref
       .watch(sideBarOrderProvider)
       .sort(
         SideBarList.pins,
-        ref.watch(bookmarksProvider),
+        ref.watch(visibleBookmarksProvider),
         (b) => placeKey(b.remote, b.path),
       ),
 );
 
 List<KitPlace> _pinned(Ref ref, {required bool locationsFirst}) {
   final pins = [
-    for (final b in ref.watch(bookmarksProvider))
+    for (final b in ref.watch(visibleBookmarksProvider))
       KitPlace(
         kind: KitPlaceKind.favorite,
         remote: b.remote,

@@ -9,6 +9,7 @@ import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
 import '../state/browser_controller.dart';
 import '../state/engine_controller.dart';
+import '../state/host_platform.dart';
 import '../state/local_locations.dart';
 import '../state/pane_layout.dart';
 import '../state/remotes_provider.dart';
@@ -39,6 +40,7 @@ import 'tab_strip.dart';
 import 'theme/tokens.dart';
 import 'tv.dart';
 import 'touch.dart';
+import 'startup_content_trace.dart';
 
 /// The phone shell: bottom navigation over Files · Transfers · Settings.
 /// Everything runs off the same providers as the desktop shell — the Files tab
@@ -60,9 +62,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
     final browsing = ref.watch(
       paneProvider(active).select((s) => s.remote != null || s.activeIsConsole),
     );
-    // When the engine gate is on screen, pane state is irrelevant — back must
-    // not get swallowed navigating a browser the user can't see.
-    final gated = ref.watch(
+    final enginePending = ref.watch(
       engineControllerProvider.select((e) => e.phase != EnginePhase.ready),
     );
     // The + FAB — shown on the Files tab when a real folder is open in the side
@@ -70,7 +70,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
     // the way other mobile file apps do. Opens the create bottom sheet.
     final fabVisible =
         _tab == 0 &&
-        !gated &&
+        !enginePending &&
         ref.watch(
           paneProvider(
             active,
@@ -106,7 +106,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
         _tab == 0 &&
         !hasSelection &&
         !searching &&
-        (gated || (!browsing && !split));
+        ((HostPlatform.isWeb && enginePending) || (!browsing && !split));
     // False on every phone and every other platform, so everything it gates
     // below is unreachable off a television.
     final tv = androidIsTelevision;
@@ -117,6 +117,7 @@ class _MobileHomeScreenState extends ConsumerState<MobileHomeScreen> {
       setState(() => _tab = 1);
     });
     final Widget tabBody = switch (_tab) {
+      0 when tv => const EngineGateBeside(files: _MobileFiles()),
       0 => const _MobileFiles(),
       1 => const _MobileTransfers(),
       _ => const _MobileSettings(),
@@ -247,9 +248,10 @@ class _MobileFiles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) {
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
       return EngineGate(engine: engine);
     }
+    traceStartupContent(ref);
     return PaneSides(
       bars: _barHeight,
       orientation: ref.watch(paneSplitOrientationProvider),
@@ -394,16 +396,22 @@ class _MobileLocations extends ConsumerWidget {
       trailing: IconButton(
         icon: Icon(Icons.add, size: 22, color: c.textMuted),
         tooltip: 'Add, encrypt, or import a remote',
-        onPressed: () => showMobileAddRemoteSheet(context),
+        onPressed: ref.watch(engineControllerProvider).isReady
+            ? () => showMobileAddRemoteSheet(context)
+            : null,
       ),
     ),
     ...remotes.when(
       data: (list) => [
-        if (list.isEmpty)
+        if (ref.watch(cloudsNoteProvider) ??
+                (list.isEmpty && ref.watch(engineControllerProvider).isReady
+                    ? 'No cloud remotes yet — tap + to connect one.'
+                    : null)
+            case final note?)
           Padding(
             padding: const EdgeInsets.all(Space.x3),
             child: Text(
-              'No cloud remotes yet — tap + to connect one.',
+              note,
               style: TextStyle(color: c.textFaint, fontSize: 13),
             ),
           ),
@@ -776,6 +784,7 @@ class _MobilePaneHeader extends ConsumerWidget {
     final visible = state.visibleEntries.length;
     final allSelected = visible > 0 && n >= visible;
     final plural = n == 1 ? '' : 's';
+    final ready = ref.watch(engineControllerProvider).isReady;
 
     void snack(String msg) {
       ScaffoldMessenger.of(context)
@@ -821,34 +830,42 @@ class _MobilePaneHeader extends ConsumerWidget {
             tooltip: allSelected ? 'Deselect all' : 'Select all',
           ),
           IconButton(
-            onPressed: () {
-              selectionClip(ref, index, cut: false);
-              ctrl.clearSelection();
-              snack('Copied $n item$plural — open a folder and tap + → Paste');
-            },
+            onPressed: ready
+                ? () {
+                    selectionClip(ref, index, cut: false);
+                    ctrl.clearSelection();
+                    snack(
+                      'Copied $n item$plural — open a folder and tap + → Paste',
+                    );
+                  }
+                : null,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_outlined, size: 22),
             color: c.textMuted,
             tooltip: 'Copy',
           ),
           IconButton(
-            onPressed: () {
-              selectionClip(ref, index, cut: true);
-              ctrl.clearSelection();
-              snack(
-                'Cut $n item$plural — open a folder and tap + → Paste to move',
-              );
-            },
+            onPressed: ready
+                ? () {
+                    selectionClip(ref, index, cut: true);
+                    ctrl.clearSelection();
+                    snack(
+                      'Cut $n item$plural — open a folder and tap + → Paste to move',
+                    );
+                  }
+                : null,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.content_cut, size: 22),
             color: c.textMuted,
             tooltip: 'Cut',
           ),
           IconButton(
-            onPressed: () async {
-              if (!await selectionDelete(context, ref, index)) return;
-              ctrl.clearSelection();
-            },
+            onPressed: ready
+                ? () async {
+                    if (!await selectionDelete(context, ref, index)) return;
+                    ctrl.clearSelection();
+                  }
+                : null,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.delete_outline, size: 22),
             color: c.error,

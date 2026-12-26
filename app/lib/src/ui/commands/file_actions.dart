@@ -61,6 +61,7 @@ Future<void> previewEntry(
   required WidgetRef ref,
   required int index,
 }) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final remote = state.remote;
   if (remote == null) return;
   // Taken now: a delete can finish after the pane, its `ref` or the overlay
@@ -732,6 +733,7 @@ Future<void> dropOnto(
   String dstPath, {
   Iterable<String>? knownNames,
 }) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final sameRemote = data.remote == dstRemote;
   // No-op: dropping items back into the folder they already live in
   // (e.g. releasing a drag over the current pane) — avoids a copy-to-self.
@@ -772,6 +774,7 @@ Future<void> uploadLocal(
   Remote dst,
   String dstPath,
 ) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   // One drop can carry paths from several folders, and each gets its own
   // question. The ordinary case, a drag out of a single Explorer window, is one
   // folder and therefore one prompt.

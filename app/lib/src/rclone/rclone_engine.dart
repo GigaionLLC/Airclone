@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart' show WindowsChildJob;
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -14,6 +15,7 @@ import '../state/build_flavor.dart';
 import '../state/host_platform.dart';
 import 'beta_engine.dart';
 import 'rclone_version.dart';
+import 'startup_probe_memory.dart';
 
 /// Locates — and, on first run, downloads + verifies — the `rclone` binary used by
 /// the desktop [HttpRcloneClient]. Mirrors the provisioning design in
@@ -43,7 +45,10 @@ class RcloneEngine {
   /// exist; a tie, or a bundled engine that cannot say, keeps the managed one,
   /// which is the old behaviour. See [pickNewerEngine]. Whether an update is
   /// even *offered* is a separate question — see [isStoreManaged].
-  static Future<String?> findStable({String? overridePath}) async {
+  static Future<String?> findStable({
+    String? overridePath,
+    StartupProbeMemory? startupMemory,
+  }) async {
     if (overridePath != null && overridePath.isNotEmpty) {
       if (await File(overridePath).exists()) return overridePath;
     }
@@ -59,9 +64,13 @@ class RcloneEngine {
     final managed = await File(managedPath).exists() ? managedPath : null;
     final bundled = await bundledDesktopBinary();
     if (managed != null && bundled != null) {
+      Future<String?> version(String path) =>
+          startupMemory?.version(path, () => binaryVersion(path)) ??
+          binaryVersion(path);
+      final versions = await Future.wait([version(managed), version(bundled)]);
       final chosen = pickNewerEngine(
-        managedVersion: await binaryVersion(managed),
-        bundledVersion: await binaryVersion(bundled),
+        managedVersion: versions[0],
+        bundledVersion: versions[1],
       );
       return chosen == EngineSource.bundled ? bundled : managed;
     }
@@ -144,34 +153,45 @@ class RcloneEngine {
   static Future<bool> isConfigEncrypted(
     String rclonePath, {
     String? configPath,
+    StartupProbeMemory? startupMemory,
+    bool standardUnixSearch = false,
   }) async {
     if (configPath != null) {
-      try {
-        final file = File(configPath);
-        if (!await file.exists()) return false;
-        final head = await file.readAsString();
-        return head.contains('Encrypted rclone configuration File');
-      } catch (_) {
-        return false;
-      }
+      return await readConfigEncryption(configPath) ?? false;
     }
+    Future<String?> resolve() => _probeConfigPath(rclonePath);
+    if (startupMemory != null) {
+      return await startupMemory.configEncryption(
+            rclonePath,
+            HostPlatform.environment,
+            resolve,
+            standardUnixSearch: standardUnixSearch,
+          ) ??
+          false;
+    }
+    return await readConfigEncryption(await resolve()) ?? false;
+  }
+
+  static Future<String?> _probeConfigPath(String rclonePath) async {
     try {
+      startupMark('rclone config file');
       final res = await Process.run(rclonePath, ['config', 'file']);
-      if (res.exitCode != 0) return false;
+      if (res.exitCode != 0) return null;
       final lines = (res.stdout as String)
           .split('\n')
           .map((l) => l.trim())
-          .where((l) => l.isNotEmpty)
-          .toList();
-      if (lines.isEmpty) return false;
-      final file = File(lines.last); // last line is the config path
-      if (!await file.exists()) return false;
-      final head = await file.readAsString();
-      return head.contains('Encrypted rclone configuration File');
+          .where((l) => l.isNotEmpty);
+      return lines.lastOrNull;
     } catch (_) {
-      return false;
+      return null;
     }
   }
+
+  /// We know the default search policy for the binaries Airclone supplies.
+  static Future<bool> usesStandardUnixConfigSearch(String program) async =>
+      (HostPlatform.isLinux || HostPlatform.isMacOS) &&
+      (program == await _managedBinaryPath() ||
+          program == await bundledDesktopBinary());
 
   /// Returns a usable rclone path, downloading the verified latest release into the
   /// app-managed engine dir if none is found. [onStatus] receives human-readable steps.
@@ -507,6 +527,7 @@ class RcloneEngine {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     try {
+      startupMark('rclone version');
       final proc = await Process.start(path, const [
         'version',
       ], runInShell: false);

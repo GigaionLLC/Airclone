@@ -24,6 +24,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/side_list.dart';
 import '../layout_kit/side_order.dart';
 import '../overflow_name.dart';
+import '../theme/tokens.dart' show Space;
 import 'mac_button.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
@@ -631,7 +632,22 @@ class _PlacesState extends ConsumerState<_Places> {
         );
       }
       if (!cloud) continue;
-      if (remotes.hasError && clouds.isEmpty) {
+      if (ref.watch(cloudsNoteProvider) case final note?) {
+        // Only to be read, so no line for the arrow keys.
+        rows.add(
+          KitSideRow(
+            key: const ValueKey('clouds note'),
+            group: group,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.x4,
+                vertical: Space.x1,
+              ),
+              child: Text(note, style: s.text(12, color: s.detail)),
+            ),
+          ),
+        );
+      } else if (remotes.hasError && clouds.isEmpty) {
         add(
           'retry',
           MacSidebarRow(

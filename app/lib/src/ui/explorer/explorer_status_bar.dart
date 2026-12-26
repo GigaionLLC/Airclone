@@ -158,10 +158,10 @@ Set<ExplorerStatusPart> explorerStatusDropped(
 /// What the engine is doing, or null when it is ready.
 (String text, bool problem)? explorerEngineText(EnginePhase phase) =>
     switch (phase) {
-      EnginePhase.ready => null,
+      EnginePhase.ready ||
       EnginePhase.idle ||
       EnginePhase.locating ||
-      EnginePhase.starting => ('Engine starting...', false),
+      EnginePhase.starting => null,
       EnginePhase.provisioning => ('Setting up the engine...', false),
       EnginePhase.needsPassword => ('Engine needs your password', true),
       EnginePhase.notInstalled => ('Engine not installed', true),

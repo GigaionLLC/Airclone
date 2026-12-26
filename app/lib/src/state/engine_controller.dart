@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:io' show File;
 
+import 'package:airclone_rc/startup_trace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+
 import '../rclone/beta_engine.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
+import '../rclone/startup_probe_memory.dart';
 import '../rclone/web_rclone_client.dart';
 import 'biometric_unlock.dart';
 import 'build_flavor.dart';
@@ -91,6 +94,30 @@ class EngineUi {
 
   bool get isReady => phase == EnginePhase.ready && client != null;
 
+  bool get needsAttention => switch (phase) {
+    EnginePhase.needsPassword ||
+    EnginePhase.notInstalled ||
+    EnginePhase.error ||
+    EnginePhase.provisioning => true,
+    _ => false,
+  };
+
+  bool get starting => switch (phase) {
+    EnginePhase.idle || EnginePhase.locating || EnginePhase.starting => true,
+    _ => false,
+  };
+
+  /// What a list of clouds says in their place, or null when it says nothing:
+  /// the engine runs, or is about to. Until it is [isReady] nobody knows whether
+  /// there are any, so no list may say that there are none.
+  String? get cloudsNote => switch (phase) {
+    EnginePhase.needsPassword => 'Unlock your config to see your clouds',
+    EnginePhase.notInstalled ||
+    EnginePhase.provisioning ||
+    EnginePhase.error => 'Your clouds show here once the engine runs',
+    _ => null,
+  };
+
   EngineUi copyWith({
     EnginePhase? phase,
     String? version,
@@ -160,7 +187,7 @@ class EngineController extends Notifier<EngineUi> {
     // In-process engine: the bundled library stands in for the binary, so skip
     // the "binary not found" branch entirely and go straight to the gate.
     if (_resolvedMode == EngineMode.inProcess) {
-      if (!librcloneLibraryAvailable()) {
+      if (!libraryHere) {
         state = const EngineUi(
           phase: EnginePhase.error,
           message:
@@ -248,6 +275,10 @@ class EngineController extends Notifier<EngineUi> {
   @protected
   @visibleForTesting
   bool get libraryHere => librcloneLibraryAvailable();
+
+  /// Where the in-process engine is.
+  @visibleForTesting
+  String get libraryPath => defaultLibrclonePath();
 
   /// Where the config lives, and any environment the engine needs.
   ///
@@ -634,7 +665,8 @@ class EngineController extends Notifier<EngineUi> {
     final betas = await BetaEngines.here();
     final beta = (await betas?.choice())?.version;
     if (betas != null && beta != null) {
-      if (await betas.works(beta) && RcloneEngine.meetsMinRclone(beta)) {
+      if (await betas.works(beta, startupMemory: await _startupMemory()) &&
+          RcloneEngine.meetsMinRclone(beta)) {
         _beta = beta;
         return betas.programPath(beta);
       }
@@ -648,13 +680,18 @@ class EngineController extends Notifier<EngineUi> {
   Future<String?> _findStable() async {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final own = ref.read(settingsControllerProvider).rclonePathOverride;
-    final path = await RcloneEngine.findStable(overridePath: own);
+    final memory = await _startupMemory();
+    final path = await RcloneEngine.findStable(
+      overridePath: own,
+      startupMemory: memory,
+    );
     if (path == null || path != own || !subprocessAllowedHere) return path;
     // A program that is too old, or no longer runs, would end every start and
     // every scheduled run here, although Airclone has an engine of its own.
-    final says = await versionOf(own);
+    final says =
+        await (memory?.version(own, () => versionOf(own)) ?? versionOf(own));
     if (says != null && RcloneEngine.meetsMinRclone(says)) return own;
-    final instead = await RcloneEngine.findStable();
+    final instead = await RcloneEngine.findStable(startupMemory: memory);
     if (instead == null) return own;
     logDiagnostic(
       DiagLevel.warning,
@@ -666,6 +703,20 @@ class EngineController extends Notifier<EngineUi> {
     );
     return instead;
   }
+
+  Future<StartupProbeMemory?> _startupMemory() async =>
+      HostPlatform.isDesktop &&
+          subprocessAllowedHere &&
+          ref.read(settingsStartProvider).stored
+      ? StartupProbeMemory.open(onUsed: () => _rememberedUsed = true)
+      : null;
+
+  /// Something remembered from an earlier start stood in for asking rclone.
+  bool _rememberedUsed = false;
+  bool _askingAgain = false;
+
+  /// Whether the last start failed because the config password does not fit.
+  bool _wrongPassword = false;
 
   /// What the program at [path] says it is, or null when it does not run.
   @protected
@@ -914,7 +965,18 @@ class EngineController extends Notifier<EngineUi> {
       if (path == null) return false;
       return RcloneEngine.isConfigEncrypted('', configPath: path);
     }
-    return RcloneEngine.isConfigEncrypted(_rclonePath!, configPath: configPath);
+    final program = _rclonePath!;
+    final memory = configPath == null && ref.read(engineFlagsProvider).isEmpty
+        ? await _startupMemory()
+        : null;
+    return RcloneEngine.isConfigEncrypted(
+      program,
+      configPath: configPath,
+      startupMemory: memory,
+      standardUnixSearch:
+          memory != null &&
+          await RcloneEngine.usesStandardUnixConfigSearch(program),
+    );
   }
 
   /// Ask the in-process engine where its config file lives (the `config/paths`
@@ -923,7 +985,7 @@ class EngineController extends Notifier<EngineUi> {
   /// decrypting, so this works even for an encrypted config. Null on any failure
   /// (then we assume unencrypted and let the real start surface any error).
   Future<String?> _probeLibraryConfigPath() async {
-    final probe = FfiRcloneClient(libraryPath: defaultLibrclonePath());
+    final probe = FfiRcloneClient(libraryPath: libraryPath);
     try {
       await probe.start();
       final res = await RcApi(probe).config.paths();
@@ -936,16 +998,57 @@ class EngineController extends Notifier<EngineUi> {
     }
   }
 
+  /// Starts the engine. When it does not start and something remembered led to
+  /// it, that is forgotten and rclone asked again, once: a program that no
+  /// longer runs then gives way to the other one, as without the memory.
+  Future<void> _startWith({String? password}) async {
+    await _startChosen(password: password);
+    // Only an engine that runs can say that the password is wrong.
+    if (state.isReady || _wrongPassword) _rememberedUsed = false;
+    if (!_rememberedUsed || _askingAgain) return;
+    if (_resolvedMode == EngineMode.inProcess) return;
+    _rememberedUsed = false;
+    _askingAgain = true;
+    try {
+      final (before, failed) = (_rclonePath, state);
+      state = const EngineUi(phase: EnginePhase.starting);
+      await (await _startupMemory())?.forget();
+      final path = await _findEngine();
+      final mode = await _resolveEngineMode(binaryAvailable: path != null);
+      if (mode == EngineMode.binary && path == null) {
+        state = failed;
+        return;
+      }
+      final other = mode != _resolvedMode || path != before;
+      _rclonePath = path;
+      _resolvedMode = mode;
+      if (password != null) {
+        other ? await _startChosen(password: password) : state = failed;
+        return;
+      }
+      final (configPath, _) = await _platformSetup();
+      if (other || await _isConfigEncrypted(configPath)) {
+        await _proceedWith(path);
+      } else {
+        state = failed;
+      }
+    } finally {
+      _askingAgain = false;
+      _rememberedUsed = false;
+    }
+  }
+
   /// Starts the engine. When that is a beta and it does not start, the stable one
   /// is tried the same way: if that one starts, the beta was the reason and is
-  /// given up. If not, it is something else, such as a wrong password, and the
-  /// beta stays the one to start the next time.
-  Future<void> _startWith({String? password}) async {
+  /// given up. If not, it is something else, and the beta stays the one to start the
+  /// next time.
+  Future<void> _startChosen({String? password}) async {
     await _startOnce(password: password);
     final beta = _beta;
     if (beta == null ||
         _resolvedMode == EngineMode.inProcess ||
-        state.isReady) {
+        state.isReady ||
+        _wrongPassword) {
       return;
     }
     final (path, failed) = (_rclonePath, state);
@@ -1006,6 +1109,7 @@ class EngineController extends Notifier<EngineUi> {
   }
 
   Future<void> _startOnce({String? password}) async {
+    _wrongPassword = false;
     state = const EngineUi(
       phase: EnginePhase.starting,
       message: 'Starting engine…',
@@ -1018,7 +1122,7 @@ class EngineController extends Notifier<EngineUi> {
       // in-process engine is as alive as the app.
       unawaited(sweepLegacyPreviewFiles());
       engine = FfiRcloneClient(
-        libraryPath: defaultLibrclonePath(),
+        libraryPath: libraryPath,
         configPath: configPath,
         configPassword: password,
         previewCacheDir: await previewCacheDir(),
@@ -1054,9 +1158,14 @@ class EngineController extends Notifier<EngineUi> {
         );
         return;
       }
+      // An engine starts with any password: it reads the config at the first
+      // question about it. Without that question a wrong one would count as
+      // right here, and everything after it would fail.
+      if (password != null) await client.rpc('config/listremotes');
       // Bind the at-rest cache key to the config password (null when the config
       // is unencrypted → the cache falls back to a per-remote-name key).
       ref.read(cachePassphraseProvider.notifier).state = password;
+      startupMark('engine ready');
       state = EngineUi(
         phase: EnginePhase.ready,
         version: status.version,
@@ -1064,18 +1173,27 @@ class EngineController extends Notifier<EngineUi> {
       );
     } catch (e) {
       await client.quit();
-      // If we were unlocking, the likeliest cause is a wrong password.
+      _wrongPassword = password != null && isWrongConfigPassword(e);
       if (password != null) {
-        state = const EngineUi(
+        state = EngineUi(
           phase: EnginePhase.needsPassword,
-          message:
-              'Incorrect password (or the engine failed to start). Try again.',
+          message: _wrongPassword
+              ? 'Wrong password, try again'
+              : 'The engine failed to start, try again',
         );
       } else {
         state = EngineUi(phase: EnginePhase.error, message: '$e');
       }
     }
   }
+}
+
+/// Whether [error] is rclone's answer to a config password that does not fit.
+bool isWrongConfigPassword(Object error) {
+  final text = '$error';
+  return text.contains('unable to decrypt configuration') ||
+      // One that is empty but for spaces is refused before it is tried.
+      text.contains('failed to set config password');
 }
 
 /// Whether this Airclone can run betas of rclone.

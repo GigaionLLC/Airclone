@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/folder_outcome.dart';
 import 'change_failure.dart';
@@ -18,6 +19,7 @@ Future<void> createFolderIn(
   WidgetRef ref,
   int index,
 ) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final state = ref.read(paneProvider(index));
   final remote = state.remote;
   if (remote == null) return;

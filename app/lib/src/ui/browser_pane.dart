@@ -268,8 +268,15 @@ class BrowserPane extends ConsumerWidget {
     // Only show first-run onboarding once we KNOW there are zero configured
     // remotes (loaded + empty) — never flash it while the list is still loading.
     final remotesAsync = ref.watch(remotesProvider);
+    final engineReady = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
     final noRemotes =
-        remotesAsync.hasValue && (remotesAsync.value?.isEmpty ?? true);
+        engineReady &&
+        // Not the empty list from before the engine ran.
+        !remotesAsync.isReloading &&
+        remotesAsync.hasValue &&
+        (remotesAsync.value?.isEmpty ?? true);
     if (!noRemotes) {
       // The pane's Home (Explorer Home / Finder Recents): favorites, recents,
       // drives, and cloud remotes as quick-access tiles.
@@ -1266,10 +1273,13 @@ class _PaneToolbar extends ConsumerWidget {
   // ── Row 2: command bar (file verbs + Sort/View menus) ────────────────────
   Widget _commandRow(BuildContext context, WidgetRef ref, AircloneColors c) {
     final ctrl = ref.read(paneProvider(index).notifier);
-    final hasRemote = state.remote != null;
-    final hasSel = state.hasSelection;
-    final oneSel = state.selectionCount == 1;
-    final clipFull = ref.watch(clipboardControllerProvider).isNotEmpty;
+    final ready = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
+    final hasRemote = ready && state.remote != null;
+    final hasSel = ready && state.hasSelection;
+    final oneSel = ready && state.selectionCount == 1;
+    final clipFull = ready && ref.watch(clipboardControllerProvider).isNotEmpty;
     final other = ref.watch(paneProvider(index == 0 ? 1 : 0));
     final chrome = AircloneTheme.chromeOf(context);
 

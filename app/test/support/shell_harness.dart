@@ -176,19 +176,22 @@ class Shell {
   }
 }
 
-/// Everything that would leave the test process, replaced.
-List<Override> _overrides(ShellClient client, EnginePhase phase) {
-  final ready = phase == EnginePhase.ready;
-  return [
+/// An engine that stays in [phase].
+Override engineIn(EnginePhase phase, {ShellClient? client}) =>
     engineControllerProvider.overrideWith(
       () => _Engine(
         EngineUi(
           phase: phase,
-          version: ready ? 'v1.2.3' : null,
-          client: ready ? client : null,
+          version: phase == EnginePhase.ready ? 'v1.2.3' : null,
+          client: phase == EnginePhase.ready ? client : null,
         ),
       ),
-    ),
+    );
+
+/// Everything that would leave the test process, replaced.
+List<Override> _overrides(ShellClient client, EnginePhase phase) {
+  return [
+    engineIn(phase, client: client),
     remotesProvider.overrideWith((_) => const [kBox, kDrive]),
     userLocationsProvider.overrideWith(_Locations.new),
     drivesProvider.overrideWithValue(const [kDisk]),
@@ -215,6 +218,7 @@ Future<void> pumpApp(
   EnginePhase phase = EnginePhase.ready,
   ShellClient? client,
   List<Override> overrides = const [],
+  bool likeRunApp = false,
 }) async {
   leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues({...kSideOpen, ...prefs});
@@ -225,16 +229,19 @@ Future<void> pumpApp(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final loaded = await loadLayoutPreferences();
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        ..._overrides(client ?? ShellClient(), phase),
-        layoutPreferencesProvider.overrideWithValue(loaded),
-        ...overrides,
-      ],
-      child: const AircloneApp(),
-    ),
+  final app = ProviderScope(
+    overrides: [
+      ..._overrides(client ?? ShellClient(), phase),
+      layoutPreferencesProvider.overrideWithValue(loaded),
+      ...overrides,
+    ],
+    child: const AircloneApp(),
   );
+  if (!likeRunApp) return tester.pumpWidget(app);
+  final binding = tester.binding
+    ..attachRootWidget(tester.binding.wrapWithDefaultView(app));
+  binding.buildOwner!.buildScope(binding.rootElement!);
+  await tester.pump();
 }
 
 /// Pumps the shell at [size] with [open] open in the left (or only) pane and,

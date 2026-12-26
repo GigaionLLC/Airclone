@@ -21,6 +21,88 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
 
+
+## [2026-12-26 09:00] - A wrong config password is asked for again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `engine_gate.dart`, `librclone_ffi_io.dart`, `troubleshooting.md`; `wrong_config_password_test.dart` (new), `engine_gate_card_test.dart`, `librclone_integration_test.dart`.
+
+**Summary:** rclone starts with any config password and only fails when it reads the config, so a wrong one counted as right: the card went away, the lists failed, and the password was kept if that was on. Now the config is read before the engine counts as ready, and the card says "Wrong password, try again" with an empty field. The in-process engine never saw the password at all and waited for one on a terminal; it now gets it by `config/unlock`, not through the environment, never asks, and drops the key before a config without a password. Tested with rclone 1.73.5 and 1.76.1 and with the real library.
+
+## [2026-12-26 08:30] - No list says "no clouds" before that is known
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `remotes_provider.dart`, the side bars and start pages of every style, the television page, Settings and the pane's first-run page; `engine_gate_card_test.dart`.
+
+**Summary:** With a locked config, or without an engine, the classic side bar, the phone and TV list and the Linux page said that there are no clouds, and Settings counted 0. Now every list says "Unlock your config to see your clouds" or "Your clouds show here once the engine runs", and nothing while the engine starts. "Connect your first remote" no longer shows for a moment after unlocking. Tested in every phase, style and form.
+
+## [2026-12-26] - Startup review: first frame, commands, card and hints
+
+**Agent:** Claude (Opus 5.6)
+
+**Files Modified:** Home screen, engine gate, television and phone shells, command rules, engine
+controller, startup probe memory, startup listing, window tabs, tab restoring, startup trace and lab
+scripts, and their tests.
+
+**Summary:** The window is arranged before the first frame is drawn, so the saved folder is in it in
+every style instead of an empty pane. The classic layout and the phone start on Home again. Commands
+that only touch the window work before the engine, and the others say why they wait. The card for the
+password leaves the tabs, the status bar and the keyboard free, and on a television it is part of the
+page. Remembered answers of rclone are dropped when the engine does not start with them. Folders are
+read 32 entries at a time. Tabs are kept again while the list of clouds fails.
+
+## [2026-12-26] - Paint the native home pane on the first frame
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Layout session and native content widgets, status rows,
+and startup regression tests.
+
+**Summary:** Shows the browsing surface on the first frame before the layout
+session is installed. Keeps ordinary startup status quiet until it runs long.
+
+## [2026-12-26] - Prepare the first frame concurrently
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** The app entry point.
+
+**Summary:** Prepared layout, scale, device paths and backdrop concurrently
+after settings recovery. Native media setup now runs after the first frame
+is built.
+
+## [2026-12-26] - Open the browser before rclone is ready
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Browse state and startup listing reader, shell and
+command surfaces, restoration preferences and startup widget coverage.
+
+**Summary:** Shows device folders while rclone starts, defers cloud identities
+and engine-dependent commands, and keeps the gate for user actions.
+
+## [2026-12-26] - Faster rclone startup probes
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Engine discovery, startup probe memory, RC readiness
+polling, and probe regression tests.
+
+**Summary:** Parallelized version probes, reused validated startup hints and
+checked RC readiness sooner after spawn.
+
+## [2026-12-26] - Airclone startup baseline
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Startup trace points in the app and rclone package, plus the
+[headless lab](../headless-lab.md).
+
+**Summary:** Added opt-in debug and profile startup milestones and a repeatable
+Linux cold-launch and restart benchmark.
+
 ## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
 
 **Agent:** Claude Code (Claude Opus 5.6)

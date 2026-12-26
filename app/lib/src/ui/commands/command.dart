@@ -17,6 +17,7 @@ import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
+import '../../state/engine_controller.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
 import '../../state/pane_layout.dart';
@@ -229,6 +230,7 @@ const _mostBinFolders = 8;
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {
   watchConsoles(ref);
+  ref.watch(engineControllerProvider.select((e) => e.phase));
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
@@ -285,7 +287,7 @@ class AppCommand {
     this.glyph,
     this.part,
     this.applies = _always,
-    this.blocked = _never,
+    this._blocked = _never,
     this.children,
     this.points,
     this.mark,
@@ -331,7 +333,76 @@ class AppCommand {
   final bool Function(CommandScope s) applies;
 
   /// Why it cannot run right now; shown disabled with this reason.
-  final String? Function(CommandScope s) blocked;
+  final String? Function(CommandScope s) _blocked;
+
+  String? blocked(CommandScope s) => blockedBeforeEngine(s) ?? _blocked(s);
+
+  /// Why it has to wait for the engine, or null when it does not have to. What
+  /// only touches the window, or folders of this device, works at once. Any
+  /// other id waits, one added later too.
+  String? blockedBeforeEngine(CommandScope s) {
+    final phase = s.ref.read(engineControllerProvider).phase;
+    if (phase == EnginePhase.ready || _worksWithoutEngine(s)) return null;
+    return switch (phase) {
+      EnginePhase.needsPassword => 'Unlock your config first',
+      EnginePhase.notInstalled => 'The rclone engine is not installed',
+      EnginePhase.error => 'The engine could not start',
+      EnginePhase.provisioning => 'The engine is still being set up',
+      _ => 'The engine is still starting',
+    };
+  }
+
+  bool _worksWithoutEngine(CommandScope s) {
+    if (_windowOnly.contains(id) || _windowFamilies.any(id.startsWith)) {
+      return true;
+    }
+    bool here(Remote? r) => r != null && r.isLocal;
+    return switch (id) {
+      // Folders are read from the disk. A file has to be previewed.
+      'open' || 'openItem' || 'openNewTab' || 'openOtherPane' =>
+        s.folders.isNotEmpty &&
+            s.folders.length == (s.place == null ? s.files.length : 1) &&
+            s.folders.every((f) => here(f.remote)),
+      'copyPath' ||
+      'properties' ||
+      'getInfo' => here(s.place?.remote ?? s.remote),
+      'pin' || 'openTerminal' => here(s.folder?.remote),
+      'openTerminalHere' || 'openWith' || 'reveal' => here(s.remote),
+      _ => false,
+    };
+  }
+
+  /// `tab.1`, `view.details`, `group.type`, `order.size`.
+  static const _windowFamilies = ['tab.', 'view.', 'group.', 'order.'];
+
+  static const _windowOnly = {
+    // Getting around
+    ...{'back', 'forward', 'up', 'goHome', 'refresh', 'editAddress'},
+    ...{'goToFolder', 'search', 'nextRegion', 'previousRegion'},
+    // The selection
+    ...{'selectAll', 'selectNone', 'invertSelection', 'selectPattern'},
+    // Menus, whose entries each answer for themselves
+    ...{'new', 'sort', 'view', 'show', 'groupBy', 'thumbnails', 'folderMenu'},
+    // How files are shown
+    ...{'sortName', 'sortModified', 'sortType', 'sortSize'},
+    ...{'sortAscending', 'sortDescending'},
+    ...{'iconsLarger', 'iconsSmaller', 'iconsNormal'},
+    ...{'hiddenFiles', 'hiddenItems', 'foldersFirst', 'foldersOpen'},
+    ...{'fullDates', 'captions', 'visibleColumns'},
+    ...{'compactView', 'checkBoxes', 'extensions'},
+    ...{'thumbnailScope', 'thumbnailsAll', 'thumbnailsPictures'},
+    ...{'thumbnailsOff', 'thumbnailsNever'},
+    // Parts of the window
+    ...{'navPane', 'details', 'previewPane', 'pathBar', 'statusBar'},
+    ...{'splitView', 'transfersPanel', 'showTransfers'},
+    // Tabs
+    ...{'newTab', 'duplicateTab', 'closeTab', 'closeOtherTabs'},
+    ...{'closeTabsRight', 'reopenTab', 'nextTab', 'previousTab'},
+    ...{'moveTabLeft', 'moveTabRight', 'tabOverview'},
+    // The app, and its list of folders of this device
+    ...{'keyboardHelp', 'settings', 'palette', 'addLocation'},
+    'removeLocation',
+  };
 
   /// A command with children opens a menu of these groups instead of running.
   final List<List<AppCommand>> Function(CommandScope s)? children;
