@@ -29,14 +29,64 @@ final class WinSecurityAttributes extends Struct {
   external int bInheritHandle;
 }
 
+typedef _NtTransferNative =
+    Int32 Function(
+      IntPtr file,
+      IntPtr event,
+      Pointer<Void> apc,
+      Pointer<Void> apcContext,
+      Pointer<Void> statusBlock,
+      Pointer<Void> buffer,
+      Uint32 length,
+      Pointer<Void> byteOffset,
+      Pointer<Uint32> key,
+    );
+typedef _NtTransfer =
+    int Function(
+      int file,
+      int event,
+      Pointer<Void> apc,
+      Pointer<Void> apcContext,
+      Pointer<Void> statusBlock,
+      Pointer<Void> buffer,
+      int length,
+      Pointer<Void> byteOffset,
+      Pointer<Uint32> key,
+    );
+typedef _NtControlNative =
+    Int32 Function(
+      IntPtr file,
+      IntPtr event,
+      Pointer<Void> apc,
+      Pointer<Void> apcContext,
+      Pointer<Void> statusBlock,
+      Uint32 code,
+      Pointer<Void> input,
+      Uint32 inputLength,
+      Pointer<Void> output,
+      Uint32 outputLength,
+    );
+typedef _NtControl =
+    int Function(
+      int file,
+      int event,
+      Pointer<Void> apc,
+      Pointer<Void> apcContext,
+      Pointer<Void> statusBlock,
+      int code,
+      Pointer<Void> input,
+      int inputLength,
+      Pointer<Void> output,
+      int outputLength,
+    );
+
 /// The Win32 calls the named-pipe endpoint needs, resolved lazily so importing
 /// this package on Linux or macOS never loads kernel32/advapi32.
 class Win32 {
   Win32._(this._kernel32, this._advapi32, this._ntdll) {
-    // Look up and call these once now: the first use of each does work of its
-    // own, and that must not happen between a failed call and its error.
-    lastError();
-    _statusToError(_lastStatus());
+    // Look it up and call it once now: the first use does work of its own, and
+    // that must not happen between a failed call and its error.
+    getLastError();
   }
 
   static Win32? _instance;
@@ -84,12 +134,6 @@ class Win32 {
           Pointer<WinSecurityAttributes>,
         )
       >('CreateNamedPipeW', isLeaf: true);
-
-  late final int Function(int, Pointer<WinOverlapped>) connectNamedPipe =
-      _kernel32.lookupFunction<
-        Int32 Function(IntPtr, Pointer<WinOverlapped>),
-        int Function(int, Pointer<WinOverlapped>)
-      >('ConnectNamedPipe', isLeaf: true);
 
   late final int Function(int) disconnectNamedPipe = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
@@ -150,7 +194,7 @@ class Win32 {
           Pointer<Uint32>,
           Pointer<WinOverlapped>,
         )
-      >('ReadFile', isLeaf: true);
+      >('ReadFile');
 
   late final int Function(
     int,
@@ -175,7 +219,7 @@ class Win32 {
           Pointer<Uint32>,
           Pointer<WinOverlapped>,
         )
-      >('WriteFile', isLeaf: true);
+      >('WriteFile');
 
   late final int Function(int) closeHandle = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
@@ -195,17 +239,10 @@ class Win32 {
           Pointer<Utf16>,
         ),
         int Function(Pointer<WinSecurityAttributes>, int, int, Pointer<Utf16>)
-      >('CreateEventW', isLeaf: true);
+      >('CreateEventW');
 
   late final int Function(int) resetEvent = _kernel32
       .lookupFunction<Int32 Function(IntPtr), int Function(int)>('ResetEvent');
-
-  late final int Function(int, Pointer<WinOverlapped>, Pointer<Uint32>, int)
-  getOverlappedResult = _kernel32
-      .lookupFunction<
-        Int32 Function(IntPtr, Pointer<WinOverlapped>, Pointer<Uint32>, Int32),
-        int Function(int, Pointer<WinOverlapped>, Pointer<Uint32>, int)
-      >('GetOverlappedResult', isLeaf: true);
 
   late final int Function(int, Pointer<WinOverlapped>) cancelIoEx = _kernel32
       .lookupFunction<
@@ -306,29 +343,119 @@ class Win32 {
         )
       >('GetSecurityInfo');
 
-  late final int Function() _lastStatus = _ntdll
-      .lookupFunction<Int32 Function(), int Function()>(
-        'RtlGetLastNtStatus',
-        isLeaf: true,
-      );
-
   late final int Function(int) _statusToError = _ntdll
       .lookupFunction<Uint32 Function(Int32), int Function(int)>(
         'RtlNtStatusToDosError',
-        isLeaf: true,
       );
 
-  /// Why the call just before this one failed. Only ask after a failure.
+  late final _NtTransfer _ntReadFile = _ntdll
+      .lookupFunction<_NtTransferNative, _NtTransfer>('NtReadFile');
+
+  late final _NtTransfer _ntWriteFile = _ntdll
+      .lookupFunction<_NtTransferNative, _NtTransfer>('NtWriteFile');
+
+  late final _NtControl _ntFsControlFile = _ntdll
+      .lookupFunction<_NtControlNative, _NtControl>('NtFsControlFile');
+
+  /// Why the call just before this one failed, or 0 when that got lost.
   ///
-  /// The Dart runtime can call Windows between the two and set the error back
-  /// to 0. The calls whose error matters are therefore leaf calls (nothing of
-  /// the runtime runs around them), and when the error is gone all the same,
-  /// the status the failed call left behind still names it. Taking a started
-  /// read or write for a failed one would free memory Windows still uses.
-  int lastError() {
-    final error = getLastError();
-    return error != 0 ? error : _statusToError(_lastStatus());
+  /// The Dart runtime can call Windows between the two and clear the error. So
+  /// this is good for a message, and for calls that [opening] may repeat. What
+  /// decides about memory Windows still uses goes through [startRead],
+  /// [startWrite], [startAccept] and [ended], which return their result.
+  int lastError() => getLastError();
+
+  /// Calls [open] (a CreateFile or CreateNamedPipe that returns -1 when it
+  /// fails) again while it fails without a reason.
+  ({int handle, int error}) opening(int Function() open) {
+    var error = 0;
+    for (var attempt = 0; attempt < 20 && error == 0; attempt++) {
+      final handle = open();
+      if (handle != -1) return (handle: handle, error: 0);
+      error = lastError();
+    }
+    return (handle: -1, error: error);
   }
+
+  // The kernel's own calls behind ReadFile, WriteFile and ConnectNamedPipe:
+  // their result is the return value and not something to ask for afterwards.
+  // The first two fields of OVERLAPPED are the status block they fill.
+
+  /// Starts a read into [buffer]. 0: it is done, see [transferred]. 997
+  /// (ERROR_IO_PENDING): the event of [ov] tells when, then ask [ended].
+  int startRead(
+    int handle,
+    Pointer<Uint8> buffer,
+    int size,
+    Pointer<WinOverlapped> ov,
+  ) => _started(
+    ov,
+    () => _ntReadFile(
+      handle,
+      ov.ref.hEvent,
+      nullptr,
+      ov.cast(),
+      ov.cast(),
+      buffer.cast(),
+      size,
+      _offsetOf(ov),
+      nullptr,
+    ),
+  );
+
+  /// The same for a write.
+  int startWrite(
+    int handle,
+    Pointer<Uint8> buffer,
+    int size,
+    Pointer<WinOverlapped> ov,
+  ) => _started(
+    ov,
+    () => _ntWriteFile(
+      handle,
+      ov.ref.hEvent,
+      nullptr,
+      ov.cast(),
+      ov.cast(),
+      buffer.cast(),
+      size,
+      _offsetOf(ov),
+      nullptr,
+    ),
+  );
+
+  /// Waits for a client of the pipe [handle]. 0 or 535 (ERROR_PIPE_CONNECTED):
+  /// one is there. 997: the event of [ov] tells when, then ask [ended].
+  int startAccept(int handle, Pointer<WinOverlapped> ov) => _started(
+    ov,
+    () => _ntFsControlFile(
+      handle,
+      ov.ref.hEvent,
+      nullptr,
+      ov.cast(),
+      ov.cast(),
+      0x110008, // FSCTL_PIPE_LISTEN
+      nullptr,
+      0,
+      nullptr,
+      0,
+    ),
+  );
+
+  int _started(Pointer<WinOverlapped> ov, int Function() call) {
+    ov.ref.internalLow = 0x103; // STATUS_PENDING, as Windows itself does
+    return _statusToError(call());
+  }
+
+  Pointer<Void> _offsetOf(Pointer<WinOverlapped> ov) =>
+      Pointer.fromAddress(ov.address + 2 * sizeOf<UintPtr>());
+
+  /// How a request ended whose event is set: 0, or the error.
+  int ended(Pointer<WinOverlapped> ov) =>
+      _statusToError(ov.ref.internalLow.toSigned(32));
+
+  /// How many bytes a read or write that ended well has moved.
+  int transferred(Pointer<WinOverlapped> ov) => ov.ref.internalHigh;
 }
 
 /// A protected DACL that grants only the current user full access. Used for

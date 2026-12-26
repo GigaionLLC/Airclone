@@ -56,16 +56,7 @@ bool _cancelAndWaitOverlapped(
   try {
     w.cancelIoEx(handle, overlapped);
   } catch (_) {}
-  final wait = w.waitForSingleObject(event, 1000);
-  if (wait != _waitObject0) return false;
-  final count = calloc<Uint32>();
-  try {
-    w.getOverlappedResult(handle, overlapped, count, 0);
-  } catch (_) {
-  } finally {
-    calloc.free(count);
-  }
-  return true;
+  return w.waitForSingleObject(event, 1000) == _waitObject0;
 }
 
 void _resetOverlapped(Pointer<WinOverlapped> ov, int event) {
@@ -120,22 +111,20 @@ void _ensureWindowsFolder(String folder) {
   final w = Win32.instance;
   final namePtr = pipeName.toNativeUtf16();
   try {
-    final handle = w.createNamedPipeW(
-      namePtr,
-      _pipeAccessDuplex |
-          _fileFlagOverlapped |
-          (first ? _fileFlagFirstPipeInstance : 0),
-      _pipeRejectRemoteClients,
-      _pipeUnlimitedInstances,
-      65536,
-      65536,
-      0,
-      sd.attributes,
+    return w.opening(
+      () => w.createNamedPipeW(
+        namePtr,
+        _pipeAccessDuplex |
+            _fileFlagOverlapped |
+            (first ? _fileFlagFirstPipeInstance : 0),
+        _pipeRejectRemoteClients,
+        _pipeUnlimitedInstances,
+        65536,
+        65536,
+        0,
+        sd.attributes,
+      ),
     );
-    if (handle == _invalidHandle) {
-      return (handle: _invalidHandle, error: w.lastError());
-    }
-    return (handle: handle, error: 0);
   } finally {
     malloc.free(namePtr);
   }
@@ -227,24 +216,20 @@ _PipeSlot _newSlotUser(
     }
     final overlapped = calloc<WinOverlapped>();
     _resetOverlapped(overlapped, event);
-    final ok = w.connectNamedPipe(handle, overlapped);
-    if (ok != 0) {
-      return _PipeSlot(handle, event, overlapped, ready: true, pending: false);
-    }
-    final error = w.lastError();
+    final error = w.startAccept(handle, overlapped);
     if (error == _errorIoPending) {
       return _PipeSlot(handle, event, overlapped, ready: false, pending: true);
     }
-    if (error == _errorPipeConnected) {
+    if (error == 0 || error == _errorPipeConnected) {
       return _PipeSlot(handle, event, overlapped, ready: true, pending: false);
     }
     w.closeHandle(handle);
     w.closeHandle(event);
     calloc.free(overlapped);
     if (error == _errorNoData && attempt < 3) continue;
-    throw BridgeException('ConnectNamedPipe failed: error $error');
+    throw BridgeException('cannot wait on the named pipe: error $error');
   }
-  throw const BridgeException('ConnectNamedPipe failed');
+  throw const BridgeException('cannot wait on the named pipe');
 }
 
 Future<BridgeListener> listenWindows(String folder, String pipeFile) async {
@@ -257,21 +242,25 @@ Future<BridgeListener> listenWindows(String folder, String pipeFile) async {
   try {
     final lockPath = '$folder\\$_lockFileName';
     final lockPtr = lockPath.toNativeUtf16();
+    final ({int handle, int error}) lock;
     try {
-      lockHandle = w.createFileW(
-        lockPtr,
-        _genericRead | _genericWrite,
-        0,
-        sd.attributes,
-        _openAlways,
-        _fileAttributeNormal,
-        0,
+      lock = w.opening(
+        () => w.createFileW(
+          lockPtr,
+          _genericRead | _genericWrite,
+          0,
+          sd.attributes,
+          _openAlways,
+          _fileAttributeNormal,
+          0,
+        ),
       );
     } finally {
       malloc.free(lockPtr);
     }
+    lockHandle = lock.handle;
     if (lockHandle == _invalidHandle) {
-      final error = w.lastError();
+      final error = lock.error;
       if (error == _errorSharingViolation) {
         throw const BridgeInUseException();
       }
@@ -390,21 +379,11 @@ class _WindowsBridgeListener implements BridgeListener {
           if (ov == null) {
             failed = true;
           } else {
-            final result = calloc<Uint32>();
-            try {
-              final ok = w.getOverlappedResult(slot.handle, ov, result, 0);
-              if (ok != 0) {
-                accepted = true;
-              } else {
-                final error = w.lastError();
-                if (error == _errorPipeConnected) {
-                  accepted = true;
-                } else {
-                  failed = true;
-                }
-              }
-            } finally {
-              calloc.free(result);
+            final error = w.ended(ov);
+            if (error == 0 || error == _errorPipeConnected) {
+              accepted = true;
+            } else {
+              failed = true;
             }
           }
         } else if (wait == _waitFailed) {
@@ -503,20 +482,23 @@ Future<BridgeConnection?> connectWindows(String folder, String pipeFile) async {
   while (true) {
     final namePtr = pipeName.toNativeUtf16();
     try {
-      handle = w.createFileW(
-        namePtr,
-        _genericRead | _genericWrite,
-        0,
-        nullptr,
-        _openExisting,
-        _fileFlagOverlapped | _securitySqosPresent | _securityIdentification,
-        0,
+      final opened = w.opening(
+        () => w.createFileW(
+          namePtr,
+          _genericRead | _genericWrite,
+          0,
+          nullptr,
+          _openExisting,
+          _fileFlagOverlapped | _securitySqosPresent | _securityIdentification,
+          0,
+        ),
       );
+      handle = opened.handle;
+      error = opened.error;
     } finally {
       malloc.free(namePtr);
     }
     if (handle != _invalidHandle) break;
-    error = w.lastError();
     if (error == _errorPipeBusy && DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
       continue;
@@ -581,8 +563,6 @@ class _WindowsBridgeConnection implements BridgeConnection {
     _readOv = calloc<WinOverlapped>();
     _writeOv = calloc<WinOverlapped>();
     _readBuffer = calloc<Uint8>(_readBufferSize);
-    _bytesRead = calloc<Uint32>();
-    _writeResult = calloc<Uint32>();
     unawaited(_runPoll());
     _startRead();
   }
@@ -623,8 +603,6 @@ class _WindowsBridgeConnection implements BridgeConnection {
   Pointer<WinOverlapped>? _readOv;
   Pointer<WinOverlapped>? _writeOv;
   Pointer<Uint8>? _readBuffer;
-  Pointer<Uint32>? _bytesRead;
-  Pointer<Uint32>? _writeResult;
   final List<_WindowsWrite> _queue = <_WindowsWrite>[];
   _WindowsWrite? _current;
   Pointer<Uint8>? _pendingWriteBuffer;
@@ -679,16 +657,14 @@ class _WindowsBridgeConnection implements BridgeConnection {
         _writePending = false;
         activity = true;
         final ov = _writeOv!;
-        final resultPtr = _writeResult!;
-        final ok = w.getOverlappedResult(_handle, ov, resultPtr, 0);
-        final error = ok == 0 ? w.lastError() : 0;
+        final error = w.ended(ov);
         final buffer = _pendingWriteBuffer;
         final op = _pendingWriteOp;
         _pendingWriteBuffer = null;
         _pendingWriteOp = null;
         if (buffer != null) calloc.free(buffer);
-        if (ok != 0) {
-          final written = resultPtr.value;
+        if (error == 0) {
+          final written = w.transferred(ov);
           if (op != null) {
             if (written <= 0) {
               if (identical(_current, op)) _current = null;
@@ -729,12 +705,10 @@ class _WindowsBridgeConnection implements BridgeConnection {
         _readPending = false;
         activity = true;
         final ov = _readOv!;
-        final resultPtr = _bytesRead!;
-        final ok = w.getOverlappedResult(_handle, ov, resultPtr, 0);
-        if (ok != 0) {
-          _handleReadCompleted(resultPtr.value);
+        final error = w.ended(ov);
+        if (error == 0) {
+          _handleReadCompleted(w.transferred(ov));
         } else {
-          final error = w.lastError();
           if (error == _errorOperationAborted) {
             if (_closing) {
               _maybeAdvanceClose();
@@ -759,18 +733,11 @@ class _WindowsBridgeConnection implements BridgeConnection {
     w.resetEvent(_readEvent);
     final ov = _readOv!;
     _resetOverlapped(ov, _readEvent);
-    final ok = w.readFile(
-      _handle,
-      _readBuffer!,
-      _readBufferSize,
-      _bytesRead!,
-      ov,
-    );
-    if (ok != 0) {
-      _handleReadCompleted(_bytesRead!.value);
+    final error = w.startRead(_handle, _readBuffer!, _readBufferSize, ov);
+    if (error == 0) {
+      _handleReadCompleted(w.transferred(ov));
       return;
     }
-    final error = w.lastError();
     if (error == _errorIoPending) {
       _readPending = true;
       return;
@@ -915,9 +882,9 @@ class _WindowsBridgeConnection implements BridgeConnection {
     final ov = _writeOv!;
     w.resetEvent(_writeEvent);
     _resetOverlapped(ov, _writeEvent);
-    final ok = w.writeFile(_handle, buffer, remaining, _writeResult!, ov);
-    if (ok != 0) {
-      final written = _writeResult!.value;
+    final error = w.startWrite(_handle, buffer, remaining, ov);
+    if (error == 0) {
+      final written = w.transferred(ov);
       calloc.free(buffer);
       if (written <= 0) {
         if (identical(_current, op)) _current = null;
@@ -936,7 +903,6 @@ class _WindowsBridgeConnection implements BridgeConnection {
       }
       return false;
     }
-    final error = w.lastError();
     if (error == _errorIoPending) {
       _writePending = true;
       _pendingWriteBuffer = buffer;
@@ -1077,14 +1043,12 @@ class _WindowsBridgeConnection implements BridgeConnection {
       _readEvent = 0;
       _readOv = null;
       _readBuffer = null;
-      _bytesRead = null;
     }
     if (writeEnded) {
       _freeWriteNative(w);
     } else {
       _writeEvent = 0;
       _writeOv = null;
-      _writeResult = null;
       _pendingWriteBuffer = null;
     }
     _onClosed?.call();
@@ -1113,11 +1077,6 @@ class _WindowsBridgeConnection implements BridgeConnection {
       _readBuffer = null;
       calloc.free(readBuffer);
     }
-    final bytesRead = _bytesRead;
-    if (bytesRead != null) {
-      _bytesRead = null;
-      calloc.free(bytesRead);
-    }
   }
 
   void _freeWriteNative(Win32 w) {
@@ -1134,11 +1093,6 @@ class _WindowsBridgeConnection implements BridgeConnection {
     if (writeOv != null) {
       _writeOv = null;
       calloc.free(writeOv);
-    }
-    final writeResult = _writeResult;
-    if (writeResult != null) {
-      _writeResult = null;
-      calloc.free(writeResult);
     }
   }
 }
