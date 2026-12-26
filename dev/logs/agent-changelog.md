@@ -13,6 +13,26 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 13:00] - Unpack over the other spelling of a name, and appended tars
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive inventory and service, their tests, the browsing guide.
+
+**Database/API Changes:** None
+
+**Summary:** An accent spelled another way than in a present file no longer refuses unpacking, and a tar that names a file twice is unpacked, the last one staying.
+
+## [2026-12-26 12:30] - Find what tests leave behind
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tool/check_test_leftovers.py`, `tool/test_check_test_leftovers.py`, `app/test/quick_connections_test.dart`, `.github/workflows/ci.yml`
+
+**Database/API Changes:** None
+
+**Summary:** A tool runs tests with empty home, config and temp folders and lists what is left; the Quick Connect tests clean up now, and one thumbnail test still leaves a folder, so CI does not run the tool over the suite yet.
+
 ## [2026-12-26] - Show folder sizes in the file list
 
 **Agent:** Codex (GPT-6), finished by Claude Sonnet 5.6

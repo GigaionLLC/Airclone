@@ -42,12 +42,22 @@ class UndoAction {
 class UndoHistory extends Notifier<List<UndoAction>> {
   int _generation = 0;
   int get generation => _generation;
+  bool _watchesRemotes = false;
 
   @override
   List<UndoAction> build() {
     ref.listen(engineControllerProvider.select((e) => e.client), (old, next) {
       if (!identical(old, next)) _clear();
     });
+    _watchesRemotes = false;
+    return const [];
+  }
+
+  /// Only once there is something to forget: the history does not ask the
+  /// engine for the list of remotes by itself.
+  void _watchRemotes() {
+    if (_watchesRemotes) return;
+    _watchesRemotes = true;
     Set<Remote>? known;
     ref.listen(remotesProvider, (_, next) {
       if (next is! AsyncData<List<Remote>>) return;
@@ -55,7 +65,6 @@ class UndoHistory extends Notifier<List<UndoAction>> {
       if (known?.difference(current).isNotEmpty ?? false) _clear();
       known = current;
     }, fireImmediately: true);
-    return const [];
   }
 
   void _clear() {
@@ -65,6 +74,7 @@ class UndoHistory extends Notifier<List<UndoAction>> {
 
   void remember(UndoAction action, int generation) {
     if (_generation != generation || action.items.isEmpty) return;
+    _watchRemotes();
     state = [action, ...state.take(19)];
   }
 
@@ -113,11 +123,12 @@ class UndoRecord {
 /// checks are made when something is undone, and the listing of a folder is
 /// asked for once however many of its items are put back.
 class FileUndoChecks {
-  FileUndoChecks(this.client);
+  FileUndoChecks(this.client, {DiskLinks? links}) : _given = links;
 
   final RcloneClient client;
+  final DiskLinks? _given;
   RcOperations get _ops => RcApi(client).operations;
-  late final DiskLinks _links = DiskLinks(client);
+  late final DiskLinks _links = _given ?? DiskLinks(client);
   final _listings = <(Remote, String), List<RcloneFile>>{};
 
   Future<bool> isLink(UndoPlace place) =>
@@ -132,7 +143,7 @@ class FileUndoChecks {
     final reply = await _ops.listOrNull(
       remote.isDisk ? remote.unlinkedFs : remote.fs,
       folder,
-      opt: Remote.listOpt,
+      opt: Remote.namesOpt,
     );
     if (reply == null ||
         folder.isNotEmpty &&

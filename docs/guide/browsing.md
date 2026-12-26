@@ -549,7 +549,8 @@ Where it can do so quickly, Airclone looks through an archive before unpacking
 it: a zip anywhere, and another archive up to 1 GiB on a disk of this computer.
 It stops on a name that would leave the folder, on names that would collide, and
 where there is not enough free space. Larger or slower ones are unpacked without
-this look; the engine still keeps every file inside the folder. If unpacking
+this look; the engine still keeps every file inside the folder. A tar may name
+a file twice, and the later one is kept. If unpacking
 stops, the transfers list says why and whether anything was left in the folder.
 
 There is no `Download` item on Android. Android's folder picker hands back a kind of address that

@@ -4,9 +4,20 @@ import 'name_conflict.dart';
 /// Checks the sized listing before rclone opens a destination. The declared
 /// byte total is also enforced by the extractor, even when free space is unknown.
 class ArchiveInventory {
-  ArchiveInventory({this.freeBytes});
+  ArchiveInventory({this.freeBytes, this.appends = false});
 
   final int? freeBytes;
+
+  /// A tar can name a file twice: `tar -r` puts the newer one at the end, and
+  /// the engine writes them in order, so the last one stays.
+  final bool appends;
+
+  static final _tar = RegExp(
+    r'\.(tar(\.\w+)?|tgz|tbz2?|txz|tzst)$',
+    caseSensitive: false,
+  );
+
+  static bool isTar(String name) => _tar.hasMatch(name);
   final paths = <String>{};
   int bytes = 0;
   String? problem;
@@ -50,7 +61,7 @@ class ArchiveInventory {
       return;
     }
     if (paths.contains(directory ? name : '$name/') ||
-        !paths.add(path) && !directory) {
+        !paths.add(path) && !directory && !appends) {
       problem =
           'The archive uses "${displayName(name)}" more than once. '
           'Nothing was extracted.';
@@ -80,12 +91,31 @@ class ArchiveInventory {
         }
       }
     }
-    if (canonicalPathCollision([
-      ...paths,
-      ...existing,
-    ], ignoreCase: ignoreCase)) {
+    // Two spellings of an accent are refused only within the archive: against
+    // a file that is there already they are that file, and it is replaced.
+    if (canonicalPathCollision(paths, ignoreCase: ignoreCase) ||
+        ignoreCase && _onlyCaseDiffers(existing)) {
       return 'Two names would land in the same place. Nothing was extracted.';
     }
     return null;
+  }
+
+  /// Whether something in the archive is named as something in [existing] is,
+  /// but for its case.
+  bool _onlyCaseDiffers(Iterable<String> existing) {
+    Iterable<String> andFolders(String path) sync* {
+      var end = path.endsWith('/') ? path.length - 1 : path.length;
+      for (; end > 0; end = path.lastIndexOf('/', end - 1)) {
+        yield path.substring(0, end);
+      }
+    }
+
+    final there = <String, Set<String>>{};
+    for (final path in existing.expand(andFolders)) {
+      (there[path.toLowerCase()] ??= {}).add(path);
+    }
+    return paths
+        .expand(andFolders)
+        .any((path) => there[path.toLowerCase()]?.contains(path) == false);
   }
 }

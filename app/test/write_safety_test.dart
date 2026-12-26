@@ -2496,6 +2496,108 @@ void _realEngine() {
       );
     });
 
+    // What `tar -r` makes: the newer file at the end, under the same name. The
+    // same size, so nothing but the order tells them apart.
+    for (final replaces in [false, true]) {
+      test('a tar with a name twice leaves the last one ($replaces)', () async {
+        if (replaces) write({'out/a.txt': 'here', 'out/other.txt': 'keep'});
+        final tar = File('$root/appended.tar')
+          ..writeAsBytesSync(
+            TarEncoder().encode(
+              Archive()
+                ..addFile(ArchiveFile.string('a.txt', 'old!'))
+                ..addFile(ArchiveFile.string('b.txt', 'other')),
+            ),
+          );
+        // An Archive keeps one file of a name, so the second is joined on.
+        final later = TarEncoder().encode(
+          Archive()..addFile(ArchiveFile.string('a.txt', 'new!')),
+        );
+        // A tar ends in two empty blocks of 512 bytes; the next entry goes there.
+        final first = tar.readAsBytesSync();
+        var end = first.length;
+        while (end >= 512 &&
+            first.sublist(end - 512, end).every((b) => b == 0)) {
+          end -= 512;
+        }
+        tar.writeAsBytesSync([...first.sublist(0, end), ...later]);
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: tar.path,
+                dest: '${disk.fs}out',
+              ),
+              replaces: replaces,
+            );
+        final job = await _over(c);
+        // Unpacked, and said as 1.3.0 said it: only the last was kept.
+        expect(job.error, contains('only the last of each was kept: a.txt'));
+        expect(read(), {
+          'out/a.txt': 'new!',
+          'out/b.txt': 'other',
+          if (replaces) 'out/other.txt': 'keep',
+        });
+      });
+    }
+
+    test('a zip with a name twice is refused', () async {
+      // Written under two names, then one is renamed in the bytes: the encoder
+      // itself keeps only one file of a name.
+      final bytes = ZipEncoder().encode(
+        Archive()
+          ..addFile(ArchiveFile.string('a.txt', 'one'))
+          ..addFile(ArchiveFile.string('b.txt', 'two')),
+      );
+      for (var i = 0; i + 5 <= bytes.length; i++) {
+        if (String.fromCharCodes(bytes, i, i + 5) == 'b.txt') bytes[i] = 0x61;
+      }
+      final zip = File('$root/twice.zip')..writeAsBytesSync(bytes);
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: zip.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      expect((await _over(c)).error, contains('more than once'));
+      expect(Directory('${disk.fs}out').existsSync(), isFalse);
+    });
+
+    // A zip made on a Mac, unpacked over a folder whose file has the other
+    // spelling. The engine takes the two for one file: the present one is
+    // replaced, and its name becomes the archive's spelling.
+    test('unpacking over a file that spells its name the other way', () async {
+      const composed = 'caf\u00E9.txt';
+      const decomposed = 'cafe\u0301.txt';
+      write({'out/$composed': 'old', 'out/other.txt': 'keep'});
+      final zipped = File('$root/mac.zip')
+        ..writeAsBytesSync(
+          ZipEncoder().encode(
+            Archive()..addFile(ArchiveFile.string(decomposed, 'new content')),
+          ),
+        );
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: zipped.path,
+              dest: '${disk.fs}out',
+            ),
+            replaces: true,
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(read(), {
+        'out/$decomposed': 'new content',
+        'out/other.txt': 'keep',
+      });
+    });
+
     test('archive extraction refuses two spellings of the same name', () async {
       final archive = Archive()
         ..addFile(ArchiveFile.string('caf\u00E9/a.txt', 'one'))

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
+import '../state/disk_identity.dart';
+import '../state/disk_links.dart';
 import '../state/display_name.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
@@ -38,7 +40,11 @@ Future<void> undoFileAction(
     final files = wref.read(fileOpsProvider);
     final transfers = wref.read(transferServiceProvider);
     // One for the whole action, so that a folder is listed once for all of it.
-    final checks = FileUndoChecks(wref.read(engineControllerProvider).client!);
+    final client = wref.read(engineControllerProvider).client!;
+    final checks = FileUndoChecks(
+      client,
+      links: DiskLinks(client, isLink: wref.read(linkCheckProvider)),
+    );
     for (final item in action.items) {
       if (!at.mounted) return;
       String? why;

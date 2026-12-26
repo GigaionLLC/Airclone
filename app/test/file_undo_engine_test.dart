@@ -7,6 +7,7 @@ import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
 import 'package:airclone/src/state/file_undo.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -118,6 +119,17 @@ void main() {
       expect(await ops.undoRename(last(), valid: () => true), isNull);
       expect(await ops.undoRename(last(), valid: () => true), isNull);
       expect(file('here/old.txt').readAsStringSync(), 'original');
+      expect(history(), isEmpty);
+    });
+
+    test('a remote that is removed takes the history with it', () async {
+      write('here/old.txt');
+      await ops.rename(here, 'old.txt', 'new.txt', recordUndo: true);
+      expect(history(), hasLength(1));
+      await c.read(remotesProvider.future);
+      await engine.rpc('config/delete', {'name': 'backups'});
+      c.invalidate(remotesProvider);
+      await c.read(remotesProvider.future);
       expect(history(), isEmpty);
     });
 
