@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../layouts/layout_session.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/host_platform.dart';
@@ -74,7 +75,10 @@ class ExplorerContent extends ConsumerWidget {
     }
     // What is open belongs to the layout before this one until the session has
     // begun.
-    if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();
+    if (!ref.watch(explorerSessionProvider) &&
+        ref.watch(windowArrangedOnceProvider)) {
+      return const SizedBox.expand();
+    }
     traceStartupContent();
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,

@@ -12,7 +12,9 @@ import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/linux/linux_shell.dart';
+import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
+import 'package:airclone/src/ui/mac/mac_start_page.dart';
 import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:flutter/material.dart';
@@ -84,6 +86,10 @@ void main() {
           remotesProvider.overrideWith((_) => const []),
         ],
       );
+      if (layout == 'mac') expect(find.byType(MacStartPage), findsOneWidget);
+      if (layout == 'linux') {
+        expect(find.byType(LinuxPlacesPage), findsOneWidget);
+      }
       await tester.pump();
       await tester.pump();
       expect(find.byType(shell), findsOneWidget);

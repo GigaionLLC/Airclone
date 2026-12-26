@@ -14,6 +14,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26] - Paint the native home pane on the first frame
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Layout session and native content widgets, status rows,
+and startup regression tests.
+
+**Summary:** Shows the browsing surface on the first frame before the layout
+session is installed. Keeps ordinary startup status quiet until it runs long.
+
 ## [2026-12-26] - Prepare the first frame concurrently
 
 **Agent:** Codex (GPT-6)

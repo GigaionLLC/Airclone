@@ -9,6 +9,7 @@ import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
+import '../layouts/layout_session.dart';
 import 'back.dart';
 import 'places.dart';
 import 'transfers.dart';
@@ -336,7 +337,9 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     final (home, console) = ref.watch(
       paneProvider(pane).select((s) => (s.remote == null, s.activeIsConsole)),
     );
-    if (!widget.ready || console) return widget.content;
+    if ((!widget.ready && ref.watch(windowArrangedOnceProvider)) || console) {
+      return widget.content;
+    }
     return home
         ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
         : KitTvFiles(key: ValueKey(('files', pane)), pane: pane);

@@ -46,7 +46,8 @@ class LinuxContent extends ConsumerWidget {
       return EngineGate(engine: engine);
     }
     // What is open belongs to the layout before this one until then.
-    if (!ref.watch(layoutSessionProvider(AppLayout.linux))) {
+    if (!ref.watch(layoutSessionProvider(AppLayout.linux)) &&
+        ref.watch(windowArrangedOnceProvider)) {
       return const SizedBox.expand();
     }
     traceStartupContent();
