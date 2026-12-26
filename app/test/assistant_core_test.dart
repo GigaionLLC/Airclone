@@ -388,8 +388,16 @@ void main() {
       final id = await rig.allow('gd', {...Permission.values});
       await rig.cliOn();
       for (final e in _all(id).entries) {
-        // Has a test of its own.
-        if (e.key == 'read_file') continue;
+        // Have tests of their own.
+        if (const {
+          'read_file',
+          'new_folder',
+          'rename',
+          'copy',
+          'move',
+        }.contains(e.key)) {
+          continue;
+        }
         if (lookActions.containsKey(e.key) ||
             const {'open_in_airclone', 'transfers'}.contains(e.key)) {
           await rig.ask(e.key, e.value);

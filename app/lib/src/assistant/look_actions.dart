@@ -26,6 +26,10 @@ class CallStop {
   /// Whether it waits for the user now. That time does not count.
   final asking = ValueNotifier(false);
 
+  /// Whether it has begun to change something. From then on it is not cut off,
+  /// and what is said of it is what came of it.
+  final acting = ValueNotifier(false);
+
   void stop(AssistantCode code) {
     if (stopped) return;
     why = code;

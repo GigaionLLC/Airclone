@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../rclone/models/job.dart';
+import '../rclone/models/remote.dart';
 import '../state/app_info.dart';
 import '../state/browser_controller.dart';
 import '../state/build_flavor.dart';
@@ -145,6 +146,16 @@ class RealWindow implements AppWindow {
     if (file != null) unawaited(pane().showEntry(folder, file));
     await DesktopWindow.show();
   }
+
+  @override
+  void changed(Remote remote) {
+    for (final index in [0, 1]) {
+      final pane = paneProvider(index);
+      if (_ref.exists(pane) && _ref.read(pane).remote == remote) {
+        unawaited(_ref.read(pane.notifier).refresh());
+      }
+    }
+  }
 }
 
 final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
@@ -158,6 +169,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     followsLinks: () => _followsLinks(ref),
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),
+    read: ref.read,
     places: (client) async {
       await ref.read(userLocationsProvider.notifier).ready;
       return PlaceCatalog.read(

@@ -5,13 +5,16 @@ library;
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show Listenable, visibleForTesting;
 
 import '../state/diagnostics.dart';
+import '../rclone/models/job.dart';
 import '../state/entry_details.dart';
+import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
 import 'activity_log.dart';
 import 'approval.dart';
+import 'change_actions.dart';
 import 'commands.dart';
 import 'errors.dart';
 import 'gate.dart';
@@ -30,6 +33,7 @@ class AssistantCore {
     required this.followsLinks,
     required this.window,
     required this.approvals,
+    required this.read,
     this.engineIsUp = _yes,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
@@ -46,6 +50,9 @@ class AssistantCore {
   final AppWindow window;
   final Approvals approvals;
 
+  /// What the app itself changes files with.
+  final Reader read;
+
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
 
@@ -57,12 +64,24 @@ class AssistantCore {
   final startedByAssistants = <int>{};
 
   late final _budget = ReadBudget(_now);
+  late final _changes = ChangeActions(
+    read: read,
+    window: window,
+    started: (caller, job) {
+      if (!caller.cli) startedByAssistants.add(job);
+    },
+    ended: _jobEnded,
+  );
   @visibleForTesting
   late final actions = <String, Action>{
     ...lookActions,
     'read_file': (call, stop, _) => readFile(call, stop, _budget),
     'open_in_airclone': (call, _, _) => openInAirclone(call, window),
     'transfers': (call, _, _) => transfers(call, window, startedByAssistants),
+    'new_folder': changing((call, _) => _changes.newFolder(call)),
+    'rename': changing((call, _) => _changes.rename(call)),
+    'copy': changing((call, _) => _changes.send(call)),
+    'move': changing((call, _) => _changes.send(call)),
   };
 
   late final _gate = AssistantGate(
@@ -116,11 +135,14 @@ class AssistantCore {
       caller,
       known,
       trace,
-      path: _text(args['path'] ?? args['srcPath']),
+      path: _pathOf(args),
+      toPath: _toPathOf(args),
       note: args['jobId'] is int
-          ? 'job ${args['jobId']}'
+          ? _job(args['jobId'] as int)
           : _text(args['query']),
-      looking: _looks.contains(command) && args['action'] != 'stop',
+      looking:
+          args['dryRun'] == true ||
+          _looks.contains(command) && args['action'] != 'stop',
       () => _inTime(
         command == 'folder_size' ? const Duration(minutes: 6) : callTime,
         ending,
@@ -146,32 +168,79 @@ class AssistantCore {
     );
   });
 
-  /// [act], but only once the user has allowed what [look] finds.
-  Action asked(
-    Future<Question> Function(AllowedCall call, CallStop stop) look,
-    Action act,
-  ) => (call, stop, progress) async {
-    final shown = await look(call, stop);
-    await approvals.ask(shown, stop);
-    // It may have taken minutes. Everything is checked anew, the switches and
-    // what is allowed too, and has to be as it was shown.
-    const changed = AssistantError(AssistantCode.approvalStale);
-    final (now, found) = await () async {
-      final now = await _gate.check(
-        call.caller,
-        call.command,
-        call.args,
-        CallTrace(),
-        again: true,
-      );
-      return (now, await look(now, stop));
-    }().timeout(const Duration(seconds: 60), onTimeout: () => throw changed);
-    if (!found.sameAs(shown)) throw changed;
+  /// Does what [look] finds, once the user has allowed it where that is needed.
+  Action changing(
+    Future<Found> Function(AllowedCall call, CallStop stop) look,
+  ) => (call, stop, _) async {
+    var found = await look(call, stop);
+    if (found.question case final shown?) {
+      await approvals.ask(shown, stop);
+      call.trace.allowed = true;
+      // It may have taken minutes. Everything is checked anew, the switches
+      // and what is allowed too, and has to be as it was shown.
+      const changed = AssistantError(AssistantCode.approvalStale);
+      found = await () async {
+        final now = await _gate.check(
+          call.caller,
+          call.command,
+          call.args,
+          call.trace,
+          again: true,
+        );
+        return look(now, stop);
+      }().timeout(const Duration(seconds: 60), onTimeout: () => throw changed);
+      if (!(found.question?.sameAs(shown) ?? false)) throw changed;
+    }
     if (stop.stopped) throw AssistantError(stop.why!);
-    return act(now, stop, progress);
+    stop.acting.value = true;
+    return found.act();
   };
 
-  static String _text(Object? value) => value is String ? value : '';
+  static String _text(Object? value) => value is String
+      ? value.length > 4096
+            ? '${value.substring(0, 4096)}…'
+            : value
+      : '';
+
+  static String _pathOf(Args args) => _text(
+    args['path'] ??
+        args['srcPath'] ??
+        [
+          for (final part in [args['parent'], args['name']])
+            if (part is String && part.isNotEmpty) part,
+        ].join('/'),
+  );
+  static String _toPathOf(Args args) =>
+      _text(args['dstPath'] ?? args['newName']);
+
+  /// As it is counted for those outside.
+  static String _job(int number) => 'job $number';
+
+  /// That it was started is in the list already.
+  void _jobEnded(AllowedCall call, Job job) {
+    if (job.status == JobStatus.success) return;
+    unawaited(
+      log.add(
+        ActivityEntry(
+          time: _now(),
+          client: call.caller.name,
+          action: call.command,
+          place: call.trace.place,
+          path: _pathOf(call.args),
+          toPlace: call.trace.toPlace,
+          toPath: _toPathOf(call.args),
+          note: _job(job.id + 1),
+          allowed: call.trace.allowed,
+          outcome: job.status == JobStatus.canceled
+              ? Outcome.cancelled
+              : Outcome.failed,
+          error: job.status == JobStatus.canceled
+              ? AssistantCode.cancelled.wire
+              : AssistantCode.engine.wire,
+        ),
+      ),
+    );
+  }
 
   /// Answers when [work] is done or [stop] ends it, whichever is first.
   Future<Answer> _inTime(
@@ -182,20 +251,24 @@ class AssistantCore {
     Timer? late;
     void count() {
       late?.cancel();
-      late = stop.asking.value
+      late = stop.asking.value || stop.acting.value
           ? null
           : Timer(most, () => stop.stop(AssistantCode.limit));
     }
 
     count();
-    stop.asking.addListener(count);
+    final waits = Listenable.merge([stop.asking, stop.acting])
+      ..addListener(count);
     try {
+      final done = work();
       return await Future.any([
-        work(),
-        stop.whenStopped.then((_) => throw AssistantError(stop.why!)),
+        done,
+        stop.whenStopped.then(
+          (_) => stop.acting.value ? done : throw AssistantError(stop.why!),
+        ),
       ]);
     } finally {
-      stop.asking.removeListener(count);
+      waits.removeListener(count);
       late?.cancel();
     }
   }
@@ -207,6 +280,7 @@ class AssistantCore {
     CallTrace trace,
     Future<Answer> Function() work, {
     String path = '',
+    String toPath = '',
     String note = '',
     bool looking = false,
   }) async {
@@ -241,7 +315,10 @@ class AssistantCore {
           action: action,
           place: trace.place,
           path: path,
+          toPlace: trace.toPlace,
+          toPath: toPath,
           note: answer?.note ?? note,
+          allowed: trace.allowed,
           outcome: outcome,
           error: error?.code.wire,
           looking: looking && outcome != Outcome.refused,
@@ -281,7 +358,7 @@ class AssistantCore {
         final names = args['permissions'];
         return _logged(
           caller,
-          _changes.contains(action) ? action : 'unknown',
+          _settingNames.contains(action) ? action : 'unknown',
           trace,
           path: _text(args['path']),
           note: names is List ? names.join(', ') : '',
@@ -289,7 +366,7 @@ class AssistantCore {
         );
       });
 
-  static const _changes = {
+  static const _settingNames = {
     'mcp.allow',
     'mcp.deny',
     'mcp.off',

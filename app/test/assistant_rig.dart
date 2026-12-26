@@ -13,9 +13,12 @@ import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/assistant/window_actions.dart';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/places.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+// flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 const terminal = Caller(name: 'airclone-cli 1', cli: true);
 const assistant = Caller(name: 'robot 1', cli: false);
@@ -60,6 +63,9 @@ class FakeEngine implements RcloneClient {
 class FakeWindow implements AppWindow {
   @override
   List<Job> transfers = [];
+  final outOfDate = <String>[];
+  @override
+  void changed(Remote remote) => outOfDate.add(remote.name);
   final stopped = <int>[];
   final shown = <(String label, String folder, String? file)>[];
 
@@ -89,6 +95,15 @@ class FakeQuestionWindow implements QuestionWindow {
   }
 }
 
+/// The engine of the app around the core.
+class RigEngine extends EngineController {
+  RigEngine(this.client);
+  final RcloneClient client;
+  @override
+  EngineUi build() => EngineUi(phase: EnginePhase.ready, client: client);
+  void goes() => state = const EngineUi(phase: EnginePhase.error);
+}
+
 class AssistantRig {
   AssistantRig(
     this.engine, {
@@ -109,6 +124,7 @@ class AssistantRig {
       followsLinks: () => followsLinks,
       window: window,
       approvals: approvals,
+      read: app.read,
       callTime: callTime,
       now: now,
     );
@@ -120,6 +136,15 @@ class AssistantRig {
   final window = FakeWindow();
   final questionWindow = FakeQuestionWindow();
   late final approvals = Approvals(questionWindow);
+  late final app = () {
+    final all = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => RigEngine(engine)),
+      ],
+    );
+    addTearDown(all.dispose);
+    return all;
+  }();
   late final Directory home;
   late final AssistantSettingsFile settings;
   late final ActivityLog log;
@@ -136,6 +161,7 @@ class AssistantRig {
     String label,
     Set<Permission> allow, {
     String root = '',
+    bool shared = false,
   }) async {
     final catalog = await catalogOf(engine);
     final all = catalog.all.singleWhere((p) => p.label == label);
@@ -147,7 +173,7 @@ class AssistantRig {
         set: AssistantSet.custom,
         places: [
           ...now.places,
-          PlaceGrant.of(place, binding: binding!, allow: allow),
+          PlaceGrant.of(place, binding: binding!, allow: allow, shared: shared),
         ],
       ),
     );
@@ -156,6 +182,36 @@ class AssistantRig {
 
   Future<void> cliOn() =>
       settings.change((now) async => now.copyWith(cliEnabled: true));
+
+  /// The question that is open now, or soon.
+  Future<OpenQuestion> asked([bool Function(OpenQuestion)? which]) async {
+    for (var i = 0; i < 2000; i++) {
+      final now = approvals.open;
+      if (now != null && now.onScreen && (which?.call(now) ?? true)) return now;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    throw StateError('nothing was asked');
+  }
+
+  /// Does [command], and answers its question after [meanwhile].
+  Future<Map<String, Object?>> askAllowed(
+    String command,
+    Map<String, Object?> args, {
+    FutureOr<void> Function(Question question)? meanwhile,
+    bool allow = true,
+    Caller by = assistant,
+  }) async {
+    final answer = ask(command, args, by: by);
+    // It is awaited below, and can fail before that.
+    answer.ignore();
+    final open = await Future.any([
+      asked(),
+      answer.then((_) => throw StateError('done without a question')),
+    ]);
+    await meanwhile?.call(open.question);
+    approvals.answer(open, allow: allow);
+    return answer;
+  }
 
   Future<Map<String, Object?>> ask(
     String command,

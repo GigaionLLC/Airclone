@@ -6,6 +6,7 @@ import 'dart:collection';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../state/name_conflict.dart' show isWithin, placeOf;
 import '../state/places.dart';
 import 'commands.dart';
 import 'errors.dart';
@@ -34,6 +35,11 @@ class AllowedCall {
     this.client,
     this.places,
     this.target,
+    this.trace,
+    this.followsLinks,
+    this.at,
+    this.resolve,
+    this.othersSee,
   );
 
   final Caller caller;
@@ -46,12 +52,28 @@ class AllowedCall {
 
   /// What `place` and `path` lead to, for a command that has them.
   final ResolvedPath? target;
+  final CallTrace trace;
+
+  /// Whether the engine was told to go into links on a disk.
+  final bool followsLinks;
+
+  /// The place that an argument names, with what is allowed there.
+  final (SavedPlace, Set<Permission>) Function(String arg) at;
+
+  /// The only way to a path in one of them.
+  final Future<ResolvedPath> Function(SavedPlace place, String raw) resolve;
+
+  /// Whether what is called [name] in a folder is in a place of which the user
+  /// has said that others see it.
+  final Future<bool> Function(ResolvedPath folder, String name) othersSee;
 }
 
-/// The label of the place a command is about, for the list of what was done.
-/// Known only once the caller may know it too.
+/// What the list of what was done says beside the answer. The label of a place is
+/// in it only once the caller may know it too.
 class CallTrace {
   String place = '';
+  String toPlace = '';
+  bool allowed = false;
 }
 
 class AssistantGate {
@@ -125,6 +147,7 @@ class AssistantGate {
     final dst = args.containsKey('dstPlace') ? at('dstPlace') : null;
     final one = args.containsKey('place') ? at('place') : null;
     trace.place = (one ?? src)?.$1.label ?? '';
+    trace.toPlace = dst?.$1.label ?? '';
 
     for (final (arg, needed) in needsOf(
       command,
@@ -142,22 +165,57 @@ class AssistantGate {
     }
 
     final path = args['path'];
+    final follows = followsLinks();
+    Future<ResolvedPath> resolve(SavedPlace place, String raw) =>
+        resolveInPlace(client, catalog, place, raw, followsLinks: follows);
     return AllowedCall._(
       caller,
       command,
       args,
       client,
       open,
-      one == null || path is! String
-          ? null
-          : await resolveInPlace(
-              client,
-              catalog,
-              one.$1,
-              path,
-              followsLinks: followsLinks(),
-            ),
+      one == null || path is! String ? null : await resolve(one.$1, path),
+      trace,
+      follows,
+      at,
+      resolve,
+      (folder, name) => _othersSee(now, catalog, folder, name),
     );
+  }
+
+  /// Asked of every place that is marked so, not of the one the caller names: it
+  /// can be a folder in that one.
+  static Future<bool> _othersSee(
+    AssistantSettings now,
+    PlaceCatalog catalog,
+    ResolvedPath folder,
+    String name,
+  ) async {
+    Future<List<List<String>>> ways(List<String> named, String? disk) async => [
+      named,
+      if (disk != null)
+        if (await catalog.realPath(disk) case final real?) placeOf(real),
+    ];
+    final remote = folder.place.remote;
+    final to = await ways(
+      placeOf(remote.fs, folder.path),
+      folder.onDisk ?? (remote.isLocal ? '${remote.fs}${folder.path}' : null),
+    );
+    for (final grant in now.places) {
+      if (!grant.shared) continue;
+      final disk = grant.disk;
+      for (final marked in await ways(
+        placeOf(disk ?? '${grant.remote}:', grant.root),
+        disk == null ? null : '$disk${grant.root}',
+      )) {
+        for (final way in to) {
+          if (await isWithin([...way, name], marked, () async => true)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   /// The places that [caller] may know of.

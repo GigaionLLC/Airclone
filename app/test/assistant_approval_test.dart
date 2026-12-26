@@ -1,11 +1,12 @@
 /// What has to be allowed each time: that it is asked, and that only what was
-/// allowed is done. No command asks yet, so `delete` stands in for one here.
+/// allowed is done. A `delete` of its own stands in for every command here.
 library;
 
 import 'dart:async';
 
 import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/approval.dart';
+import 'package:airclone/src/assistant/change_actions.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/look_actions.dart';
 import 'package:airclone/src/assistant/settings.dart';
@@ -33,22 +34,22 @@ void main() {
       ),
       callTime: callTime,
     );
-    rig.core.actions['delete'] = rig.core.asked(
-      (call, _) async {
-        final paths = (call.args['paths'] as List).cast<String>();
-        return Question(
+    rig.core.actions['delete'] = rig.core.changing((call, _) async {
+      final paths = (call.args['paths'] as List).cast<String>();
+      return Found(
+        question: Question(
           caller: call.caller,
           title: 'Delete ${paths.length} items?',
           place: call.places.single.$1.label,
           paths: paths,
           stamps: [for (final p in paths) files[p]],
-        );
-      },
-      (call, _, _) async {
-        done.add((call.args['paths'] as List).cast());
-        return const Answer({'ok': true});
-      },
-    );
+        ),
+        () async {
+          done.add((call.args['paths'] as List).cast());
+          return const Answer({'ok': true});
+        },
+      );
+    });
   }
 
   setUp(() async {

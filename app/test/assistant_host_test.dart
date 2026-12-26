@@ -53,6 +53,7 @@ void main() {
       followsLinks: () => false,
       window: FakeWindow(),
       approvals: Approvals(FakeQuestionWindow()),
+      read: <T>(_) => throw UnimplementedError(),
     );
     shown = Completer();
     await tester.pumpWidget(

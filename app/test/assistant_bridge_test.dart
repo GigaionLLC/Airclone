@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/assistant/approval.dart';
+import 'package:airclone/src/assistant/change_actions.dart';
 import 'package:airclone/src/assistant/bridge.dart';
 import 'package:airclone/src/assistant/bridge_server.dart';
 import 'package:airclone/src/assistant/look_actions.dart';
@@ -355,17 +356,19 @@ void main() {
   test('says every few seconds that the user is asked, and lets go', () async {
     final id = await rig.allow('gd', {Permission.delete});
     var done = 0;
-    rig.core.actions['delete'] = rig.core.asked(
-      (call, _) async => Question(
-        caller: call.caller,
-        title: 'Delete 1 item?',
-        place: 'gd',
-        paths: const ['a'],
+    rig.core.actions['delete'] = rig.core.changing(
+      (call, _) async => Found(
+        question: Question(
+          caller: call.caller,
+          title: 'Delete 1 item?',
+          place: 'gd',
+          paths: const ['a'],
+        ),
+        () async {
+          done++;
+          return const Answer({});
+        },
       ),
-      (_, _, _) async {
-        done++;
-        return const Answer({});
-      },
     );
     final wire = await door.open();
     await wire.put(_hello());
