@@ -13,6 +13,31 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 18:55] - A finished job's answer is let go after big folders
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `packages/airclone_rc/lib/src/job_expiry_sweep.dart` (new)
+- `packages/airclone_rc/lib/src/http_rclone_client.dart`
+- `packages/airclone_rc/lib/src/ffi_rclone_client.dart`
+- `packages/airclone_rc/lib/airclone_rc.dart`
+- `packages/airclone_rc/test/job_expiry_sweep_test.dart` (new)
+- `packages/airclone_rc/test/job_expiry_sweep_rcd_integration_test.dart` (new)
+- `app/lib/src/state/webui_activity.dart` (new)
+- `app/lib/src/state/engine_controller.dart`
+- `app/lib/src/webui/webui_controller.dart`
+- `app/lib/src/webui/webui_runner.dart`
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/ui/assistant_section.dart`
+- `app/test/assistant_section_widget_test.dart`
+- `dev/releases/v1.4.0.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Added `RcJobExpirySweep` for both RC engines. The HTTP `rcd` engine keeps its normal 24h value and, after 32 MiB of answers received, lowers `JobExpireDuration` to 30s for 45s then restores 24h; one sweep at a time, restore retried while the engine lives, all timers cancelled on dispose/exit. A sweep waits while an `_async` job has not been seen finished/gone by `job/status` or stopped, waits for the next answer after that, and puts the normal value back (up to 2s) before a new `_async` call during a sweep. `MountController.refreshCache`'s `vfs/refresh` is the one fire-and-forget caller; only those jobs are cleared through `job/list` runningIds. Sweeps are off while the Web UI is on (`webUiOnProvider`, both the Settings server and `--webui` host). librclone's normal default is already 1m0s, so its instance is disabled and its value untouched. Fake-clock tests and live-rclone rcd tests cover the rules. Also applied the review corrections (`gate.dart` helper comment, restored the terminal-switch warning in `assistant_section.dart`) and merged `feat/1.4.0`.
+
 ## [2026-12-26 16:30] - Guide matched to the merged 1.4.0 code
 
 **Agent:** DeepSeek V4.1 Flash 1214
