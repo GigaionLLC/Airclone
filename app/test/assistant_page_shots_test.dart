@@ -71,7 +71,6 @@ void main() {
           );
 
           debugDisableShadows = false;
-          addTearDown(() => debugDisableShadows = true);
           const width = 620.0;
           tester.view.physicalSize = const Size(width, 900);
           tester.view.devicePixelRatio = 1.0;
@@ -119,6 +118,7 @@ void main() {
               ..createSync(recursive: true)
               ..writeAsBytesSync(png!.buffer.asUint8List());
           });
+          debugDisableShadows = true;
         },
         skip: !_wanted,
       );

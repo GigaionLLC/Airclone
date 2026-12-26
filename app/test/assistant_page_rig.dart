@@ -1,11 +1,14 @@
-/// What the widget tests of the Assistant access page share: a core over a
-/// temporary folder and an engine that answers from memory.
+/// What the widget tests of the Assistant access page share: a core over
+/// in-memory settings and lists, and an engine that answers from memory.
+/// No real file is read or written in a widget test (real IO does not finish
+/// in the test clock).
 library;
 
 import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/core.dart';
+import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -75,13 +78,110 @@ class PageEngine implements RcloneClient {
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
-class FailingSettingsFile extends AssistantSettingsFile {
-  FailingSettingsFile(super.file);
+/// `assistant.json` in memory, with the same change/startAnew contract.
+class MemorySettingsFile extends AssistantSettingsFile {
+  MemorySettingsFile({this.failWrites = false})
+    : super(File('memory-assistant.json'));
+
+  bool failWrites;
+  var startedAnew = 0;
+  var damagedSetAside = false;
+  AssistantSettings _current = const AssistantSettings();
+
+  void markDamaged() => _current = const AssistantSettings(damaged: true);
+
+  /// Another process (the command line) wrote the file.
+  void writtenElsewhere(AssistantSettings next) => _current = next;
+
+  @override
+  Future<AssistantSettings> load() async => _current;
 
   @override
   Future<AssistantSettings> change(
     Future<AssistantSettings> Function(AssistantSettings now) how,
-  ) async => throw const FileSystemException('No space left on device');
+  ) async {
+    if (failWrites) throw const FileSystemException('No space left on device');
+    if (_current.damaged) {
+      throw const AssistantError(AssistantCode.settingsDamaged);
+    }
+    final next = await how(_current);
+    _current = next;
+    return next;
+  }
+
+  @override
+  Future<AssistantSettings> startAnew() async {
+    if (failWrites) throw const FileSystemException('No space left on device');
+    if (_current.damaged) damagedSetAside = true;
+    startedAnew++;
+    _current = const AssistantSettings();
+    return _current;
+  }
+}
+
+/// `assistant.jsonl` in memory; equal repeated look entries are joined.
+class MemoryActivityLog extends ActivityLog {
+  MemoryActivityLog() : super(File('memory-assistant.jsonl'));
+
+  final _list = <ActivityEntry>[];
+
+  static String _key(ActivityEntry e) =>
+      '${e.client}\u0000${e.action}\u0000${e.place}\u0000${e.path}\u0000'
+      '${e.note}\u0000${e.outcome.name}\u0000${e.error}';
+
+  void _put(ActivityEntry e) {
+    final list = e.looking ? _list : _list;
+    if (e.looking) {
+      final at = list.indexWhere(
+        (x) => x.looking && _key(x) == _key(e),
+      );
+      if (at >= 0) {
+        final old = list.removeAt(at);
+        list.add(
+          ActivityEntry(
+            time: e.time,
+            client: e.client,
+            action: e.action,
+            place: e.place,
+            path: e.path,
+            note: e.note,
+            outcome: e.outcome,
+            error: e.error,
+            looking: true,
+            count: e.count ?? old.count,
+            ms: e.ms,
+            repeats: old.repeats + e.repeats,
+          ),
+        );
+        return;
+      }
+    }
+    list.add(e);
+  }
+
+  @override
+  Future<void> add(ActivityEntry entry) async {
+    _put(entry);
+    revision.value++;
+  }
+
+  @override
+  Future<List<ActivityEntry>> looks() async => [
+    for (final e in _list.reversed)
+      if (e.looking) e,
+  ];
+
+  @override
+  Future<List<ActivityEntry>> changes() async => [
+    for (final e in _list.reversed)
+      if (!e.looking) e,
+  ];
+
+  @override
+  Future<void> clear() async {
+    _list.clear();
+    revision.value++;
+  }
 }
 
 class AssistantPageRig {
@@ -89,14 +189,11 @@ class AssistantPageRig {
     Map<String, Object?>? config,
     this.local = const [],
     bool failingWrites = false,
-  }) : engine = PageEngine(config) {
+  }) : engine = PageEngine(config),
+       settings = MemorySettingsFile(failWrites: failingWrites) {
     home = Directory.systemTemp.createTempSync('airclone-page');
     addTearDown(() => home.deleteSync(recursive: true));
-    final folder = Directory('${home.path}/app')..createSync(recursive: true);
-    settings = failingWrites
-        ? FailingSettingsFile(File('${folder.path}/assistant.json'))
-        : AssistantSettingsFile(File('${folder.path}/assistant.json'));
-    log = ActivityLog(File('${folder.path}/assistant.jsonl'));
+    log = MemoryActivityLog();
     core = AssistantCore(
       settings: settings,
       log: log,
@@ -107,14 +204,18 @@ class AssistantPageRig {
   }
 
   final PageEngine engine;
+  final MemorySettingsFile settings;
   List<Remote> local;
   late final Directory home;
-  late final AssistantSettingsFile settings;
-  late final ActivityLog log;
+  late final MemoryActivityLog log;
   late final AssistantCore core;
 
-  Future<PlaceCatalog> catalogOf(RcloneClient client) =>
-      PlaceCatalog.read(client, local: local);
+  Future<PlaceCatalog> catalogOf(RcloneClient client) async => PlaceCatalog(
+    await RcApi(client).config.dump(),
+    local: local,
+    realPath: (path) async => path,
+    identity: (path) async => 'disk-id',
+  );
 
   Future<SavedPlace> place(String label) async =>
       (await catalogOf(engine)).all.singleWhere((p) => p.label == label);

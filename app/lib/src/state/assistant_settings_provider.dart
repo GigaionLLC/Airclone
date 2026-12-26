@@ -69,6 +69,7 @@ class AssistantSettingsUi {
     this.loaded = false,
     this.busy = false,
     this.error,
+    this.auditError,
     this.placesWaiting = false,
     this.looks = const [],
     this.changes = const [],
@@ -85,8 +86,11 @@ class AssistantSettingsUi {
   /// A change is being written; the controls wait for it.
   final bool busy;
 
-  /// The last change or clearing did not work.
+  /// The last change did not work.
   final String? error;
+
+  /// The list of what the assistant did could not be cleared.
+  final String? auditError;
 
   /// The engine was not up when the places were read.
   final bool placesWaiting;
@@ -105,6 +109,7 @@ class AssistantSettingsUi {
     bool? loaded,
     bool? busy,
     Object? error = _unset,
+    Object? auditError = _unset,
     bool? placesWaiting,
     List<ActivityEntry>? looks,
     List<ActivityEntry>? changes,
@@ -118,6 +123,9 @@ class AssistantSettingsUi {
     loaded: loaded ?? this.loaded,
     busy: busy ?? this.busy,
     error: identical(error, _unset) ? this.error : error as String?,
+    auditError: identical(auditError, _unset)
+        ? this.auditError
+        : auditError as String?,
     placesWaiting: placesWaiting ?? this.placesWaiting,
     looks: looks ?? this.looks,
     changes: changes ?? this.changes,
@@ -583,7 +591,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
 
   Future<void> clearLog() async {
     if (state.clearing) return;
-    state = state.copyWith(clearing: true, error: null);
+    state = state.copyWith(clearing: true, auditError: null);
     try {
       final AssistantCore core;
       final known = _core;
@@ -600,13 +608,13 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
         looks: looks,
         changes: changes,
         clearing: false,
-        error: null,
+        auditError: null,
       );
     } catch (_) {
       if (_disposed) return;
       state = state.copyWith(
         clearing: false,
-        error: 'The list could not be cleared.',
+        auditError: 'The list could not be cleared.',
       );
     }
   }

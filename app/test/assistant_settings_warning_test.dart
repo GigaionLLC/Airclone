@@ -2,8 +2,6 @@
 /// keeps from a ready-made set.
 library;
 
-import 'dart:io';
-
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/ui/assistant_section.dart';
@@ -45,7 +43,10 @@ void main() {
     }
 
     expect(color(), c.warningBg);
-    await tester.tap(find.byKey(ValueKey('assistant.shared.$id')));
+    final sharedBox = find.byKey(ValueKey('assistant.shared.$id'));
+    await tester.ensureVisible(sharedBox);
+    await tester.pumpAndSettle();
+    await tester.tap(sharedBox);
     await tester.pumpAndSettle();
     expect(color(), c.errorBg);
     expect((await rig.settings.load()).places.single.shared, isTrue);
@@ -80,11 +81,10 @@ void main() {
     tester,
   ) async {
     final rig = AssistantPageRig();
-    final folder = Directory('${rig.home.path}/Projects')..createSync();
-    final remote = Remote(
+    const remote = Remote(
       name: 'Projects',
       type: 'local',
-      fs: '${folder.path}/',
+      fs: '/projects/',
       isLocal: true,
     );
     rig.local = [remote];
@@ -96,7 +96,10 @@ void main() {
     expect(find.text(warningText), findsNothing);
 
     final id = (await rig.place('Projects')).id;
-    await tester.tap(find.byKey(ValueKey('assistant.shared.$id')));
+    final sharedBox = find.byKey(ValueKey('assistant.shared.$id'));
+    await tester.ensureVisible(sharedBox);
+    await tester.pumpAndSettle();
+    await tester.tap(sharedBox);
     await tester.pumpAndSettle();
     expect(find.text(warningText), findsOneWidget);
   });
@@ -114,6 +117,8 @@ void main() {
 
     expect(find.byKey(ValueKey('assistant.tick.$id')), findsOneWidget);
     expect(find.text(warningText), findsNothing);
+    await tester.ensureVisible(find.text('Everything'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Everything'));
     await tester.pumpAndSettle();
     expect((await rig.settings.load()).set, AssistantSet.everything);
@@ -128,6 +133,8 @@ void main() {
     );
     await pumpAssistant(tester, rig);
 
+    await tester.ensureVisible(find.text('Own choice'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Own choice'));
     await tester.pumpAndSettle();
     final now = await rig.settings.load();

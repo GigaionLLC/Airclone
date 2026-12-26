@@ -144,7 +144,7 @@ void main() {
       );
       expect(codex, contains(r'\"b\"'));
       expect(codex, contains(r'c\\d'));
-      expect(codex, contains(r'\te'));
+      expect(codex, contains(r'e\tf'));
       expect(codex, contains('args = ["--mcp"]'));
       // A bare tab in the value would be wrong; it is the escape.
       expect(codex, isNot(contains('\t')));

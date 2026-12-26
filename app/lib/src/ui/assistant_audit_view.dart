@@ -52,9 +52,9 @@ class AssistantAuditView extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: Space.x1),
-        if (ui.error != null) ...[
+        if (ui.auditError != null) ...[
           Text(
-            ui.error!,
+            ui.auditError!,
             key: const ValueKey('assistant.audit.error'),
             style: TextStyle(color: c.error, fontSize: 11),
           ),
@@ -69,7 +69,7 @@ class AssistantAuditView extends ConsumerWidget {
         const SizedBox(height: Space.x4),
         _ListBlock(
           key: const ValueKey('assistant.audit.looks'),
-          title: 'Look and read',
+          title: 'Look and read entries',
           entries: ui.looks,
           emptyText: 'Nothing looked at or read yet.',
         ),
@@ -154,13 +154,13 @@ class _ListBlock extends StatelessWidget {
         if (entries.isEmpty)
           Text(emptyText, style: TextStyle(color: c.textFaint, fontSize: 11))
         else
-          Container(
-            decoration: BoxDecoration(
-              color: c.surfaceSunken,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(Radii.md),
-            ),
+          Material(
+            color: c.surfaceSunken,
             clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.md),
+              side: BorderSide(color: c.border),
+            ),
             child: Column(
               children: [
                 for (var i = 0; i < entries.length; i++) ...[

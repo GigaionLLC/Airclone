@@ -107,7 +107,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
           ),
           const SizedBox(height: Space.x2),
         ],
-        if (ui.error != null && !damaged) ...[
+        if (ui.error != null) ...[
           _Banner(
             key: const ValueKey('assistant.error'),
             text: ui.error!,
@@ -136,20 +136,29 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
               'Only what you tick here is possible. Nothing is allowed until '
               'you tick a place below.',
         ),
-        for (final set in const [
-          AssistantSet.lookOnly,
-          AssistantSet.lookAndRead,
-          AssistantSet.organize,
-          AssistantSet.everything,
-          AssistantSet.custom,
-        ])
-          _SetChoice(
-            key: ValueKey('assistant.set.${set.name}'),
-            set: set,
-            selected: settings.set,
-            enabled: !locked,
-            onChanged: (choice) => ctrl.chooseSet(choice),
+        RadioGroup<AssistantSet>(
+          groupValue: settings.set,
+          onChanged: (choice) {
+            if (!locked && choice != null) ctrl.chooseSet(choice);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final set in const [
+                AssistantSet.lookOnly,
+                AssistantSet.lookAndRead,
+                AssistantSet.organize,
+                AssistantSet.everything,
+                AssistantSet.custom,
+              ])
+                _SetChoice(
+                  key: ValueKey('assistant.set.${set.name}'),
+                  set: set,
+                  enabled: !locked,
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: Space.x5),
 
         _SectionLabel(
@@ -275,18 +284,10 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
 }
 
 class _SetChoice extends StatelessWidget {
-  const _SetChoice({
-    super.key,
-    required this.set,
-    required this.selected,
-    required this.enabled,
-    required this.onChanged,
-  });
+  const _SetChoice({super.key, required this.set, required this.enabled});
 
   final AssistantSet set;
-  final AssistantSet selected;
   final bool enabled;
-  final ValueChanged<AssistantSet> onChanged;
 
   static String label(AssistantSet set) => switch (set) {
     AssistantSet.lookOnly => 'Look only',
@@ -311,8 +312,7 @@ class _SetChoice extends StatelessWidget {
     final c = AircloneTheme.of(context);
     return RadioListTile<AssistantSet>(
       value: set,
-      groupValue: selected,
-      onChanged: enabled ? (v) => v == null ? null : onChanged(v) : null,
+      enabled: enabled,
       contentPadding: EdgeInsets.zero,
       dense: true,
       visualDensity: VisualDensity.compact,
@@ -353,13 +353,13 @@ class _PlacesList extends StatelessWidget {
         style: TextStyle(color: c.textFaint, fontSize: 11),
       );
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surfaceSunken,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
+    return Material(
+      color: c.surfaceSunken,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: c.border),
+      ),
       child: Column(
         children: [
           for (var i = 0; i < ui.rows.length; i++) ...[
@@ -406,7 +406,8 @@ class _PlaceTile extends StatelessWidget {
     final allow = ui.allowedFor(row);
     final shared = ui.sharedFor(row);
     final custom = ui.settings.set == AssistantSet.custom;
-    final risky = allow.contains(Permission.read) &&
+    final risky = ticked &&
+        allow.contains(Permission.read) &&
         (allow.contains(Permission.add) || allow.contains(Permission.move)) &&
         (row.cloud || shared);
 
@@ -418,12 +419,17 @@ class _PlaceTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Checkbox(
-                key: ValueKey('assistant.tick.${row.id}'),
-                value: ticked,
-                onChanged: locked || (row.paused && !row.canRetick)
-                    ? null
-                    : (_) => onToggle(),
+              MergeSemantics(
+                child: Semantics(
+                  label: assistantShownName(row.label),
+                  child: Checkbox(
+                    key: ValueKey('assistant.tick.${row.id}'),
+                    value: ticked,
+                    onChanged: locked || (row.paused && !row.canRetick)
+                        ? null
+                        : (_) => onToggle(),
+                  ),
+                ),
               ),
               const SizedBox(width: Space.x1),
               Expanded(
@@ -693,16 +699,23 @@ class _ConnectBlock extends StatelessWidget {
                           ],
                         ),
                       ),
-                      IconButton(
-                        key: ValueKey('assistant.copy.${snippet.id}'),
-                        tooltip: 'Copy setup for ${snippet.name}',
-                        iconSize: 16,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => onCopy(snippet),
-                        icon: Icon(
-                          copied == snippet.id
-                              ? Icons.check
-                              : Icons.copy_outlined,
+                      Tooltip(
+                        message: 'Copy setup for ${snippet.name}',
+                        excludeFromSemantics: true,
+                        child: Semantics(
+                          button: true,
+                          label: 'Copy setup for ${snippet.name}',
+                          child: IconButton(
+                            key: ValueKey('assistant.copy.${snippet.id}'),
+                            iconSize: 16,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => onCopy(snippet),
+                            icon: Icon(
+                              copied == snippet.id
+                                  ? Icons.check
+                                  : Icons.copy_outlined,
+                            ),
+                          ),
                         ),
                       ),
                     ],

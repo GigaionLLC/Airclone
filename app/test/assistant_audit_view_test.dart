@@ -49,7 +49,7 @@ void main() {
 
     expect(find.text('What the assistant did'), findsOneWidget);
     expect(find.text('Changes, refusals and questions'), findsOneWidget);
-    expect(find.text('Look and read'), findsOneWidget);
+    expect(find.text('Look and read entries'), findsOneWidget);
     expect(find.text('delete'), findsOneWidget);
     expect(find.text('rename'), findsOneWidget);
     expect(find.text('copy'), findsOneWidget);

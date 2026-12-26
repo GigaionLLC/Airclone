@@ -20,6 +20,7 @@ class AssistantCommand {
   /// Always `--mcp` last; Flatpak puts its own words before it.
   final List<String> arguments;
 
+  List<String> get args => arguments;
   List<String> get argv => [program, ...arguments];
 }
 

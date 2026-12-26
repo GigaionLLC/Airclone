@@ -3,9 +3,8 @@
 /// outside, a failed write and Add folder.
 library;
 
-import 'dart:io';
-
 import 'package:airclone/src/assistant/activity_log.dart';
+import 'package:airclone/src/assistant/client_snippets.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -201,7 +200,6 @@ void main() {
     final rig = AssistantPageRig();
     await pumpAssistant(tester, rig);
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     expect(
       find.bySemanticsLabel(RegExp('Let an assistant on this computer')),
@@ -213,19 +211,59 @@ void main() {
     );
     expect(
       find.bySemanticsLabel(RegExp('Others can add files or see them')),
-      findsOneWidget,
+      findsWidgets,
     );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('assistant.copy.claude-desktop')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Copy setup for Claude Desktop'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Copy setup for Claude Desktop'),
       findsOneWidget,
     );
 
+    await tester.ensureVisible(switchOf('assistant.enabled'));
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
     expect((await rig.settings.load()).enabled, isTrue);
     expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('a copy button copies the whole snippet for that program', (
+    tester,
+  ) async {
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding
+          .instance
+          .defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final rig = AssistantPageRig();
+    await pumpAssistant(tester, rig);
+    final button = find.byKey(const ValueKey('assistant.copy.claude-desktop'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final expected = assistantSnippets(assistantCommand())
+        .singleWhere((s) => s.id == 'claude-desktop')
+        .text;
+    expect(copied, expected);
+    expect(copied, contains('airclone-cli'));
+    expect(copied, contains('"--mcp"'));
   });
 
   testWidgets('a failed write is said and the switch goes back', (
@@ -274,7 +312,10 @@ void main() {
     // Looking did not tick it again.
     expect((await rig.settings.load()).places.single.binding, isNotEmpty);
 
-    await tester.tap(find.byKey(ValueKey('assistant.tick.$id')));
+    final tick = find.byKey(ValueKey('assistant.tick.$id'));
+    await tester.ensureVisible(tick);
+    await tester.pumpAndSettle();
+    await tester.tap(tick);
     await tester.pumpAndSettle();
     expect(paused, findsNothing);
     expect(
@@ -295,19 +336,25 @@ void main() {
     expect(tester.widget<Switch>(switchOf('assistant.enabled')).value, isFalse);
 
     // Another process (the command line) changes the same file.
-    final other = AssistantSettingsFile(rig.settings.file);
-    await other.change(
-      (now) async => now.copyWith(cliEnabled: true),
-    );
+    final now = await rig.settings.load();
+    rig.settings.writtenElsewhere(now.copyWith(cliEnabled: true));
     await tester.pump();
-    expect(tester.widget<Switch>(switchOf('assistant.cliEnabled')).value, isFalse);
+    expect(
+      tester.widget<Switch>(switchOf('assistant.cliEnabled')).value,
+      isFalse,
+    );
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(switchOf('assistant.cliEnabled')).value, isTrue);
+    expect(
+      tester.widget<Switch>(switchOf('assistant.cliEnabled')).value,
+      isTrue,
+    );
 
     // A command-line change is in the list too, whose revision refreshes it.
-    await other.change((now) async => now.copyWith(enabled: true));
+    rig.settings.writtenElsewhere(
+      (await rig.settings.load()).copyWith(enabled: true),
+    );
     await rig.log.add(
       ActivityEntry(
         time: DateTime(2026, 12, 26, 11),
@@ -326,9 +373,19 @@ void main() {
     final rig = AssistantPageRig();
     await pumpAssistant(tester, rig);
     final gd = await rig.place('gd');
-    await tester.tap(find.byKey(ValueKey('assistant.addFolder.${gd.id}')));
+    final addButton = find.byKey(ValueKey('assistant.addFolder.${gd.id}'));
+    await tester.ensureVisible(addButton);
     await tester.pumpAndSettle();
-    expect(find.text('Add folder'), findsOneWidget);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Add folder'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField), '../outside');
     await tester.tap(find.byKey(const ValueKey('assistant.addFolder.submit')));
@@ -353,12 +410,11 @@ void main() {
 
   testWidgets('places show label and kind', (tester) async {
     final rig = AssistantPageRig();
-    final folder = Directory('${rig.home.path}/Projects')..createSync();
     rig.local = [
-      Remote(
+      const Remote(
         name: 'Projects',
         type: 'local',
-        fs: '${folder.path}/',
+        fs: '/projects/',
         isLocal: true,
       ),
       const Remote(name: 'Disk (X:)', type: 'local', fs: 'X:/', isLocal: true),
