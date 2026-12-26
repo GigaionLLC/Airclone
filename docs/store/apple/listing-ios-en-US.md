@@ -174,7 +174,10 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 To try it without configuring a real cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. That is the app's own Documents folder. The Files app shows it under the same name, as Airclone. Files can be added there from Files and then copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
 
 NEW IN 1.3.1
-- "Continue where I left off" is the new name of the setting "Restore tabs when Airclone starts". It opens the folders, tabs and split views of last time, and is on for phones and tablets.
+- "Undo" after a rename or a move, in the message after it.
+- "Calculate size" in the menu of a folder.
+- Hidden characters in file names are shown as marks. A file is checked again before it is replaced.
+- "Continue where I left off" is the new name of the setting "Restore tabs when Airclone starts". It is on for phones and tablets.
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider.
