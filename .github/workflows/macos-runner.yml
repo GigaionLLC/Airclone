@@ -74,6 +74,9 @@ jobs:
         working-directory: app
       - run: flutter build macos --release
         working-directory: app
+      - name: Build airclone-cli into the app
+        working-directory: app
+        run: dart ../tool/build_cli.dart --out build/macos/Build/Products/Release/Airclone.app/Contents/MacOS
 
       # The Web UI needs an engine, and a CI build has none: the release bundles
       # librclone.dylib (built by a separate job) rather than a binary, and this
@@ -126,6 +129,80 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      - name: airclone-cli places starts the hidden app and answers (again after 20 s)
+        working-directory: app
+        run: |
+          set -euo pipefail
+          app="$PWD/build/macos/Build/Products/Release/Airclone.app"
+          helper="$app/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::no airclone-cli in the app"; exit 1; }
+          run_limited() {
+            local secs="$1"; shift
+            "$@" &
+            local pid=$!
+            local waited=0
+            while kill -0 "$pid" 2>/dev/null; do
+              if [ "$waited" -ge "$secs" ]; then
+                kill "$pid" 2>/dev/null || true
+                wait "$pid" 2>/dev/null || true
+                return 124
+              fi
+              sleep 1
+              waited=$((waited + 1))
+            done
+            wait "$pid"
+          }
+          home="$RUNNER_TEMP/cli-home"
+          rm -rf "$home"
+          support="$home/Library/Application Support/com.gigaionllc.airclone"
+          mkdir -p "$support"
+          assistant='{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
+          printf '%s\n' "$assistant" > "$support/assistant.json"
+          # path_provider_foundation's NSSearchPathForDirectoriesInDomains can
+          # resolve the real user home even when HOME is overridden; the app and
+          # CLI still share the bridge under the test HOME, and the engine reads
+          # this explicit RCLONE_CONFIG.
+          real_support="$HOME/Library/Application Support/com.gigaionllc.airclone"
+          if [ "$real_support" != "$support" ]; then
+            mkdir -p "$real_support"
+            printf '%s\n' "$assistant" > "$real_support/assistant.json"
+          fi
+          cat > "$home/rclone.conf" <<'CONF'
+          [TestPlace]
+          type = local
+          CONF
+          cleanup() {
+            pkill -f "$app/Contents/MacOS/Airclone" 2>/dev/null || true
+            killall Airclone 2>/dev/null || true
+            killall rclone 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          cleanup
+          socket="$home/Library/Caches/com.gigaionllc.airclone/run/bridge.sock"
+          echo "home=$home socket=$socket (${#socket} bytes)"
+          run_places() {
+            local label="$1"; shift
+            local code=0 out
+            out="$(run_limited 90 env HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$@" places 2>&1)" || code=$?
+            echo "$label: exit=$code $out"
+            if [ "$code" -ne 0 ]; then
+              echo "--- diagnostics after $label ---"
+              ps -ef | grep -i '[A]irclone' || true
+              find "$home/Library" -maxdepth 6 \( -type s -o -name 'assistant.json*' -o -name 'bridge.*' \) -ls 2>/dev/null || true
+              find "$HOME/Library/Application Support" -maxdepth 2 -name 'com.gigaionllc.airclone' -print 2>/dev/null || true
+              log show --last 2m --predicate 'process == "Airclone"' --style compact 2>&1 | tail -60 || true
+              return 1
+            fi
+            case "$out" in
+              *TestPlace*) ;;
+              *) echo "::error::$label did not answer with TestPlace"; return 1 ;;
+            esac
+          }
+          run_places "first" "$helper"
+          sleep 20
+          run_places "second" "$helper"
+          run_places "via Airclone handover" "$app/Contents/MacOS/Airclone"
 
       - name: Canonical filename equivalents on the actual Mac volume
         working-directory: app

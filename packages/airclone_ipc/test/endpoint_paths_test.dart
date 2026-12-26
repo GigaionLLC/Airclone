@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:airclone_ipc/airclone_ipc.dart';
 import 'package:test/test.dart';
 
@@ -13,6 +15,65 @@ void main() {
     expect(endpoint.operatingSystem, 'linux');
     expect(endpoint.folderPath, '/run/user/1000/airclone');
     expect(endpoint.addressPath, '/run/user/1000/airclone/bridge.sock');
+  });
+
+  test('Flatpak uses XDG_RUNTIME_DIR/app/FLATPAK_ID/airclone', () {
+    final dir = Directory.systemTemp.createTempSync('airclone_flatpak_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final marker = File('${dir.path}/.flatpak-info')
+      ..writeAsStringSync('[Application]\nname=com.gigaionllc.airclone\n');
+    final endpoint = BridgeEndpoint.forThisUser(
+      operatingSystem: 'linux',
+      environment: <String, String>{
+        'HOME': '/home/someone',
+        'XDG_RUNTIME_DIR': '/run/user/1000',
+        'FLATPAK_ID': 'com.gigaionllc.airclone',
+      },
+      flatpakInfoPath: marker.path,
+    );
+    expect(
+      endpoint.folderPath,
+      '/run/user/1000/app/com.gigaionllc.airclone/airclone',
+    );
+    expect(
+      endpoint.addressPath,
+      '/run/user/1000/app/com.gigaionllc.airclone/airclone/bridge.sock',
+    );
+  });
+
+  test('Flatpak needs both FLATPAK_ID and /.flatpak-info', () {
+    final dir = Directory.systemTemp.createTempSync('airclone_flatpak_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final marker = File('${dir.path}/.flatpak-info')
+      ..writeAsStringSync('[Application]\n');
+    final missingMarker = '${dir.path}/absent';
+    final noId = BridgeEndpoint.forThisUser(
+      operatingSystem: 'linux',
+      environment: <String, String>{
+        'XDG_RUNTIME_DIR': '/run/user/1000/',
+        'FLATPAK_ID': '',
+      },
+      flatpakInfoPath: marker.path,
+    );
+    expect(noId.folderPath, '/run/user/1000/airclone');
+    final noMarker = BridgeEndpoint.forThisUser(
+      operatingSystem: 'linux',
+      environment: <String, String>{
+        'XDG_RUNTIME_DIR': '/run/user/1000/',
+        'FLATPAK_ID': 'com.gigaionllc.airclone',
+      },
+      flatpakInfoPath: missingMarker,
+    );
+    expect(noMarker.folderPath, '/run/user/1000/airclone');
+    final badId = BridgeEndpoint.forThisUser(
+      operatingSystem: 'linux',
+      environment: <String, String>{
+        'XDG_RUNTIME_DIR': '/run/user/1000',
+        'FLATPAK_ID': '../escape',
+      },
+      flatpakInfoPath: marker.path,
+    );
+    expect(badId.folderPath, '/run/user/1000/airclone');
   });
 
   test('Linux falls back to HOME/.cache/airclone/run', () {

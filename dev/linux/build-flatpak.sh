@@ -113,6 +113,14 @@ cp "$PKG/fusermount-wrapper.sh" "$CTX/"
 # manifest) while giving Flatpak the single `command` it expects on PATH.
 cat > "$CTX/airclone-launcher" <<'LAUNCHER'
 #!/bin/sh
+# `airclone-cli` starts the hidden host with flatpak-spawn, which waits for the
+# command in the new sandbox to exit. Return the launcher shell at once and keep
+# the app running in that sandbox: otherwise the caller's sandbox and its stdout
+# pipe stay open until the hidden app ends.
+if [ "${1:-}" = "--assistant-host" ]; then
+  /app/airclone/airclone "$@" </dev/null >/dev/null 2>&1 &
+  exit 0
+fi
 # The Flutter binary must be executed from its own directory tree so it can find
 # data/ and lib/ beside itself; exec keeps the PID so the sandbox still tracks it.
 exec /app/airclone/airclone "$@"

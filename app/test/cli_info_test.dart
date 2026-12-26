@@ -238,6 +238,17 @@ void main() {
       expect(w, contains('orderFront'));
     });
 
+    /// `--tray` and `--assistant-host` start hidden, so AppKit asks whether
+    /// closing the last window quits while no window is on screen. The app must
+    /// stay alive until that window was actually shown, then return to normal.
+    test('the macOS last-window close keeps a hidden-start app alive', () {
+      final delegate = File('macos/Runner/AppDelegate.swift');
+      final window = File('macos/Runner/MainFlutterWindow.swift');
+      if (!delegate.existsSync() || !window.existsSync()) return;
+      expect(delegate.readAsStringSync(), contains('hasBeenShown'));
+      expect(window.readAsStringSync(), contains('var hasBeenShown: Bool'));
+    });
+
     test('the Windows runner', () {
       final f = File('windows/runner/main.cpp');
       if (!f.existsSync()) return;
@@ -245,6 +256,108 @@ void main() {
       for (final flag in flags) {
         expect(src, contains('"$flag"'), reason: '$flag would show a window');
       }
+    });
+
+    /// D3: `airclone <command>` and `airclone --mcp` hand over with execv to
+    /// `airclone-cli` beside the app, before GTK or AppKit starts. Each runner
+    /// carries the command list once; this holds both to airclone_wire's list.
+    group('the Linux and macOS runner hand over to airclone-cli', () {
+      final wire = File('../packages/airclone_wire/lib/src/cli/parse.dart');
+      final linuxMain = File('linux/runner/main.cc');
+      final macOSApp = File('macos/Runner/AppDelegate.swift');
+
+      List<String> words(String text, RegExp block) {
+        final match = block.firstMatch(text);
+        expect(match, isNotNull, reason: 'list not found in source');
+        return [
+          for (final m in RegExp(
+            r'''["']([a-z]+)["']''',
+          ).allMatches(match!.group(1)!))
+            m.group(1)!,
+        ];
+      }
+
+      test('the command lists are the same as airclone_wire', () {
+        if (!wire.existsSync() ||
+            !linuxMain.existsSync() ||
+            !macOSApp.existsSync()) {
+          return;
+        }
+        final expected = words(
+          wire.readAsStringSync(),
+          RegExp(
+            r'const List<String> kCommandNames = \[(.*?)\];',
+            dotAll: true,
+          ),
+        );
+        expect(expected, isNotEmpty);
+        expect(
+          words(
+            linuxMain.readAsStringSync(),
+            RegExp(r'kCliCommands\[\] = \{(.*?)\};', dotAll: true),
+          ),
+          expected,
+        );
+        expect(
+          words(
+            macOSApp.readAsStringSync(),
+            RegExp(
+              r'private let cliCommands: Set<String> = \[(.*?)\]',
+              dotAll: true,
+            ),
+          ),
+          expected,
+        );
+      });
+
+      test(
+        'Linux hands over in main before GTK, and fails clearly if missing',
+        () {
+          if (!linuxMain.existsSync()) return;
+          final src = linuxMain.readAsStringSync();
+          expect(src, contains('int main('));
+          expect(src, contains('execv(cli.c_str()'));
+          expect(src, contains('"--mcp"'));
+          expect(src, contains('/airclone-cli'));
+          expect(src, contains('return 1;'));
+          expect(
+            src.indexOf('execv('),
+            lessThan(src.indexOf('my_application_new()')),
+          );
+        },
+      );
+
+      test(
+        'macOS hands over before NSApplicationMain, not in the sandboxed build',
+        () {
+          if (!macOSApp.existsSync()) return;
+          final src = macOSApp.readAsStringSync();
+          expect(src, contains('static func main()'));
+          expect(src, contains(r'execv($0, CommandLine.unsafeArgv)'));
+          expect(src, contains('"--mcp"'));
+          expect(src, contains('appIsSandboxed()'));
+          expect(src, contains('com.apple.security.app-sandbox'));
+          expect(
+            src.indexOf('handOverToCli()'),
+            lessThan(src.indexOf('NSApplicationMain(CommandLine.argc')),
+          );
+        },
+      );
+
+      test('the app help says one line about the commands', () {
+        expect(usageText('x'), contains('airclone-cli --help'));
+        if (linuxMain.existsSync()) {
+          final help = File('linux/runner/my_application.cc');
+          if (help.existsSync()) {
+            expect(help.readAsStringSync(), contains('airclone <command>'));
+          }
+        }
+        if (macOSApp.existsSync()) {
+          final src = macOSApp.readAsStringSync();
+          expect(src, contains('airclone <command>'));
+          expect(src, contains('see airclone-cli --help'));
+        }
+      });
     });
   });
 }

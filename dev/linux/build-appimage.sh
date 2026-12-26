@@ -346,6 +346,12 @@ HERE="$(dirname "$(readlink -f "$0")")"
 # the AppImage itself was renamed to it, or when airclone-cli is the first
 # argument (the AppImage is one file: ./Airclone-x86_64.AppImage airclone-cli ls
 # ...). Its own path is beside the app so it can start Airclone when needed.
+# `--assistant-host` is always for the app, even when this launcher or the
+# AppImage file is called airclone-cli: HostLauncher starts the AppImage file
+# itself so the hidden app gets its own mount.
+if [ "${1:-}" = "--assistant-host" ]; then
+  exec "$HERE/usr/bin/airclone" "$@"
+fi
 case "${0##*/}" in
   airclone-cli)
     exec "$HERE/usr/bin/airclone-cli" "$@"

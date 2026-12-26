@@ -124,6 +124,12 @@ APPIMAGE=/tmp/Airclone-x86_64.AppImage check_dispatch \
 APPIMAGE=/tmp/airclone-cli check_dispatch \
   "an AppImage file named airclone-cli chooses the console program" \
   "airclone-cli:places" bash "$T/fake/AppRun" places
+APPIMAGE= check_dispatch \
+  "--assistant-host goes to the app even when the launcher is named airclone-cli" \
+  "airclone:--assistant-host" bash "$T/fake/airclone-cli" --assistant-host
+APPIMAGE=/tmp/airclone-cli check_dispatch \
+  "--assistant-host wins over an AppImage named airclone-cli" \
+  "airclone:--assistant-host" bash "$T/fake/AppRun" --assistant-host
 
 echo "---"
 echo "$pass passed, $fail failed"
