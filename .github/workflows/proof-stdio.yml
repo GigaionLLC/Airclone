@@ -1,9 +1,11 @@
 name: proof-stdio (lane airclone-14-proof only)
 
-# Throwaway proof for 1.4.0: does the window app carry stdin/stdout cleanly on
-# Windows and macOS when a headless flag is passed, and how does a small Dart
-# console helper compare? Runs only on push to the proof lane, no secrets, no
-# store, never the self-hosted Mac.
+# Throwaway proof for 1.4.0: the Dart console helper (`dart compile exe`) must
+# carry stdin/stdout byte-exactly on Windows and macOS. The real app was also
+# tested in the previous revision of this workflow (run 51932072844: Windows app
+# timed out in cmd with empty stdout; macOS app build was cancelled before it
+# ran). Runs only on push to the proof lane, no secrets, no store, never the
+# self-hosted Mac.
 
 on:
   push:
@@ -17,33 +19,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 60
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: true }
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
-        with: { toolchain: stable }
+      - name: Build Dart console helper and probe bytes four ways
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          dart compile exe tool/proof/stdio_helper.dart -o build/airclone-cli
+          codesign --force -s - build/airclone-cli
+          ls -l build/airclone-cli
+          python3 tool/proof/stdio_probe.py build/airclone-cli helper
 
-      - name: Build Windows app and Dart console helper
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+      - name: Build Dart console helper
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Push-Location app
-          flutter config --enable-windows-desktop
-          flutter pub get
-          flutter build windows --release
-          Pop-Location
           New-Item -ItemType Directory -Force -Path build | Out-Null
           dart compile exe tool/proof/stdio_helper.dart -o build/airclone-cli.exe
-          $appDir = 'app/build/windows/x64/runner/Release'
-          Copy-Item build/airclone-cli.exe (Join-Path $appDir 'airclone-cli.exe')
-          Get-Item "$appDir/airclone.exe", "$appDir/airclone-cli.exe" | ForEach-Object {
+          Get-Item build/airclone-cli.exe | ForEach-Object {
             Write-Host ("{0}: {1} bytes" -f $_.FullName, $_.Length)
           }
-
       - name: Pipe bytes through cmd, PowerShell and a parent with redirected handles
         shell: pwsh
         run: |
@@ -118,80 +125,41 @@ jobs:
           $runner = Join-Path $dir 'run.cmd'
           [IO.File]::WriteAllText($runner, $batch, [Text.ASCIIEncoding]::new())
 
-          function Test-Exe([string]$label, [string]$exe, [bool]$tryTextPipeline) {
-            Write-Host "== $label $exe ($((Get-Item -LiteralPath $exe).Length) bytes)"
-            $env:PROOF_EXE = $exe
-            $env:PROOF_IN = $in
-            $env:PROOF_OUT = Join-Path $dir "$label.cmd.out"
-            if (Test-Path -LiteralPath $env:PROOF_OUT) { Remove-Item -LiteralPath $env:PROOF_OUT }
-            $r = Run-Captured "$label/cmd" 'cmd.exe' @('/d','/c',$runner) $null
-            Write-Host "  cmd.exe redirected exit=$($r.ExitCode) elapsed=$($r.ElapsedMs)ms"
-            if ($r.ExitCode -ne 0) { throw "$label cmd exit $($r.ExitCode): $([Text.Encoding]::UTF8.GetString($r.Stderr))" }
-            $cmdOut = if (Test-Path -LiteralPath $env:PROOF_OUT) { [IO.File]::ReadAllBytes($env:PROOF_OUT) } else { [byte[]]@() }
-            Assert-Bytes "$label/cmd-redirect" $cmdOut $expected
+          $exe = (Resolve-Path 'build/airclone-cli.exe').Path
+          Write-Host "== helper $exe ($((Get-Item -LiteralPath $exe).Length) bytes)"
+          $env:PROOF_EXE = $exe
+          $env:PROOF_IN = $in
+          $env:PROOF_OUT = Join-Path $dir 'helper.cmd.out'
+          if (Test-Path -LiteralPath $env:PROOF_OUT) { Remove-Item -LiteralPath $env:PROOF_OUT }
+          $r = Run-Captured 'helper/cmd' 'cmd.exe' @('/d','/c',$runner) $null
+          Write-Host "  cmd.exe redirected exit=$($r.ExitCode) elapsed=$($r.ElapsedMs)ms"
+          if ($r.ExitCode -ne 0) { throw "helper cmd exit $($r.ExitCode): $([Text.Encoding]::UTF8.GetString($r.Stderr))" }
+          $cmdOut = if (Test-Path -LiteralPath $env:PROOF_OUT) { [IO.File]::ReadAllBytes($env:PROOF_OUT) } else { [byte[]]@() }
+          Assert-Bytes 'helper/cmd-redirect' $cmdOut $expected
 
-            $r2 = Run-Captured "$label/pwsh-redirected" $exe @('--stdio-echo') $expected
-            Write-Host "  PowerShell redirected-handles exit=$($r2.ExitCode) elapsed=$($r2.ElapsedMs)ms stderr=$($r2.Stderr.Length)b"
-            if ($r2.ExitCode -ne 0) { throw "$label redirected exit $($r2.ExitCode)" }
-            Assert-Bytes "$label/pwsh-redirected" $r2.Stdout $expected
+          $r2 = Run-Captured 'helper/pwsh-redirected' $exe @('--stdio-echo') $expected
+          Write-Host "  PowerShell redirected-handles exit=$($r2.ExitCode) elapsed=$($r2.ElapsedMs)ms stderr=$($r2.Stderr.Length)b"
+          if ($r2.ExitCode -ne 0) { throw "helper redirected exit $($r2.ExitCode)" }
+          Assert-Bytes 'helper/pwsh-redirected' $r2.Stdout $expected
 
-            if ($tryTextPipeline) {
-              $job = Start-Job -ScriptBlock {
-                param($exePath, $textValue)
-                $OutputEncoding = [Text.UTF8Encoding]::new($false)
-                $lines = $textValue | & $exePath --stdio-echo 2>$null
-                ($lines -join "`n") + "`n"
-              } -ArgumentList $exe, $text
-              if (-not (Wait-Job $job -Timeout 20)) {
-                Stop-Job $job; Remove-Job $job -Force
-                Write-Host "  PowerShell text pipeline TIMEOUT (20s) - not asserted"
-              } else {
-                $piped = (Receive-Job $job) -join ''
-                Remove-Job $job -Force
-                $pipedBytes = $utf8.GetBytes($piped)
-                $pipeSame = ($pipedBytes.Length -eq $expected.Length)
-                if ($pipeSame) {
-                  for ($i = 0; $i -lt $expected.Length; $i++) {
-                    if ($pipedBytes[$i] -ne $expected[$i]) { $pipeSame = $false; break }
-                  }
-                }
-                Write-Host "  PowerShell text pipeline byte-identical=$pipeSame (length $($pipedBytes.Length))"
+          $job = Start-Job -ScriptBlock {
+            param($exePath, $textValue)
+            $OutputEncoding = [Text.UTF8Encoding]::new($false)
+            $lines = $textValue | & $exePath --stdio-echo 2>$null
+            ($lines -join "`n") + "`n"
+          } -ArgumentList $exe, $text
+          if (-not (Wait-Job $job -Timeout 20)) {
+            Stop-Job $job; Remove-Job $job -Force
+            Write-Host "  PowerShell text pipeline TIMEOUT (20s) - not asserted"
+          } else {
+            $piped = (Receive-Job $job) -join ''
+            Remove-Job $job -Force
+            $pipedBytes = $utf8.GetBytes($piped)
+            $pipeSame = ($pipedBytes.Length -eq $expected.Length)
+            if ($pipeSame) {
+              for ($i = 0; $i -lt $expected.Length; $i++) {
+                if ($pipedBytes[$i] -ne $expected[$i]) { $pipeSame = $false; break }
               }
             }
+            Write-Host "  PowerShell text pipeline byte-identical=$pipeSame (length $($pipedBytes.Length))"
           }
-
-          Test-Exe 'helper' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone-cli.exe').Path $true
-          Test-Exe 'app' (Resolve-Path 'app/build/windows/x64/runner/Release/airclone.exe').Path $false
-
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
-        with: { toolchain: stable }
-
-      - name: Build macOS app and Dart console helper
-        run: |
-          set -euo pipefail
-          cd app
-          flutter config --enable-macos-desktop
-          flutter pub get
-          flutter build macos --release
-          cd ..
-          mkdir -p build
-          dart compile exe tool/proof/stdio_helper.dart -o build/airclone-cli
-          APP="app/build/macos/Build/Products/Release/Airclone.app"
-          codesign --force --deep --preserve-metadata=entitlements -s - "$APP"
-          codesign --verify --deep "$APP"
-          codesign --force -s - build/airclone-cli
-          ls -l "$APP/Contents/MacOS/Airclone" build/airclone-cli
-
-      - name: Pipe bytes through redirected handles, pipes and shell redirection
-        run: |
-          set -euo pipefail
-          APP="app/build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/Airclone"
-          python3 tool/proof/stdio_probe.py "$APP" app
-          python3 tool/proof/stdio_probe.py build/airclone-cli helper

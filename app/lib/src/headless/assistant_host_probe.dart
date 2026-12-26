@@ -36,7 +36,11 @@ Future<void> runAssistantHostProbe() async {
       in stdin.transform(utf8.decoder).transform(const LineSplitter())) {
     switch (line.trim()) {
       case 'ask':
-        await call('show');
+        try {
+          await channel.invokeMethod<void>('showSmall');
+        } catch (_) {
+          await call('show');
+        }
         stdout.writeln('SHOW_REQUESTED');
       case 'hide':
         await call('hide');

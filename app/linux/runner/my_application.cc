@@ -183,6 +183,15 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   } else if (g_strcmp0(method, "show") == 0) {
     present_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "showSmall") == 0) {
+    // Trial only (lane/airclone-14-proof): a small question window in the
+    // same process, shown from a hidden start.
+    if (self->window != nullptr) {
+      gtk_window_set_default_size(self->window, 420, 160);
+      gtk_window_resize(self->window, 420, 160);
+      present_window(self);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(method, "startedHidden") == 0) {
     g_autoptr(FlValue) v = fl_value_new_bool(self->start_hidden);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
