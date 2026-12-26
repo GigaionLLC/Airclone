@@ -255,6 +255,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
       linuxSelectItems,
       AppCommands.selectAll,
     ],
+    [AppCommands.calculateFolderSizes],
     [AppCommands.transfer],
     [AppCommands.openTerminal],
     [AppCommands.getInfo],

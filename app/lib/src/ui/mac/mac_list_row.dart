@@ -57,7 +57,8 @@ class MacListRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: MacSizes.listCellPadding,
                 ),
-                child: Center(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
                   child: FolderSizeCell(
                     at: (
                       remote: item.remote,
