@@ -550,7 +550,8 @@ jobs:
           [ "$(sha256sum "$RUNNER_TEMP/$zip" | awk '{print $1}')" = "$expected" ]
           unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/r"
           install -m755 "$RUNNER_TEMP/r/rclone-${ver}-linux-amd64/rclone" "$RUNNER_TEMP/rclone"
-          env -u RCLONE_VERSION "$RUNNER_TEMP/rclone" version | head -1
+          env -u RCLONE_VERSION "$RUNNER_TEMP/rclone" version > "$RUNNER_TEMP/rclone-version.txt"
+          head -1 "$RUNNER_TEMP/rclone-version.txt"  # not a pipe: head ends first, and pipefail makes that a failure
       - name: Mount through the RC API, as the app does
         run: |
           set -uo pipefail

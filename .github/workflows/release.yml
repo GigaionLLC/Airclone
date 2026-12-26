@@ -806,7 +806,8 @@ jobs:
           # with "invalid argument \"v1.75.1\" for \"--version\" flag". The name
           # collision is real and cost this step a CI run to find.
           test -s "$dest/rclone" || { echo "rclone was not copied into $dest"; exit 1; }
-          env -u RCLONE_VERSION "$dest/rclone" version | head -1
+          env -u RCLONE_VERSION "$dest/rclone" version > "$RUNNER_TEMP/rclone-version.txt"
+          head -1 "$RUNNER_TEMP/rclone-version.txt"  # not a pipe: head ends first, and pipefail makes that a failure
           echo "Bundled rclone $ver into $dest for the tarball, AppImage and Flatpak."
       # Does nothing unless a beta is pinned.
       - name: Put the pinned beta of rclone in its place (test releases only)
