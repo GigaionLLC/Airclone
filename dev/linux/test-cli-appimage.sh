@@ -44,9 +44,52 @@ cat > "$RCLONE_CONFIG" <<'CONF'
 type = local
 CONF
 
+# End only the processes this test started: the hidden app/clients carry this
+# test's RCLONE_CONFIG (and APPIMAGE for the AppImage mount), and rclone is
+# either one of them or their child. No name-wide kill.
+stop_test_processes() {
+  local d pid comm selected="" ppid changed=1 envtext
+  for d in /proc/[0-9]*; do
+    pid="${d#/proc/}"
+    [ "$pid" = "$$" ] && continue
+    comm="$(cat "$d/comm" 2>/dev/null || true)"
+    case "$comm" in
+      airclone|airclone-cli|rclone) ;;
+      *) continue ;;
+    esac
+    envtext="$(tr '\0' '\n' < "$d/environ" 2>/dev/null || true)"
+    case "$envtext" in
+      *"RCLONE_CONFIG=$RCLONE_CONFIG"*|*"APPIMAGE=$IMAGE"*)
+        selected="$selected $pid" ;;
+    esac
+  done
+  while [ "$changed" = 1 ]; do
+    changed=0
+    while read -r pid ppid; do
+      case "$pid" in ''|*[!0-9]*) continue ;; esac
+      case "$selected " in
+        *" $ppid "*) ;;
+        *) continue ;;
+      esac
+      case "$selected " in
+        *" $pid "*) continue ;;
+      esac
+      comm="$(cat "/proc/$pid/comm" 2>/dev/null || true)"
+      case "$comm" in
+        airclone|airclone-cli|rclone)
+          selected="$selected $pid"
+          changed=1 ;;
+      esac
+    done < <(ps -eo pid=,ppid= 2>/dev/null || true)
+  done
+  [ -n "$selected" ] || return 0
+  for pid in $selected; do kill "$pid" 2>/dev/null || true; done
+  sleep 0.2
+  for pid in $selected; do kill -9 "$pid" 2>/dev/null || true; done
+}
+
 cleanup() {
-  pkill -x airclone 2>/dev/null || true
-  pkill -x rclone 2>/dev/null || true
+  stop_test_processes
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -77,8 +120,7 @@ case "$out" in
 esac
 
 echo "4. AppImage --mcp hands over from its first argument and starts a hidden app"
-pkill -x airclone 2>/dev/null || true
-pkill -x rclone 2>/dev/null || true
+stop_test_processes
 mkdir -p "$WORK/run-mcp"
 chmod 700 "$WORK/run-mcp"
 if ! XDG_RUNTIME_DIR="$WORK/run-mcp" timeout 60 "$IMAGE" --mcp \

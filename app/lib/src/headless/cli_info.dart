@@ -107,7 +107,7 @@ Options:
 Everything else - remotes, transfers, mounts, schedules - is configured in the
 interface, not here.
 
-Airclone-cli answers the terminal commands; run `airclone-cli --help`.
+For commands in a terminal, run `airclone-cli --help`.
 
 ${websiteLinks ? 'User guide: $kGuideUrl' : 'Documentation: https://github.com/GigaionLLC/Airclone'}
 ''';

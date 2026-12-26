@@ -25,8 +25,17 @@ const String kExitLine =
 const String kAlwaysAskNote =
     'Delete, replace and sync always ask in an Airclone window; a program that can run commands can use the terminal switch too.';
 
-String rootHelpText() =>
-    '''
+/// Replace the command word in the help templates with the name this program
+/// was started by. The JSON server key stays `airclone`.
+String _withProgram(String text, String programName) {
+  if (programName == 'airclone') return text;
+  return text
+      .replaceAll('{"mcpServers":{"airclone":', '{"mcpServers":{"@@SERVER@@":')
+      .replaceAll('airclone', programName)
+      .replaceAll('{"mcpServers":{"@@SERVER@@":', '{"mcpServers":{"airclone":');
+}
+
+String rootHelpText({String programName = 'airclone-cli'}) => _withProgram('''
 Airclone command line.
 
 Usage: airclone <command> [options]
@@ -37,7 +46,7 @@ $kCommandsBlock
 A place can be given by name or id; use the id when its name contains ':'.
 Commands and settings changes that ask need a real terminal and a typed yes.
 Run airclone <command> --help for details of one command.
-''';
+''', programName);
 
 const Map<String, String> _commandHelp = {
   'places':
@@ -280,11 +289,16 @@ Example: airclone --mcp --only look
 $kExitLine''',
 };
 
-String helpTextFor(String topic) {
-  if (topic == '--mcp' || topic == 'mcp-server' || topic == 'mcp --only') {
-    return _commandHelp['mcp server']!;
-  }
-  return _commandHelp[topic] ?? rootHelpText();
+String helpTextFor(String topic, {String programName = 'airclone-cli'}) {
+  final text =
+      topic == '--mcp' || topic == 'mcp-server' || topic == 'mcp --only'
+      ? _commandHelp['mcp server']!
+      : _commandHelp[topic];
+  if (text == null) return rootHelpText(programName: programName);
+  return _withProgram(text, programName);
 }
 
-Map<String, String> get allCommandHelp => Map.unmodifiable(_commandHelp);
+Map<String, String> get allCommandHelp => Map.unmodifiable({
+  for (final entry in _commandHelp.entries)
+    entry.key: _withProgram(entry.value, 'airclone-cli'),
+});
