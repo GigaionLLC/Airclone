@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -74,7 +75,7 @@ class ExplorerPaneCaption extends ConsumerWidget {
             const SizedBox(width: Space.x2),
             Expanded(
               child: Tooltip(
-                message: name,
+                message: displayName(name),
                 waitDuration: const Duration(milliseconds: 500),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,

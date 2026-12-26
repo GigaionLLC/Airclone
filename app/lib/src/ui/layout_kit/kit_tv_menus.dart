@@ -15,6 +15,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/command_menus.dart';
@@ -184,7 +185,7 @@ abstract class KitTvMenus {
     children: () => [
       for (final (i, tab) in s.tabs.tabs.indexed)
         KitMenuItem(
-          label: tab.front.isHome ? style.words.home : tab.label,
+          label: tab.front.isHome ? style.words.home : displayName(tab.label),
           mark: CommandMark.radio,
           on: i == s.tabs.current,
           onSelected: () =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/stats_controller.dart';
 import 'theme/tokens.dart';
 
@@ -138,7 +139,7 @@ class _TransferRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                item.name,
+                displayName(item.name),
                 style: TextStyle(color: c.text, fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

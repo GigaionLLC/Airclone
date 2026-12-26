@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -925,9 +926,10 @@ class _Breadcrumb extends StatefulWidget {
     List<String> segments,
   ) {
     const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
-    var width = 15 + Space.x1 + 12 + textWidth(context, root, style);
+    var width =
+        15 + Space.x1 + 12 + textWidth(context, displayName(root), style);
     for (final name in segments) {
-      width += 16 + 12 + textWidth(context, name, style);
+      width += 16 + 12 + textWidth(context, displayName(name), style);
     }
     return width;
   }
@@ -1017,7 +1019,7 @@ class _BreadcrumbState extends State<_Breadcrumb> {
           const SizedBox(width: Space.x1),
         ],
         Text(
-          label,
+          displayName(label),
           maxLines: 1,
           style: TextStyle(
             color: current ? c.text : c.textMuted,

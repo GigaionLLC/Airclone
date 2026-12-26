@@ -285,6 +285,7 @@ jobs:
         run: |
           python tool/test_check_names.py
           python tool/check_names.py
+          python tool/test_check_test_leftovers.py
       - name: Byte-compile the store scripts
         working-directory: .
         run: python -m compileall -q tool/

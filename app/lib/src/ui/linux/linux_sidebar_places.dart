@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -431,7 +432,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         showLinuxMenuRows(
           context,
           kitCloudFolderRows(ref, linuxSide, of.folder),
-          title: of.name,
+          title: displayName(of.name),
           at: at,
         ),
       );
@@ -445,7 +446,7 @@ class _LinuxSidebarPlacesState extends ConsumerState<LinuxSidebarPlaces> {
         child: _line(
           id: id,
           glyph: of.open && !of.empty ? Glyph.folderOpen : Glyph.folder,
-          label: of.name,
+          label: displayName(of.name),
           isOpen: open == null && here != null && of.hides(here),
           takesDrops: false,
           open: () => foldCloudRow(ref, of),

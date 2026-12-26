@@ -94,6 +94,12 @@ sides stand under `Layout`:
 `Adaptive` is the default. This page calls a list of files a **pane**. Without a split there is one; with a
 split each side is one, with its own folder, selection, view and back/forward history.
 
+## Visible marks in names
+
+Airclone shows hidden characters in names as marks like `⟦U+202E⟧`. Check the
+whole name before opening, deleting, or replacing it. Copying a path gives you
+the original characters, and the name on disk stays as it was.
+
 ## Tabs
 
 Each pane holds tabs. On the desktop, `New tab (Ctrl+T)` in the address row adds one and `Ctrl+W`
@@ -538,6 +544,14 @@ and on the platform, which is why the list is not identical everywhere:
 | `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
+
+Where it can do so quickly, Airclone looks through an archive before unpacking
+it: a zip anywhere, and another archive up to 1 GiB on a disk of this computer.
+It stops on a name that would leave the folder, on names that would collide, and
+where there is not enough free space. Larger or slower ones are unpacked without
+this look; the engine still keeps every file inside the folder. A tar may name
+a file twice, and the later one is kept. If unpacking
+stops, the transfers list says why and whether anything was left in the folder.
 
 There is no `Download` item on Android. Android's folder picker hands back a kind of address that
 rclone's local backend cannot write to, so on a phone you copy the file and paste it into a local

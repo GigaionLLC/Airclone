@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -534,7 +535,7 @@ class _AutomationRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  task.name,
+                  displayName(task.name),
                   style: TextStyle(
                     color: c.text,
                     fontSize: 12,
@@ -559,7 +560,7 @@ class _AutomationRow extends StatelessWidget {
               // be wrong.
               message: last.ok
                   ? 'Last run succeeded'
-                  : 'Last run failed: ${last.error ?? "no detail recorded"}',
+                  : 'Last run failed: ${displayText(last.error ?? "no detail recorded")}',
               child: Icon(
                 last.ok ? Icons.check_circle_outline : Icons.error_outline,
                 size: 14,
@@ -620,7 +621,7 @@ class _PausedBanner extends ConsumerWidget {
                             'changed or deleted after that may be back as it '
                             'was. Look through your tasks before resuming: '
                             'nothing scheduled runs until then.'
-                      : '"${pause.taskName}" would have deleted more than its '
+                      : '"${displayName(pause.taskName)}" would have deleted more than its '
                             'cap, so nothing scheduled has run since '
                             '${_stamp(pause.at)}. Check that the source is '
                             'where you expect it before resuming.',
@@ -684,7 +685,7 @@ class _TaskRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  task.name,
+                  displayName(task.name),
                   style: TextStyle(
                     color: c.text,
                     fontSize: 13,
@@ -778,7 +779,9 @@ class _TaskRow extends ConsumerWidget {
                 final messenger = ScaffoldMessenger.of(context);
                 final problem = await openBackupForRestore(ref, task);
                 if (problem != null) {
-                  messenger.showSnackBar(SnackBar(content: Text(problem)));
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(displayText(problem))),
+                  );
                 } else {
                   messenger.showSnackBar(
                     const SnackBar(
@@ -932,7 +935,7 @@ class _TaskRow extends ConsumerWidget {
           options: effectiveOptions,
         );
         messenger.showSnackBar(
-          SnackBar(content: Text('Started "${task.name}"')),
+          SnackBar(content: Text('Started "${displayName(task.name)}"')),
         );
       } else {
         final choice = await showBaselineDialog(context, task);
@@ -956,8 +959,8 @@ class _TaskRow extends ConsumerWidget {
           SnackBar(
             content: Text(
               choice.dryRun
-                  ? 'Dry-run baseline for "${task.name}" started'
-                  : 'Establishing baseline for "${task.name}"…',
+                  ? 'Dry-run baseline for "${displayName(task.name)}" started'
+                  : 'Establishing baseline for "${displayName(task.name)}"…',
             ),
           ),
         );
@@ -1449,7 +1452,7 @@ class _ScheduleDialogState extends ConsumerState<_ScheduleDialog> {
         '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: Text('Schedule "${widget.task.name}"'),
+      title: Text('Schedule "${displayName(widget.task.name)}"'),
       content: DialogBody(
         width: 400,
         // Scrollable because this dialog grows: weekly adds a chip row, Windows

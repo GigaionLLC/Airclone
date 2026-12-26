@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -86,14 +87,14 @@ class RecentActivityPanel extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                it.name,
+                displayName(it.name),
                 style: TextStyle(color: c.text, fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               if (it.failed)
                 Text(
-                  it.error!,
+                  displayText(it.error!),
                   style: TextStyle(color: c.error, fontSize: 10),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

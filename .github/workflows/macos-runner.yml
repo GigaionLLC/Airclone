@@ -21,6 +21,8 @@ on:
     branches: [main]
     paths:
       - 'app/macos/**'
+      - 'app/test/write_safety_test.dart'
+      - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
       - 'app/lib/src/webui/**'
@@ -29,6 +31,8 @@ on:
   pull_request:
     paths:
       - 'app/macos/**'
+      - 'app/test/write_safety_test.dart'
+      - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
       - 'app/lib/src/webui/**'
@@ -122,6 +126,21 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      - name: Canonical filename equivalents on the actual Mac volume
+        working-directory: app
+        run: |
+          set -euo pipefail
+          export AIRCLONE_RCLONE="$PWD/build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/rclone"
+          export PUB_CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+          lane_home="$(mktemp -d)"
+          trap 'rm -rf -- "$lane_home"' EXIT
+          mkdir -p "$lane_home"/{home,config,cache,data,state,tmp}
+          env HOME="$lane_home/home" XDG_CONFIG_HOME="$lane_home/config" \
+            XDG_CACHE_HOME="$lane_home/cache" XDG_DATA_HOME="$lane_home/data" \
+            XDG_STATE_HOME="$lane_home/state" TMPDIR="$lane_home/tmp" \
+            flutter test --no-pub --concurrency=6 test/write_safety_test.dart \
+              --plain-name 'canonical equivalents on the macOS test volume'
 
       # Last, because it builds the app again with a test in it.
       - name: The Trash, through the app's own Swift code

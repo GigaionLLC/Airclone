@@ -12,6 +12,8 @@ import 'theme/tokens.dart';
 import 'touch.dart';
 import 'tv_row_actions.dart';
 
+import '../state/display_name.dart';
+
 /// One Details row: icon · name · size · modified · ⋯, shared by the flat list
 /// and the tree so the two cannot drift apart (tree-view plan §4.B).
 ///
@@ -212,7 +214,7 @@ class _FileRowState extends ConsumerState<FileRow> {
                 Expanded(
                   child: widget.subtitle == null
                       ? Text(
-                          file.name,
+                          displayName(file.name),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: c.text, fontSize: t.bodySize),
                         )
@@ -335,7 +337,7 @@ class NameWithSubtitle extends StatelessWidget {
         // the inherited font, the name measured narrower than it drew and was
         // cut while the folder had room to spare (phone emulator).
         text: TextSpan(
-          text: name,
+          text: displayName(name),
           style: DefaultTextStyle.of(context).style.merge(nameStyle),
         ),
         textDirection: Directionality.of(context),
@@ -351,7 +353,7 @@ class NameWithSubtitle extends StatelessWidget {
           SizedBox(
             width: nameWidth,
             child: Text(
-              name,
+              displayName(name),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
@@ -361,7 +363,7 @@ class NameWithSubtitle extends StatelessWidget {
           const SizedBox(width: _gap),
           Expanded(
             child: Text(
-              subtitle,
+              displayName(subtitle),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
