@@ -649,7 +649,9 @@ void main() {
     () async {
       if (!Platform.isWindows) return;
       final ep = endpoint();
+      final totalWatch = Stopwatch()..start();
       for (var i = 0; i < 190; i++) {
+        final stepWatch = Stopwatch()..start();
         final listener = await ep.listen();
         final connections = StreamIterator<BridgeConnection>(
           listener.connections,
@@ -657,11 +659,21 @@ void main() {
         final client = (await ep.connect())!;
         final hasConnection = await connections.moveNext().timeout(
           const Duration(seconds: 5),
+          onTimeout: () => throw StateError(
+            'iteration $i moveNext timeout; total ${totalWatch.elapsedMilliseconds}ms step ${stepWatch.elapsedMilliseconds}ms',
+          ),
         );
         expect(hasConnection, isTrue, reason: 'connection $i not accepted');
+        final acceptedAt = stepWatch.elapsedMilliseconds;
         await listener.close();
+        final closedListenerAt = stepWatch.elapsedMilliseconds;
         await client.close();
         await connections.cancel();
+        if (i < 3 || i > 186 || closedListenerAt - acceptedAt > 500) {
+          stdout.writeln(
+            'ITER $i accepted=$acceptedAt listenerClose=${closedListenerAt - acceptedAt} total=${stepWatch.elapsedMilliseconds}',
+          );
+        }
       }
 
       final listener = await ep.listen();
