@@ -199,6 +199,8 @@ jobs:
           sleep 20
           run_places "second" "$helper"
           run_places "via Airclone handover" "$app/Contents/MacOS/Airclone"
+          # TEMP_PROOF: remove with the NSLog in AppDelegate.
+          log show --last 2m --predicate 'process == "Airclone" AND eventMessage CONTAINS "lastWindowClosed"' --style compact 2>&1 || true
 
       # Last, because it builds the app again with a test in it.
       - name: The Trash, through the app's own Swift code

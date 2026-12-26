@@ -238,17 +238,15 @@ void main() {
       expect(w, contains('orderFront'));
     });
 
-    /// A hidden app has no visible window. AppKit tries sudden/automatic
-    /// termination, asks the delegate, and quits before --assistant-host can
-    /// answer if that is not disabled while hidden.
-    test('the macOS hidden app disables automatic and sudden termination', () {
-      final f = File('macos/Runner/MainFlutterWindow.swift');
-      if (!f.existsSync()) return;
-      final src = f.readAsStringSync();
-      expect(src, contains('disableSuddenTermination()'));
-      expect(src, contains('disableAutomaticTermination('));
-      expect(src, contains('enableSuddenTermination()'));
-      expect(src, contains('enableAutomaticTermination('));
+    /// `--tray` and `--assistant-host` start hidden, so AppKit asks whether
+    /// closing the last window quits while no window is on screen. The app must
+    /// stay alive until that window was actually shown, then return to normal.
+    test('the macOS last-window close keeps a hidden-start app alive', () {
+      final delegate = File('macos/Runner/AppDelegate.swift');
+      final window = File('macos/Runner/MainFlutterWindow.swift');
+      if (!delegate.existsSync() || !window.existsSync()) return;
+      expect(delegate.readAsStringSync(), contains('hasBeenShown'));
+      expect(window.readAsStringSync(), contains('var hasBeenShown: Bool'));
     });
 
     test('the Windows runner', () {

@@ -248,9 +248,26 @@ class AppDelegate: FlutterAppDelegate {
   /// With the tray up (#54) the main window is only ever hidden, and quitting
   /// is the tray's Quit or Cmd-Q; closing the last image pop-out while the main
   /// window sits in the tray must not end the app either.
+  ///
+  /// `--tray` and `--assistant-host` start hidden, so AppKit asks this right
+  /// after launch when no window is on screen. Before that window was ever
+  /// shown it has not been closed by anyone; hiding it must not quit the engine
+  /// or the bridge. Once shown and closed by the user, the old answer applies.
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    if wantsNoWindow(CommandLine.arguments) { return false }
-    return !(MainFlutterWindow.main?.interceptClose ?? false)
+    let answer: Bool
+    if wantsNoWindow(CommandLine.arguments) {
+      answer = false
+    } else if let w = MainFlutterWindow.main, w.startedHidden, !w.hasBeenShown {
+      answer = false
+    } else {
+      answer = !(MainFlutterWindow.main?.interceptClose ?? false)
+    }
+    // TEMP_PROOF: remove after proving the AppKit path in macos-runner.
+    NSLog(
+      "Airclone lastWindowClosed %@",
+      "wantsNoWindow=\(wantsNoWindow(CommandLine.arguments)) startedHidden=\(MainFlutterWindow.main?.startedHidden ?? false) shown=\(MainFlutterWindow.main?.hasBeenShown ?? false) answer=\(answer) args=\(CommandLine.arguments)"
+    )
+    return answer
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
