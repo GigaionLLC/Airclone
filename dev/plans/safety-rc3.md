@@ -20,7 +20,7 @@ engine with isolated config, home, and temporary directories.
 ## Execution and verification
 
 - [x] Visible name formatting and rendering regressions.
-- [ ] Seeded file operations against rclone 1.76.1.
+- [x] Seeded file operations against rclone 1.76.1.
 - [ ] Recheck a destination after replace approval.
 - [ ] Canonical name equivalence on a normalizing Mac volume.
 - [ ] Archive containment and transparent extraction failures.

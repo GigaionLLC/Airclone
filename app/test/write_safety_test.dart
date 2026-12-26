@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -2116,6 +2117,252 @@ void _realEngine() {
     RandomAccessFile lock(String path) =>
         File('$root/w/$path').openSync(mode: FileMode.append)
           ..lockSync(FileLock.exclusive);
+
+    test('seeded small-tree operations preserve every unapproved file', () async {
+      final seedText = Platform.environment['AIRCLONE_SAFETY_SEED'];
+      final seed = seedText == null ? 13103 : int.parse(seedText);
+      final random = Random(seed);
+      print('AIRCLONE_SAFETY_SEED=$seed');
+      final scratch = Directory('$root/w/seeded')..createSync();
+
+      // A link is a directory entry of its own. Never read its target while
+      // checking the final tree, as that would hide link changes.
+      Map<String, String> snapshot(Directory folder) => {
+        for (final e in folder.listSync(recursive: true, followLinks: false))
+          if (e is File || e is Link)
+            e.path
+                .substring(folder.path.length + 1)
+                .replaceAll(r'\', '/'): e is Link
+                ? 'link:${e.targetSync()}'
+                : (e as File).readAsStringSync(),
+      };
+
+      const names = [
+        'a.txt',
+        'A.txt',
+        'b.txt',
+        'a (2).txt',
+        'hidden\u200B.txt',
+      ];
+      int interruptions = 0;
+      for (var n = 0; n < 100; n++) {
+        final box = Directory('${scratch.path}/$n')..createSync();
+        final a = Directory('${box.path}/from')..createSync();
+        final b = Directory('${box.path}/to')..createSync();
+        final r = Remote(
+          name: 'test',
+          type: 'local',
+          fs: '${box.path}/',
+          isLocal: true,
+        );
+        var serial = 0;
+        void put(String path, {int size = 0}) {
+          final f = File('${box.path}/$path');
+          // Case twins are separate on some volumes and the same on others.
+          if (!f.existsSync()) {
+            f.createSync(recursive: true);
+            f.writeAsStringSync('case $n file ${serial++} ${'x' * size}');
+          }
+        }
+
+        for (final name in names.take(4)) {
+          put('from/noise/$name');
+          if (random.nextBool()) put('to/noise/nested/$name');
+        }
+        put('kept');
+        if (!Platform.isWindows) {
+          Link('${a.path}/link').createSync('../kept');
+          Link('${a.path}/dead').createSync('../absent');
+        }
+        final interrupt = n % 28 == 10;
+        final action = interrupt ? 0 : random.nextInt(5);
+        final isFolder = !interrupt && action != 4 && random.nextInt(3) == 0;
+        final name = isFolder ? 'folder' : names[random.nextInt(names.length)];
+        if (isFolder) {
+          put('from/$name/shared');
+          put('from/$name/sub/source');
+        } else {
+          put('from/$name', size: interrupt ? 1 << 19 : 0);
+        }
+        final hasCollision = !interrupt && action < 2 && random.nextBool();
+        if (hasCollision) {
+          put(isFolder ? 'to/$name/shared' : 'to/$name');
+          if (isFolder) put('to/$name/sub/destination');
+        }
+        final picked =
+            !isFolder &&
+                !interrupt &&
+                !Platform.isWindows &&
+                random.nextInt(5) == 0
+            ? (random.nextBool() ? 'link' : 'dead')
+            : name;
+        final before = snapshot(box);
+        final mayDelete = <String>{};
+        final maySend = <String, String>{};
+        final approved = <String>{};
+        String description = '$action $picked';
+        switch (action) {
+          case 0 || 1:
+            final captured = b
+                .listSync()
+                .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
+                .toSet();
+            final choice = ConflictChoice
+                .values[random.nextInt(ConflictChoice.values.length)];
+            final copies = collidingNames([picked], captured).isEmpty
+                ? ConflictChoice.skip
+                : choice;
+            final plan = planPaste(
+              [picked],
+              captured,
+              copies,
+              folders: {if (isFolder) picked},
+            );
+            if (plan.isEmpty) break;
+            final target = plan.single.dst;
+            final replaces =
+                copies == ConflictChoice.overwrite && captured.contains(target);
+            description = '$description → $target ($copies)';
+            for (final path in before.keys.where(
+              (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+            )) {
+              final dest = 'to/$target${path.substring('from/$picked'.length)}';
+              maySend[path] = dest;
+              if (replaces) approved.add(dest);
+            }
+            final svc = c.read(transferServiceProvider);
+            if (interrupt) {
+              await c.read(engineControllerProvider).client!.rpc(
+                'core/bwlimit',
+                {'rate': '64k'},
+              );
+            }
+            await svc.transfer(
+              srcRemote: r,
+              srcPath: 'from/$picked',
+              dstRemote: r,
+              dstPath: 'to/$target',
+              type: action == 0 ? JobType.copy : JobType.move,
+              replaces: replaces,
+            );
+            if (interrupt) {
+              final clock = Stopwatch()..start();
+              while (b.listSync().whereType<File>().every(
+                (f) => f.lengthSync() == 0,
+              )) {
+                expect(
+                  clock.elapsed,
+                  lessThan(const Duration(seconds: 5)),
+                  reason: 'seed $seed case $n did not begin writing',
+                );
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+              if (interruptions++ % 2 == 0) {
+                await c
+                    .read(jobsControllerProvider.notifier)
+                    .stop(c.read(jobsControllerProvider).last.id);
+                expect((await _over(c)).status, JobStatus.canceled);
+                await c.read(engineControllerProvider).client!.rpc(
+                  'core/bwlimit',
+                  {'rate': 'off'},
+                );
+              } else {
+                expect(engine.kill(), isTrue);
+                await engine.exitCode;
+                c.dispose();
+                c = _container(await launch(File('$root/empty.conf')));
+              }
+            } else {
+              await _over(c);
+            }
+          case 2:
+            final target = random.nextBool()
+                ? picked.toUpperCase()
+                : 'renamed-$picked';
+            description = '$description → $target';
+            for (final path in before.keys.where(
+              (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+            )) {
+              maySend[path] =
+                  'from/$target${path.substring('from/$picked'.length)}';
+            }
+            try {
+              await c
+                  .read(fileOpsProvider)
+                  .rename(r, 'from/$picked', target, isDir: isFolder);
+            } on RcloneException {
+              // A filesystem can refuse a rename, but none of the bytes may go.
+            }
+          case 3:
+            mayDelete.addAll(
+              before.keys.where(
+                (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+              ),
+            );
+            await c.read(deleteServiceProvider).deleteAll(r, [
+              (parentPath: 'from', file: _file(picked, dir: isFolder)),
+            ], explain: deleteOutcomeText);
+          case 4:
+            await c.read(fileOpsProvider).newFolder(r, 'to', 'new-$picked');
+            expect(Directory('${b.path}/new-$picked').existsSync(), isTrue);
+        }
+
+        final after = snapshot(box);
+        final reason = 'seed $seed, case $n, $description';
+        for (final MapEntry(key: old, value: bytes) in before.entries) {
+          final sent = maySend[old];
+          final copiedLink = action == 0 && bytes == 'link:../kept';
+          final arrived =
+              sent != null &&
+              after[sent] == (copiedLink ? before['kept'] : bytes);
+          final replaced =
+              approved.contains(old) &&
+              maySend.entries.any(
+                (e) => e.value == old && after[old] == before[e.key],
+              );
+          final aside = after.entries.any(
+            (e) =>
+                e.value == bytes &&
+                e.key.split('/').any((leaf) => leftoverLabel(leaf) != null),
+          );
+          expect(
+            after[old] == bytes ||
+                arrived ||
+                replaced ||
+                aside ||
+                mayDelete.contains(old),
+            isTrue,
+            reason: '$reason lost $old',
+          );
+        }
+        for (final MapEntry(key: path, value: bytes) in after.entries) {
+          final moved = maySend.entries.any((e) {
+            if (e.value != path) return false;
+            final old = before[e.key];
+            return bytes == old ||
+                action == 0 && old == 'link:../kept' && bytes == before['kept'];
+          });
+          final aside =
+              path.split('/').any((leaf) => leftoverLabel(leaf) != null) &&
+              before.containsValue(bytes);
+          final unfinished =
+              interrupt &&
+              path.endsWith('.partial') &&
+              maySend.keys.any(
+                (source) =>
+                    before[source]!.startsWith(bytes) &&
+                    after[source] == before[source],
+              );
+          expect(
+            before[path] == bytes || moved || aside || unfinished,
+            isTrue,
+            reason: '$reason changed or misplaced $path',
+          );
+        }
+        box.deleteSync(recursive: true);
+      }
+      expect(interruptions, greaterThanOrEqualTo(3));
+    });
 
     test('a search below the top finds the file itself, not one of the same '
         'name a folder deeper', () async {

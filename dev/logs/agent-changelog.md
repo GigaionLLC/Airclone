@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-26 08:32] - Check file operations with replayable random trees
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** `app/test/write_safety_test.dart`.
+
+**Database/API Changes:** None
+
+**Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
+
+
 ## [2026-12-26 08:25] - Make hidden signs in names visible
 
 **Agent:** Codex (GPT-6)
