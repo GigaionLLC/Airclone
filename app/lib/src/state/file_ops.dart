@@ -5,6 +5,7 @@ import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
+import 'file_undo.dart';
 import 'name_conflict.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -195,12 +196,96 @@ class FileOps {
     String path,
     String newName, {
     bool? isDir,
+    bool recordUndo = false,
+  }) async {
+    if (!recordUndo || newName == path.split('/').last) {
+      await _rename(r, path, newName, isDir: isDir);
+      return;
+    }
+    final client = _clientFor('operations/movefile');
+    final checks = FileUndoChecks(client);
+    final history = _ref.read(undoHistoryProvider.notifier);
+    final generation = history.generation;
+    final old = (remote: r, path: path);
+    final target = (remote: r, path: join(_parentOf(path), newName));
+    var wasLink = false;
+    var known = true;
+    try {
+      wasLink = await checks.isLink(old);
+    } catch (_) {
+      // A rename may still work even when there is too little proof for undo.
+      known = false;
+    }
+    if (!identical(_client, client)) {
+      throw RcloneException('operations/movefile', 'The engine changed.');
+    }
+    final was = await _rename(r, path, newName, isDir: isDir);
+    if (!known) return;
+    final item = await checks.arrival(
+      old,
+      target,
+      isDir: was?.isDir ?? isDir ?? false,
+      size: was?.size,
+      link: wasLink,
+    );
+    if (item != null && identical(_client, client)) {
+      history.remember(UndoAction(rename: true, items: [item]), generation);
+    }
+  }
+
+  Future<String?> undoRename(
+    UndoItem item, {
+    required bool Function() valid,
+  }) async {
+    final client = _clientFor('operations/movefile');
+    Future<void> checkAgain() async {
+      // Looked at afresh each time: nothing is kept from the check before.
+      final why = await FileUndoChecks(client).canRestore(item);
+      if (why != null || !valid() || !identical(_client, client)) {
+        throw RcloneException(
+          'operations/movefile',
+          why ?? 'The location or engine changed.',
+        );
+      }
+    }
+
+    try {
+      await checkAgain();
+    } on RcloneException catch (error) {
+      return error.message;
+    }
+    String? engineError;
+    try {
+      await _rename(
+        item.arrived.remote,
+        item.arrived.path,
+        item.old.path.split('/').last,
+        isDir: item.record.isDir,
+        checkAgain: checkAgain,
+        renameOnly: item.arrived.remote.isDisk,
+      );
+    } on RcloneException catch (error) {
+      engineError = error.message;
+    }
+    if (engineError == null) return null;
+    final where = await FileUndoChecks(client).result(item, rename: true);
+    return where == null ? null : [engineError, where].join(' ');
+  }
+
+  /// Renames, and returns what the listing said of the entry before.
+  Future<RcloneFile?> _rename(
+    Remote r,
+    String path,
+    String newName, {
+    bool? isDir,
+    Future<void> Function()? checkAgain,
+    bool renameOnly = false,
   }) async {
     const method = 'operations/movefile';
     final client = _clientFor(method);
     final parent = _parentOf(path);
     final oldName = path.substring(path.lastIndexOf('/') + 1);
-    if (newName == oldName) return;
+    if (newName == oldName) return null;
     if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
       throw RcloneException(method, '"$newName" cannot be used as a name.');
     }
@@ -240,17 +325,35 @@ class FileOps {
         'There is both a file and a folder with the name "$oldName".',
       );
     }
+    final was = there
+        .where(
+          (e) =>
+              e.name == oldName && e.isDir == (isDir ?? kinds.contains(true)),
+        )
+        .firstOrNull;
     if (isDir ?? kinds.contains(true)) {
       final names = {for (final e in there) e.name};
-      await _renameFolder(client, r, parent, oldName, newName, names);
-      return;
+      await _renameFolder(
+        client,
+        r,
+        parent,
+        oldName,
+        newName,
+        names,
+        checkAgain: checkAgain,
+      );
+      return was;
     }
     final links = DiskLinks(client);
     final (from, to) = (
       (fs: r.fs, path: path),
       (fs: r.fs, path: join(parent, newName)),
     );
-    if (await links.isUnseenAt(from)) return links.rename(from, to);
+    if (await links.isUnseenAt(from)) {
+      await checkAgain?.call();
+      await links.rename(from, to);
+      return was;
+    }
     // One that leads nowhere is in no listing.
     if (newName.toLowerCase() != oldName.toLowerCase() &&
         await links.isAt(to)) {
@@ -259,12 +362,18 @@ class FileOps {
         'A link named "$newName" already exists here.',
       );
     }
+    await checkAgain?.call();
     await RcApi(client).operations.moveFile(
       srcFs: r.fs,
       srcRemote: path,
       dstFs: r.fs,
       dstRemote: join(parent, newName),
-      options: const RcOptions(config: {'IgnoreExisting': true}),
+      options: RcOptions(
+        config: {
+          'IgnoreExisting': true,
+          if (renameOnly) ...DiskLinks.renameOnly,
+        },
+      ),
     );
     if (await _stillCalled(client, r, path, newName)) {
       throw RcloneException(
@@ -273,6 +382,7 @@ class FileOps {
         'which was not replaced.',
       );
     }
+    return was;
   }
 
   /// Whether the file at [path] has kept its name. Where only the case was to
@@ -317,8 +427,9 @@ class FileOps {
     String parent,
     String oldName,
     String newName,
-    Set<String> names,
-  ) async {
+    Set<String> names, {
+    Future<void> Function()? checkAgain,
+  }) async {
     const method = 'sync/move';
     // The engine follows it, and would rename the folder that it leads to. Where
     // it moves file by file, it would also empty what a link in it leads to.
@@ -372,6 +483,7 @@ class FileOps {
     final inside = await folders.needsKeeper(from)
         ? ['', ...await folders.foldersIn(from)]
         : null;
+    await checkAgain?.call();
     try {
       if (temp == null) {
         await _moveFolder(client, at(oldName), at(newName));

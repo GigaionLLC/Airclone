@@ -284,6 +284,7 @@ class _More extends ConsumerWidget {
                     AppCommands.newFolder,
                     AppCommands.uploadFile,
                     AppCommands.paste,
+                    AppCommands.undo,
                   ],
                   if (!views)
                     [

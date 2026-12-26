@@ -111,6 +111,17 @@ in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and,
 the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
+Rename and ordinary browser moves can enter [Undo history](../../docs/guide/browsing.md#undo-a-rename-or-move).
+A move or rename that succeeded and replaced nothing is its own proof of arrival, so recording lists
+nothing: one `stat` of what arrived. The checks are made when undoing. A folder is recorded by kind and
+name only. A reverse move is a regular transfer with a final check at dispatch.
+
+Folder sizes use a memory-only cache and one count queue. Manual counts use the
+existing cancellable engine job. Desktop local counts read metadata in an isolate
+with a one-second and 50,000-entry limit, and only publish the result after the
+walk. The sort order takes a snapshot when requested, so cells can update without
+moving the list.
+
 ## 5. The transfer engine (stat-then-dispatch)
 
 While a Replace question is up, the app looks at [the existing destination](../../app/lib/src/state/replacement_check.dart):

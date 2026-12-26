@@ -581,6 +581,7 @@ extension _Following on _LinuxFileAreaState {
           joinPath(row.folder, file.name),
           name,
           isDir: file.isDir,
+          recordUndo: true,
         );
         _renamed = (place, joinPath(row.folder, name));
       } catch (e) {

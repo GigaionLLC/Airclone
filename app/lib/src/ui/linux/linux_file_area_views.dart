@@ -335,6 +335,7 @@ extension _Drawing on _LinuxFileAreaState {
     final Widget item;
     if (list != null) {
       item = LinuxListRow(
+        sizeAt: (remote: s.remote!, path: row.path),
         row: row,
         name: name,
         art: art,

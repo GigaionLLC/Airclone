@@ -89,6 +89,10 @@ does it mention the hidden ones that Windows itself keeps in `Documents` for old
 All of these run through the same conflict check described in
 [When a name already exists](#when-a-name-already-exists).
 
+If **Undo move** is offered after a move, it puts back only the items Airclone
+could verify. A move back shows up in **Transfers** with progress and **Stop**.
+See [Undo a rename or move](browsing.md#undo-a-rename-or-move).
+
 ## The transfer dialog
 
 <p align="center">

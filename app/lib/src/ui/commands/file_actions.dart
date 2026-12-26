@@ -295,7 +295,7 @@ Future<void> renameEntry(
     "Couldn't rename ${displayName(f.name)}",
     () => ref
         .read(fileOpsProvider)
-        .rename(remote, loc.path, name, isDir: f.isDir),
+        .rename(remote, loc.path, name, isDir: f.isDir, recordUndo: true),
     reason: !plain
         ? null
         : (e) => name.contains('/')

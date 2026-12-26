@@ -72,7 +72,7 @@ extension _Changing on _MacFileAreaState {
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${displayName(row.file.name)}",
-      () => ops.rename(remote, path, name, isDir: row.isDir),
+      () => ops.rename(remote, path, name, isDir: row.isDir, recordUndo: true),
     );
     // Unless something else was picked meanwhile, it stays the selected one.
     final here = mounted && _place == place;

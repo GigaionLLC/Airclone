@@ -25,6 +25,7 @@ import 'jobs_controller.dart';
 import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
+import 'folder_sizes.dart';
 import 'pane_search.dart';
 import 'remote_about.dart';
 import 'startup_browsing.dart';
@@ -129,6 +130,7 @@ class BrowserState {
     this.search = const PaneSearch(),
     this.hidden = const HiddenItems(),
     this.order = const ListingOrder.classic(),
+    this.orderedFolderSizes = const {},
   });
 
   final Remote? remote;
@@ -204,12 +206,20 @@ class BrowserState {
   /// How the layout in use orders [entries] and the listings in [tree].
   final ListingOrder order;
 
+  /// Captured only when the user sorts. Amounts arriving while scrolling do
+  /// not move the rows. Sorting again picks up newly calculated amounts.
+  final Map<String, int> orderedFolderSizes;
+
+  int? folderBytesAt(String parent, RcloneFile file) =>
+      orderedFolderSizes[parent.isEmpty ? file.name : '$parent/${file.name}'];
+
   /// [files] of [folder] in the order of this pane.
   List<RcloneFile> ordered(String folder, List<RcloneFile> files) => order.of(
     files,
     key: sortKey,
     ascending: ascending,
     isHidden: (f) => isHidden(folder, f),
+    folderBytes: (f) => folderBytesAt(folder, f),
   );
 
   List<String> get segments => path.isEmpty
@@ -441,6 +451,7 @@ class BrowserState {
     PaneSearch? search,
     HiddenItems? hidden,
     ListingOrder? order,
+    Map<String, int>? orderedFolderSizes,
   }) => BrowserState(
     remote: remote ?? this.remote,
     path: path ?? this.path,
@@ -464,6 +475,11 @@ class BrowserState {
     search: search ?? this.search,
     hidden: hidden ?? this.hidden,
     order: order ?? this.order,
+    orderedFolderSizes:
+        orderedFolderSizes ??
+        (remote == null || remote == this.remote
+            ? this.orderedFolderSizes
+            : const {}),
   );
 }
 
@@ -1291,6 +1307,15 @@ class BrowserController extends Notifier<BrowserState> {
   /// Files may have come or gone where [ses] is, or the user wants to know how it
   /// is now. Jobs say for themselves where they were.
   void _storageChanged(_Session ses) {
+    if (ses.state.remote case final remote?
+        when ref.exists(folderSizesProvider)) {
+      ref
+          .read(folderSizesProvider.notifier)
+          .invalidate(remote.fs, ses.state.openFolder);
+      if (ses.state.orderedFolderSizes.isNotEmpty) {
+        ses.state = ses.state.copyWith(orderedFolderSizes: const {});
+      }
+    }
     // Without anybody who shows how full it is there is nothing to tell.
     if (ref.exists(storageBookProvider)) {
       ref.read(storageBookProvider.notifier).changed(ses.state.remote);
@@ -1900,7 +1925,12 @@ class BrowserController extends Notifier<BrowserState> {
   /// With [ascending] the direction is that, whatever it was.
   void setSort(SortKey key, {bool? ascending}) {
     final asc = ascending ?? (key != state.sortKey || !state.ascending);
-    _set(_sorted(state, key, asc));
+    final remote = state.remote;
+    final sizes =
+        key == SortKey.size && remote != null && ref.exists(folderSizesProvider)
+        ? ref.read(folderSizesProvider.notifier).known(remote)
+        : const <String, int>{};
+    _set(_sorted(state.copyWith(orderedFolderSizes: sizes), key, asc));
     _s.columns?.setOrder(PaneColumns._orderOf(_s));
     _rememberView();
   }

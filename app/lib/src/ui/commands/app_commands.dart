@@ -20,6 +20,10 @@ import '../../state/browser_controller.dart';
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/device_form.dart';
+import '../../state/file_undo.dart';
+import '../../state/folder_sizes.dart';
+import '../folder_size_cell.dart';
+import '../undo_action.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
@@ -197,6 +201,16 @@ abstract final class AppCommands {
       s.clicked,
       cut: false,
     ),
+  );
+
+  static final undo = AppCommand(
+    id: 'undo',
+    label: (s) => s.ref.read(undoHistoryProvider).firstOrNull?.label ?? 'Undo',
+    icon: (_) => Icons.undo,
+    applies: (s) =>
+        s.ref.read(undoHistoryProvider).isNotEmpty &&
+        !s.ref.read(undoRunningProvider),
+    run: (s) => undoFileAction(s.context, s.ref),
   );
 
   static final paste = AppCommand(
@@ -1444,6 +1458,42 @@ abstract final class AppCommands {
     run: (s) => showFolderSizeDialog(s.context, s.ref, s.pane),
   );
 
+  static final calculateFolder = AppCommand(
+    id: 'calculateFolder',
+    label: (s) {
+      final at = (remote: s.remote, path: s.one?.path);
+      return s.ref.read(folderSizeBusyProvider).contains(at)
+          ? 'Stop calculating size'
+          : 'Calculate size';
+    },
+    icon: (_) => Icons.straighten,
+    applies: (s) => s.remote != null && s.one?.file.isDir == true,
+    run: (s) => s.ref.read(folderSizesProvider.notifier).calculate((
+      remote: s.remote!,
+      path: s.one!.path,
+    )),
+  );
+
+  static final calculateFolderSizes = AppCommand(
+    id: 'calculateFolderSizes',
+    label: (s) =>
+        s.ref.read(folderSizeBatchesProvider).containsKey((
+          remote: s.remote,
+          path: s.state.openFolder,
+        ))
+        ? 'Stop calculating folder sizes'
+        : 'Calculate sizes in this folder',
+    icon: (_) => Icons.straighten,
+    applies: (s) =>
+        s.remote != null &&
+        !s.state.search.inSubfolders &&
+        shownFolders(s.state).isNotEmpty,
+    run: (s) => s.ref.read(folderSizesProvider.notifier).calculateAll((
+      remote: s.remote!,
+      path: s.state.openFolder,
+    ), shownFolders(s.state)),
+  );
+
   static final storageBreakdown = AppCommand(
     id: 'storageBreakdown',
     label: (_) => 'Storage breakdown…',
@@ -1697,7 +1747,7 @@ abstract final class AppCommands {
   static final all = <AppCommand>[
     ...[newMenu, newFolder, uploadFile, uploadUrl],
     ...[addRemote, quickConnect, importRemotes, encryptRemote, addLocation],
-    ...[cut, copy, paste, moveHere, pasteInto],
+    ...[cut, copy, paste, moveHere, pasteInto, undo],
     ...[duplicate, rename, share, delete, deleteForGood],
     ...[selectAll, selectNone, invertSelection],
     ...[
@@ -1726,7 +1776,14 @@ abstract final class AppCommands {
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],
     ...[compress, extractHere, extractTo, listArchive],
-    ...[folderSize, storageBreakdown, findDuplicates, emptyTrash],
+    ...[
+      folderSize,
+      calculateFolder,
+      calculateFolderSizes,
+      storageBreakdown,
+      findDuplicates,
+      emptyTrash,
+    ],
     ...[networkStream, console, consoleTab],
     ...[mount, serve, savedTasks, backupWizard],
     ...[bandwidth, showTransfers, transfersPanel],

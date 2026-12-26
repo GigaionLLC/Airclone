@@ -196,6 +196,7 @@ final linuxMore = AppCommand(
       AppCommands.setSyncSource,
       AppCommands.syncToHere,
       linuxFolderSize,
+      AppCommands.calculateFolder,
     ],
     [
       AppCommands.reveal,
@@ -250,10 +251,12 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [AppCommands.newMenu, AppCommands.uploadFile],
     [
       AppCommands.paste,
+      AppCommands.undo,
       AppCommands.moveHere,
       linuxSelectItems,
       AppCommands.selectAll,
     ],
+    [AppCommands.calculateFolderSizes],
     [AppCommands.transfer],
     [AppCommands.openTerminal],
     [AppCommands.getInfo],
@@ -262,6 +265,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [AppCommands.newMenu, AppCommands.uploadFile, AppCommands.uploadUrl],
     [
       AppCommands.refresh,
+      AppCommands.calculateFolderSizes,
       AppCommands.pin,
       AppCommands.copyPath,
       AppCommands.up,
@@ -271,6 +275,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     ],
     [
       AppCommands.paste,
+      AppCommands.undo,
       AppCommands.moveHere,
       linuxSelectItems,
       AppCommands.selectAll,
@@ -287,6 +292,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     ],
     [
       AppCommands.folderSize,
+      AppCommands.calculateFolderSizes,
       AppCommands.storageBreakdown,
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,

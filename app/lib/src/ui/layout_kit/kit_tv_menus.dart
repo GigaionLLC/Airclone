@@ -97,7 +97,7 @@ abstract class KitTvMenus {
   /// shown, the tabs and the tools.
   List<KitMenuEntry> folder(CommandScope s, {VoidCallback? onSearch}) => [
     ...rows(s, [
-      [AppCommands.paste],
+      [AppCommands.paste, AppCommands.undo],
     ]),
     if (onSearch != null) search(s, onSearch),
     ...rows(s, [
@@ -130,6 +130,7 @@ abstract class KitTvMenus {
   static final tools = [
     [
       AppCommands.folderSize,
+      AppCommands.calculateFolderSizes,
       AppCommands.storageBreakdown,
       AppCommands.findDuplicates,
       AppCommands.emptyTrash,
@@ -233,6 +234,7 @@ abstract class KitTvMenus {
         AppCommands.cut,
         AppCommands.pasteInto,
         AppCommands.rename,
+        AppCommands.calculateFolder,
         AppCommands.delete,
       ],
     ]),

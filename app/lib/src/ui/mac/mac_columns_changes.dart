@@ -144,7 +144,7 @@ extension _Changing on _MacColumnsState {
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${displayName(file.name)}",
-      () => ops.rename(remote, from, name, isDir: file.isDir),
+      () => ops.rename(remote, from, name, isDir: file.isDir, recordUndo: true),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     done

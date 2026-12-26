@@ -33,6 +33,34 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** A tool runs tests with empty home, config and temp folders and lists what is left; the Quick Connect tests clean up now, and one thumbnail test still leaves a folder, so CI does not run the tool over the suite yet.
 
+## [2026-12-26] - Show folder sizes in the file list
+
+**Agent:** Codex (GPT-6), finished by Claude Sonnet 5.6
+
+**Files Modified:** The classic, Windows, macOS, Linux and TV file lists and
+menus, Appearance settings, folder size state and its local worker, and the
+browser and platform guides.
+
+**Database/API Changes:** New saved Appearance preference; folder sizes are kept
+only in memory.
+
+**Summary:** Calculate one folder or the folders in a view, with Stop. Eligible
+local folders on desktop can be counted one at a time off the UI isolate. The
+list keeps its place as numbers arrive and uses them the next time it is sorted.
+
+## [2026-12-26] - Undo file renames and ordinary moves
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** File operation and transfer state, browser command menus and
+keyboard handling, rclone file metadata, and the browser and transfer guides.
+
+**Database/API Changes:** None.
+
+**Summary:** The file browser remembers verified renames and ordinary moves in
+memory. Undo checks each item and its old name, uses the usual move protection,
+then reports where the item ended up.
+
 ## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

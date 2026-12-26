@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'quick_connect_dialog.dart';
 import '../state/display_name.dart';
 import '../state/quick/quick_connections.dart';
@@ -10,6 +12,10 @@ import '../state/cloud_folders.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
+import '../state/file_undo.dart';
+import '../state/folder_sizes.dart';
+import 'folder_size_cell.dart';
+import 'undo_action.dart';
 import '../state/pane_layout.dart';
 import '../state/reconnect.dart';
 import '../state/remotes_provider.dart';
@@ -190,6 +196,8 @@ Future<void> showMobileActionsSheet(
   builder: (sheetCtx) => Consumer(
     builder: (_, wref, _) {
       final c = AircloneTheme.of(sheetCtx);
+      final undo = wref.watch(undoHistoryProvider).firstOrNull;
+      final undoRunning = wref.watch(undoRunningProvider);
       final state = wref.watch(paneProvider(index));
       final ctrl = wref.read(paneProvider(index).notifier);
       final remote = state.remote;
@@ -238,6 +246,11 @@ Future<void> showMobileActionsSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (undo != null && !undoRunning)
+                _tile(c, Icons.undo, undo.label, () {
+                  close();
+                  undoFileAction(context, ref, expected: undo);
+                }),
               if (hasRemote) ...[
                 _tile(c, Icons.refresh, 'Refresh', () {
                   close();
@@ -323,6 +336,26 @@ Future<void> showMobileActionsSheet(
               ],
               if (hasRemote) ...[
                 _sectionLabel(c, 'Tools'),
+                if (shownFolders(state).isNotEmpty)
+                  _tile(
+                    c,
+                    Icons.straighten,
+                    wref.watch(folderSizeBatchesProvider).containsKey((
+                          remote: remote,
+                          path: state.openFolder,
+                        ))
+                        ? 'Stop calculating folder sizes'
+                        : 'Calculate sizes in this folder',
+                    () {
+                      close();
+                      unawaited(
+                        ref.read(folderSizesProvider.notifier).calculateAll((
+                          remote: remote,
+                          path: state.openFolder,
+                        ), shownFolders(state)),
+                      );
+                    },
+                  ),
                 _tile(c, Icons.straighten, 'Folder size', () {
                   close();
                   showFolderSizeDialog(context, ref, index);

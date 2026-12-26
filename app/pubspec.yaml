@@ -82,6 +82,7 @@ dependencies:
   # alpha.3: app version (update check), open links, settings store.
   # (OS→app file drop moved to super_drag_and_drop's DropRegion in alpha.35.)
   package_info_plus: ^8.0.0
+  path: ^1.9.1
   url_launcher: ^6.3.0
   shared_preferences: ^2.3.0
   # Native folder picker for adding custom sidebar Locations.
