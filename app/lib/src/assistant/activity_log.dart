@@ -1,0 +1,217 @@
+/// "What the assistant did".
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../state/diagnostics.dart';
+import 'owner_file.dart';
+import 'redact.dart';
+
+/// Stored by [name].
+enum Outcome { done, refused, failed, cancelled }
+
+@immutable
+class ActivityEntry {
+  const ActivityEntry({
+    required this.time,
+    required this.client,
+    required this.action,
+    this.place = '',
+    this.path = '',
+    this.note = '',
+    required this.outcome,
+    this.error,
+    this.looking = false,
+    this.count,
+    this.ms = 0,
+    this.repeats = 1,
+  });
+
+  /// The last time, when it was done several times.
+  final DateTime time;
+
+  /// The name the program gives itself. Anybody can say any name.
+  final String client;
+  final String action;
+
+  /// The label of the place; empty when it is not one that is shared.
+  final String place;
+  final String path;
+
+  /// What was searched for, or which permissions were changed.
+  final String note;
+  final Outcome outcome;
+  final String? error;
+
+  /// It only looked at names, and was allowed to.
+  final bool looking;
+  final int? count;
+  final int ms;
+  final int repeats;
+
+  /// Two that are equal in this are one row.
+  String get _key =>
+      jsonEncode([client, action, place, path, note, outcome.name, error]);
+
+  Map<String, Object?> toJson() => {
+    'time': time.toUtc().toIso8601String(),
+    'client': client,
+    'action': action,
+    'place': place,
+    'path': path,
+    'note': note,
+    'outcome': outcome.name,
+    'error': ?error,
+    'looking': looking,
+    'count': ?count,
+    'ms': ms,
+    'repeats': repeats,
+  };
+
+  static ActivityEntry fromJson(Map<String, dynamic> j) => ActivityEntry(
+    time: DateTime.parse(j['time'] as String),
+    client: j['client'] as String,
+    action: j['action'] as String,
+    place: j['place'] as String,
+    path: j['path'] as String,
+    note: j['note'] as String,
+    outcome: Outcome.values.byName(j['outcome'] as String),
+    error: j['error'] as String?,
+    looking: j['looking'] as bool,
+    count: j['count'] as int?,
+    ms: j['ms'] as int,
+    repeats: j['repeats'] as int,
+  );
+
+  ActivityEntry _with({
+    String? client,
+    String? path,
+    String? note,
+    int? repeats,
+  }) => ActivityEntry(
+    time: time,
+    client: client ?? this.client,
+    action: action,
+    place: place,
+    path: path ?? this.path,
+    note: note ?? this.note,
+    outcome: outcome,
+    error: error,
+    looking: looking,
+    count: count,
+    ms: ms,
+    repeats: repeats ?? this.repeats,
+  );
+}
+
+/// Two lists, so that looking around never pushes a change out of sight.
+class ActivityLog {
+  ActivityLog(this.file);
+
+  /// `assistant.jsonl`: one entry a line, the last one at the end.
+  final File file;
+
+  static const kept = 500;
+
+  final _looks = <String, ActivityEntry>{};
+  final _rest = <String, ActivityEntry>{};
+  var _lines = 0;
+  late final Future<void> _read = _load();
+  Future<void> _last = Future.value();
+
+  /// Counts up with every change, for a page that shows the lists.
+  final revision = ValueNotifier(0);
+
+  /// The newest first.
+  Future<List<ActivityEntry>> looks() async {
+    await _read;
+    return [..._looks.values.toList().reversed];
+  }
+
+  /// Changes, refusals and questions; the newest first.
+  Future<List<ActivityEntry>> changes() async {
+    await _read;
+    return [..._rest.values.toList().reversed];
+  }
+
+  Future<void> _load() async {
+    try {
+      final lines = await file.readAsLines();
+      for (final line in lines) {
+        try {
+          _put(ActivityEntry.fromJson(jsonDecode(line)));
+        } catch (_) {
+          // A line that was cut off, or not ours.
+        }
+      }
+      _lines = lines.length;
+    } on FileSystemException {
+      // There is none yet.
+    }
+  }
+
+  void _put(ActivityEntry entry) {
+    final list = entry.looking ? _looks : _rest;
+    final same = list.remove(entry._key);
+    list[entry._key] = same == null
+        ? entry
+        : entry._with(repeats: same.repeats + entry.repeats);
+    if (list.length <= kept) return;
+    // A refusal goes before a change does, or many refusals would hide it.
+    final refused = list.entries.where(
+      (e) => e.value.outcome == Outcome.refused,
+    );
+    list.remove((refused.firstOrNull ?? list.entries.first).key);
+  }
+
+  Future<void> add(ActivityEntry entry) async {
+    await _read;
+    final clean = entry._with(
+      client: redacted(entry.client),
+      path: redacted(entry.path),
+      note: redacted(entry.note),
+    );
+    _put(clean);
+    revision.value++;
+    return _inTurn(() async {
+      if (_lines == 0 || _lines > 4 * kept) return _rewrite();
+      await file.writeAsString(
+        '${jsonEncode(clean.toJson())}\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+      _lines++;
+    });
+  }
+
+  Future<void> clear() async {
+    await _read;
+    _looks.clear();
+    _rest.clear();
+    revision.value++;
+    return _inTurn(_rewrite);
+  }
+
+  Future<void> _rewrite() async {
+    final all = [..._looks.values, ..._rest.values];
+    await writeOwnerOnly(
+      file,
+      [for (final e in all) '${jsonEncode(e.toJson())}\n'].join(),
+    );
+    _lines = all.length;
+  }
+
+  Future<void> _inTurn(Future<void> Function() write) =>
+      _last = _last.then((_) => write()).catchError((Object e) {
+        // The list goes on in memory.
+        logDiagnostic(
+          DiagLevel.error,
+          'assistant',
+          'The list of what the assistant did could not be stored.',
+          detail: e,
+        );
+      });
+}

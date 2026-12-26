@@ -64,6 +64,9 @@ class AppDelegate: FlutterAppDelegate {
       print(macOSUsageText)
       exit(0)
     }
+    // macOS keeps to one Airclone only when it is opened, not when a program
+    // starts the executable.
+    if wantsAssistantHost(args) && anotherAircloneIsRunning() { exit(0) }
     if wantsNoWindow(args) {
       startHeadlessEngine(args)
     } else {
@@ -77,6 +80,22 @@ class AppDelegate: FlutterAppDelegate {
       ) { [weak self] _ in self?.didFinishLaunchingWindowed() }
     }
     super.applicationWillFinishLaunching(notification)
+  }
+
+  /// Of two that start at the same moment, the first one stays. One that serves
+  /// the Web UI or runs a task has no window (`startHeadlessEngine`) and does not
+  /// count.
+  private func anotherAircloneIsRunning() -> Bool {
+    guard let id = Bundle.main.bundleIdentifier else { return false }
+    let me = NSRunningApplication.current
+    return NSRunningApplication.runningApplications(withBundleIdentifier: id).contains {
+      guard $0.processIdentifier != me.processIdentifier, $0.activationPolicy == .regular
+      else { return false }
+      guard let its = $0.launchDate, let mine = me.launchDate, its != mine else {
+        return $0.processIdentifier < me.processIdentifier
+      }
+      return its < mine
+    }
   }
 
   private var launchObserver: NSObjectProtocol?

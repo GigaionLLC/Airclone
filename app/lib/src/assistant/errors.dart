@@ -1,0 +1,73 @@
+/// Why a command was not done.
+///
+/// The texts are fixed. Nothing the engine, the system or the caller said may
+/// get into one: that can hold a path of this computer, an address or a sign-in.
+enum AssistantCode {
+  badRequest('bad_request', 'Airclone does not know this command, or not so.'),
+  off(
+    'off',
+    'Assistant access is off in Airclone Settings → Assistant access.',
+  ),
+  cliOff('cli_off', 'Commands in a terminal are off in Airclone Settings.'),
+  settingsDamaged(
+    'settings_damaged',
+    'The settings for assistants could not be read, so both switches are off. '
+        'Open Airclone Settings → Assistant access.',
+  ),
+  notAllowedPlace(
+    'not_allowed_place',
+    'Not allowed: this place is not shared with assistants. Change this in '
+        'Airclone Settings → Assistant access.',
+  ),
+  notAllowedPermission(
+    'not_allowed_permission',
+    'Not allowed: this assistant is not allowed to do this here. Change this in '
+        'Airclone Settings → Assistant access.',
+  ),
+  placeUnclear(
+    'place_unclear',
+    'More than one place has this name. Use its id, which the list of places '
+        'shows.',
+  ),
+  notAvailable('not_available', 'This is not available yet.'),
+  pathOutside(
+    'path_outside',
+    'That path is outside the places shared with assistants.',
+  ),
+  linkOutside(
+    'link_outside',
+    'That link leads outside the places shared with assistants.',
+  ),
+  notFound('not_found', 'There is nothing with that name.'),
+  limit('limit', 'Too much was asked for in one call.'),
+  tooMany('limit', 'Too many calls in a minute. Wait a little.'),
+  busy('busy', 'Airclone is busy with other calls. Try again in a moment.'),
+  configLocked(
+    'config_locked',
+    'The rclone config is encrypted and no password is remembered, so Airclone '
+        'cannot start.',
+  ),
+  cancelled('cancelled', 'Cancelled.'),
+  engine('engine', 'Airclone could not do this.'),
+  engineDown(
+    'engine',
+    'The engine of Airclone is not running. Open Airclone to see why.',
+  );
+
+  const AssistantCode(this.wire, this.text);
+
+  /// Its name for programs, which never changes.
+  final String wire;
+  final String text;
+}
+
+class AssistantError implements Exception {
+  const AssistantError(this.code, [String? message]) : _message = message;
+
+  final AssistantCode code;
+  final String? _message;
+  String get message => _message ?? code.text;
+
+  @override
+  String toString() => 'AssistantError(${code.wire})';
+}

@@ -38,6 +38,13 @@ func wantsTrayLaunch(_ args: [String]) -> Bool {
   return !wantsNoWindow(args) && args.contains("--tray")
 }
 
+/// `--assistant-host`: started by another program that wants to ask Airclone
+/// something. Hidden like `--tray`, but not for the tray, so Dart is not told of
+/// a tray launch. Dart side: lib/src/assistant/host.dart.
+func wantsAssistantHost(_ args: [String]) -> Bool {
+  return !wantsNoWindow(args) && args.contains("--assistant-host")
+}
+
 class MainFlutterWindow: NSWindow {
   /// The one main window, for AppDelegate (Dock click, login launch).
   static weak var main: MainFlutterWindow?
@@ -55,6 +62,10 @@ class MainFlutterWindow: NSWindow {
 
   /// This launch should start in the tray.
   private(set) var startedHidden = false
+
+  /// Whether the hidden window was ever shown, and who waits to hear of it.
+  private var shown = false
+  private var untilShown: FlutterResult?
 
   /// Held while the window is hidden. A hidden app with no visible window is
   /// what App Nap throttles, and the scheduler and transfers keep time with
@@ -93,6 +104,9 @@ class MainFlutterWindow: NSWindow {
     if isMiniaturized { deminiaturize(nil) }
     makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+    shown = true
+    untilShown?(nil)
+    untilShown = nil
   }
 
   /// The red button and Cmd-W both arrive here. A real quit (Cmd-Q, the tray's
@@ -114,7 +128,13 @@ class MainFlutterWindow: NSWindow {
       showFromTray()
       result(nil)
     case "startedHidden":
-      result(startedHidden)
+      result(startedHidden && !wantsAssistantHost(CommandLine.arguments))
+    case "untilShown":
+      if shown {
+        result(nil)
+      } else {
+        untilShown = result  // showFromTray answers
+      }
     case "trayHostAvailable":
       result(true)  // the menu bar is always there
     case "sessionEnding":
@@ -200,7 +220,9 @@ class MainFlutterWindow: NSWindow {
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.willPowerOffNotification, object: nil, queue: nil
     ) { [weak self] _ in self?.powerOffAsked = Date() }
-    if wantsTrayLaunch(CommandLine.arguments) { beginHidden() }
+    if wantsTrayLaunch(CommandLine.arguments) || wantsAssistantHost(CommandLine.arguments) {
+      beginHidden()
+    }
 
     // Hand-written, so it is NOT in GeneratedPluginRegistrant and has to be
     // registered here explicitly.
