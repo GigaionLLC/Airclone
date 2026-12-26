@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+
 import '../rclone/beta_engine.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
+import '../rclone/startup_probe_memory.dart';
 import '../rclone/web_rclone_client.dart';
 import 'biometric_unlock.dart';
 import 'build_flavor.dart';
@@ -635,7 +637,8 @@ class EngineController extends Notifier<EngineUi> {
     final betas = await BetaEngines.here();
     final beta = (await betas?.choice())?.version;
     if (betas != null && beta != null) {
-      if (await betas.works(beta) && RcloneEngine.meetsMinRclone(beta)) {
+      if (await betas.works(beta, startupMemory: await _startupMemory()) &&
+          RcloneEngine.meetsMinRclone(beta)) {
         _beta = beta;
         return betas.programPath(beta);
       }
@@ -649,13 +652,18 @@ class EngineController extends Notifier<EngineUi> {
   Future<String?> _findStable() async {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final own = ref.read(settingsControllerProvider).rclonePathOverride;
-    final path = await RcloneEngine.findStable(overridePath: own);
+    final memory = await _startupMemory();
+    final path = await RcloneEngine.findStable(
+      overridePath: own,
+      startupMemory: memory,
+    );
     if (path == null || path != own || !subprocessAllowedHere) return path;
     // A program that is too old, or no longer runs, would end every start and
     // every scheduled run here, although Airclone has an engine of its own.
-    final says = await versionOf(own);
+    final says =
+        await (memory?.version(own, () => versionOf(own)) ?? versionOf(own));
     if (says != null && RcloneEngine.meetsMinRclone(says)) return own;
-    final instead = await RcloneEngine.findStable();
+    final instead = await RcloneEngine.findStable(startupMemory: memory);
     if (instead == null) return own;
     logDiagnostic(
       DiagLevel.warning,
@@ -667,6 +675,13 @@ class EngineController extends Notifier<EngineUi> {
     );
     return instead;
   }
+
+  Future<StartupProbeMemory?> _startupMemory() async =>
+      HostPlatform.isDesktop &&
+          subprocessAllowedHere &&
+          ref.read(settingsStartProvider).stored
+      ? StartupProbeMemory.open()
+      : null;
 
   /// What the program at [path] says it is, or null when it does not run.
   @protected
@@ -915,7 +930,18 @@ class EngineController extends Notifier<EngineUi> {
       if (path == null) return false;
       return RcloneEngine.isConfigEncrypted('', configPath: path);
     }
-    return RcloneEngine.isConfigEncrypted(_rclonePath!, configPath: configPath);
+    final program = _rclonePath!;
+    final memory = configPath == null && ref.read(engineFlagsProvider).isEmpty
+        ? await _startupMemory()
+        : null;
+    return RcloneEngine.isConfigEncrypted(
+      program,
+      configPath: configPath,
+      startupMemory: memory,
+      standardUnixSearch:
+          memory != null &&
+          await RcloneEngine.usesStandardUnixConfigSearch(program),
+    );
   }
 
   /// Ask the in-process engine where its config file lives (the `config/paths`

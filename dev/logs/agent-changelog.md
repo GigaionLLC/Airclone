@@ -14,6 +14,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
 
+## [2026-12-26] - Faster rclone startup probes
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Engine discovery, startup probe memory, RC readiness
+polling, and probe regression tests.
+
+**Summary:** Parallelized version probes, reused validated startup hints and
+checked RC readiness sooner after spawn.
+
 ## [2026-12-26] - Airclone startup baseline
 
 **Agent:** Codex (GPT-6)
