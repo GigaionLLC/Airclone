@@ -131,6 +131,19 @@ void main() {
           }
           await t.pumpAndSettle();
           expect(find.text(label), findsOneWidget);
+        } else if (form == DeviceForm.tv) {
+          // A remote cannot reach a button in a message, so it says where to go.
+          final own = layout == AppLayout.airclone;
+          expect(find.byType(SnackBarAction), findsNothing);
+          expect(
+            find.textContaining(
+              'Undo is in the ${own ? 'Tools or More' : 'More'} menu.',
+            ),
+            findsOneWidget,
+          );
+          await t.tap(find.text(own ? 'Tools' : 'More').first);
+          await t.pumpAndSettle();
+          expect(find.text(label), findsOneWidget);
         } else {
           expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
         }

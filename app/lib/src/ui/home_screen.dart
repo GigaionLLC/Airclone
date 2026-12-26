@@ -720,19 +720,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             !identical(ref.read(undoHistoryProvider).firstOrNull, action)) {
           return;
         }
+        final tv = form == DeviceForm.tv;
+        final menu = layoutSpec(ref.read(shownLayoutProvider)).shell == null
+            ? 'Tools or More'
+            : 'More';
         ScaffoldMessenger.maybeOf(context)
           ?..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               content: Text(
-                action.rename
-                    ? 'Renamed to "${displayName(action.items.single.name)}".'
-                    : '${action.items.length} moved.',
+                '${action.rename ? 'Renamed to "${displayName(action.items.single.name)}".' : '${action.items.length} moved.'}'
+                '${tv ? ' Undo is in the $menu menu.' : ''}',
               ),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () => undoFileAction(context, ref, expected: action),
-              ),
+              // A remote control cannot get to a button in a message.
+              action: tv
+                  ? null
+                  : SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () =>
+                          undoFileAction(context, ref, expected: action),
+                    ),
             ),
           );
       });
