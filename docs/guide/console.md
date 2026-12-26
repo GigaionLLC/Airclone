@@ -14,7 +14,9 @@ refuses everything else. The refusals are listed below, with the reason for each
 
 This is not the [Airclone command line](command-line.md) either. The console runs rclone commands
 inside Airclone. The program `airclone-cli` runs Airclone's own commands from a terminal outside
-the app, and is also what AI assistants use ([AI assistants](ai-assistants.md)).
+the app, and is also what AI assistants use ([AI assistants](ai-assistants.md)). To run these same
+rclone commands from a terminal, see
+[Running rclone commands](command-line.md#running-rclone-commands).
 
 If you only want to copy, move or sync files, use the transfer dialogs described in
 [Transferring files](transferring.md). The console is for the things those dialogs do not cover.

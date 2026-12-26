@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:airclone_ipc/airclone_ipc.dart';
 import 'package:test/test.dart';
 
@@ -21,6 +23,9 @@ void main() {
       expect(BridgeLimits.maxClientFrameBytes, 1024 * 1024);
       expect(BridgeLimits.maxAppFrameBytes, 4 * 1024 * 1024);
       expect(BridgeLimits.maxIdLength, 64);
+      expect(BridgeLimits.maxConsoleWords, 100);
+      expect(BridgeLimits.maxConsoleWordChars, 4096);
+      expect(BridgeLimits.maxOutputBytes, 64 * 1024);
     });
   });
 
@@ -168,6 +173,35 @@ void main() {
               as BridgeAskingFrame;
       expect(asking.id, 'c1');
       expect(AppFrame.parse(asking.toJson()).toJson(), asking.toJson());
+
+      final output =
+          AppFrame.parse(<String, Object?>{
+                'op': 'output',
+                'id': 'c1',
+                'stream': 'out',
+                'data': base64Encode([0, 1, 2, 255]),
+              })
+              as BridgeOutputFrame;
+      expect(output.id, 'c1');
+      expect(output.stream, 'out');
+      expect(output.bytes, [0, 1, 2, 255]);
+      expect(AppFrame.parse(output.toJson()).toJson(), output.toJson());
+      for (final bad in <Map<String, Object?>>[
+        {'op': 'output', 'id': 'c1', 'stream': 'other', 'data': ''},
+        {'op': 'output', 'id': 'c1', 'stream': 'out', 'data': 'not base64!'},
+        {
+          'op': 'output',
+          'id': 'c1',
+          'stream': 'out',
+          'data': base64Encode(List<int>.filled(64 * 1024 + 1, 0)),
+        },
+      ]) {
+        expect(
+          () => AppFrame.parse(bad),
+          throwsA(isA<BridgeFrameException>()),
+          reason: '$bad',
+        );
+      }
 
       final result =
           AppFrame.parse(<String, Object?>{

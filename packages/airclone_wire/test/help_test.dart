@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone_wire/airclone_wire.dart';
@@ -151,7 +152,13 @@ class _CaptureTerminal implements CliTerminal {
   @override
   void writeOut(String text) => out.write(text);
   @override
+  void writeOutBytes(List<int> bytes) =>
+      writeOut(utf8.decode(bytes, allowMalformed: true));
+  @override
   void writeErr(String text) => err.write(text);
+  @override
+  void writeErrBytes(List<int> bytes) =>
+      writeErr(utf8.decode(bytes, allowMalformed: true));
   @override
   Future<void> flush() async {}
   @override

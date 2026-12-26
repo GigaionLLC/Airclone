@@ -2,6 +2,8 @@
 /// brings something else along, goes no further.
 library;
 
+import 'package:airclone_ipc/airclone_ipc.dart' show BridgeLimits;
+
 import 'errors.dart';
 import 'settings.dart';
 
@@ -18,6 +20,22 @@ _Check _oneOf(Set<String> all) =>
 bool _paths(Object? v) =>
     v is List && v.isNotEmpty && v.length <= 100 && v.every(_path);
 bool _cursor(Object? v) => v is String && RegExp(r'^\d{1,9}$').hasMatch(v);
+bool _consoleWords(Object? v) {
+  if (v is! List || v.isEmpty || v.length > BridgeLimits.maxConsoleWords) {
+    return false;
+  }
+  var total = 0;
+  for (final word in v) {
+    if (word is! String || word.length > BridgeLimits.maxConsoleWordChars) {
+      return false;
+    }
+    total += word.length;
+  }
+  return total <= BridgeLimits.maxConsoleTotalChars;
+}
+
+bool _consoleCwd(Object? v) =>
+    v is String && v.isNotEmpty && v.length <= BridgeLimits.maxConsoleCwdChars;
 
 typedef _Takes = ({Map<String, _Check> must, Map<String, _Check> may});
 
@@ -79,6 +97,10 @@ final _commands = <String, _Takes>{
   'delete': (
     must: const {'place': _text, 'paths': _paths},
     may: const {'dryRun': _flag},
+  ),
+  'console': (
+    must: const {'words': _consoleWords, 'cwd': _consoleCwd},
+    may: const {},
   ),
 };
 

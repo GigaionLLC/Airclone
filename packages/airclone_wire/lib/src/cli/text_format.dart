@@ -534,10 +534,15 @@ String renderSettingsStatusText(
     final lines = <String>[];
     if (damaged) {
       lines.add(
-        'Assistant settings could not be read (damaged or unknown version), so both switches are off.',
+        'Assistant settings could not be read (damaged or unknown version), so the switches are off.',
       );
     }
     lines.add('Commands in a terminal: ${on && !damaged ? 'on' : 'off'}');
+    final consoleOn = data['consoleEnabled'] == true;
+    lines.add(
+      'rclone commands in the terminal: '
+      '${on && consoleOn && !damaged ? 'on' : 'off'}',
+    );
     return lines.join('\n');
   }
   final enabled =
@@ -545,7 +550,7 @@ String renderSettingsStatusText(
   final lines = <String>[];
   if (damaged) {
     lines.add(
-      'Assistant settings could not be read (damaged or unknown version), so both switches are off.',
+      'Assistant settings could not be read (damaged or unknown version), so the switches are off.',
     );
   }
   lines.add('Assistant access: ${enabled ? 'on' : 'off'}');

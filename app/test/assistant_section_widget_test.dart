@@ -676,4 +676,58 @@ void main() {
     expect(now.places.single.label, 'gd:Work');
     expect(find.text('gd:Work'), findsOneWidget);
   });
+
+  testWidgets(
+    'rclone commands in the terminal switch sits under the terminal switch, needs it on',
+    (tester) async {
+      final rig = AssistantPageRig();
+      await pumpAssistant(tester, rig);
+      expect(find.text('rclone commands in the terminal'), findsOneWidget);
+      expect(
+        find.text(
+          'These commands reach all your clouds and folders and never ask before '
+          'they delete or overwrite, and any program that can run commands on '
+          'this computer can use them.',
+        ),
+        findsOneWidget,
+      );
+      final key = const ValueKey('assistant.consoleEnabled');
+      await tester.ensureVisible(find.byKey(key));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Switch>(switchOf('assistant.consoleEnabled')).value,
+        isFalse,
+      );
+      expect(
+        tester.widget<Switch>(switchOf('assistant.consoleEnabled')).onChanged,
+        isNull,
+      );
+      await tester.tap(switchOf('assistant.cliEnabled'));
+      await tester.pumpAndSettle();
+      expect((await rig.settings.load()).cliEnabled, isTrue);
+      expect(
+        tester.widget<Switch>(switchOf('assistant.consoleEnabled')).onChanged,
+        isNotNull,
+      );
+      await tester.tap(switchOf('assistant.consoleEnabled'));
+      await tester.pumpAndSettle();
+      expect((await rig.settings.load()).consoleEnabled, isTrue);
+      expect(
+        tester.widget<Switch>(switchOf('assistant.consoleEnabled')).value,
+        isTrue,
+      );
+      // Turning the terminal switch off makes it unusable again.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('assistant.cliEnabled')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(switchOf('assistant.cliEnabled'));
+      await tester.pumpAndSettle();
+      expect((await rig.settings.load()).cliEnabled, isFalse);
+      expect(
+        tester.widget<Switch>(switchOf('assistant.consoleEnabled')).onChanged,
+        isNull,
+      );
+    },
+  );
 }

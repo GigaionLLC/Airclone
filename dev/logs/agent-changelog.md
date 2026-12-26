@@ -55,6 +55,24 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** Added `PlaceGrant.dryRunOnly` for assistant places: one gate rule makes a call dry when any ticked dry-run-only grant covers a changed place, plans without a question, forces rclone dry run for saved tasks, re-reads the tick for waiting transfers, marks the audit list, and adds the Settings tick and CLI status. Review corrections: waiting transfers throw `MayNotStart` so `_mayStart` marks only its own job with the reason; alias/disk overlap is resolved with `SamePlace.diskPath` on both targets and dry grants only when dry grants exist, with name fallback.
 
+## [2026-12-26 19:30] - `airclone-cli console`: rclone commands in the terminal
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `packages/airclone_ipc/lib/src/frames.dart`, `posix.dart`, `windows.dart`
+- `packages/airclone_rc/lib/src/rclone_command.dart` (new), `http_rclone_client.dart`, `airclone_rc.dart`
+- `packages/airclone_wire/lib/src/cli/parse.dart`, `runner.dart`, `terminal.dart`, `help.dart`, `text_format.dart`, `exit_codes.dart`, `bridge/bridge_client.dart`
+- `app/lib/src/assistant/console_action.dart` (new), `core.dart`, `gate.dart`, `commands.dart`, `settings.dart`, `errors.dart`, `host.dart`, `bridge_server.dart`, `look_actions.dart`
+- `app/lib/src/state/assistant_settings_provider.dart`, `app/lib/src/ui/assistant_section.dart`, `assistant_audit_view.dart`, `app/lib/src/ui/app.dart`
+- `app/linux/runner/main.cc`, `app/macos/Runner/AppDelegate.swift`
+- tests in `app/test/`, `packages/airclone_{ipc,rc,wire}/test/`
+- `docs/guide/command-line.md`, `console.md`, `ai-assistants.md`, `platforms.md`, `dev/releases/v1.4.0.md`, this changelog
+
+**Database/API Changes:** Bridge app->client `output` frame (max 64 KiB base64); console call args bounded in BridgeLimits; `assistant.json` gains `consoleEnabled` (missing = off).
+
+**Summary:** `airclone-cli console` runs rclone commands through the terminal console switch: app-side checks from the parsed words, no questions, the engine's own rclone program spawned by the app with its config and password (environment only), binary stdout and redacted stderr as output frames with back pressure, rclone exit codes, job rows with Stop, at most four at once, and every call logged. Not offered to assistants.
+
 ## [2026-12-26 18:55] - A finished job's answer is let go after big folders
 
 **Agent:** DeepSeek V4.1 Flash 1214

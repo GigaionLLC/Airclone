@@ -274,9 +274,23 @@ class AssistantGate {
     final now = await settings.load();
     if (now.damaged) throw const AssistantError(AssistantCode.settingsDamaged);
     if (!(caller.cli ? now.cliEnabled : now.enabled)) {
+      if (command == 'console') {
+        if (!caller.cli) {
+          throw const AssistantError(AssistantCode.consoleForbidden);
+        }
+        throw const AssistantError(AssistantCode.consoleOff);
+      }
       throw AssistantError(
         caller.cli ? AssistantCode.cliOff : AssistantCode.off,
       );
+    }
+    if (command == 'console') {
+      if (!caller.cli) {
+        throw const AssistantError(AssistantCode.consoleForbidden);
+      }
+      if (!now.consoleEnabled) {
+        throw const AssistantError(AssistantCode.consoleOff);
+      }
     }
 
     final client = await engine();

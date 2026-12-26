@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:airclone/src/assistant/activity_log.dart';
 import 'package:airclone/src/assistant/approval.dart';
+import 'package:airclone/src/assistant/console_action.dart';
 import 'package:airclone/src/assistant/core.dart';
 import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/gate.dart';
@@ -115,7 +116,10 @@ class AssistantRig {
     this.now,
     Duration callTime = const Duration(seconds: 120),
     this.bin = const NoBin(),
-  }) {
+    ConsoleJobs? consoleJobs,
+    ConsoleRuns? consoleRuns,
+  }) : consoleJobs = consoleJobs ?? const NoConsoleJobs(),
+       consoleRuns = consoleRuns ?? ConsoleRuns() {
     home = Directory.systemTemp.createTempSync('airclone-assistant');
     addTearDown(() => home.deleteSync(recursive: true));
     settings = AssistantSettingsFile(File('${home.path}/app/assistant.json'));
@@ -131,6 +135,8 @@ class AssistantRig {
       read: app.read,
       callTime: callTime,
       now: now,
+      consoleJobs: consoleJobs,
+      consoleRuns: consoleRuns,
     );
   }
 
@@ -141,6 +147,8 @@ class AssistantRig {
   final window = FakeWindow();
   final questionWindow = FakeQuestionWindow();
   final DateTime Function()? now;
+  final ConsoleJobs consoleJobs;
+  final ConsoleRuns consoleRuns;
   late final approvals = Approvals(questionWindow, now: now);
   late final app = () {
     final all = ProviderContainer(
@@ -196,6 +204,10 @@ class AssistantRig {
 
   Future<void> cliOn() =>
       settings.change((now) async => now.copyWith(cliEnabled: true));
+
+  Future<void> consoleOn() => settings.change(
+    (now) async => now.copyWith(cliEnabled: true, consoleEnabled: true),
+  );
 
   /// The question that is open now, or soon.
   Future<OpenQuestion> asked([bool Function(OpenQuestion)? which]) async {

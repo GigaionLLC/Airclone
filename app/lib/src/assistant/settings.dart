@@ -134,6 +134,7 @@ class AssistantSettings {
   const AssistantSettings({
     this.enabled = false,
     this.cliEnabled = false,
+    this.consoleEnabled = false,
     this.set = AssistantSet.lookOnly,
     this.places = const [],
     this.damaged = false,
@@ -144,6 +145,9 @@ class AssistantSettings {
 
   /// Commands in a terminal.
   final bool cliEnabled;
+
+  /// rclone commands in the terminal (needs [cliEnabled] too).
+  final bool consoleEnabled;
   final AssistantSet set;
   final List<PlaceGrant> places;
 
@@ -158,11 +162,13 @@ class AssistantSettings {
   AssistantSettings copyWith({
     bool? enabled,
     bool? cliEnabled,
+    bool? consoleEnabled,
     AssistantSet? set,
     List<PlaceGrant>? places,
   }) => AssistantSettings(
     enabled: enabled ?? this.enabled,
     cliEnabled: cliEnabled ?? this.cliEnabled,
+    consoleEnabled: consoleEnabled ?? this.consoleEnabled,
     set: set ?? this.set,
     places: places ?? this.places,
   );
@@ -177,6 +183,7 @@ class AssistantSettings {
     'schema': schema,
     'enabled': enabled,
     'cliEnabled': cliEnabled,
+    'consoleEnabled': consoleEnabled,
     'set': set.name,
     'places': [for (final g in places) g.toJson()],
   };
@@ -189,6 +196,7 @@ class AssistantSettings {
     final settings = AssistantSettings(
       enabled: all.take('enabled'),
       cliEnabled: all.take('cliEnabled'),
+      consoleEnabled: all.takeOptional<bool>('consoleEnabled') ?? false,
       set: AssistantSet.values.byName(all.take('set')),
       places: [for (final g in all.take<List>('places')) _grant(g)],
     );
@@ -217,7 +225,7 @@ class AssistantSettings {
           Permission.values.byName(p as String),
       },
       shared: one.take('shared'),
-      dryRunOnly: one.takeOptionalBool('dryRunOnly') ?? false,
+      dryRunOnly: one.takeOptional<bool>('dryRunOnly') ?? false,
     );
     one.end();
     return grant;
@@ -230,13 +238,8 @@ class _Fields {
   final Map<String, dynamic> _left;
 
   T take<T>(String key) => _left.remove(key) as T;
-
-  bool? takeOptionalBool(String key) {
-    if (!_left.containsKey(key)) return null;
-    final value = _left.remove(key);
-    if (value is! bool) throw const FormatException();
-    return value;
-  }
+  T? takeOptional<T>(String key) =>
+      _left.containsKey(key) ? _left.remove(key) as T : null;
 
   void end() {
     if (_left.isNotEmpty) throw const FormatException();

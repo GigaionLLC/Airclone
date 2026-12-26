@@ -227,7 +227,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Command line (`airclone-cli`) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | AI assistants (Assistant access) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 
-- **The command line** is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
+- **The command line** (including `airclone-cli console`, with **rclone commands in the terminal**
+  in Settings → Assistant access) is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
   `airclone.exe` in the Windows installer and portable zip and in the Windows Store package; inside
   `Airclone.app/Contents/MacOS/` on macOS; in the Linux AppImage and tar.gz; and in the Flatpak as
   `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. On

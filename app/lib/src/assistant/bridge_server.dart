@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
@@ -243,6 +244,12 @@ class _Session {
       return;
     }
     final stop = _running[id] = CallStop();
+    stop.output = (stream, bytes) => _send({
+      'op': 'output',
+      'id': id,
+      'stream': stream,
+      'data': base64Encode(bytes),
+    });
     final since = Stopwatch()..start();
     void progress(int done, int? total, String message) {
       if (stop.stopped || since.elapsedMilliseconds < 250) return;

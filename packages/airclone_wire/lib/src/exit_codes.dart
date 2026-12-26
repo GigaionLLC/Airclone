@@ -8,6 +8,7 @@ abstract final class CliExit {
   static const int notApproved = 3;
   static const int refused = 4;
   static const int interrupted = 130;
+  static const int brokenPipe = 141;
 }
 
 const String kBadArgumentsCode = 'bad_arguments';
@@ -33,6 +34,11 @@ const Set<String> _refusedCodes = {
   'no_window',
   'off',
   'cli_off',
+  'console_off',
+  'console_forbidden',
+  'console_engine',
+  'console_cwd',
+  'console_refused',
   'host_unavailable',
   'busy',
   'handover',

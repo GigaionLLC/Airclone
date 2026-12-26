@@ -144,6 +144,17 @@ void main() {
     expect((call as BridgeCallFrame).id, 'call-1');
 
     await server.send(
+      BridgeOutputFrame(
+        id: 'call-1',
+        stream: 'out',
+        data: base64Encode([0, 1, 255]),
+      ).toJson(),
+    );
+    final output = AppFrame.parse(await nextFrame(clientFrames));
+    expect(output, isA<BridgeOutputFrame>());
+    expect((output as BridgeOutputFrame).bytes, [0, 1, 255]);
+
+    await server.send(
       const BridgeResultFrame(
         id: 'call-1',
         data: <String, Object?>{'places': <Object?>[]},

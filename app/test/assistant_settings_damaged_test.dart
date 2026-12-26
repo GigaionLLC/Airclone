@@ -10,7 +10,7 @@ import 'assistant_page_rig.dart';
 
 const damagedText =
     'Assistant settings could not be read (damaged or unknown version), so '
-    'both switches are off.';
+    'the switches are off.';
 
 Finder switchOf(String key) => find.descendant(
   of: find.byKey(ValueKey(key)),
@@ -28,10 +28,13 @@ void main() {
     expect(find.text(damagedText), findsOneWidget);
     final on = tester.widget<Switch>(switchOf('assistant.enabled'));
     final cli = tester.widget<Switch>(switchOf('assistant.cliEnabled'));
+    final console = tester.widget<Switch>(switchOf('assistant.consoleEnabled'));
     expect(on.value, isFalse);
     expect(cli.value, isFalse);
+    expect(console.value, isFalse);
     expect(on.onChanged, isNull);
     expect(cli.onChanged, isNull);
+    expect(console.onChanged, isNull);
     expect(find.text('Start fresh'), findsOneWidget);
     // Nothing was rewritten by merely looking at it.
     expect((await rig.settings.load()).damaged, isTrue);

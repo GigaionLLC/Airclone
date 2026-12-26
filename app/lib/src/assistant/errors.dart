@@ -9,9 +9,29 @@ enum AssistantCode {
     'Assistant access is off in Airclone Settings → Assistant access.',
   ),
   cliOff('cli_off', 'Commands in a terminal are off in Airclone Settings.'),
+  consoleOff(
+    'console_off',
+    'rclone commands in the terminal are off in Airclone Settings → Assistant '
+        'access. Turn on both "Let commands in a terminal use Airclone" and '
+        '"rclone commands in the terminal" there.',
+  ),
+  consoleForbidden(
+    'console_forbidden',
+    'rclone commands in the terminal are only for commands in a terminal.',
+  ),
+  consoleEngine(
+    'console_engine',
+    'rclone commands in the terminal need the rclone program engine. Choose '
+        'Binary in Airclone Settings → Engine.',
+  ),
+  consoleCwd(
+    'console_cwd',
+    'The folder this command was started in is not there, so nothing was run.',
+  ),
+  consoleRefused('console_refused', 'The console refused this command.'),
   settingsDamaged(
     'settings_damaged',
-    'The settings for assistants could not be read, so both switches are off. '
+    'The settings for assistants could not be read, so the switches are off. '
         'Open Airclone Settings → Assistant access.',
   ),
   notAllowedPlace(

@@ -222,6 +222,9 @@ be brought back.
 - **Airclone's tools cannot delete, replace or sync without the question**, and they cannot answer
   the question through its connection. A program that runs as you can click for you; see
   [Known limits](#known-limits).
+- **AI assistants never get `airclone-cli console`.** The terminal's rclone commands are not among
+  Airclone's tools and an assistant connection that asks for them is refused, even when both
+  terminal switches are on for you.
 
 A program that controls your whole computer can still read files on this computer without Airclone,
 change Airclone's settings on disk or use the terminal switch. Airclone cannot stop that; the

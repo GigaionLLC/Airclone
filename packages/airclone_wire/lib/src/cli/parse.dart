@@ -1,3 +1,5 @@
+import 'package:airclone_ipc/airclone_ipc.dart' show BridgeLimits;
+
 import '../exit_codes.dart';
 import '../help.dart';
 import '../json_safe.dart';
@@ -21,6 +23,7 @@ const List<String> kCommandNames = [
   'task',
   'transfers',
   'stop',
+  'console',
   'cli',
   'mcp',
 ];
@@ -192,10 +195,54 @@ WireError _bad(String message) =>
 CliAction parseCliArguments(
   List<String> argv, {
   String programName = 'airclone-cli',
+  String? workingDirectory,
 }) {
   if (argv.isEmpty) {
     throw _bad(
       'No command given. Run $programName --help for the list of commands.',
+    );
+  }
+
+  if (argv.first == 'console') {
+    final rest = argv.sublist(1);
+    if (rest.isEmpty ||
+        (rest.length == 1 && (rest[0] == '--help' || rest[0] == '-h'))) {
+      return HelpAction(helpTextFor('console', programName: programName));
+    }
+    final words = rest.first == 'rclone' ? rest.sublist(1) : [...rest];
+    if (words.isEmpty) {
+      throw _bad('console needs an rclone command after rclone.');
+    }
+    if (words.length > BridgeLimits.maxConsoleWords) {
+      throw _bad(
+        'console takes at most ${BridgeLimits.maxConsoleWords} words.',
+      );
+    }
+    var total = 0;
+    for (final word in words) {
+      if (word.length > BridgeLimits.maxConsoleWordChars) {
+        throw _bad(
+          'A console word is longer than '
+          '${BridgeLimits.maxConsoleWordChars} characters.',
+        );
+      }
+      total += word.length;
+    }
+    if (total > BridgeLimits.maxConsoleTotalChars) {
+      throw _bad(
+        'The console command is longer than '
+        '${BridgeLimits.maxConsoleTotalChars} characters.',
+      );
+    }
+    final cwd = workingDirectory ?? '';
+    if (cwd.length > BridgeLimits.maxConsoleCwdChars) {
+      throw _bad('The working folder path is too long.');
+    }
+    return CallAction(
+      command: 'console',
+      args: {'words': words, 'cwd': cwd},
+      options: const GlobalOptions(),
+      renderKind: 'console',
     );
   }
 
@@ -810,6 +857,9 @@ String _helpFor(List<String> argv, String programName) {
     throw _bad(
       'Unknown command: $command. Run $programName --help for the list of commands.',
     );
+  }
+  if (command == 'console') {
+    return helpTextFor('console', programName: programName);
   }
   if (command == 'task') {
     if (second == 'list' || second == 'run') {

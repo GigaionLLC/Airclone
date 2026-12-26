@@ -27,6 +27,10 @@ const _assistantShort =
 const _cliShort =
     'Commands you type can use all your clouds and folders. Airclone still '
     'asks before it deletes, replaces or syncs.';
+const _consoleShort =
+    'These commands reach all your clouds and folders and never ask before '
+    'they delete or overwrite, and any program that can run commands on this '
+    'computer can use them.';
 const _assistantLong =
     'AI apps on this computer can ask Airclone to look at and change files. '
     'Airclone opens no network port; the app talks to Airclone on this '
@@ -55,7 +59,7 @@ const _warningText =
     'this on places you control.';
 const _damagedText =
     'Assistant settings could not be read (damaged or unknown version), so '
-    'both switches are off.';
+    'the switches are off.';
 
 class AssistantSection extends ConsumerStatefulWidget {
   const AssistantSection({super.key});
@@ -157,6 +161,16 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
           help: _cliShort,
           value: settings.cliEnabled,
           onChanged: locked ? null : (v) => ctrl.setCliEnabled(v),
+        ),
+        const SizedBox(height: Space.x3),
+        _SwitchRow(
+          key: const ValueKey('assistant.consoleEnabled'),
+          title: 'rclone commands in the terminal',
+          help: _consoleShort,
+          value: settings.consoleEnabled,
+          onChanged: locked || !settings.cliEnabled
+              ? null
+              : (v) => ctrl.setConsoleEnabled(v),
         ),
         _MoreLink(open: _more, onTap: () => setState(() => _more = !_more)),
         if (_more) _MoreBlock(),

@@ -355,9 +355,21 @@ class AssistantSettingsController
     (core) => core.settings.change((now) async => now.copyWith(enabled: on)),
   );
 
-  Future<void> setCliEnabled(bool on) => _change(
-    (core) => core.settings.change((now) async => now.copyWith(cliEnabled: on)),
-  );
+  Future<void> setCliEnabled(bool on) async {
+    await _change(
+      (core) =>
+          core.settings.change((now) async => now.copyWith(cliEnabled: on)),
+    );
+    if (!on) await _core?.stopConsoleRuns();
+  }
+
+  Future<void> setConsoleEnabled(bool on) async {
+    await _change(
+      (core) =>
+          core.settings.change((now) async => now.copyWith(consoleEnabled: on)),
+    );
+    if (!on) await _core?.stopConsoleRuns();
+  }
 
   Future<void> chooseSet(AssistantSet choice) {
     if (state.settings.set == choice) return Future.value();

@@ -31,6 +31,9 @@ class CallStop {
   /// and what is said of it is what came of it.
   final acting = ValueNotifier(false);
 
+  /// Where a console command sends what rclone prints.
+  OutputSink? output;
+
   void stop(AssistantCode code) {
     if (stopped) return;
     why = code;
@@ -71,6 +74,7 @@ class Answer {
 }
 
 typedef Progress = void Function(int done, int? total, String message);
+typedef OutputSink = Future<void> Function(String stream, List<int> bytes);
 typedef Action =
     Future<Answer> Function(AllowedCall call, CallStop stop, Progress progress);
 
