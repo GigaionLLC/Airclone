@@ -272,7 +272,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
           id: g.id,
           label: g.label,
           kind: g.remote != null
-              ? 'Cloud remote'
+              ? 'Cloud'
               : (RegExp(r'^([A-Za-z]:)?/$').hasMatch(g.disk ?? '')
                     ? 'Drive'
                     : 'Folder of this computer'),
@@ -294,7 +294,7 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
       : grant.disk == base.remote.fs;
 
   static String _kindFor(SavedPlace place) {
-    if (!place.remote.isLocal) return 'Cloud remote';
+    if (!place.remote.isLocal) return 'Cloud';
     if (RegExp(r'^([A-Za-z]:)?/$').hasMatch(place.remote.fs)) return 'Drive';
     return 'Folder of this computer';
   }
@@ -399,15 +399,16 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     }
     await _change((core) {
       return core.settings.change((now) async {
-        // A paused place that is ticked again starts over, like a new grant:
-        // old permissions (also delete) must not come back unseen.
+        // A paused place that is ticked again starts its permissions over, like
+        // a new grant; "others can add files or see them" stays as it was.
+        final before = now.places.where((g) => g.id == id).firstOrNull;
         final grant = PlaceGrant.of(
           place,
           binding: binding,
           allow: now.set == AssistantSet.custom
               ? const {Permission.look}
               : const <Permission>{},
-          shared: false,
+          shared: before?.shared ?? false,
         );
         return now.copyWith(
           places: [
@@ -529,14 +530,16 @@ class AssistantSettingsController extends AutoDisposeNotifier<AssistantSettingsU
     await _change((core) {
       return core.settings.change((now) async {
         final old = now.places.where((g) => g.id == place.id).firstOrNull;
+        final sameBinding = old != null && old.binding == binding;
         final grant = PlaceGrant.of(
           place,
           binding: binding,
-          allow: old?.allow ??
-              (now.set == AssistantSet.custom
-                  ? const {Permission.look}
-                  : const <Permission>{}),
-          shared: old?.shared ?? false,
+          allow: sameBinding
+              ? old.allow
+              : (now.set == AssistantSet.custom
+                    ? const {Permission.look}
+                    : const <Permission>{}),
+          shared: sameBinding ? old.shared : false,
         );
         return now.copyWith(
           places: [

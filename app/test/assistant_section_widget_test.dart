@@ -9,7 +9,6 @@ import 'package:airclone/src/assistant/host.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/assistant_settings_provider.dart';
-import 'package:airclone/src/state/places.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,8 +27,8 @@ const assistantShort =
     'A program you start on this computer can ask Airclone to look at and '
     'change files.';
 const cliShort =
-    'Commands you type in a terminal can use Airclone, with the same places '
-    'and asks.';
+    'Commands you type can use all your clouds and folders. Airclone still '
+    'asks before it deletes, replaces or syncs.';
 const assistantLong =
     'A program you start on this computer (for example an AI chat app) can ask '
     'Airclone to look at and change files through MCP. Airclone opens no '
@@ -117,6 +116,16 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.text('Adds reading text files.'), findsOneWidget);
+    expect(find.text('See names, add, move and rename.'), findsOneWidget);
+    expect(
+      find.text(
+        'Adds deleting, replacing and saved tasks. Airclone still asks before '
+        'it deletes, replaces or syncs.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Cloud'), findsNWidgets(2));
     expect(
       find.textContaining('.config/Claude/claude_desktop_config.json'),
       findsOneWidget,
@@ -396,7 +405,7 @@ void main() {
     await tester.pumpAndSettle();
     final now = await rig.settings.load();
     expect(now.places.single.allow, {Permission.look});
-    expect(now.places.single.shared, isFalse);
+    expect(now.places.single.shared, isTrue);
     expect(now.places.single.binding, isNot(oldBinding));
     expect(await now.places.single.placeIn(await rig.catalogOf(rig.engine)), isNotNull);
   });
@@ -470,6 +479,84 @@ void main() {
     );
     final now = await rig.settings.load();
     expect(now.places.single.root, 'Work');
+  });
+
+  test('Add folder keeps old permissions only when the binding is the same', () async {
+    final rig = AssistantPageRig();
+    final container = ProviderContainer(
+      overrides: [assistantCoreProvider.overrideWith((_) async => rig.core)],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(assistantSettingsProvider, (_, _) {});
+    addTearDown(sub.close);
+    final ctrl = container.read(assistantSettingsProvider.notifier);
+    await ctrl.reload();
+    final gd = await rig.place('gd');
+    expect(await ctrl.addFolder(gd, 'Work'), isNull);
+    await rig.settings.change((now) async {
+      final g = now.places.single;
+      return now.copyWith(
+        set: AssistantSet.custom,
+        places: [
+          PlaceGrant(
+            label: g.label,
+            remote: g.remote,
+            root: g.root,
+            binding: g.binding,
+            allow: {Permission.look, Permission.delete},
+            shared: true,
+          ),
+        ],
+      );
+    });
+    // Same folder, same binding: its permissions stay.
+    expect(await ctrl.addFolder(gd, 'Work'), isNull);
+    var now = await rig.settings.load();
+    expect(now.places.single.allow, {Permission.look, Permission.delete});
+    expect(now.places.single.shared, isTrue);
+    final oldBinding = now.places.single.binding;
+
+    // The place leads elsewhere now: the folder starts over as new.
+    rig.engine.config['gd'] = {
+      'type': 'drive',
+      'token': '{"refresh_token":"two","expiry":"a"}',
+    };
+    await ctrl.reload();
+    expect(await ctrl.addFolder(gd, 'Work'), isNull);
+    now = await rig.settings.load();
+    expect(now.places.single.allow, {Permission.look});
+    expect(now.places.single.shared, isFalse);
+    expect(now.places.single.binding, isNot(oldBinding));
+  });
+
+  testWidgets('whole disk or home folder warning when more than look', (
+    tester,
+  ) async {
+    const warning =
+        'This is your whole disk. Better tick only the folders that are needed.';
+    Future<void> check(String label, Set<Permission> allow, int count) async {
+      final rig = AssistantPageRig();
+      rig.local = const [
+        Remote(name: 'Disk (X:)', type: 'local', fs: 'X:/', isLocal: true),
+        Remote(name: 'Home', type: 'local', fs: '/home/me/', isLocal: true),
+        Remote(
+          name: 'Projects',
+          type: 'local',
+          fs: '/home/me/projects/',
+          isLocal: true,
+        ),
+      ];
+      await rig.allow(label, allow);
+      await pumpAssistant(tester, rig);
+      expect(find.text(warning), findsNWidgets(count), reason: '$label $allow');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
+
+    await check('Disk (X:)', {Permission.look}, 0);
+    await check('Disk (X:)', {Permission.look, Permission.read}, 1);
+    await check('Home', {Permission.look, Permission.read}, 1);
+    await check('Projects', {Permission.look, Permission.read}, 0);
   });
 
   testWidgets('Add folder opens the app folder chooser at that place', (

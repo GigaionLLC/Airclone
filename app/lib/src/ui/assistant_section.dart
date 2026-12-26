@@ -25,8 +25,8 @@ const _assistantShort =
     'A program you start on this computer can ask Airclone to look at and '
     'change files.';
 const _cliShort =
-    'Commands you type in a terminal can use Airclone, with the same places '
-    'and asks.';
+    'Commands you type can use all your clouds and folders. Airclone still '
+    'asks before it deletes, replaces or syncs.';
 const _assistantLong =
     'A program you start on this computer (for example an AI chat app) can ask '
     'Airclone to look at and change files through MCP. Airclone opens no '
@@ -570,11 +570,11 @@ class _SetChoice extends StatelessWidget {
 
   static String description(AssistantSet set) => switch (set) {
     AssistantSet.lookOnly => 'List, search, sizes and details.',
-    AssistantSet.lookAndRead => 'Adds reading text files up to limits.',
-    AssistantSet.organize => 'Names, add, move, rename.',
+    AssistantSet.lookAndRead => 'Adds reading text files.',
+    AssistantSet.organize => 'See names, add, move and rename.',
     AssistantSet.everything =>
-      'Adds delete, replace and saved tasks. The always-ask list still '
-          'applies.',
+      'Adds deleting, replacing and saved tasks. Airclone still asks before '
+          'it deletes, replaces or syncs.',
     AssistantSet.custom => 'Choose the permissions for each place below.',
   };
 
@@ -595,6 +595,27 @@ class _SetChoice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether [row] is a whole disk or the home folder of this computer.
+bool _isWholeComputerPlace(AssistantPlaceRow row) {
+  final place = row.place;
+  if (place == null || !place.remote.isLocal) return false;
+  var fs = place.remote.fs.replaceAll('\\', '/');
+  while (fs.endsWith('/')) {
+    fs = fs.substring(0, fs.length - 1);
+  }
+  if (fs.isEmpty || RegExp(r'^[A-Za-z]:$').hasMatch(fs)) return true;
+  final env = HostPlatform.environment;
+  final home =
+      ((HostPlatform.isWindows ? env['USERPROFILE'] : env['HOME']) ?? '')
+          .replaceAll('\\', '/');
+  var h = home;
+  while (h.endsWith('/')) {
+    h = h.substring(0, h.length - 1);
+  }
+  if (h.isNotEmpty && fs.toLowerCase() == h.toLowerCase()) return true;
+  return row.label == 'Home';
 }
 
 class _PlaceTile extends StatelessWidget {
@@ -627,6 +648,9 @@ class _PlaceTile extends StatelessWidget {
         allow.contains(Permission.read) &&
         (allow.contains(Permission.add) || allow.contains(Permission.move)) &&
         (row.cloud || shared);
+    final wholeComputer = ticked &&
+        allow.any((permission) => permission != Permission.look) &&
+        _isWholeComputerPlace(row);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -741,6 +765,19 @@ class _PlaceTile extends StatelessWidget {
                       style: TextStyle(color: c.text, fontSize: 12),
                     ),
                   ),
+                  if (wholeComputer)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: 2,
+                        bottom: Space.x1,
+                      ),
+                      child: Text(
+                        'This is your whole disk. Better tick only the folders '
+                        'that are needed.',
+                        key: ValueKey('assistant.wholeDisk.${row.id}'),
+                        style: TextStyle(color: c.warning, fontSize: 11),
+                      ),
+                    ),
                   if (risky) ...[
                     const SizedBox(height: Space.x1),
                     _Banner(
