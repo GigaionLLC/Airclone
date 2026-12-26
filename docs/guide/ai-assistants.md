@@ -1,15 +1,16 @@
 # AI assistants on your computer
 
 Airclone can let an AI program on your computer look at and change files in the places you choose.
-This uses **MCP** (Model Context Protocol), the way many AI programs add a tool. The setup button in
-Settings fills in the right values for the common programs.
+This uses **MCP**, a standard way for AI programs to use a tool. The setup button in Settings fills
+in the right values for the common programs.
 
 Two things to know first:
 
-- **What the assistant reads goes to the company behind it.** Anything the AI program gets through
-  Airclone — place names, file names and details, folder paths, and the text of files it reads — is
-  sent to the company that runs that assistant, under your account and their privacy policy.
-  Airclone has no account and sends nothing to us.
+- **What the assistant reads goes to the company behind it, unless the model runs on your
+  computer.** Anything the AI program gets through Airclone — place names, file names and details,
+  folder paths, and the text of files it reads — is sent to the company that runs that assistant,
+  under your account and their privacy policy. An AI model that runs on your own computer (as with
+  LM Studio) keeps it there. Airclone has no account and sends nothing to us.
 - **Text in a file can try to give it orders.** A file name or the text of a file can contain hidden
   instructions, such as telling the assistant to send data somewhere else or to change other files.
   Give an assistant only the places and rights it needs, and read what it did in
@@ -57,7 +58,7 @@ Under **What it may do**, pick one ready-made choice or your own:
 
 | Permission | What the assistant may do with it |
 | :--- | :--- |
-| **Names and details** (`look`) | List a folder, search names below a folder, see a file or folder's details, count a folder's files and bytes, and show a folder in Airclone's window. It sees names, folder paths, sizes, dates and MIME types, not file contents. |
+| **Names and details** (`look`) | List a folder, search names below a folder, see a file or folder's details, count a folder's files and bytes, and show a folder in Airclone's window. It sees names, folder paths, sizes, dates and the kind of file, not file contents. |
 | **Read files** (`read`) | Read the text of a file. When copying or moving to another place, the source place also needs this permission. |
 | **Add** (`add`) | Make a new folder, and put files or folders into this place. This is what the destination of a copy or move needs. |
 | **Move and rename** (`move`) | Move or rename a file or folder. Moving needs this at the source and Add at the destination; when the places differ it also needs Read files at the source. |
@@ -94,6 +95,38 @@ files and also add or move files, Airclone shows this warning:
 > The assistant can read files here and can put files here. If other people can add files to or see
 > this place, a file may contain hidden instructions that tell the assistant to send data somewhere.
 > Only allow this on places you control.
+
+## Connecting an AI program
+
+1. Turn on **Let an assistant on this computer use Airclone**.
+2. Choose **What it may do** and tick **Where it may work**.
+3. Scroll to **How to connect**. Under **Which program do you use?** choose your program. Settings
+   shows where to paste the text and a **Copy** button. Paste it there and start the program again.
+
+The setup text has the full path or command for this installation already in it. The programs in
+the list and where their server list lives:
+
+| Program | Where to put it |
+| :--- | :--- |
+| **Claude Desktop** | `claude_desktop_config.json`: `%APPDATA%\Claude\` on Windows, `~/Library/Application Support/Claude/` on macOS, `~/.config/Claude/` on Linux. Then restart Claude Desktop. |
+| **Claude Code** | Run the command shown in a terminal (it starts with `claude mcp add airclone --`), then start Claude Code again. |
+| **Cursor** | `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project. Then reload Cursor. |
+| **VS Code / Copilot** | `.vscode/mcp.json` in your project. Then reload VS Code. |
+| **Codex** | `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Then start Codex again. |
+| **Gemini CLI** | `~/.gemini/settings.json` (`%USERPROFILE%\.gemini\settings.json` on Windows). Then start Gemini CLI again. |
+| **opencode** | `opencode.json` in your project, or `~/.config/opencode/opencode.json` (`%USERPROFILE%\.config\opencode\opencode.json` on Windows). Then start opencode again. |
+| **LM Studio** | `mcp.json` in LM Studio (Program tab, Install > Edit mcp.json). Then restart LM Studio. |
+| **Another program** | Settings shows **Program** and **Arguments** separately. Add them as a local MCP server that uses standard input and output. |
+
+The program and arguments are the full path of `airclone-cli` (or `airclone-cli.exe` on Windows) with
+`--mcp` after it. For the Linux AppImage the program is the AppImage file itself. For the Flatpak it
+is `flatpak` with `run --command=airclone-cli com.gigaionllc.airclone --mcp`. The Windows Store
+version uses the command name `airclone-cli.exe` once the Store package provides it. The Copy button
+copies the whole text for the program you chose, with quotes and escapes in the form that program
+expects.
+
+If Assistant access is off, the program's connection is refused with a message that says so. If a
+call needs a question and no window can be shown, the call fails and nothing is done.
 
 ## What is asked each time
 
@@ -147,9 +180,9 @@ be brought back.
 - **It cannot see credentials or your config.** It never gets your rclone config, tokens,
   passwords, access keys, engine flags, other remotes or the location of your home folder. `places`
   shows only names, kinds and ids; a folder of this computer is shown by its name, not its path.
-- **It cannot read files without Read files.** Without it, it sees names, sizes, dates and MIME
-  types only. Even with it, it gets text files only, never binary files, and never an online-only
-  placeholder that has not been downloaded.
+- **It cannot read files without Read files.** Without it, it sees names, sizes, dates and the
+  kind of file only. Even with it, it gets text files only, never binary files, and never an
+  online-only placeholder that has not been downloaded.
 - **It cannot change Airclone's settings or its own permissions.** It cannot add or edit a remote,
   mount a drive, serve files on the network, open the command console, run arbitrary rclone
   commands, work with archives, get public links, update the app or change the engine. You change
@@ -206,38 +239,6 @@ your user.
   could not be read, or untick every place and switch both off.
 - Removing the Airclone entry from the AI program's own configuration stops that program starting
   the server. The switch in Airclone is what decides whether any request is answered.
-
-## Connecting an AI program
-
-1. Turn on **Let an assistant on this computer use Airclone**.
-2. Choose **What it may do** and tick **Where it may work**.
-3. Scroll to **How to connect**. Under **Which program do you use?** choose your program. Settings
-   shows where to paste the text and a **Copy** button. Paste it there and start the program again.
-
-The setup text has the full path or command for this installation already in it. The programs in
-the list and where their server list lives:
-
-| Program | Where to put it |
-| :--- | :--- |
-| **Claude Desktop** | `claude_desktop_config.json`: `%APPDATA%\Claude\` on Windows, `~/Library/Application Support/Claude/` on macOS, `~/.config/Claude/` on Linux. Then restart Claude Desktop. |
-| **Claude Code** | Run the command shown in a terminal (it starts with `claude mcp add airclone --`), then start Claude Code again. |
-| **Cursor** | `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project. Then reload Cursor. |
-| **VS Code / Copilot** | `.vscode/mcp.json` in your project. Then reload VS Code. |
-| **Codex** | `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Then start Codex again. |
-| **Gemini CLI** | `~/.gemini/settings.json` (`%USERPROFILE%\.gemini\settings.json` on Windows). Then start Gemini CLI again. |
-| **opencode** | `opencode.json` in your project, or `~/.config/opencode/opencode.json` (`%USERPROFILE%\.config\opencode\opencode.json` on Windows). Then start opencode again. |
-| **LM Studio** | `mcp.json` in LM Studio (Program tab, Install > Edit mcp.json). Then restart LM Studio. |
-| **Another program** | Settings shows **Program** and **Arguments** separately. Add them as a local MCP server that uses standard input and output. |
-
-The program and arguments are the full path of `airclone-cli` (or `airclone-cli.exe` on Windows) with
-`--mcp` after it. For the Linux AppImage the program is the AppImage file itself. For the Flatpak it
-is `flatpak` with `run --command=airclone-cli com.gigaionllc.airclone --mcp`. The Windows Store
-version uses the command name `airclone-cli.exe` once the Store package provides it. The Copy button
-copies the whole text for the program you chose, with quotes and escapes in the form that program
-expects.
-
-If Assistant access is off, the program's connection is refused with a message that says so. If a
-call needs a question and no window can be shown, the call fails and nothing is done.
 
 ## Known limits
 

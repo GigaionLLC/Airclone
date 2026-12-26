@@ -456,15 +456,15 @@ Type yes to confirm:
 Anything other than `yes` changes nothing and exits 4. A terminal that is not really a terminal is
 refused with exit 4 before anything is asked. Every settings change appears in **What the assistant
 did** in Airclone. With `--json`, the prompt goes to standard error and the answer is JSON on
-standard output; without a terminal the JSON error code is `terminal_required`, and a wrong answer
-gives `not_confirmed`.
+standard output. For scripts, a terminal that is not really a terminal gives error code
+`terminal_required`, and an answer other than `yes` gives `not_confirmed`.
 
-## The MCP server
+## The server for AI programs
 
 `airclone-cli --mcp` starts the server that an AI program talks to, on standard input and standard
 output. It opens no network port; only a program started on this computer can talk to it. Standard
-output carries only the protocol messages, and logs go to standard error. When standard input
-closes, the command exits 0.
+output carries only the messages for the AI program, and logs go to standard error. When standard
+input closes, the command exits 0.
 
 ```bash
 airclone-cli --mcp
