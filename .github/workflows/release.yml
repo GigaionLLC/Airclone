@@ -1219,8 +1219,8 @@ jobs:
   # The console program of the direct-download app
   # (Airclone.app/Contents/MacOS/airclone-cli). `dart compile exe` builds only
   # for the runner's processor kind, so one per Mac here; the macos job puts both
-  # into the app, behind a small starter. Both runners are stock GitHub images:
-  # our own Mac (MAC_RUNNER) may be either kind and is not used for this.
+  # into the app, behind a small starter. A step checks
+  # that it is of the right kind.
   macos-cli:
     name: macOS airclone-cli (${{ matrix.arch }})
     strategy:
@@ -1229,7 +1229,8 @@ jobs:
         include:
           - { os: macos-latest, arch: arm64, lipo_arch: arm64 }
           - { os: macos-15-intel, arch: x64, lipo_arch: x86_64 }
-    runs-on: ${{ matrix.os }}
+    # GitHub often has no Mac with an Apple processor free, so ours builds that one.
+    runs-on: ${{ matrix.arch == 'arm64' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     needs: [release]
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
     timeout-minutes: 20
