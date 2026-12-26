@@ -80,7 +80,7 @@ void main() {
       final ep = endpoint();
       expect(await ep.connect(), isNull);
       Directory(ep.folderPath).createSync(recursive: true);
-      testChmod(ep.folderPath, 0x1C0);
+      if (!Platform.isWindows) testChmod(ep.folderPath, 0x1C0);
       expect(await ep.connect(), isNull);
     },
   );

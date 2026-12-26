@@ -221,13 +221,13 @@ class Win32 {
       .lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');
 
   late final int Function(int, int, Pointer<IntPtr>) openProcessToken =
-      _kernel32.lookupFunction<
+      _advapi32.lookupFunction<
         Int32 Function(IntPtr, Uint32, Pointer<IntPtr>),
         int Function(int, int, Pointer<IntPtr>)
       >('OpenProcessToken');
 
   late final int Function(int, int, Pointer<Void>, int, Pointer<Uint32>)
-  getTokenInformation = _kernel32
+  getTokenInformation = _advapi32
       .lookupFunction<
         Int32 Function(IntPtr, Int32, Pointer<Void>, Uint32, Pointer<Uint32>),
         int Function(int, int, Pointer<Void>, int, Pointer<Uint32>)
