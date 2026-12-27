@@ -3,6 +3,7 @@
 library;
 
 import '../../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,9 +17,11 @@ import '../theme/tokens.dart';
 import '../tv.dart' show TvFirst;
 import 'fields.dart';
 
-/// Whether rclone will run an OAuth sign-in for this backend. The rule lives
-/// in `state/reconnect.dart`, which "Sign in again" shares.
-bool usesOAuth(RcloneProvider? p) => providerUsesSignIn(p);
+/// Whether rclone will run a browser OAuth sign-in for this backend. The rule
+/// lives in `state/reconnect.dart`, which "Sign in again" shares. iCloud uses
+/// Apple's verification code instead and keeps the guided details form (Apple
+/// ID and password) before rclone asks for the code.
+bool usesOAuth(RcloneProvider? p) => providerUsesBrowserSignIn(p);
 
 /// The fields the guided screen shows for [state], paired with rclone's own
 /// description of each.

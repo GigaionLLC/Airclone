@@ -7,6 +7,7 @@
 library;
 
 import '../../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -14,6 +15,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
+import '../../state/reconnect.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show TvFirst;
 import 'fields.dart';
@@ -28,6 +30,7 @@ class SignInStart extends ConsumerWidget {
     final state = ref.watch(addRemoteControllerProvider);
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
     final label = state.providerLabel;
+    final apple = providerUsesCodeSignIn(state.provider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,16 +50,48 @@ class SignInStart extends ConsumerWidget {
               ),
               const SizedBox(height: Space.x1),
               Text(
-                state.reconnect
-                    ? 'Use this when $label has stopped letting Airclone in — '
-                          'a sign-in that expired, was revoked, or belongs to '
-                          'the wrong account. Only the sign-in is replaced; '
-                          'every other setting stays as it is.'
-                    : 'You will sign in with $label. Airclone never sees '
-                          'your password — the sign-in happens in your '
-                          'browser.',
+                apple
+                    ? (state.reconnect
+                          ? 'Use this when $label has stopped letting Airclone '
+                                'in — its sign-in expired or was revoked. '
+                                'Apple sends a verification code to the Apple '
+                                'devices signed in to your Apple Account. '
+                                'Only the sign-in is replaced; every other '
+                                'setting stays as it is.'
+                          : 'Apple sends a verification code to the Apple '
+                                'devices signed in to your Apple Account. '
+                                'Airclone never sees your password.')
+                    : (state.reconnect
+                          ? 'Use this when $label has stopped letting '
+                                'Airclone in — a sign-in that expired, was '
+                                'revoked, or belongs to the wrong account. '
+                                'Only the sign-in is replaced; every other '
+                                'setting stays as it is.'
+                          : 'You will sign in with $label. Airclone never sees '
+                                'your password — the sign-in happens in your '
+                                'browser.'),
                 style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
+              if (apple) ...[
+                const SizedBox(height: Space.x4),
+                Container(
+                  padding: const EdgeInsets.all(Space.x3),
+                  decoration: BoxDecoration(
+                    color: c.surfaceSunken,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  child: Text(
+                    'iCloud web access must be on for this to work. On an '
+                    'iPhone or iPad: Settings > [your name] > iCloud > '
+                    'iCloud.com > Allow Data Access. On earlier versions: '
+                    'Settings > [your name] > iCloud > Access iCloud Data on '
+                    'the Web. Advanced Data Protection turns it off until you '
+                    'allow it.',
+                    key: const ValueKey('icloud-web-access-note'),
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
+                ),
+              ],
               // A reconnect keeps its name: it is the same remote.
               if (!state.reconnect) ...[
                 const SizedBox(height: Space.x5),
@@ -91,21 +126,23 @@ class SignInStart extends ConsumerWidget {
               key: const ValueKey('sign-in-primary'),
               onPressed: () => ctrl.signIn(SignInMethod.thisDevice),
               icon: const Icon(Icons.lock_open_outlined, size: 18),
-              label: Text('Sign in with $label'),
+              label: Text(apple ? 'Send a code' : 'Sign in with $label'),
             ),
           ),
         ),
-        const SizedBox(height: Space.x2),
-        Align(
-          alignment: Alignment.center,
-          child: TextButton(
-            onPressed: () => showOtherWays(context, ref),
-            child: Text(
-              'Other ways to sign in',
-              style: TextStyle(color: c.textMuted, fontSize: 12),
+        if (!apple) ...[
+          const SizedBox(height: Space.x2),
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: () => showOtherWays(context, ref),
+              child: Text(
+                'Other ways to sign in',
+                style: TextStyle(color: c.textMuted, fontSize: 12),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

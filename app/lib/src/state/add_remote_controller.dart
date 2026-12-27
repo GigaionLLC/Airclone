@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+
 import '../rclone/models/remote.dart';
 import '../ui/connection_test_dialog.dart' show testRemoteConnection;
 import 'diagnostics.dart';
@@ -79,6 +80,7 @@ class AddRemoteState {
     this.reconnect = false,
     this.question,
     this.questionState,
+    this.questionError,
     this.signInMethod = SignInMethod.thisDevice,
     this.authUrl,
     this.authUrlUnavailable = false,
@@ -135,6 +137,11 @@ class AddRemoteState {
   /// rclone `State` token to continue the flow.
   final String? questionState;
 
+  /// Why the current question was not accepted, shown on that same question so
+  /// it can be tried again without leaving it (a wrong Apple code, a blank
+  /// one, a missing password).
+  final String? questionError;
+
   final SignInMethod signInMethod;
 
   /// The sign-in link, once rclone is waiting on one.
@@ -189,6 +196,7 @@ class AddRemoteState {
     bool? reconnect,
     ProviderOption? question,
     String? questionState,
+    String? questionError,
     SignInMethod? signInMethod,
     Uri? authUrl,
     bool? authUrlUnavailable,
@@ -218,6 +226,7 @@ class AddRemoteState {
     reconnect: reconnect ?? this.reconnect,
     question: question,
     questionState: questionState,
+    questionError: questionError,
     signInMethod: signInMethod ?? this.signInMethod,
     authUrl: authUrl,
     authUrlUnavailable: authUrlUnavailable ?? this.authUrlUnavailable,
@@ -263,6 +272,25 @@ class AddRemoteController extends Notifier<AddRemoteState> {
   /// claims to be, a call says what it has. Plan §2.4.
   bool _oauthStatusSupported = true;
 
+  /// The pending Apple auth session, read from the config before an SMS code
+  /// is checked. rclone clears it on a rejected SMS code; sending it back with
+  /// the next try lets that try continue instead of starting the sign-in over.
+  /// Memory only, never shown or logged.
+  String? _icloudAuthSession;
+  bool _icloudRestoreSession = false;
+
+  /// The question an in-flight answer came from, so a rejected Apple code can
+  /// be asked again in place rather than falling to the error screen.
+  ProviderOption? _askedQuestion;
+  String? _askedState;
+
+  void _clearICloudFlow() {
+    _icloudAuthSession = null;
+    _icloudRestoreSession = false;
+    _askedQuestion = null;
+    _askedState = null;
+  }
+
   /// Which attempt is current.
   ///
   /// Every config call takes a number on the way in and checks it again on the
@@ -289,11 +317,13 @@ class AddRemoteController extends Notifier<AddRemoteState> {
 
   void reset() {
     _stopWaiting();
+    _clearICloudFlow();
     state = const AddRemoteState();
   }
 
   void backToProviders() {
     _stopWaiting();
+    _clearICloudFlow();
     state = const AddRemoteState();
   }
 
@@ -406,6 +436,22 @@ class AddRemoteController extends Notifier<AddRemoteState> {
 
   /// Starts a guided sign-in with the chosen method, then creates.
   Future<void> signIn(SignInMethod method) async {
+    final p = state.provider;
+    if (p != null && providerUsesCodeSignIn(p)) {
+      // Apple sends a code to the person's devices; there is no browser link
+      // to open or hand off, so none of the OAuth ephemeral flags apply.
+      state = state.copyWith(
+        question: null,
+        questionState: null,
+        questionError: null,
+        error: null,
+        authUrl: null,
+        authUrlUnavailable: false,
+        signInSlow: false,
+      );
+      await submit();
+      return;
+    }
     final sticky = <String, String>{...state.sticky};
     switch (method) {
       case SignInMethod.thisDevice:
@@ -536,37 +582,84 @@ class AddRemoteController extends Notifier<AddRemoteState> {
   /// config/update during an edit (never config/create, which would recreate).
   Future<void> answer(String result) async {
     final p = state.provider;
+    if (p == null) return;
+    if (providerUsesCodeSignIn(p) &&
+        state.question?.name == kICloudPasswordQuestion) {
+      await _submitICloudPassword(result);
+      return;
+    }
     final st = state.questionState;
-    if (p == null || st == null) return;
+    if (st == null) return;
+    final asked = state.question;
+    final appleCode =
+        providerUsesCodeSignIn(p) &&
+        (asked?.name == kICloudCodeQuestion ||
+            asked?.name == kICloudSmsQuestion);
+    final code = result.trim();
+    if (appleCode) {
+      final blank = _blankCodeMessage(asked!.name, code);
+      if (blank != null) {
+        state = state.copyWith(
+          phase: AddPhase.question,
+          question: asked,
+          questionState: st,
+          questionError: blank,
+          error: null,
+        );
+        return;
+      }
+      if (asked.name == kICloudSmsQuestion) {
+        await _rememberICloudSession();
+      }
+    }
     state = state.copyWith(
       phase: AddPhase.busy,
       error: null,
       question: null,
       questionState: null,
+      questionError: null,
       authUrl: state.authUrl,
     );
-    await _call(
-      method: state.isEdit ? 'config/update' : 'config/create',
-      body: {
-        'name': state.isEdit ? state.editName! : state.name.trim(),
-        if (!state.isEdit) 'type': p.name,
-        // REQUIRED even on a `continue` step: rclone's rc argument parser
-        // rejects config/create and config/update with HTTP 400 "Didn't find
-        // key \"parameters\" in input" when it is absent, so every answer to an
-        // interactive question used to fail.
-        //
-        // It carries the STICKY ephemeral answers only — never the form values.
-        // Those are already persisted, and re-sending them here (without
-        // `obscure`) would write any password back in the clear.
-        'parameters': <String, dynamic>{...state.sticky},
-        'opt': {
-          'nonInteractive': true,
-          'continue': true,
-          'state': st,
-          'result': result,
+    _askedQuestion = asked;
+    _askedState = st;
+    final sent = appleCode ? code : result;
+    final parameters = <String, dynamic>{...state.sticky};
+    if (appleCode &&
+        asked!.name == kICloudSmsQuestion &&
+        _icloudRestoreSession &&
+        _icloudAuthSession != null) {
+      // Put back the auth session a rejected SMS code cleared, so this try
+      // resumes the same Apple sign-in instead of demanding a new push.
+      parameters['_auth_session'] = _icloudAuthSession;
+      _icloudRestoreSession = false;
+    }
+    try {
+      await _call(
+        method: state.isEdit ? 'config/update' : 'config/create',
+        body: {
+          'name': state.isEdit ? state.editName! : state.name.trim(),
+          if (!state.isEdit) 'type': p.name,
+          // REQUIRED even on a `continue` step: rclone's rc argument parser
+          // rejects config/create and config/update with HTTP 400 "Didn't find
+          // key \"parameters\" in input" when it is absent, so every answer to
+          // an interactive question used to fail.
+          //
+          // It carries the STICKY ephemeral answers only — never the form
+          // values. Those are already persisted, and re-sending them here
+          // (without `obscure`) would write any password back in the clear.
+          'parameters': parameters,
+          'opt': {
+            'nonInteractive': true,
+            'continue': true,
+            'state': st,
+            'result': sent,
+          },
         },
-      },
-    );
+      );
+    } finally {
+      _askedQuestion = null;
+      _askedState = null;
+    }
   }
 
   // --- the call itself -------------------------------------------------------
@@ -593,7 +686,7 @@ class AddRemoteController extends Notifier<AddRemoteState> {
       final option = res['Option'] as Map<String, dynamic>?;
       final err = (res['Error'] as String?) ?? '';
       if (err.isNotEmpty) {
-        _fail(_explain(err));
+        _handleCallError(err);
         return;
       }
       if (nextState != null && nextState.isNotEmpty && option != null) {
@@ -602,15 +695,16 @@ class AddRemoteController extends Notifier<AddRemoteState> {
           phase: AddPhase.question,
           question: ProviderOption.fromJson(option),
           questionState: nextState,
+          questionError: null,
           authUrl: null,
         );
         return;
       }
       await _finish();
     } on RcloneException catch (e) {
-      if (!_disposed && gen == _generation) _fail(_explain(e.message));
+      if (!_disposed && gen == _generation) _handleCallError(e.message);
     } catch (e) {
-      if (!_disposed && gen == _generation) _fail('$e');
+      if (!_disposed && gen == _generation) _handleCallError('$e');
     } finally {
       _authSub?.cancel();
       _authSub = null;
@@ -783,9 +877,20 @@ class AddRemoteController extends Notifier<AddRemoteState> {
     // Retires whatever is in flight before anything else happens.
     _generation++;
     _stopWaiting();
+    _clearICloudFlow();
     final client = ref.read(engineControllerProvider).client;
     if (client == null) return;
-    final stopped = await cancelOAuth(client);
+    // A code sign-in holds no OAuth listener on port 53682. Yield first, as
+    // the OAuth path does: a dialog disposed mid-flight calls this from
+    // dispose(), and notifying listeners synchronously there would touch an
+    // element that is already defunct.
+    final bool stopped;
+    if (providerUsesCodeSignIn(state.provider)) {
+      await Future<void>.value();
+      stopped = true;
+    } else {
+      stopped = await cancelOAuth(client);
+    }
     final created = state.createdName;
     String? cleanupError;
     if (!state.isEdit && created != null) {
@@ -812,9 +917,171 @@ class AddRemoteController extends Notifier<AddRemoteState> {
       error: cleanupError,
       question: null,
       questionState: null,
+      questionError: null,
       authUrl: null,
       clearCreatedName: true,
     );
+  }
+
+  /// Turns a failed config call into the right next state.
+  ///
+  /// For an Apple verification-code sign-in a rejected code stays on the same
+  /// question with a message, so it can be tried again; a password Apple no
+  /// longer accepts opens the password question instead of a dead end. Every
+  /// other backend and failure goes to the error screen exactly as before.
+  void _handleCallError(String raw) {
+    final p = state.provider;
+    final msg = _explain(raw);
+    if (p != null && providerUsesCodeSignIn(p)) {
+      if (_looksLikeApplePasswordProblem(raw)) {
+        final retryingPassword =
+            _askedQuestion?.name == kICloudPasswordQuestion;
+        state = state.copyWith(
+          phase: AddPhase.question,
+          question: _applePasswordQuestion,
+          questionState: '',
+          questionError: retryingPassword
+              ? 'Apple did not accept that password. Check it and try again.'
+              : null,
+          error: null,
+          authUrl: null,
+        );
+        return;
+      }
+      final asked = _askedQuestion;
+      if (asked != null &&
+          (asked.name == kICloudCodeQuestion ||
+              asked.name == kICloudSmsQuestion)) {
+        if (asked.name == kICloudSmsQuestion) _icloudRestoreSession = true;
+        state = state.copyWith(
+          phase: AddPhase.question,
+          question: asked,
+          questionState: _askedState,
+          questionError: _codeRejectedMessage(asked.name, msg),
+          error: null,
+          authUrl: null,
+        );
+        return;
+      }
+    }
+    _fail(msg);
+  }
+
+  static bool _looksLikeApplePasswordProblem(String raw) {
+    final m = raw.toLowerCase();
+    return m.contains('incorrect username or password') ||
+        m.contains('wrong username or password') ||
+        m.contains('incorrect password') ||
+        m.contains('invalid password') ||
+        m.contains('password is required') ||
+        m.contains('missing password');
+  }
+
+  static String? _blankCodeMessage(String question, String code) {
+    if (code.isNotEmpty) return null;
+    return question == kICloudSmsQuestion
+        ? 'Enter the code from the text message.'
+        : 'Enter the code Apple sent, or type sms for a text message.';
+  }
+
+  static String _codeRejectedMessage(String question, String raw) {
+    final m = raw.toLowerCase();
+    final rejected =
+        m.contains('validate2facode') ||
+        m.contains('validatesmscode') ||
+        m.contains('securitycode') ||
+        m.contains('incorrect') ||
+        m.contains('invalid') ||
+        m.contains('expired') ||
+        m.contains('code');
+    if (!rejected) return raw;
+    return question == kICloudSmsQuestion
+        ? 'That code did not work. Check the latest text message from Apple '
+              'and try again.'
+        : 'That code did not work. Try again, or type sms for a text message.';
+  }
+
+  static const _applePasswordQuestion = ProviderOption(
+    name: kICloudPasswordQuestion,
+    help:
+        'Apple did not accept the saved password. Enter the password for your '
+        'Apple Account to sign in again.',
+    isPassword: true,
+  );
+
+  /// Reads the pending Apple auth session out of the config before an SMS code
+  /// is sent. Kept in memory only, so a rejected SMS code can be retried after
+  /// rclone clears it.
+  Future<void> _rememberICloudSession() async {
+    if (_icloudAuthSession != null) return;
+    final client = ref.read(engineControllerProvider).client;
+    final name = state.isEdit ? state.editName : state.name.trim();
+    if (client == null || name == null || name.isEmpty) return;
+    try {
+      final cfg = await RcApi(client).config.get(name);
+      final raw = cfg['_auth_session'];
+      if (raw is String && raw.isNotEmpty) _icloudAuthSession = raw;
+    } catch (_) {
+      // A retry simply starts the sign-in over if the session is gone.
+    }
+  }
+
+  /// Sends the password Apple asked for again. In a reconnect only the password
+  /// is sent; a create or edit sends its form values too, as its Save would.
+  Future<void> _submitICloudPassword(String password) async {
+    final p = state.provider;
+    if (p == null) return;
+    if (password.isEmpty) {
+      state = state.copyWith(
+        phase: AddPhase.question,
+        question: state.question,
+        questionState: state.questionState,
+        questionError: 'Enter the password for your Apple Account.',
+        error: null,
+      );
+      return;
+    }
+    final asked = state.question;
+    final askedState = state.questionState;
+    state = state.copyWith(
+      phase: AddPhase.busy,
+      error: null,
+      question: null,
+      questionState: null,
+      questionError: null,
+      authUrl: null,
+    );
+    _askedQuestion = asked;
+    _askedState = askedState;
+    final parameters = <String, dynamic>{
+      if (!state.reconnect) ..._parameters(),
+      'password': password,
+    };
+    try {
+      if (state.isEdit) {
+        await _call(
+          method: 'config/update',
+          body: {
+            'name': state.editName!,
+            'parameters': parameters,
+            'opt': {'nonInteractive': true, 'obscure': true},
+          },
+        );
+      } else {
+        await _call(
+          method: 'config/create',
+          body: {
+            'name': state.name.trim(),
+            'type': p.name,
+            'parameters': parameters,
+            'opt': {'nonInteractive': true, 'obscure': true},
+          },
+        );
+      }
+    } finally {
+      _askedQuestion = null;
+      _askedState = null;
+    }
   }
 
   /// Deletes a half-created remote, returning a message if it survived.
@@ -855,6 +1122,7 @@ class AddRemoteController extends Notifier<AddRemoteState> {
 
   /// The remote exists. Prove it can be reached before calling it a success.
   Future<void> _finish() async {
+    _clearICloudFlow();
     ref.invalidate(remotesProvider);
     final p = state.provider;
     final name = state.isEdit ? state.editName : state.name.trim();
@@ -1013,6 +1281,7 @@ class AddRemoteController extends Notifier<AddRemoteState> {
   /// screens as when adding.
   Future<void> startReconnect(Remote remote) async {
     _stopWaiting();
+    _clearICloudFlow();
     // Every failure stays a reconnect, so its error screen offers Close rather
     // than "Start over", which would lead into adding a new cloud.
     void fail(String message) => state = AddRemoteState(
@@ -1045,9 +1314,14 @@ class AddRemoteController extends Notifier<AddRemoteState> {
         return;
       }
       final cfg = await RcApi(client).config.get(remote.name);
+      final codeSignIn = providerUsesCodeSignIn(p);
       final values = <String, String>{
         for (final e in cfg.entries)
-          if (e.key != 'type' && e.key != 'token') e.key: '${e.value ?? ''}',
+          if (e.key != 'type' &&
+              e.key != 'token' &&
+              e.key != '_auth_session' &&
+              (!codeSignIn || (e.key != 'cookies' && e.key != 'trust_token')))
+            e.key: '${e.value ?? ''}',
       };
       state = AddRemoteState(
         phase: AddPhase.setup,
@@ -1059,7 +1333,9 @@ class AddRemoteController extends Notifier<AddRemoteState> {
         editName: remote.name,
         reconnect: true,
         values: values,
-        sticky: const {kRefreshTokenAnswer: 'true'},
+        // rclone's "replace the token?" prompt is OAuth-only; Apple's flow
+        // ignores it, so don't send a meaningless answer.
+        sticky: codeSignIn ? const {} : const {kRefreshTokenAnswer: 'true'},
       );
     } on RcloneException catch (e) {
       fail(e.message);
@@ -1075,12 +1351,16 @@ class AddRemoteController extends Notifier<AddRemoteState> {
   Future<void> _submitReconnect() async {
     final name = state.editName;
     if (name == null) return;
+    final codeSignIn = providerUsesCodeSignIn(state.provider);
     state = state.copyWith(
       phase: AddPhase.busy,
-      sticky: {...state.sticky, kRefreshTokenAnswer: 'true'},
+      sticky: codeSignIn
+          ? {...state.sticky}
+          : {...state.sticky, kRefreshTokenAnswer: 'true'},
       error: null,
       question: null,
       questionState: null,
+      questionError: null,
       authUrl: null,
       authUrlUnavailable: false,
       signInSlow: false,

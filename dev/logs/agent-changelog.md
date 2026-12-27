@@ -13,6 +13,33 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 20:45] - iCloud signs in again, and Settings → About shows the rclone version
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/reconnect.dart`
+- `app/lib/src/state/add_remote_controller.dart`
+- `app/lib/src/ui/add_remote/icloud_steps.dart` (new)
+- `app/lib/src/ui/add_remote/sign_in_step.dart`, `app/lib/src/ui/add_remote/guided_steps.dart`, `app/lib/src/ui/add_remote_dialog.dart`
+- `app/lib/src/rclone/rclone_version.dart`, `app/lib/src/ui/about_section.dart`
+- tests `icloud_signin_test.dart` (new), `icloud_surfaces_test.dart` (new), `about_engine_version_test.dart` (new), `guided_setup_steps_test.dart`, `rclone_version_test.dart`
+- `docs/guide/troubleshooting.md`, `docs/guide/getting-started.md`
+
+**Database/API Changes:** None
+
+**Summary:** iCloud Drive/Photos is recognised by its `trust_token` and `cookies` options as a
+sign-in backend, so **Sign in again** appears wherever OAuth remotes have it — menus of every look,
+phone sheets, failed folders and Test connection. Its flow runs rclone's `config/update` with
+`nonInteractive`: the code screen accepts a code or `sms`, the phone picker shows phone numbers,
+SMS codes and wrong/blank codes can be retried in place, an Apple password can be typed when the
+saved one is refused, and cancelling leaves the saved remote. Apple's ended-session messages
+(`trust token expired, please reauth`, `421` with `Invalid global session`, `Missing
+X-APPLE-WEBAUTH-TOKEN`) lead to that action; other backends are unchanged. Settings → About shows
+the running engine read-only on every platform and store build (`rclone v1.76.1, built in`), while
+computers keep their Engine section. The guide covers the verification code and Apple's web-access
+setting.
+
 ## [2026-12-27 19:13] - v1.4.0, build 184
 
 **Agent:** Claude Code (Claude Opus 5.6)
