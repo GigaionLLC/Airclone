@@ -6,6 +6,7 @@ import 'bucket_folders.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
+import 'follows_links.dart';
 import 'name_conflict.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -442,9 +443,11 @@ class FileOps {
         'renamed from here, and nothing was changed.',
       );
     }
-    final link =
-        await links.linkInRename(from) ??
-        await links.anyDisk.linkInRename(from);
+    var link = await links.linkInRename(from);
+    link ??= await links.following.linkInRename(from);
+    if (link == null && followsLinks(_ref) != false) {
+      link = await links.anyDisk.linkInRename(from);
+    }
     if (link != null) {
       throw RcloneException(
         method,

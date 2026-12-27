@@ -11,6 +11,7 @@ import 'disk_identity.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
+import 'follows_links.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
@@ -747,10 +748,11 @@ class TransferService {
     try {
       if (mode == TransferMode.move) {
         final configured = await servers.following.without(from.fs) != from.fs;
+        final follows = followsLinks(_ref);
         for (final (links, where) in [
           (servers, ' on the server'),
           (servers.following, ''),
-          if (!configured) (servers.anyDisk, ''),
+          if (!configured && follows != false) (servers.anyDisk, ''),
         ]) {
           if (await links.without(from.fs) == from.fs) continue;
           final onServer = links == servers;

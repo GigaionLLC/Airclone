@@ -8,7 +8,9 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/delete_service.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/engine_flags.dart';
 import 'package:airclone/src/state/file_ops.dart';
+import 'package:airclone/src/state/follows_links.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone/src/webui/webui_param_guards.dart';
@@ -22,6 +24,13 @@ class _Ready extends EngineController {
   final RcloneClient _client;
   @override
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
+}
+
+class _Flags extends EngineFlags {
+  _Flags(this.value);
+  final String value;
+  @override
+  String build() => value;
 }
 
 /// An engine with [configs], where a folder has something in it.
@@ -52,12 +61,55 @@ class _Client implements RcloneClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-ProviderContainer _box(RcloneClient client) {
+ProviderContainer _box(
+  RcloneClient client, {
+  String flags = '',
+  Map<String, String> env = const {},
+}) {
   final box = ProviderContainer(
-    overrides: [engineControllerProvider.overrideWith(() => _Ready(client))],
+    overrides: [
+      engineControllerProvider.overrideWith(() => _Ready(client)),
+      engineFlagsProvider.overrideWith(() => _Flags(flags)),
+      hostEnvironmentProvider.overrideWithValue(env),
+    ],
   );
   addTearDown(box.dispose);
   return box;
+}
+
+/// Counts what the app asks the real engine.
+class _Counted implements RcloneClient, ObjectUploader {
+  _Counted(this.inner);
+  final HttpRcloneClient inner;
+  final calls = <(String, Map<String, dynamic>)>[];
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) {
+    calls.add((method, {...?params}));
+    return inner.rpc(method, params);
+  }
+
+  @override
+  Future<void> putObject(
+    String fs,
+    String remote,
+    Stream<List<int>> bytes, {
+    int? length,
+  }) => (inner as ObjectUploader).putObject(fs, remote, bytes, length: length);
+
+  @override
+  Future<void> start() => inner.start();
+  @override
+  Future<void> quit() => inner.quit();
+  @override
+  Future<void> restart() => inner.restart();
+  @override
+  Future<EngineStatus> status() => inner.status();
+  @override
+  ObjectRef objectRef(String fs, String remote) => inner.objectRef(fs, remote);
 }
 
 RcloneFile _folder(String name) =>
@@ -162,16 +214,20 @@ void main() {
     late HttpRcloneClient client;
     late ProviderContainer box;
 
-    Future<void> start([List<String> args = const []]) async {
+    Future<void> start([
+      List<String> args = const [],
+      Map<String, String> env = const {},
+    ]) async {
       client = HttpRcloneClient(
         instanceTag: 'links-behind',
         rclonePath: exe,
         configPath: '${home.path}/r.conf',
         extraArgs: args,
+        extraEnv: env,
       );
       await client.start();
       addTearDown(client.quit);
-      box = _box(client);
+      box = _box(client, flags: args.join(' '), env: env);
     }
 
     setUp(() {
@@ -576,6 +632,66 @@ remote = real:$d
           await kept(r, '');
         },
       );
+    }
+
+    test('without the flag a move from a disk scans no links', () async {
+      await start(['--exclude', 'Thumbs.db']);
+      final r = _remote('plain');
+      await fill(r, '');
+      final counted = _Counted(client);
+      box = _box(counted, flags: '--exclude Thumbs.db');
+      final job = await move(r, 'full', out(), 'moved');
+      expect(job.error, isNull);
+      final scans = counted.calls.where(
+        (c) => c.$1 == 'operations/list' && c.$2['_group'] == 'airclone/links',
+      );
+      expect(scans, isEmpty);
+      expect(
+        counted.calls.where(
+          (c) =>
+              c.$1 == 'operations/stat' &&
+              c.$2['fs'].toString().startsWith(':local,copy_links=false:'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('without the flag a rename from a disk scans no links', () async {
+      await start(['--exclude', 'Thumbs.db']);
+      final r = _remote('plain');
+      await fill(r, '');
+      final counted = _Counted(client);
+      box = _box(counted, flags: '--exclude Thumbs.db');
+      try {
+        await box.read(fileOpsProvider).rename(r, 'full', 'full2', isDir: true);
+      } on RcloneException {
+        // The engine moves file by file with the filter; the scan is what
+        // matters here.
+      }
+      final scans = counted.calls.where(
+        (c) => c.$1 == 'operations/list' && c.$2['_group'] == 'airclone/links',
+      );
+      expect(scans, isEmpty);
+    });
+
+    for (final (name, args, env) in [
+      ('-L', ['-L', '--exclude', 'Thumbs.db'], const <String, String>{}),
+      (
+        'RCLONE_COPY_LINKS',
+        ['--exclude', 'Thumbs.db'],
+        const {'RCLONE_COPY_LINKS': '1'},
+      ),
+    ]) {
+      test('$name still checks a disk folder for links', () async {
+        await start(args, env);
+        final r = _remote('plain');
+        await fill(r, '');
+        final job = await move(r, 'dir', out(), 'moved');
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('link to another folder'));
+        expect(await gone(r, 'dir'), isFalse);
+        await kept(r, '');
+      });
     }
 
     test('the undo of a move that has got a link since', () async {
