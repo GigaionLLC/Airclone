@@ -13,6 +13,27 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 06:56] - 1.4.0 review fixes: Web UI copyurl, disk links, archive sizes
+
+**Agent:** DeepSeek V4.1 Flash 1214 (DeepSeek V4.1 Flash 1214)
+
+**Files Modified:**
+- `app/lib/src/webui/webui_copy_url.dart` (new)
+- `app/lib/src/webui/webui_param_guards.dart`
+- `app/lib/src/webui/webui_server.dart`
+- `app/lib/src/state/server_links.dart`
+- `app/lib/src/state/transfer_service.dart`
+- `app/lib/src/state/file_ops.dart`
+- `app/lib/src/state/archive_inventory.dart`
+- `app/test/webui_copy_url_test.dart` (new)
+- `app/test/webui_server_test.dart`
+- `app/test/links_behind_remote_test.dart`
+- `app/test/archive_inventory_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** The Web UI server now fetches an `operations/copyurl` link itself, checks every redirect hop (at most 10, http/https, no https-to-http) for a public resolved address, connects only to the checked address with TLS verified against the host name, and passes Content-Disposition, Content-Length and Last-Modified through to the engine from a one-time loopback URL with a 32-byte random token that closes after one read, a failure, a timeout or when the Web UI stops; autoFilename keeps the final URL's last path segment, and the desktop app is unchanged. Move and rename now check every disk path, `local` remote and alias behind them for folder links when the engine may follow links, refusing and changing nothing, while a single rename still takes its links along and behavior without the flag is unchanged. An archive entry whose declared size is numeric but too large (or overflows) is refused as not enough free space, while an unreadable listing line stays unreadable and is not refused.
+
 ## [2026-12-26 21:30] - Phone apps without the desktop-only part, and plain words about AI
 
 **Agent:** Claude Code (Claude Opus 5.6)

@@ -23,6 +23,7 @@
 /// and is unaffected.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -186,6 +187,73 @@ Map<String, dynamic> redactServeParams(Map<String, dynamic> params) => {
 
 // ── operations/copyurl ─────────────────────────────────────────────────────
 
+/// The refusal for a URL that leads to this machine or its private network.
+///
+/// Deliberately does NOT say which address or which range. Naming it turns
+/// the refusal itself into the internal-network oracle this check closes.
+const String kCopyUrlPrivateRefusal =
+    'The Web UI will not fetch from this machine or its private network. '
+    'Use the Airclone app on this machine for local addresses.';
+
+/// The addresses [uri] may be fetched from, or why it may not be fetched.
+///
+/// The check is on RESOLVED addresses, not on the string: `127.1`,
+/// `2130706433`, `0x7f000001` and a public name whose DNS points at 127.0.0.1
+/// all reach loopback without spelling it. Every address a name resolves to
+/// must be public. [timeout] bounds only the name lookup.
+Future<({String? problem, List<InternetAddress> addresses})>
+resolveCopyUrlTarget(Uri uri, {HostLookup? lookup, Duration? timeout}) async {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') {
+    return (
+      problem: 'Only http and https URLs can be fetched.',
+      addresses: const <InternetAddress>[],
+    );
+  }
+  final host = uri.host;
+  if (host.isEmpty) {
+    return (
+      problem: 'That URL has no host.',
+      addresses: const <InternetAddress>[],
+    );
+  }
+
+  final literal = InternetAddress.tryParse(host);
+  final List<InternetAddress> addresses;
+  if (literal != null) {
+    addresses = [literal];
+  } else {
+    try {
+      final lookupFuture = (lookup ?? InternetAddress.lookup)(host);
+      addresses = await (timeout == null
+          ? lookupFuture
+          : lookupFuture.timeout(timeout));
+    } on TimeoutException {
+      rethrow;
+    } catch (_) {
+      return (
+        problem: 'Could not resolve $host.',
+        addresses: const <InternetAddress>[],
+      );
+    }
+  }
+  if (addresses.isEmpty) {
+    return (
+      problem: 'Could not resolve $host.',
+      addresses: const <InternetAddress>[],
+    );
+  }
+  for (final a in addresses) {
+    if (isNonPublicAddress(a)) {
+      return (
+        problem: kCopyUrlPrivateRefusal,
+        addresses: const <InternetAddress>[],
+      );
+    }
+  }
+  return (problem: null, addresses: addresses);
+}
+
 /// Why an `operations/copyurl` request must be refused, or null when it may
 /// proceed.
 ///
@@ -207,12 +275,10 @@ Map<String, dynamic> redactServeParams(Map<String, dynamic> params) => {
 /// all reach loopback without ever spelling it, and string matching misses
 /// every one. Every address a name resolves to must be public.
 ///
-/// Residual risk, stated rather than hidden: rclone resolves the name again
-/// when it fetches. A hostile DNS server can answer this lookup with a public
-/// address and rclone's with a private one (DNS rebinding). Closing that fully
-/// needs rclone to connect to the address checked here, which the RC API does
-/// not offer. This removes every direct and encoded form, which is the bulk of
-/// the attack.
+/// The Web UI server fetches the link itself and checks every redirect hop the
+/// same way, connecting only to the resolved address that was checked (see
+/// `webui_copy_url.dart`). The engine reads the bytes from a one-time loopback
+/// URL instead of fetching the original URL, so no second resolution happens.
 Future<String?> copyUrlViolation(
   Map<String, dynamic> params, {
   HostLookup? lookup,
@@ -227,38 +293,8 @@ Future<String?> copyUrlViolation(
   } on FormatException {
     return 'That is not a valid URL.';
   }
-  final scheme = uri.scheme.toLowerCase();
-  if (scheme != 'http' && scheme != 'https') {
-    return 'Only http and https URLs can be fetched.';
-  }
-  final host = uri.host;
-  if (host.isEmpty) return 'That URL has no host.';
-
-  final literal = InternetAddress.tryParse(host);
-  final List<InternetAddress> addresses;
-  if (literal != null) {
-    addresses = [literal];
-  } else {
-    try {
-      addresses = await (lookup ?? InternetAddress.lookup)(host);
-    } catch (_) {
-      // Refused rather than passed through: a name that fails to resolve here
-      // and succeeds for rclone a moment later is the rebinding shape.
-      return 'Could not resolve $host.';
-    }
-  }
-  if (addresses.isEmpty) return 'Could not resolve $host.';
-
-  for (final a in addresses) {
-    if (isNonPublicAddress(a)) {
-      // Deliberately does NOT say which address or which range. Naming it
-      // turns the refusal itself into the internal-network oracle this check
-      // exists to close.
-      return 'The Web UI will not fetch from this machine or its private '
-          'network. Use the Airclone app on this machine for local addresses.';
-    }
-  }
-  return null;
+  final target = await resolveCopyUrlTarget(uri, lookup: lookup);
+  return target.problem;
 }
 
 /// True for any address that is not a routable public internet address.

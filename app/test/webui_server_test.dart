@@ -7,6 +7,7 @@
 /// whatever the implementation did.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/state/closed_folder.dart';
 import 'package:airclone/src/webui/webui_credentials.dart';
 import 'package:airclone/src/webui/webui_options.dart';
+import 'package:airclone/src/webui/webui_param_guards.dart';
 import 'package:airclone/src/webui/webui_protocol.dart';
 import 'package:airclone/src/webui/webui_server.dart';
 import 'package:airclone/src/webui/webui_sessions.dart';
@@ -29,6 +31,10 @@ class _FakeClient implements RcloneClient {
   /// `operations/list` shape to be annotated.
   Map<String, dynamic>? nextResult;
 
+  /// What the engine does for a copyurl request, when a test needs to read the
+  /// one-time URL it was given.
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> params)? onCopyUrl;
+
   @override
   Future<Map<String, dynamic>> rpc(
     String method, [
@@ -36,6 +42,9 @@ class _FakeClient implements RcloneClient {
   ]) async {
     calls.add(method);
     sent.add({...params});
+    if (method == 'operations/copyurl' && onCopyUrl != null) {
+      return onCopyUrl!(params);
+    }
     final err = nextError;
     if (err != null) {
       nextError = null;
@@ -916,6 +925,287 @@ void main() {
       final (status, calls) = await rc('core/version', const {});
       expect(status, isNot(HttpStatus.forbidden));
       expect(calls, contains('core/version'));
+    });
+  });
+
+  group('copyurl through the server', () {
+    HttpServer? upstream;
+    WebUiServer? localServer;
+    HttpClient? localHttp;
+    late String localOrigin;
+    final logs = <String>[];
+    final asked = <String>[];
+
+    setUp(() {
+      logs.clear();
+      asked.clear();
+      upstream = null;
+      localServer = null;
+      localHttp = null;
+    });
+
+    tearDown(() async {
+      localHttp?.close(force: true);
+      if (localServer != null) await localServer!.stop();
+      if (upstream != null) await upstream!.close(force: true);
+    });
+
+    Future<void> startUpstream(
+      Future<void> Function(HttpRequest request) handler,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        asked.add(Uri.decodeComponent(request.uri.path));
+        try {
+          await handler(request);
+        } catch (_) {
+          try {
+            await request.response.close();
+          } catch (_) {}
+        }
+      });
+      upstream = server;
+    }
+
+    Future<void> startServer({int? port}) async {
+      final target = port ?? upstream!.port;
+      final server = WebUiServer(
+        options: const WebUiOptions(enabled: true, port: 0),
+        credentials: creds,
+        engineClient: () => engine,
+        tlsDir: tlsDir.path,
+        copyUrlLookup: (host) async => switch (host) {
+          'public.test' => [InternetAddress('93.184.216.34')],
+          'internal.test' => [InternetAddress('10.0.0.5')],
+          _ => throw const SocketException('no such host'),
+        },
+        copyUrlClientFactory: (uri, addresses) {
+          final client = HttpClient()
+            ..findProxy = ((_) => 'DIRECT')
+            ..autoUncompress = false;
+          client.connectionFactory = (url, proxyHost, proxyPort) =>
+              Socket.startConnect(InternetAddress.loopbackIPv4, target);
+          return client;
+        },
+        copyUrlTimeout: const Duration(seconds: 5),
+        log: (level, message, {detail}) {
+          logs.add('$level $message ${detail ?? ''}');
+        },
+      );
+      await server.start();
+      localServer = server;
+      localOrigin = 'https://127.0.0.1:${server.boundPort}';
+      localHttp = HttpClient()..badCertificateCallback = (_, _, _) => true;
+    }
+
+    Future<String> signInLocal() async {
+      final request = await localHttp!.openUrl(
+        'POST',
+        Uri.parse('$localOrigin$kLoginApiPath'),
+      );
+      request.headers.set(kWebUiCsrfHeader, '1');
+      request.headers.contentType = ContentType.json;
+      request.write(
+        jsonEncode({'username': creds.username, 'password': creds.password}),
+      );
+      final response = await request.close();
+      expect(response.statusCode, HttpStatus.ok);
+      await response.drain<void>();
+      final cookie = response.cookies.firstWhere(
+        (c) => c.name == kSessionCookieName,
+      );
+      return '${cookie.name}=${cookie.value}';
+    }
+
+    Future<HttpClientResponse> rcRequest(
+      String cookie,
+      String method,
+      Map<String, dynamic> params,
+    ) async {
+      final request = await localHttp!.openUrl(
+        'POST',
+        Uri.parse('$localOrigin$kRcPath'),
+      );
+      request.headers.set(HttpHeaders.cookieHeader, cookie);
+      request.headers.set(kWebUiCsrfHeader, '1');
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'method': method, 'params': params}));
+      return request.close();
+    }
+
+    test('fetches the link here and hands the engine a one-time URL', () async {
+      await startUpstream((request) async {
+        final bytes = utf8.encode('hello from upstream');
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..headers.set(
+            HttpHeaders.lastModifiedHeader,
+            'Wed, 21 Oct 2015 07:28:00 GMT',
+          )
+          ..headers.set(
+            'content-disposition',
+            'attachment; filename="from-header.txt"',
+          )
+          ..headers.set(
+            HttpHeaders.contentTypeHeader,
+            'application/octet-stream',
+          )
+          ..contentLength = bytes.length
+          ..add(bytes);
+        await request.response.close();
+      });
+      await startServer();
+      final port = upstream!.port;
+
+      Uri? oneTime;
+      engine.onCopyUrl = (params) async {
+        oneTime = Uri.parse(params['url'] as String);
+        final probe = HttpClient();
+        try {
+          final response = await (await probe.getUrl(oneTime!)).close();
+          final body = await utf8.decoder.bind(response).join();
+          return {
+            'status': response.statusCode,
+            'body': body,
+            'length': response.headers.value(HttpHeaders.contentLengthHeader),
+            'lastModified': response.headers.value(
+              HttpHeaders.lastModifiedHeader,
+            ),
+            'disposition': response.headers.value('content-disposition'),
+          };
+        } finally {
+          probe.close(force: true);
+        }
+      };
+
+      final cookie = await signInLocal();
+      final original = 'http://public.test:$port/dir/a%20b.txt?x=1';
+      final response = await rcRequest(cookie, 'operations/copyurl', {
+        'fs': 'gdrive:',
+        'remote': '',
+        'url': original,
+        'autoFilename': true,
+        'noClobber': true,
+      });
+      expect(response.statusCode, HttpStatus.ok);
+      final decoded =
+          (jsonDecode(await utf8.decoder.bind(response).join()) as Map)
+              .cast<String, dynamic>();
+      expect(decoded['status'], HttpStatus.ok);
+      expect(decoded['body'], 'hello from upstream');
+      expect(decoded['length'], '19');
+      expect(decoded['lastModified'], 'Wed, 21 Oct 2015 07:28:00 GMT');
+      expect(decoded['disposition'], 'attachment; filename="from-header.txt"');
+
+      expect(engine.calls, contains('operations/copyurl'));
+      final forwarded = engine.sent.last;
+      expect(forwarded['url'], isNot(original));
+      expect(forwarded['autoFilename'], true);
+      expect(forwarded['noClobber'], true);
+      expect(oneTime, isNotNull);
+      expect(oneTime!.host, '127.0.0.1');
+      expect(oneTime!.pathSegments.last, 'a b.txt');
+      expect(asked, ['/dir/a b.txt']);
+      final token = oneTime!.pathSegments.first;
+      expect(logs.join('\n'), isNot(contains(token)));
+
+      final probe = HttpClient();
+      addTearDown(() => probe.close(force: true));
+      Object? second;
+      try {
+        final again = await (await probe.getUrl(oneTime!)).close();
+        second = again.statusCode;
+        await again.drain<void>();
+      } catch (e) {
+        second = e;
+      }
+      expect(second, isNot(HttpStatus.ok));
+    });
+
+    test('a redirect to a private address never reaches the engine', () async {
+      await startUpstream((request) async {
+        request.response.statusCode = HttpStatus.found;
+        request.response.headers.set(
+          HttpHeaders.locationHeader,
+          'http://internal.test/secret',
+        );
+        await request.response.close();
+      });
+      await startServer();
+      final cookie = await signInLocal();
+      final response = await rcRequest(cookie, 'operations/copyurl', {
+        'fs': 'gdrive:',
+        'remote': '',
+        'url': 'http://public.test:${upstream!.port}/start',
+      });
+      expect(response.statusCode, HttpStatus.forbidden);
+      final body = await utf8.decoder.bind(response).join();
+      expect(jsonDecode(body)['error'], kCopyUrlPrivateRefusal);
+      expect(engine.calls, isNot(contains('operations/copyurl')));
+      expect(asked, ['/start']);
+    });
+
+    test(
+      'an unreachable link is a readable error and never reaches the engine',
+      () async {
+        final dead = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final port = dead.port;
+        await dead.close(force: true);
+        await startServer(port: port);
+        final cookie = await signInLocal();
+        final response = await rcRequest(cookie, 'operations/copyurl', {
+          'fs': 'gdrive:',
+          'remote': '',
+          'url': 'http://public.test:$port/file.txt',
+        });
+        expect(response.statusCode, HttpStatus.badGateway);
+        final body = await utf8.decoder.bind(response).join();
+        expect(
+          jsonDecode(body)['error'],
+          contains('Could not reach public.test.'),
+        );
+        expect(engine.calls, isNot(contains('operations/copyurl')));
+      },
+    );
+
+    test('stopping the Web UI closes an open copyurl listener', () async {
+      await startUpstream((request) async {
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..contentLength = 1
+          ..write('x');
+        await request.response.close();
+      });
+      await startServer();
+      final started = Completer<Uri>();
+      final release = Completer<void>();
+      engine.onCopyUrl = (params) async {
+        final uri = Uri.parse(params['url'] as String);
+        if (!started.isCompleted) started.complete(uri);
+        await release.future;
+        throw RcloneException('operations/copyurl', 'stopped');
+      };
+      final cookie = await signInLocal();
+      final pending = rcRequest(
+        cookie,
+        'operations/copyurl',
+        {
+          'fs': 'gdrive:',
+          'remote': '',
+          'url': 'http://public.test:${upstream!.port}/file.txt',
+        },
+      ).then<HttpClientResponse?>((response) => response, onError: (_) => null);
+      final oneTime = await started.future;
+      await localServer!.stop();
+      final probe = HttpClient();
+      addTearDown(() => probe.close(force: true));
+      await expectLater(
+        probe.getUrl(oneTime).then((request) => request.close()),
+        throwsA(anything),
+      );
+      release.complete();
+      final response = await pending;
+      await response?.drain<void>();
     });
   });
 
