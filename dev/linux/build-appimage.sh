@@ -348,23 +348,23 @@ HERE="$(dirname "$(readlink -f "$0")")"
 # ...). Its own path is beside the app so it can start Airclone when needed.
 # `--assistant-host` is always for the app, even when this launcher or the
 # AppImage file is called airclone-cli: HostLauncher starts the AppImage file
-# itself so the hidden app gets its own mount.
-if [ "${1:-}" = "--assistant-host" ]; then
-  exec "$HERE/usr/bin/airclone" "$@"
-fi
-case "${0##*/}" in
-  airclone-cli)
+# itself so the hidden app gets its own mount. It goes on below like a start with
+# a window, because it needs the same libraries.
+if [ "${1:-}" != "--assistant-host" ]; then
+  case "${0##*/}" in
+    airclone-cli)
+      exec "$HERE/usr/bin/airclone-cli" "$@"
+      ;;
+  esac
+  case "${APPIMAGE:-}" in
+    */airclone-cli|airclone-cli)
+      exec "$HERE/usr/bin/airclone-cli" "$@"
+      ;;
+  esac
+  if [ "${1:-}" = "airclone-cli" ]; then
+    shift
     exec "$HERE/usr/bin/airclone-cli" "$@"
-    ;;
-esac
-case "${APPIMAGE:-}" in
-  */airclone-cli|airclone-cli)
-    exec "$HERE/usr/bin/airclone-cli" "$@"
-    ;;
-esac
-if [ "${1:-}" = "airclone-cli" ]; then
-  shift
-  exec "$HERE/usr/bin/airclone-cli" "$@"
+  fi
 fi
 
 # ldconfig lives in /sbin on most distros and is not always on a user's PATH,
