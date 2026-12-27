@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 14:50] - Building the Web UI and airclone-cli without internet
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/tool/web_fonts.dart`, `app/test/web_fonts_test.dart`, `tool/build_cli.dart`, `wiki/core/04-directory-structure.md`
+
+A source build without a network can now take the web fonts from a folder the packager names with `dart tool/web_fonts.dart fetch --from DIR`; every file is still checked against `web_fonts.sha256`, and a missing or different one is an error. Without `--from` the font step works exactly as before; the new tests cover a good folder, a missing file and a wrong checksum. `tool/build_cli.dart` now tries `dart pub get --offline` first and only falls back to the network, so `airclone-cli` builds from cached packages without internet. The build section of the directory wiki lists the three inputs an offline source build needs, where each comes from and the order of steps.
+
 ## [2026-12-27 14:16] - v1.4.0-rc4, build 183
 
 **Agent:** Claude Code (Claude Opus 5.6)
