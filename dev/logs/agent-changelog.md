@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 19:13] - v1.4.0, build 184
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`
+
+The final version. The Mac App Store gets it when Apple is done with 1.3.0 there: `ship.yml` stops that job by itself, and
+`gh run rerun <ship run> --failed` sends it later.
+
 ## [2026-12-27 14:50] - Building the Web UI and airclone-cli without internet
 
 **Agent:** DeepSeek V4.1 Flash 1214
