@@ -214,9 +214,9 @@ be brought back.
   engine. You change these settings in Settings, or with the terminal commands in [The command
   line](command-line.md#settings-commands), which need a real terminal and a typed `yes`.
 - **Airclone's tools cannot see your other tasks or transfers.** An AI assistant sees only saved
-  tasks whose start and destination are both in ticked places with Run saved tasks, and only
-  transfers it started itself. It cannot stop transfers through a connection limited with `--only
-  look` or `--only read`.
+  tasks whose start and destination are both in ticked places with Run saved tasks. An assistant
+  can list and stop only transfers started by an assistant, not those of the person. It cannot
+  stop transfers through a connection limited with `--only look` or `--only read`.
 - **Airclone's tools cannot delete, replace or sync without the question**, and they cannot answer
   the question through its connection. A program that runs as you can click for you; see
   [Known limits](#known-limits).
@@ -299,8 +299,9 @@ your user.
   Each place can give at most 4 MiB of text files per hour. Files that are only online placeholders
   are refused; download them first.
 - **More limits.** A folder list returns at most 500 entries per call (the MCP tool can ask for the
-  next page with its cursor). A name search returns at most 100 hits and scans at most 250,000
-  entries. A folder size count runs for at most 300 seconds. A delete takes at most 100 paths.
+  next page with its cursor). A name search returns at most 100 hits and looks at up to 250,000
+  entries for its answer; a very large tree still takes time and memory to list. A folder size
+  count runs for at most 300 seconds. A delete takes at most 100 paths.
   Assistants have at most 60 calls per minute (commands in a terminal have 600), 8 calls at once on
   one connection and 2 long searches or size counts at once. A question waits 2 minutes and at most
   8 can wait.

@@ -179,8 +179,10 @@ the in-process engine the command is refused and says to choose **Binary** in **
 Quick Connect servers that live only in memory are not available to it.
 
 Output comes as rclone writes it. Standard output goes to standard output byte for byte; at a
-terminal, control characters other than newline, tab and carriage return are shown as marks like
-`⟦U+001B⟧`. Standard error goes to standard error line by line with secrets and sign-ins hidden.
+terminal, colours and the cursor moves and line clearing that rclone's progress uses pass, and
+every other control character is shown as a mark like `⟦U+001B⟧`, including moving the cursor to
+a screen position and clearing the screen. Standard error goes to standard error line by line with
+secrets and sign-ins hidden.
 The exit code is rclone's own: 0 done, 1 failed, 2 usage or other error, 3 directory not found, and
 so on. Airclone's own refusals print a line beginning `airclone: ...` on standard error and use the
 exit codes below (`4` for a refusal, `2` for bad arguments). If you see no `airclone:` line, the
@@ -240,8 +242,9 @@ A folder ends with `/`. Hidden control signs in a name are shown in plain text a
 ### `find`
 
 Searches file and folder names below a folder inside a place. The words after the place are joined
-with spaces into one search. It reads every page of hits, asking for up to 100 hits at a time, and
-scans at most 250,000 entries. `--limit N` stops after N hits.
+with spaces into one search. It reads every page of hits, asking for up to 100 hits at a time. It
+looks at up to 250,000 entries for its answer; a very large tree still takes time and memory to
+list. `--limit N` stops after N hits.
 
 ```bash
 airclone-cli find "Google Drive:Backups" invoice
@@ -253,7 +256,7 @@ airclone-cli find "NAS:Archive" 2026 --limit 20 --json
 ```
 
 The JSON data has `hits`, `scanned` and `truncated`. Each hit has `name`, `path` and `isDir`.
-`truncated` is true when the scan stopped at 250,000 entries or `--limit` stopped before the end.
+`truncated` is true when the answer reached 250,000 entries or `--limit` stopped before the end.
 
 ### `stat`
 
@@ -487,7 +490,8 @@ airclone-cli transfers --json
 ```
 
 The JSON data has `transfers`, each with `jobId`, `type`, `state`, `bytes`, `total`, `speed` and
-`error`. In a terminal this is every transfer. An AI assistant sees only the transfers it started.
+`error`. In a terminal this is every transfer. An AI assistant sees and can stop only transfers
+started by an assistant, not those of the person.
 
 ### `stop`
 

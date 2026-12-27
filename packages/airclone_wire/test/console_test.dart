@@ -190,7 +190,7 @@ void main() {
   );
 
   test(
-    'terminal filter keeps only cursor/erase/colour CSI, even split, and no OSC/private modes',
+    'terminal filter keeps colour, cursor-move and erase-line CSI, even split; positioning, clear and OSC/private stay marks',
     () async {
       final temp = await Directory.systemTemp.createTemp(
         'airclone_console_test_',
@@ -209,8 +209,9 @@ void main() {
         final parts = <String>[
           '\x1b[2',
           'K\x1b[1',
-          'G\x1b[38;5;',
-          '196mred\x1b[0m\x1b]0;title\x07\x1b[?25l\x1b[10J',
+          'G\x1b[1A\x1b[38;5;',
+          '196mred\x1b[0m\x1b]0;title\x07\x1b[?25l\x1b[10J'
+              '\x1b[1;1H\x1b[2;3f\x1b[2J\x1b[3J',
         ];
         for (final part in parts) {
           await session.sendOutput(id, 'out', utf8.encode(part));
@@ -228,12 +229,15 @@ void main() {
       );
       expect(code, 0);
       final text = utf8.decode(term.out);
-      expect(text, contains('\x1b[2K\x1b[1G\x1b[38;5;196mred\x1b[0m'));
+      expect(text, contains('\x1b[2K\x1b[1G\x1b[1A\x1b[38;5;196mred\x1b[0m'));
       expect(text, isNot(contains('\x1b]')));
       expect(text, isNot(contains('\x1b[?25l')));
       expect(text, contains('\u27E6U+001B\u27E7]0;title\u27E6U+0007\u27E7'));
       expect(text, contains('\u27E6U+001B\u27E7[?25l'));
-      expect(text, contains('\x1b[10J'));
+      for (final marked in ['10J', '1;1H', '2;3f', '2J', '3J']) {
+        expect(text, contains('\u27E6U+001B\u27E7[$marked'));
+        expect(text.contains('\x1b[$marked'), false, reason: marked);
+      }
     },
   );
 

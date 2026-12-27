@@ -13,6 +13,36 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 07:30] - Assistant review fixes: dry run, own files, rcd environment, console filter
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/remote_reach.dart` (new)
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/assistant/protected_paths.dart` (new)
+- `app/lib/src/assistant/core.dart`
+- `app/lib/src/assistant/look_actions.dart`
+- `app/lib/src/assistant/read_action.dart`
+- `app/lib/src/assistant/window_actions.dart`
+- `app/lib/src/assistant/change_actions.dart`
+- `app/lib/src/assistant/delete_action.dart`
+- `packages/airclone_rc/lib/src/http_rclone_client.dart`
+- `packages/airclone_wire/lib/src/cli/parse.dart`
+- `packages/airclone_wire/lib/src/cli/runner.dart`
+- `docs/guide/ai-assistants.md`, `docs/guide/command-line.md`
+- tests `assistant_dryrun_engine_test.dart`, `assistant_dryrun_rules_test.dart` (new), `assistant_own_files_test.dart` (new), `assistant_core_test.dart`, `start_command_env_test.dart`, `settings_test.dart`, `console_test.dart`
+
+Dry run only now follows alias, union, combine, chunker, compress, hasher, crypt, `:local:` and
+chains of them to every disk folder and cloud place behind a change; a crypt compares its whole
+backing folder, and an unreadable remote is dry beside any dry place. Assistants no longer see or
+change Airclone's app-support folder, its config backups, the engine's config file, other rclone
+config files Airclone knows, or a folder holding one; saved tasks made by the user stay as they
+are. The rcd child no longer inherits any `RCLONE_RC_*` from its parent, while `RCLONE_CONFIG` and
+other variables stay. The mcp allow prompt shows the path with control signs as marks, console
+output passes only colours, cursor moves and line erasing of rclone's progress, and the guide says
+what search and transfers actually do.
+
 ## [2026-12-27 06:30] - Linux: the listing for software centres, and the window title
 
 **Agent:** Claude Code (Claude Opus 5.6)

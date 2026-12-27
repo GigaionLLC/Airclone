@@ -265,8 +265,9 @@ folder`, because a search describes the folder it started from.
 
 Two notes can appear above the results. On an encrypted (crypt) remote, `N names could not be
 decrypted — results may be incomplete.` means rclone skipped names it could not decrypt during the
-scan; see [When a folder looks empty](#when-a-folder-looks-empty). A scan stops after 250,000 items
-and says so. Start from a smaller folder to search the rest.
+scan; see [When a folder looks empty](#when-a-folder-looks-empty). A search looks at up to 250,000
+items for its answer and says so when it cuts; a very large tree still takes time and memory to
+list. Start from a smaller folder to search the rest.
 
 ## Selecting files
 

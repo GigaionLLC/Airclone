@@ -338,8 +338,9 @@ bool _stderrHasTerminal(CliTerminal terminal) {
   return false;
 }
 
-/// Terminal output: newline, tab and return pass; valid cursor/erase/colour
-/// CSI sequences pass; every other control sign is shown as a mark.
+/// Terminal output: newline, tab and return pass; colours, cursor moves and
+/// line erasing of rclone's progress pass; every other control sign is shown
+/// as a mark.
 class _TerminalFilter {
   _TerminalFilter({required this.terminal});
   final bool terminal;
@@ -433,7 +434,7 @@ class _TerminalFilter {
                 _params.clear();
                 _state = _FilterState.normal;
               }
-            } else if ((rune >= 0x41 && rune <= 0x4B) || rune == 0x6D) {
+            } else if (_progressCsi(rune)) {
               out.writeCharCode(0x1B);
               out.write('[');
               out.write(_params.toString());
@@ -453,6 +454,12 @@ class _TerminalFilter {
     }
     return out.toString();
   }
+
+  static bool _progressCsi(int rune) =>
+      // Colours (m), erase line (K) and cursor moves up/forward/down/back/
+      // next/previous/column (A-G). Cursor positioning (H, f) and clearing the
+      // display (J) stay marks.
+      rune == 0x6D || rune == 0x4B || (rune >= 0x41 && rune <= 0x47);
 
   static String _mark(int rune) =>
       '⟦U+${rune.toRadixString(16).toUpperCase().padLeft(4, '0')}⟧';
