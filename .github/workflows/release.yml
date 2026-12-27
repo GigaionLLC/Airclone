@@ -1438,7 +1438,7 @@ jobs:
             cp "$slice" "$bin/airclone-cli-$arch"
             chmod 755 "$bin/airclone-cli-$arch"
           done
-          clang -Os -Wall -Wextra -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 \
+          clang -Os -Wall -Wextra -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 \
             "$GITHUB_WORKSPACE/dev/macos/airclone-cli-launcher.c" -o "$bin/airclone-cli"
           lipo -info "$bin/airclone-cli"
           # Through a link in another folder too, as Homebrew makes one.
