@@ -22,12 +22,18 @@ bool? followsLinks(Ref ref) {
   if (client != null) {
     final engine = engineBehind(client);
     if (engine is WebRcloneClient || engine is RemoteRcloneClient) return null;
+    if (engine is HttpRcloneClient) {
+      if (_flagsFollow(engine.extraArgs)) return true;
+      if (_envFollows(engine.extraEnv)) return true;
+    }
   }
-  return parseEngineFlags(ref.read(engineFlagsProvider)).any(
-        (f) => f == '-L' || f.replaceAll('_', '-').contains('copy-links'),
-      ) ||
-      ref
-          .read(hostEnvironmentProvider)
-          .keys
-          .any((k) => k.toUpperCase().endsWith('COPY_LINKS'));
+  return _flagsFollow(parseEngineFlags(ref.read(engineFlagsProvider))) ||
+      _envFollows(ref.read(hostEnvironmentProvider));
 }
+
+bool _flagsFollow(Iterable<String> flags) => flags.any(
+  (f) => f == '-L' || f.replaceAll('_', '-').contains('copy-links'),
+);
+
+bool _envFollows(Map<String, String> env) =>
+    env.keys.any((k) => k.toUpperCase().endsWith('COPY_LINKS'));

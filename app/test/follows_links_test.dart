@@ -72,6 +72,29 @@ void main() {
     );
   });
 
+  test('the spawned engine\'s own extra args and environment count too', () {
+    expect(
+      box(
+        client: HttpRcloneClient(
+          instanceTag: 'follows-test',
+          rclonePath: '/bin/false',
+          extraArgs: const ['--copy-links'],
+        ),
+      ).read(_follows),
+      isTrue,
+    );
+    expect(
+      box(
+        client: HttpRcloneClient(
+          instanceTag: 'follows-test',
+          rclonePath: '/bin/false',
+          extraEnv: const {'RCLONE_COPY_LINKS': '1'},
+        ),
+      ).read(_follows),
+      isTrue,
+    );
+  });
+
   test('an engine Airclone did not start is unknown', () {
     final remote = RemoteRcloneClient(
       baseUrl: Uri.parse('http://127.0.0.1:5572/'),
