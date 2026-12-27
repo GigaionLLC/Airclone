@@ -1242,7 +1242,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          # From our own Mac, saving the cache can take longer than the job may.
+          cache: ${{ matrix.arch != 'arm64' }}
       - name: Build airclone-cli for macOS ${{ matrix.arch }}
         run: dart tool/build_cli.dart --out build/airclone-cli-macos-${{ matrix.arch }}
       - name: The slice is one Mac kind
