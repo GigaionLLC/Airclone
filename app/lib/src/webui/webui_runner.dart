@@ -23,6 +23,7 @@ import '../headless/headless_runner.dart' show startEngineUnattended;
 import '../state/engine_controller.dart';
 import '../state/quick/quick_client.dart';
 import '../state/settings_file.dart';
+import '../state/webui_activity.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
 import 'webui_options.dart';
@@ -55,6 +56,9 @@ Future<int> _run(List<String> args) async {
 
   WidgetsFlutterBinding.ensureInitialized();
   final container = ProviderContainer();
+  // This process is the Web UI: its pages follow their own jobs, so the engine
+  // must not shorten job expiry behind them.
+  container.read(webUiOnProvider.notifier).state = true;
 
   // Same hydration sync-point the headless runner uses: the engine reads saved
   // flags and the config-path override out of SharedPreferences during

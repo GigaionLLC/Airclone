@@ -2,6 +2,7 @@ import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../overflow_name.dart';
 import 'linux_button.dart' show linuxFrame;
 import 'linux_icons.dart';
@@ -208,7 +209,11 @@ class _LinuxSidebarRowState extends State<LinuxSidebarRow> {
     );
     if (widget.pale) row = Opacity(opacity: .45, child: row);
     if (widget.tooltip case final says?) {
-      row = Tooltip(message: says, excludeFromSemantics: true, child: row);
+      row = Tooltip(
+        message: displayName(says),
+        excludeFromSemantics: true,
+        child: row,
+      );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/browser_controller.dart';
 import '../state/config_transfer_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/remotes_provider.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
@@ -26,8 +28,15 @@ Future<void> showRemoveAllRemotesDialog(
       if (!r.isLocal) r.name,
   ];
   if (names.isEmpty) {
+    final engine = ref.read(engineControllerProvider);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('There are no remotes to remove.')),
+      SnackBar(
+        content: Text(
+          engine.isReady
+              ? 'There are no remotes to remove.'
+              : engine.cloudsNote ?? 'The engine is still starting',
+        ),
+      ),
     );
     return;
   }
@@ -66,7 +75,7 @@ Future<void> showRemoveAllRemotesDialog(
             ? 'Removed ${result.deleted.length} remote(s). A backup of your '
                   'config was saved first.'
             : 'Removed ${result.deleted.length}, but $failed could not be '
-                  'removed: ${result.failed.map((f) => f.name).join(', ')}',
+                  'removed: ${displayName(result.failed.map((f) => f.name).join(', '))}',
       ),
     ),
   );

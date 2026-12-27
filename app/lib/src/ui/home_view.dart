@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'quick_connect_dialog.dart';
@@ -6,6 +7,7 @@ import '../state/quick/quick_connections.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/device_form.dart';
+import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/recent_locations.dart';
 import '../state/remotes_provider.dart';
@@ -94,6 +96,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final chrome = AircloneTheme.chromeOf(context);
+    final ready = ref.watch(
+      engineControllerProvider.select((e) => e.phase == EnginePhase.ready),
+    );
     final bookmarks = ref.watch(orderedBookmarksProvider);
     final recents = ref.watch(recentLocationsProvider);
     final drives = ref.watch(drivesProvider);
@@ -102,6 +107,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final cloud = remotes.where((r) => !r.isLocal).toList();
     final coloured = chrome.colouredFolderIcons;
     final filtering = _query.isNotEmpty;
+    final cloudsNote = filtering ? null : ref.watch(cloudsNoteProvider);
 
     Widget section(String title, List<Widget> tiles) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,7 +166,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: localKindIcon(d.kind),
             iconColor: coloured ? localKindAccent(d.kind) : null,
-            title: d.remote.name,
+            title: displayName(d.remote.name),
             onTap: () => widget.onOpen(d.remote, ''),
           ),
       for (final l in locations)
@@ -168,7 +174,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: localKindIcon(l.kind),
             iconColor: coloured ? localKindAccent(l.kind) : null,
-            title: l.remote.name,
+            title: displayName(l.remote.name),
             onTap: () => widget.onOpen(l.remote, ''),
           ),
     ];
@@ -178,7 +184,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           _Tile(
             icon: Icons.cloud_outlined,
             remote: r,
-            title: r.name,
+            title: displayName(r.name),
             subtitle: chrome.tileShowsSubtitle ? serviceName(r.type) : null,
             onTap: () => widget.onOpen(r, ''),
           ),
@@ -188,14 +194,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
           icon: Icons.add,
           title: 'Add a remote',
           outlined: true,
-          onTap: () => showAddRemoteDialog(context),
+          onTap: ready ? () => showAddRemoteDialog(context) : null,
         ),
       if (!filtering && ref.watch(quickConnectAllowedProvider))
         _Tile(
           icon: Icons.bolt,
           title: 'Quick Connect',
           outlined: true,
-          onTap: () => showQuickConnect(context),
+          onTap: ready ? () => showQuickConnect(context) : null,
         ),
     ];
 
@@ -213,7 +219,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
       if (recentTiles.isNotEmpty) section('Recent', recentTiles),
       if (deviceTiles.isNotEmpty)
         section(ref.watch(deviceFormProvider).thisOneTitle, deviceTiles),
-      if (cloudTiles.isNotEmpty) section('Cloud', cloudTiles),
+      if (cloudTiles.isNotEmpty || cloudsNote != null)
+        section('Cloud', [
+          if (cloudsNote != null)
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                cloudsNote,
+                style: TextStyle(color: c.textFaint, fontSize: 13),
+              ),
+            ),
+          ...cloudTiles,
+        ]),
       if (filtering &&
           favTiles.isEmpty &&
           recentTiles.isEmpty &&
@@ -319,7 +336,7 @@ class _Tile extends StatelessWidget {
   final String? subtitle;
   final Color? iconColor;
   final bool outlined;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -353,7 +370,7 @@ class _Tile extends StatelessWidget {
                   OverflowName(
                     title,
                     style: TextStyle(
-                      color: c.text,
+                      color: onTap == null ? c.textFaint : c.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),

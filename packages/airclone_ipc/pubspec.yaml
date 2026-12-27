@@ -1,0 +1,26 @@
+name: airclone_ipc
+description: >-
+  The local, same-user bridge endpoint Airclone uses between its app process
+  and the thin clients on the same computer.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/GigaionLLC/Airclone
+issue_tracker: https://github.com/GigaionLLC/Airclone/issues
+topics:
+  - ipc
+  - unix-socket
+  - named-pipe
+  - ffi
+
+# PURE DART on purpose: no `flutter:` SDK entry, so an accidental
+# `package:flutter` import fails at `dart pub get` rather than at review time.
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  # libc chmod/mkdir/lstat and the Win32 pipe/DACL calls.
+  ffi: ^2.1.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^6.0.0

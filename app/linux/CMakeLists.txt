@@ -74,10 +74,17 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# A newer compiler has new warnings, and whoever builds from source may have
+# one. In code that is not ours they are shown and stop nothing; our own runner
+# keeps -Werror.
+foreach(plugin ${FLUTTER_PLUGIN_LIST})
+  if(TARGET ${plugin}_plugin)
+    target_compile_options(${plugin}_plugin PRIVATE -Wno-error)
+  endif()
+endforeach()
+
 # tray_manager (#54) calls app_indicator_new(), which current
-# libayatana-appindicator marks deprecated; -Werror (APPLY_STANDARD_SETTINGS)
-# would make that fatal. Relaxed for that third-party target only, never for
-# our own runner code.
+# libayatana-appindicator marks deprecated. Known, so it is not shown.
 if(TARGET tray_manager_plugin)
   target_compile_options(tray_manager_plugin PRIVATE -Wno-deprecated-declarations)
   # Ubuntu's ayatana-appindicator3-0.1.pc (0.5.x) lists libayatana-indicator3

@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 
+import 'package:airclone/src/state/replacement_check.dart';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/ui/layout_kit/menu.dart';
@@ -54,7 +55,11 @@ class _Archives extends ArchiveService {
   @override
   Future<String> listContents(ArchiveCommand cmd) async => 'inside.txt';
   @override
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async => 0;
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async => 0;
 }
 
 /// It fetches the file and hands it to the system.

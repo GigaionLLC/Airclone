@@ -32,6 +32,7 @@ int compareRcloneFiles(
   SortKey key,
   bool ascending, {
   bool foldersFirst = true,
+  int? Function(RcloneFile)? folderBytes,
 }) {
   // Folders first — this is independent of sort key/direction.
   if (foldersFirst && a.isDir != b.isDir) {
@@ -44,7 +45,18 @@ int compareRcloneFiles(
     case SortKey.name || SortKey.type:
       primary = a.name.toLowerCase().compareTo(b.name.toLowerCase());
     case SortKey.size:
-      primary = a.size.compareTo(b.size);
+      final aSize = a.isDir
+          ? folderBytes?.call(a)
+          : a.size >= 0
+          ? a.size
+          : null;
+      final bSize = b.isDir
+          ? folderBytes?.call(b)
+          : b.size >= 0
+          ? b.size
+          : null;
+      if ((aSize == null) != (bSize == null)) return aSize == null ? 1 : -1;
+      primary = aSize == null ? 0 : aSize.compareTo(bSize!);
     case SortKey.modified:
       // Nulls last, regardless of direction.
       final am = a.modTime;

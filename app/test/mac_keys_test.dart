@@ -37,6 +37,7 @@ const _table = {
   ),
   'copy': (['Ctrl+C'], ['Cmd+C']),
   'cut': (['Ctrl+X'], <String>[]),
+  'undo': (['Ctrl+Z'], ['Cmd+Z']),
   'paste': (['Ctrl+V'], ['Cmd+V']),
   'moveHere': (['Ctrl+Alt+V'], ['Cmd+Option+V']),
   'duplicate': (['Ctrl+D'], ['Cmd+D']),

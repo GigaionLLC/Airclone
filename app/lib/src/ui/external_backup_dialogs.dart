@@ -9,6 +9,7 @@
 /// your cloud credentials in shared storage by accident.
 library;
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -407,7 +408,7 @@ Future<void> showRestoreBackupOffer(
               ),
               const SizedBox(height: 4),
               Text(
-                backup.path,
+                displayName(backup.path),
                 style: TextStyle(color: c.textFaint, fontSize: 11),
               ),
             ],

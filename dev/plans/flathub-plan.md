@@ -20,6 +20,11 @@
 * **Out of scope:** submitting anything, and every Flathub-facing action (fork, PR, contacting
   reviewers). Nothing in this document authorises that.
 
+> **Changed since (checked 2026-12-27).** Flathub now forbids AI-made or AI-assisted content in the
+> **manifest**, also when disclosed, and AI-made text or reviews for the submission. So everything below that
+> lets an agent prepare a Flathub manifest is void: a person writes it, and `app/linux/packaging/com.gigaionllc.airclone.yml`
+> must not be copied into it. Submitting is decided (2026-12-27); AI work in this repo stays allowed and is disclosed.
+
 > **Re-read the policy before resuming.** Flathub's AI rule changed twice in four months — a blanket
 > ban in May 2026, then disclosure from 2026-09-04. Everything below reflects the docs as of
 > 2026-09-13.

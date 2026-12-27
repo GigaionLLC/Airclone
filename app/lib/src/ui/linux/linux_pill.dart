@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../state/display_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,7 +80,7 @@ class _LinuxPillState extends ConsumerState<LinuxPill> {
           // A long name loses its middle, and never the size behind it.
           child: one
               ? LinuxName(text, style: s.body)
-              : Text(text, style: s.body),
+              : Text(displayText(text), style: s.body),
         ),
       ),
     );

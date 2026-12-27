@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
@@ -343,7 +344,7 @@ class _TabState extends ConsumerState<_Tab> {
     final s = LinuxStyle.of(context);
     final tab = widget.tab;
     final touch = s.size.input == LinuxInput.touch;
-    final name = tab.front.isHome ? linuxPlaces : tab.label;
+    final name = tab.front.isHome ? linuxPlaces : displayName(tab.label);
     final closes = widget.front || widget.hovered || _keys;
     return MouseRegion(
       onEnter: (_) => widget.onHover(true),
@@ -360,7 +361,7 @@ class _TabState extends ConsumerState<_Tab> {
               child: Tooltip(
                 message: [
                   for (final side in tab.sides)
-                    side.isHome ? linuxPlaces : side.location,
+                    side.isHome ? linuxPlaces : displayName(side.location),
                 ].join('\n'),
                 // The long press of a finger opens the menu.
                 triggerMode: touch ? TooltipTriggerMode.manual : null,
@@ -468,7 +469,7 @@ class _TabState extends ConsumerState<_Tab> {
                     child: LinuxButton(
                       glyph: Glyph.close,
                       label: 'Close tab',
-                      tooltip: 'Close $name',
+                      tooltip: 'Close ${displayName(name)}',
                       iconSize: 12,
                       width: LinuxSizes.searchWidth,
                       onPressed: _close,

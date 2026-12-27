@@ -228,6 +228,7 @@ void main() {
       AppCommands.disconnectQuick,
       AppCommands.forward,
       AppCommands.reopenTab,
+      AppCommands.undo,
       AppCommands.closeTabsRight,
       AppCommands.showInFolder,
       AppCommands.showThumbnail,

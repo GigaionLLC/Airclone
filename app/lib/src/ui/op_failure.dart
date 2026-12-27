@@ -1,12 +1,14 @@
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
+import '../state/display_name.dart';
 import '../state/diagnostics.dart';
 
 /// [error] as something to show a person. The engine's reason can quote a
 /// request URL with its credentials, so it is redacted.
-String failureReason(Object error) =>
-    redactSensitive(error is RcloneException ? error.message : '$error');
+String failureReason(Object error) => displayName(
+  redactSensitive(error is RcloneException ? error.message : '$error'),
+);
 
 /// Runs [action]. When it fails, says "[couldNot]: reason" on the page and
 /// returns false, so a caller cannot let a failure pass for success. [reason] can
@@ -29,7 +31,7 @@ Future<bool> runOrReport(
         ..showSnackBar(
           SnackBar(
             content: Text(
-              '$couldNot: ${reason?.call(e) ?? failureReason(e)}',
+              displayName('$couldNot: ${reason?.call(e) ?? failureReason(e)}'),
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
             ),

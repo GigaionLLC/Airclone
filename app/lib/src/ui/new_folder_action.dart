@@ -2,7 +2,9 @@ import 'package:airclone_rc/airclone_rc.dart' show RcloneFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/browser_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/folder_outcome.dart';
 import 'change_failure.dart';
@@ -18,6 +20,7 @@ Future<void> createFolderIn(
   WidgetRef ref,
   int index,
 ) async {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final state = ref.read(paneProvider(index));
   final remote = state.remote;
   if (remote == null) return;
@@ -36,7 +39,7 @@ Future<void> createFolderIn(
   if (name == null || !context.mounted) return;
   final made = await runOrReport(
     context,
-    "Couldn't create $name",
+    "Couldn't create ${displayName(name)}",
     () => ops.newFolder(remote, folder, name),
     reason: (e) => changeFailureReason(
       '$e',
@@ -76,7 +79,7 @@ Future<void> createFolderIn(
     ..showSnackBar(
       SnackBar(
         content: Text(
-          'The folder "$name" was not made. ${remote.name} may only be '
+          'The folder "${displayName(name)}" was not made. ${displayName(remote.name)} may only be '
           'readable, or keep no empty folders.',
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/job.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
@@ -180,7 +181,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
               const SizedBox(width: Space.x2),
               Expanded(
                 child: OverflowName(
-                  remote.name,
+                  displayName(remote.name),
                   style: TextStyle(
                     color: c.text,
                     fontSize: 13,
@@ -215,7 +216,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         _preview(c, state, f),
         const SizedBox(height: Space.x3),
         Text(
-          f.name,
+          displayName(f.name),
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -237,7 +238,7 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
         _card(c, [
           _row(c, 'Modified', explorerDate(context, f.modTime)),
           _row(c, 'Path', fullPath),
-          _row(c, 'Remote', remote.name),
+          _row(c, 'Remote', displayName(remote.name)),
         ]),
       ],
     );

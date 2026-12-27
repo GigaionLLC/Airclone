@@ -3,6 +3,7 @@
 /// words of this layout; what is not known is left out, never made up.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -175,7 +176,7 @@ class LinuxFactRow extends StatelessWidget {
         children: [
           Text(label, style: s.caption),
           Text(value),
-          if (note case final note?) Text(note, style: s.caption),
+          if (note case final note?) Text(displayText(note), style: s.caption),
         ],
       ),
     );
@@ -310,7 +311,7 @@ class _LinuxFolderSizeState extends ConsumerState<LinuxFolderSize> {
           if (busy)
             Text('Working it out\u2026', style: s.caption)
           else if (_failed case final why?)
-            Text(why, maxLines: 3, style: s.caption)
+            Text(displayText(why), maxLines: 3, style: s.caption)
           else if (!widget.remote.isLocal)
             Text('Asks the remote for every folder in it', style: s.caption),
         ],

@@ -151,6 +151,12 @@ final cloudFoldersProvider =
       CloudFoldersController.new,
     );
 
+/// Folded folders that are shown open for now, because the app went into one of
+/// them by itself. The user's own choice in [CloudFolders.folded] stays.
+final cloudFoldersOpenForNowProvider = StateProvider<Set<String>>(
+  (_) => const {},
+);
+
 class CloudFoldersController extends Notifier<CloudFolders> {
   static const key = 'cloud_folders_v1';
 

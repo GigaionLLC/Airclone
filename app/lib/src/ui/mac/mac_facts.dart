@@ -2,6 +2,7 @@
 /// files those are.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -265,7 +266,7 @@ class MacFactRow extends StatelessWidget {
               ],
             ),
             if (note case final note?)
-              Text(note, textAlign: TextAlign.end, style: quiet),
+              Text(displayText(note), textAlign: TextAlign.end, style: quiet),
           ],
         ),
       ),

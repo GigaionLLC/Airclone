@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/device_form.dart';
 import '../../state/window_tabs.dart';
@@ -86,7 +87,7 @@ class ExplorerCompactTabs extends ConsumerWidget {
                 onMenu: () => showExplorerCompactCommands(
                   context,
                   ref,
-                  title: tab.label,
+                  title: displayName(tab.label),
                   scope: (_) => CommandScope(
                     window.context,
                     window.ref,
@@ -176,7 +177,7 @@ class _TabRow extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               OverflowName(
-                                tab.label,
+                                displayName(tab.label),
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: s.c.text,
@@ -187,7 +188,7 @@ class _TabRow extends ConsumerWidget {
                               ),
                               if (tab.location != tab.label)
                                 OverflowName(
-                                  tab.location,
+                                  displayName(tab.location),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: s.c.textMuted,
@@ -205,7 +206,7 @@ class _TabRow extends ConsumerWidget {
           ),
           ExplorerChromeButton(
             icon: FluentIcons.dismiss_20_regular,
-            tooltip: 'Close ${tab.label}',
+            tooltip: 'Close ${displayName(tab.label)}',
             width: 48,
             height: 48,
             muted: true,

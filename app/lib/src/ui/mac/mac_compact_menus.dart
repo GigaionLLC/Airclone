@@ -66,6 +66,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.uploadFile,
           if (s.ref.read(clipboardControllerProvider).isNotEmpty) ...[
             AppCommands.paste,
+            AppCommands.undo,
             AppCommands.moveHere,
           ],
         ],

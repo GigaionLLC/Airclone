@@ -36,6 +36,11 @@ List<Remote> savedOnly(Iterable<Remote>? remotes) => [
     if (!r.temporary) r,
 ];
 
+/// See [EngineUi.cloudsNote].
+final cloudsNoteProvider = Provider<String?>(
+  (ref) => ref.watch(engineControllerProvider.select((e) => e.cloudsNote)),
+);
+
 /// Loads the list of browsable locations: every configured rclone remote (from
 /// `config/dump`) plus a synthetic local-disk peer.
 final remotesProvider = FutureProvider<List<Remote>>((ref) async {

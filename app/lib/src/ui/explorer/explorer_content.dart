@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../../state/shell_layout.dart';
 import '../commands/entry_target.dart';
 import '../commands/window_scope.dart';
@@ -29,6 +30,7 @@ import 'explorer_regions.dart';
 import 'explorer_session.dart';
 import 'explorer_style.dart';
 import 'explorer_this_pc.dart';
+import '../startup_content_trace.dart';
 
 /// What opens the menus, and what takes files dropped on a place.
 typedef ExplorerMenus = ({
@@ -67,10 +69,13 @@ class ExplorerContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) return EngineGate(engine: engine);
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
+      return EngineGate(engine: engine);
+    }
     // What is open belongs to the layout before this one until the session has
     // begun.
     if (!ref.watch(explorerSessionProvider)) return const SizedBox.expand();
+    traceStartupContent(ref);
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,
       child: KitSides(

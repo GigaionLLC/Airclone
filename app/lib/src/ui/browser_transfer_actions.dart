@@ -6,6 +6,7 @@
 /// serving the page. This file is the only place that distinction lives.
 library;
 
+import '../state/display_name.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,8 +113,8 @@ Future<void> uploadFromBrowser(
         SnackBar(
           content: Text(
             picked.length == 1
-                ? 'Uploading $name…'
-                : 'Uploading $name (${done + 1} of ${picked.length})…',
+                ? 'Uploading ${displayName(name)}…'
+                : 'Uploading ${displayName(name)} (${done + 1} of ${picked.length})…',
           ),
         ),
       );
@@ -182,7 +183,9 @@ Future<void> uploadDroppedBytes(
     folderPath: folderPath,
     send: (step) async {
       final name = step.dst;
-      messenger.showSnackBar(SnackBar(content: Text('Uploading $name...')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Uploading ${displayName(name)}...')),
+      );
       try {
         await (client as ObjectUploader).putObject(
           remote.fs,
@@ -190,10 +193,12 @@ Future<void> uploadDroppedBytes(
           file.bytes,
           length: file.size,
         );
-        messenger.showSnackBar(SnackBar(content: Text('Uploaded $name.')));
+        messenger.showSnackBar(
+          SnackBar(content: Text('Uploaded ${displayName(name)}.')),
+        );
       } catch (e) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Upload failed: $name: $e')),
+          SnackBar(content: Text('Upload failed: ${displayName(name)}: $e')),
         );
       }
     },

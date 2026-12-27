@@ -18,12 +18,14 @@ bool? debugDragsInApp;
 /// shortcuts (Space/Enter/Backspace…) and clipboard chords must not fire while
 /// the user is typing — CallbackShortcuts sits closer to the focus leaf than
 /// the framework's text-editing shortcuts and would steal the key otherwise.
-bool textEditingHasFocus() {
+bool textEditingHasFocus() => textFieldHasFocus() || ownKeysHaveFocus();
+
+/// Whether the keyboard is in a text field, and not only on a button beside it.
+bool textFieldHasFocus() {
   final ctx = FocusManager.instance.primaryFocus?.context;
-  if (ctx == null) return false;
-  return ctx.widget is EditableText ||
-      ctx.findAncestorStateOfType<EditableTextState>() != null ||
-      ownKeysHaveFocus();
+  return ctx != null &&
+      (ctx.widget is EditableText ||
+          ctx.findAncestorStateOfType<EditableTextState>() != null);
 }
 
 /// Whether the keyboard is inside [OwnKeys].

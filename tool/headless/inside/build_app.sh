@@ -28,10 +28,13 @@ if [ ! -f .dart_tool/package_config.json ] || [ "$(cat /work/.deps 2>/dev/null)"
   flutter pub get --enforce-lockfile
   echo "$deps" >/work/.deps
 fi
-flutter build linux --release --no-pub
+mode="${LAB_BUILD_MODE:-release}"
+defines=()
+[ "$mode" != profile ] || defines+=(--dart-define=AIRCLONE_STARTUP_TRACE=true)
+flutter build linux "--$mode" --no-pub "${defines[@]}"
 
 rm -rf /work/bundle.new
-cp -a build/linux/x64/release/bundle /work/bundle.new
+cp -a "build/linux/x64/$mode/bundle" /work/bundle.new
 cp /opt/rclone/rclone /work/bundle.new/rclone
 rm -rf /work/bundle
 mv /work/bundle.new /work/bundle

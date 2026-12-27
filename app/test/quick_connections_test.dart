@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/quick/quick_client.dart';
 import 'package:airclone/src/state/quick/quick_connections.dart';
 import 'package:airclone/src/state/quick/quick_login.dart';
@@ -28,6 +29,11 @@ void main() {
     checks = FakeChecks();
     box = ProviderContainer(overrides: quickOverrides(engine, checks));
     addTearDown(box.dispose);
+    // An open server has a temp folder for its files: let go of it first.
+    addTearDown(() async {
+      final client = box.read(engineControllerProvider).client;
+      if (client is QuickClient) await client.closeFiles();
+    });
   });
 
   Future<QuickConnection> open([

@@ -44,6 +44,11 @@ class _Lanes {
   }
 }
 
+/// Where links are looked for: on SFTP servers, on every disk (for a delete or
+/// for a move/rename, which the engine's own flag can make follow links), or
+/// only on remotes set to follow links.
+enum _End { server, disk, following, anyDisk }
+
 /// Links on an SFTP server.
 ///
 /// The engine shows a link to a folder as an ordinary folder and says nothing
@@ -56,10 +61,30 @@ class _Lanes {
 /// An alias, a crypt, a union and others can have such a server behind them.
 /// Their settings are followed down to it. Where that is not possible this
 /// throws, and the caller must not go on.
+///
+/// [onDisk] and [following] are the same for a disk behind such a remote. There
+/// the engine follows links when it is told to (`copy_links`).
 class ServerLinks {
-  ServerLinks(this._client);
+  ServerLinks(this._client) : _end = _End.server, _configs = {}, _saved = {};
+  ServerLinks._of(ServerLinks other, this._end)
+    : _client = other._client,
+      _configs = other._configs,
+      _saved = other._saved;
 
   final RcloneClient _client;
+  final _End _end;
+
+  /// For a delete. The engine can also follow links by a flag of its own, and
+  /// does not tell, so this takes every disk for one that does.
+  late final onDisk = ServerLinks._of(this, _End.disk);
+
+  /// For a move, which should not search a disk that follows no links.
+  late final following = ServerLinks._of(this, _End.following);
+
+  /// For a move or rename: the engine's own flag may make any disk follow
+  /// links, so every disk is taken for one that does.
+  late final anyDisk = ServerLinks._of(this, _End.anyDisk);
+
   RcOperations get _ops => RcApi(_client).operations;
 
   static const _purge = 'operations/purge';
@@ -81,7 +106,10 @@ class ServerLinks {
       'idle_timeout=${_idle.inMilliseconds}ms:';
 
   /// For this one operation: by the next, another remote can have the name.
-  final _configs = <String, Map<String, Object?>>{};
+  final Map<String, Map<String, Object?>> _configs;
+
+  /// What the engine said of each name.
+  final Map<String, Map<String, Object?>> _saved;
 
   // Where a remote leads.
 
@@ -116,12 +144,34 @@ class ServerLinks {
   static String _withoutLinks(String head) =>
       '${head.substring(0, head.length - 1)},skip_links=true:';
 
+  static String _withoutCopying(String head) =>
+      '${head.substring(0, head.length - 1)},copy_links=false:';
+
+  static bool _follows(Map<String, Object?> config) => const {
+    'true',
+    't',
+    '1',
+  }.contains('${config['copy_links']}'.toLowerCase());
+
+  /// Whether [fs] is a path of a disk. Only on Windows is `x:` a drive; elsewhere
+  /// a remote can be called that.
+  Future<bool> _isPath(String fs) async =>
+      Natures.isDisk(fs) &&
+      (_end == _End.server || !fs.startsWith(_letter) || await _isWindows);
+  static final _letter = RegExp('^[A-Za-z]:');
+  late final _isWindows = RcApi(
+    _client,
+  ).core.send('core/version', const {}).then((v) => v['os'] == 'windows');
+
   Future<Map<String, Object?>> _configOf(String head) async {
     if (_configs[head] case final known?) return known;
     final (:name, :options) = Natures.partsOf(head);
     var config = name.startsWith(':')
         ? <String, Object?>{'type': name.substring(1), ...options}
-        : {...await RcApi(_client).config.get(name), ...options};
+        : {
+            ...(_saved[name] ??= await RcApi(_client).config.get(name)),
+            ...options,
+          };
     if (config['type'] == null) {
       // Set up in the environment: the engine tells nothing but what it is.
       final info = await _ops.fsInfo(head);
@@ -129,6 +179,8 @@ class ServerLinks {
       if (features is Map && features['Overlay'] == true) throw _unknown();
       if ('${info['String']}'.startsWith('sftp://')) {
         config = {...config, 'type': 'sftp'};
+      } else if ('${info['String']}'.startsWith('Local file system')) {
+        config = {...config, 'type': 'local'};
       }
     }
     return _configs[head] = config;
@@ -160,18 +212,38 @@ class ServerLinks {
       up.contains(RegExp('[ "]')) ? '"${up.replaceAll('"', '""')}"' : up,
   ].join(' ');
 
-  /// [fs] with the links on every SFTP server behind it left out, or [fs] itself
-  /// when there is none.
+  /// [fs] with the links on every SFTP server (or disk) behind it left out, or
+  /// [fs] itself when there is none.
   Future<String> without(String fs) async => await _without(fs, 0) ?? fs;
 
+  /// Whether [a] and [b] become the same remote head with links left out, so
+  /// the engine still moves between them as one rename.
+  Future<bool> unfollowsTogether(String a, String b) async {
+    final (wa, wb) = (await _without(a, 0), await _without(b, 0));
+    if (wa == null || wb == null) return false;
+    return _split(wa).$1 == _split(wb).$1;
+  }
+
   Future<String?> _without(String fs, int depth) async {
-    if (fs.isEmpty || Natures.isDisk(fs)) return null;
+    if (fs.isEmpty) return null;
+    if (await _isPath(fs)) {
+      return _end == _End.disk || _end == _End.anyDisk
+          ? ':local,copy_links=false:$fs'
+          : null;
+    }
     if (depth > 8) throw _unknown();
     final (head, tail) = _split(fs);
     final config = await _configOf(head);
     final remote = config['remote'];
     switch (config['type']) {
+      case 'local':
+        return _end == _End.disk ||
+                _end == _End.anyDisk ||
+                _end == _End.following && _follows(config)
+            ? '${_withoutCopying(head)}$tail'
+            : null;
       case 'sftp':
+        if (_end != _End.server) return null;
         return '${_withoutLinks(head)}$tail';
       case 'union' || 'combine':
         var found = false;
@@ -189,19 +261,29 @@ class ServerLinks {
         final inner = await _without(remote, depth + 1);
         return inner == null ? null : '${_with(head, 'remote', inner)}$tail';
     }
-    // A kind that this does not know, on top of others.
+    // A kind that this does not know, on top of others. A disk is only a reason
+    // to stop when it is known to follow links.
+    final look = _end == _End.disk ? following : this;
     for (final up in [
       if (remote is String) remote,
       if (config['upstreams'] is String)
         for (final up in _upstreams(config)) up.fs,
     ]) {
-      if (await _without(up, depth + 1) != null) throw _unknown();
+      if (await look._without(up, depth + 1) != null) throw _unknown();
     }
     return null;
   }
 
   Future<List<_Way>> _ways(Place at, [int depth = 0]) async {
     if (await _without(at.fs, depth) case final noLinks?) {
+      _Way onDisk() => (
+        fs: at.fs,
+        noLinks: noLinks,
+        asIs: at.fs,
+        without: noLinks,
+        path: at.path,
+      );
+      if (await _isPath(at.fs)) return [onDisk()];
       final (head, tail) = _split(at.fs);
       final config = await _configOf(head);
       Future<List<_Way>> under(
@@ -219,6 +301,8 @@ class ServerLinks {
           ),
       ];
       switch (config['type']) {
+        case 'local':
+          return [onDisk()];
         case 'sftp':
           return [
             (
@@ -325,6 +409,8 @@ class ServerLinks {
     } catch (_) {
       // Not known, so it is looked for.
     }
+    // On a server that is asked before.
+    if (_end != _End.server && await isLink(at)) return splitOff(at).name;
     return linkIn(at);
   }
 
@@ -474,7 +560,7 @@ class ServerLinks {
       await Future<void>.delayed(_idle * 2);
       wrong = await pass(1);
     }
-    if (most > 1) await Future<void>.delayed(_idle * 2);
+    if (most > 1 && _end == _End.server) await Future<void>.delayed(_idle * 2);
     if (wrong != null) throw wrong;
     return found..sort();
   }
@@ -557,6 +643,11 @@ class ServerLinks {
     for (final (way, path) in links) {
       if (stopped?.call() ?? false) throw _stopped();
       try {
+        if (_end != _End.server) {
+          // Takes a link, or a folder with nothing in it.
+          await _ops.rmdir(way.noLinks, path);
+          continue;
+        }
         if (!checked.contains(way.fs)) {
           await _makeSure(way, splitOff((fs: way.fs, path: path)).folder.path);
           checked.add(way.fs);

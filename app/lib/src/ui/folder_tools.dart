@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/file_ops.dart';
@@ -315,8 +316,11 @@ Future<void> showFolderSizeDialog(
   final fs = '${state.remote!.fs}${state.openFolder}';
   await showDialog<void>(
     context: context,
-    builder: (dctx) =>
-        _SizeDialog(fs: fs, label: '${state.remote!.name}:${state.openFolder}'),
+    builder: (dctx) => _SizeDialog(
+      fs: fs,
+      label:
+          '${displayName(state.remote!.name)}:${displayName(state.openFolder)}',
+    ),
   );
 }
 
@@ -439,7 +443,7 @@ Future<void> confirmEmptyTrash(
       backgroundColor: c.surfaceRaised,
       title: const Text('Empty trash'),
       content: Text(
-        'Permanently remove "${remote.name}"\'s trashed files and '
+        'Permanently remove "${displayName(remote.name)}"\'s trashed files and '
         'incomplete uploads to reclaim space? This cannot be undone.',
         style: TextStyle(color: c.textMuted, fontSize: 13),
       ),

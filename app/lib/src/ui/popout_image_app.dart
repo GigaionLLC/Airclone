@@ -7,6 +7,8 @@ import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
 import 'zoomable_network_image.dart';
 
+import '../state/display_name.dart';
+
 /// The ONLY file that references `desktop_multi_window`. Everything here is
 /// desktop-only and reached solely behind Platform gates (main.dart's dispatch
 /// and quick_look.dart's trigger), so mobile builds — where the plugin has no
@@ -72,7 +74,7 @@ class PopoutImageApp extends StatelessWidget {
     return MaterialApp(
       // OS window title = the first image (paging updates the in-window bar,
       // not the native chrome title, which is fine for a viewer).
-      title: args.initialName,
+      title: displayName(args.initialName),
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       home: _PopoutImageWindow(args: args),
@@ -149,7 +151,7 @@ class _PopoutImageWindowState extends State<_PopoutImageWindow> {
                   const SizedBox(width: Space.x3),
                   Expanded(
                     child: Text(
-                      entry.name,
+                      displayName(entry.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

@@ -40,14 +40,15 @@ class ExplorerTreeRows {
   final _sorted = Expando<(Object, List<RcloneFile>)>();
 
   List<TreeRow> of(BrowserState s, {bool? byType}) {
-    final order = (s.sortKey, s.ascending, byType);
-    List<RcloneFile> sorted(List<RcloneFile> files) {
+    final order = (s.sortKey, s.ascending, byType, s.orderedFolderSizes);
+    List<RcloneFile> sorted(String folder, List<RcloneFile> files) {
       if (_sorted[files] case (final by, final rows) when by == order) {
         return rows;
       }
       final rows = explorerOrder(
         files,
         key: s.sortKey,
+        folderBytes: (f) => s.folderBytesAt(folder, f),
         ascending: s.ascending,
         byType: byType,
       );
@@ -57,12 +58,12 @@ class ExplorerTreeRows {
 
     return flattenTree(
       rootPath: s.path,
-      rootEntries: sorted(s.shownIn(s.path, s.entries)),
+      rootEntries: sorted(s.path, s.shownIn(s.path, s.entries)),
       tree: s.tree.copyWith(
         children: {
           for (final MapEntry(:key, :value) in s.tree.children.entries)
             if (s.tree.expanded.contains(key))
-              key: sorted(s.shownIn(key, value)),
+              key: sorted(key, s.shownIn(key, value)),
         },
       ),
       filter: s.filter,
@@ -584,6 +585,7 @@ class ExplorerTreeViewState extends State<ExplorerTreeView> {
             onLongPressStart: (d) => _held(row, d),
             child: ExplorerFileItem(
               file: row.file,
+              sizeAt: (remote: widget.state.remote!, path: path),
               view: ExplorerView.details,
               art: widget.artOf(row),
               name: shownName(row.file, widget.options),

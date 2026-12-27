@@ -6,6 +6,13 @@ import 'dart:io';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:test/test.dart';
 
+/// `[a]`, a local remote. Its password is "right".
+const _lockedConfig = '''
+# Encrypted rclone configuration File
+
+RCLONE_ENCRYPT_V0:
+KfsFgVilUb0SjbzSJdqEQ5qYlrLTULCdlp0EFoMRAVD4Eiv1L9IRlshwad8UA4foLOYOSaS+BcyOJA==''';
+
 /// Live integration against a real, locally-built librclone. OPT-IN: set
 /// `AIRCLONE_LIBRCLONE` to the absolute path of a built
 /// `librclone.dll`/`.dylib`/`.so` and ensure its runtime deps are resolvable
@@ -87,6 +94,96 @@ void main() {
       await client.restart();
       final st = await client.status();
       expect(st.state, EngineState.running);
+    });
+
+    group('a config with a password', () {
+      late Directory dir;
+      late String locked;
+
+      setUp(() async {
+        dir = await Directory.systemTemp.createTemp('airclone-locked');
+        locked = '${dir.path}${Platform.pathSeparator}locked.conf';
+        await File(locked).writeAsString(_lockedConfig);
+      });
+      tearDown(() async {
+        await client.quit();
+        await dir.delete(recursive: true);
+      });
+
+      Future<List<dynamic>> remotes(String? password, {String? path}) async {
+        await client.quit();
+        client = FfiRcloneClient(
+          libraryPath: libPath!,
+          configPath: path ?? locked,
+          configPassword: password,
+        );
+        await client.start();
+        return (await client
+                .rpc('config/listremotes')
+                .timeout(const Duration(seconds: 20)))['remotes']
+            as List<dynamic>;
+      }
+
+      final refused = throwsA(
+        isA<RcloneException>().having(
+          (e) => e.message,
+          'message',
+          contains('unable to decrypt configuration'),
+        ),
+      );
+
+      test('a wrong one is an answer, and the right one then works', () async {
+        await expectLater(remotes('wrong'), refused);
+        await expectLater(remotes('wrong'), refused);
+        expect(await remotes('right'), ['a']);
+        // Not opened by the key of before.
+        await expectLater(remotes('wrong'), refused);
+        expect(await remotes('right'), ['a']);
+      });
+
+      test('no password is an answer too, also after a right one', () async {
+        await expectLater(remotes(null), refused);
+        expect(await remotes('right'), ['a']);
+        await expectLater(remotes(null), refused);
+      });
+
+      test('the next config is not saved with the password of this', () async {
+        expect(await remotes('right'), ['a']);
+        await client.rpc('config/create', {
+          'name': 'b',
+          'type': 'local',
+          'parameters': <String, dynamic>{},
+        });
+        expect(await File(locked).readAsString(), contains('RCLONE_ENCRYPT'));
+        expect(await remotes('right'), unorderedEquals(['a', 'b']));
+
+        final open = '${dir.path}${Platform.pathSeparator}open.conf';
+        await File(open).writeAsString('[c]\ntype = local\n');
+        expect(await remotes(null, path: open), ['c']);
+        await client.rpc('config/create', {
+          'name': 'd',
+          'type': 'local',
+          'parameters': <String, dynamic>{},
+        });
+        expect(await File(open).readAsString(), contains('[d]'));
+      });
+
+      test('an error does not repeat the password', () async {
+        // Refused before it is tried.
+        await expectLater(
+          remotes('  \t'),
+          throwsA(
+            isA<LibrcloneFfiException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('config password'),
+                )
+                .having((e) => e.message, 'message', isNot(contains('\t')))
+                .having((e) => e.message, 'message', isNot(contains('input'))),
+          ),
+        );
+      });
     });
 
     test('_async sync/copy round-trips in-process: jobid → job/status → success '

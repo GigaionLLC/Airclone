@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
@@ -292,7 +293,7 @@ class _TabState extends ConsumerState<_Tab> {
     final tab = widget.tab;
     final front = widget.front;
     final home = macHomeName(ref);
-    final label = tab.front.isHome ? home : tab.label;
+    final label = tab.front.isHome ? home : displayName(tab.label);
     final touch = s.size.input != MacInput.mouse;
     final close = s.size.tabPill - 4;
     final closes = _hover || _ring || touch && front;
@@ -378,7 +379,7 @@ class _TabState extends ConsumerState<_Tab> {
                 child: Tooltip(
                   message: [
                     for (final side in tab.sides)
-                      side.isHome ? home : side.location,
+                      side.isHome ? home : displayName(side.location),
                   ].join('\n'),
                   excludeFromSemantics: true,
                   waitDuration: const Duration(milliseconds: 700),

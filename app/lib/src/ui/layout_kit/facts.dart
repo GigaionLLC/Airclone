@@ -2,6 +2,7 @@
 /// pane or an info window. Worked out without any widgets.
 library;
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -90,7 +91,7 @@ KitFact _storedOn(Remote remote, String home) {
   final service = serviceName(remote.type);
   return KitFact(
     'Stored on',
-    service == remote.name ? service : '${remote.name} ($service)',
+    service == remote.name ? service : '${displayName(remote.name)} ($service)',
   );
 }
 
@@ -178,7 +179,7 @@ KitDetails folderDetails(
   if (picked case [final one]) {
     final f = one.file;
     return KitDetails(
-      title: name?.call(f) ?? f.name,
+      title: displayName(name?.call(f) ?? f.name),
       art: picked,
       measures: f.isDir ? (remote: remote, path: one.path) : null,
       facts: [

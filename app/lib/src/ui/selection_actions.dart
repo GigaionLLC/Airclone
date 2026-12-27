@@ -6,6 +6,7 @@ import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/download_settings.dart';
+import '../state/engine_controller.dart';
 import 'delete_action.dart';
 import 'paste_action.dart';
 
@@ -17,6 +18,7 @@ import 'paste_action.dart';
 
 /// Copy (or [cut]) the selection to the clipboard; paste happens elsewhere.
 void selectionClip(WidgetRef ref, int index, {required bool cut}) {
+  if (!ref.read(engineControllerProvider).isReady) return;
   final state = ref.read(paneProvider(index));
   final remote = state.remote;
   final files = state.selectedEntries;
@@ -37,6 +39,7 @@ Future<bool> selectionDelete(
   int index, {
   bool forGood = false,
 }) async {
+  if (!ref.read(engineControllerProvider).isReady) return false;
   // Capture the notifier up front: it outlives the widget, so the trailing
   // refresh is safe even if the caller unmounts (e.g. a bottom-nav tab switch)
   // during the multi-item delete.

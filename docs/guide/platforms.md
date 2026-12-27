@@ -51,6 +51,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Calculate folder sizes in the list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Automatic sizes for eligible local folders | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -106,11 +108,16 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and font size instead, and the Web UI has the browser's zoom, so they have nothing to add (❌ is
   "not needed", not "not built").
 
+- **Folder sizes** are on request in the Web UI and on mobile and TV. See
+  [Folder sizes in the list](browsing.md#folder-sizes-in-the-list) for when a
+  computer can calculate them by itself.
+
 ## Copying, syncing and transfers
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Copy, Move and Sync, with filters and dry run | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Undo a verified rename or move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Two-way sync (bisync) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Set as sync source, then Sync … into this folder | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Transfer concurrency | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -213,11 +220,29 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   storage and your remotes with it, so this switch keeps an encrypted copy outside the app. See
   [Surviving an uninstall](config-and-devices.md#android-surviving-an-uninstall).
 
+## Command line and AI assistants
+
+Both are for computers: Windows (installer, portable zip and Microsoft Store), the macOS download from the website, and Linux
+(AppImage, tar.gz and Flatpak).
+
+- **The command line** (including `airclone-cli console`, with **rclone commands in the terminal**
+  in Settings → Assistant access) is the program `airclone-cli` (`airclone-cli.exe` on Windows). It is beside
+  `airclone.exe` in the Windows installer and portable zip and in the Windows Store package; inside
+  `Airclone.app/Contents/MacOS/` on macOS; in the Linux AppImage and tar.gz; and in the Flatpak as
+  `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. On
+  Linux and macOS the app's own program also hands a command word (or `--mcp`) over to it, including
+  the AppImage and the Flatpak app. See [The command line](command-line.md).
+- **On the Microsoft Store version** the command is `airclone-cli.exe`; the package puts that name
+  on your command line.
+- **AI assistants** are programs of your own; Airclone has no AI in it. They use **Settings → Assistant access**. The switch **Let commands in a terminal use
+  Airclone** is the second switch on that page and is on the same builds. See
+  [AI assistants](ai-assistants.md).
+
 ## The rclone engine and updates
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| rclone engine included, nothing to download | ✅ | ✅ | ⚠️ one click | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
@@ -225,8 +250,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **macOS (downloaded build)** looks for an rclone already on your Mac. If it finds none, it offers
-  a **Download rclone engine** button on first launch.
+- **Which rclone runs.** The one that came with Airclone, or a newer one you fetched in Settings. Another
+  rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
   Flatpak cannot. Android and iOS always use the engine that shipped with the app.
@@ -324,3 +349,5 @@ serving).
 - [Keeping Airclone in the tray](tray.md): close-to-tray, the tray menu and starting at sign-in
 - [The Web UI](web-ui.md): hosting Airclone for a browser on another device
 - [Your remotes, and moving them between devices](config-and-devices.md): where the config lives, and QR transfer
+- [The command line](command-line.md): every command, `--json` and exit codes
+- [AI assistants](ai-assistants.md): connecting an assistant, places, permissions, questions and limits

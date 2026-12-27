@@ -2,6 +2,7 @@
 /// Look it stays about what it was opened for.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -321,7 +322,7 @@ class _MacInfoPanelState extends ConsumerState<MacInfoPanel> {
     final name = one.file.name;
     final dot = one.file.isDir ? -1 : name.lastIndexOf('.');
     return [
-      _InfoRow('Name', MacFactText(name, align: TextAlign.start)),
+      _InfoRow('Name', MacFactText(displayName(name), align: TextAlign.start)),
       if (dot > 0 && dot < name.length - 1)
         _InfoRow(
           'Extension',
@@ -516,7 +517,10 @@ class _InfoRow extends StatelessWidget {
                 children: [
                   child,
                   if (note case final note?)
-                    Text(note, style: s.text(11, color: s.previewLabel)),
+                    Text(
+                      displayText(note),
+                      style: s.text(11, color: s.previewLabel),
+                    ),
                 ],
               ),
             ),

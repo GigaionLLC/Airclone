@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
+import 'file_undo.dart';
+import 'follows_links.dart';
+import 'name_conflict.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
@@ -168,11 +172,12 @@ class FileOps {
   }
 
   /// Whether there is anything called [name] in the folder [parentPath].
-  Future<bool> isThere(Remote r, String parentPath, String name) async =>
-      await RcApi(
-        _clientFor('operations/stat'),
-      ).operations.stat(r.fs, join(parentPath, name)) !=
-      null;
+  Future<bool> isThere(Remote r, String parentPath, String name) async {
+    final client = _clientFor('operations/stat');
+    final path = join(parentPath, name);
+    return await RcApi(client).operations.stat(r.fs, path) != null ||
+        await DiskLinks(client).isAt((fs: r.fs, path: path));
+  }
 
   /// Renames the entry at [path] within [r] to [newName], keeping it in place.
   ///
@@ -192,12 +197,96 @@ class FileOps {
     String path,
     String newName, {
     bool? isDir,
+    bool recordUndo = false,
+  }) async {
+    if (!recordUndo || newName == path.split('/').last) {
+      await _rename(r, path, newName, isDir: isDir);
+      return;
+    }
+    final client = _clientFor('operations/movefile');
+    final checks = FileUndoChecks(client);
+    final history = _ref.read(undoHistoryProvider.notifier);
+    final generation = history.generation;
+    final old = (remote: r, path: path);
+    final target = (remote: r, path: join(_parentOf(path), newName));
+    var wasLink = false;
+    var known = true;
+    try {
+      wasLink = await checks.isLink(old);
+    } catch (_) {
+      // A rename may still work even when there is too little proof for undo.
+      known = false;
+    }
+    if (!identical(_client, client)) {
+      throw RcloneException('operations/movefile', 'The engine changed.');
+    }
+    final was = await _rename(r, path, newName, isDir: isDir);
+    if (!known) return;
+    final item = await checks.arrival(
+      old,
+      target,
+      isDir: was?.isDir ?? isDir ?? false,
+      size: was?.size,
+      link: wasLink,
+    );
+    if (item != null && identical(_client, client)) {
+      history.remember(UndoAction(rename: true, items: [item]), generation);
+    }
+  }
+
+  Future<String?> undoRename(
+    UndoItem item, {
+    required bool Function() valid,
+  }) async {
+    final client = _clientFor('operations/movefile');
+    Future<void> checkAgain() async {
+      // Looked at afresh each time: nothing is kept from the check before.
+      final why = await FileUndoChecks(client).canRestore(item);
+      if (why != null || !valid() || !identical(_client, client)) {
+        throw RcloneException(
+          'operations/movefile',
+          why ?? 'The location or engine changed.',
+        );
+      }
+    }
+
+    try {
+      await checkAgain();
+    } on RcloneException catch (error) {
+      return error.message;
+    }
+    String? engineError;
+    try {
+      await _rename(
+        item.arrived.remote,
+        item.arrived.path,
+        item.old.path.split('/').last,
+        isDir: item.record.isDir,
+        checkAgain: checkAgain,
+        renameOnly: item.arrived.remote.isDisk,
+      );
+    } on RcloneException catch (error) {
+      engineError = error.message;
+    }
+    if (engineError == null) return null;
+    final where = await FileUndoChecks(client).result(item, rename: true);
+    return where == null ? null : [engineError, where].join(' ');
+  }
+
+  /// Renames, and returns what the listing said of the entry before.
+  Future<RcloneFile?> _rename(
+    Remote r,
+    String path,
+    String newName, {
+    bool? isDir,
+    Future<void> Function()? checkAgain,
+    bool renameOnly = false,
   }) async {
     const method = 'operations/movefile';
     final client = _clientFor(method);
     final parent = _parentOf(path);
     final oldName = path.substring(path.lastIndexOf('/') + 1);
-    if (newName == oldName) return;
+    if (newName == oldName) return null;
     if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
       throw RcloneException(method, '"$newName" cannot be used as a name.');
     }
@@ -237,17 +326,55 @@ class FileOps {
         'There is both a file and a folder with the name "$oldName".',
       );
     }
+    final was = there
+        .where(
+          (e) =>
+              e.name == oldName && e.isDir == (isDir ?? kinds.contains(true)),
+        )
+        .firstOrNull;
     if (isDir ?? kinds.contains(true)) {
       final names = {for (final e in there) e.name};
-      await _renameFolder(client, r, parent, oldName, newName, names);
-      return;
+      await _renameFolder(
+        client,
+        r,
+        parent,
+        oldName,
+        newName,
+        names,
+        checkAgain: checkAgain,
+      );
+      return was;
     }
+    final links = DiskLinks(client);
+    final (from, to) = (
+      (fs: r.fs, path: path),
+      (fs: r.fs, path: join(parent, newName)),
+    );
+    if (await links.isUnseenAt(from)) {
+      await checkAgain?.call();
+      await links.rename(from, to);
+      return was;
+    }
+    // One that leads nowhere is in no listing.
+    if (newName.toLowerCase() != oldName.toLowerCase() &&
+        await links.isAt(to)) {
+      throw RcloneException(
+        method,
+        'A link named "$newName" already exists here.',
+      );
+    }
+    await checkAgain?.call();
     await RcApi(client).operations.moveFile(
       srcFs: r.fs,
       srcRemote: path,
       dstFs: r.fs,
       dstRemote: join(parent, newName),
-      options: const RcOptions(config: {'IgnoreExisting': true}),
+      options: RcOptions(
+        config: {
+          'IgnoreExisting': true,
+          if (renameOnly) ...DiskLinks.renameOnly,
+        },
+      ),
     );
     if (await _stillCalled(client, r, path, newName)) {
       throw RcloneException(
@@ -256,6 +383,7 @@ class FileOps {
         'which was not replaced.',
       );
     }
+    return was;
   }
 
   /// Whether the file at [path] has kept its name. Where only the case was to
@@ -300,8 +428,9 @@ class FileOps {
     String parent,
     String oldName,
     String newName,
-    Set<String> names,
-  ) async {
+    Set<String> names, {
+    Future<void> Function()? checkAgain,
+  }) async {
     const method = 'sync/move';
     // The engine follows it, and would rename the folder that it leads to. Where
     // it moves file by file, it would also empty what a link in it leads to.
@@ -314,10 +443,15 @@ class FileOps {
         'renamed from here, and nothing was changed.',
       );
     }
-    if (await links.linkInRename(from) case final link?) {
+    var link = await links.linkInRename(from);
+    link ??= await links.following.linkInRename(from);
+    if (link == null && followsLinks(_ref) != false) {
+      link = await links.anyDisk.linkInRename(from);
+    }
+    if (link != null) {
       throw RcloneException(
         method,
-        '"$link" in it is a link to another folder on the server, and renaming '
+        '"$link" in it is a link to another folder, and renaming '
         'would empty that folder: the files are moved one by one here. Nothing '
         'was changed.',
       );
@@ -355,6 +489,7 @@ class FileOps {
     final inside = await folders.needsKeeper(from)
         ? ['', ...await folders.foldersIn(from)]
         : null;
+    await checkAgain?.call();
     try {
       if (temp == null) {
         await _moveFolder(client, at(oldName), at(newName));
@@ -624,8 +759,10 @@ class FileOps {
   ) async {
     String? otherCase;
     for (final e in there) {
-      if (e.name == newName) return e.name;
-      if (e.name != oldName && e.name.toLowerCase() == newName.toLowerCase()) {
+      if (canonicalName(e.name) == canonicalName(newName)) return e.name;
+      if (e.name != oldName &&
+          canonicalName(e.name.toLowerCase()) ==
+              canonicalName(newName.toLowerCase())) {
         otherCase = e.name;
       }
     }
@@ -706,27 +843,39 @@ class FileOps {
     CompareJob? job,
   ) async {
     final fs = r.unlinkedFs;
-    final ops = RcApi(client).operations;
-    try {
-      await ops.rmdir(fs, remote);
-      return;
-    } on RcloneException catch (e) {
-      // No system says that of a link. Another answer is not clear enough.
-      if (!e.message.toLowerCase().contains('not empty') &&
-          (await ops.stat(fs, remote))?.isDir != true) {
-        rethrow;
-      }
-    }
+    if (await _removeEmpty(client, fs, remote)) return;
     if (job?.cancelled ?? false) {
       throw RcloneException('operations/purge', 'Stopped.');
     }
     await _purge(client, fs, remote, job);
   }
 
-  /// On an SFTP server the same goes for every link in the folder too, and the
-  /// engine does not say what is one. So these go first (see [ServerLinks]). When
-  /// one cannot be removed, or it is not known what is behind the remote, this
-  /// throws and nothing is deleted.
+  /// Removes [remote] on [fs], which follows no links, when it is a link or an
+  /// empty folder. False when it is a folder with something in it.
+  Future<bool> _removeEmpty(
+    RcloneClient client,
+    String fs,
+    String remote,
+  ) async {
+    final ops = RcApi(client).operations;
+    try {
+      await ops.rmdir(fs, remote);
+      return true;
+    } on RcloneException catch (e) {
+      // No system says that of a link. Another answer is not clear enough.
+      if (!_notEmpty(e) && (await ops.stat(fs, remote))?.isDir != true) {
+        rethrow;
+      }
+      return false;
+    }
+  }
+
+  static bool _notEmpty(RcloneException e) =>
+      e.message.toLowerCase().contains('not empty');
+
+  /// A remote may lead to a disk of this computer, and follow the links there
+  /// (`copy_links`). So on such a one this goes on like [_deleteDiskFolder]. The
+  /// links in the folder are only looked for when they are what is left of it.
   Future<void> _deleteServerFolder(
     RcloneClient client,
     Remote r,
@@ -734,9 +883,50 @@ class FileOps {
     CompareJob? job,
   ) async {
     final links = ServerLinks(client);
-    final noLinks = await links.without(r.fs);
-    if (noLinks == r.fs) return _purge(client, r.fs, remote, job);
+    final fs = await links.onDisk.without(r.fs);
+    if (fs == r.fs) return _deleteBehind(client, links, fs, remote, job);
     final at = (fs: r.fs, path: remote);
+    bool stopped() => job?.cancelled ?? false;
+    try {
+      // Of a union, a part of it may still be in object storage, which has no
+      // empty folders to remove.
+      if (await _removeEmpty(client, fs, remote) &&
+          await RcApi(client).operations.stat(fs, remote) == null) {
+        return;
+      }
+    } on RcloneException {
+      // A union does not find a link that it is not to follow. Each of its
+      // remotes does.
+      if (!await links.onDisk.clear(at, stopped: stopped)) return;
+      rethrow;
+    }
+    if (stopped()) throw RcloneException('operations/purge', 'Stopped.');
+    try {
+      return await _deleteBehind(client, links, fs, remote, job);
+    } on _LostJob {
+      rethrow;
+    } on RcloneException catch (e) {
+      if (stopped() || !_notEmpty(e)) rethrow;
+    }
+    if (!await links.onDisk.clear(at, stopped: stopped, begun: true)) return;
+    // Links to files are left. Those are safe to delete.
+    await _purge(client, r.fs, remote, job);
+  }
+
+  /// On an SFTP server the same goes for every link in the folder too, and the
+  /// engine does not say what is one. So these go first (see [ServerLinks]). When
+  /// one cannot be removed, or it is not known what is behind the remote, this
+  /// throws and nothing is deleted.
+  Future<void> _deleteBehind(
+    RcloneClient client,
+    ServerLinks links,
+    String fs,
+    String remote,
+    CompareJob? job,
+  ) async {
+    final noLinks = await links.without(fs);
+    if (noLinks == fs) return _purge(client, fs, remote, job);
+    final at = (fs: fs, path: remote);
     bool stopped() => job?.cancelled ?? false;
     if (!await links.clear(at, stopped: stopped)) return;
     try {
@@ -749,7 +939,7 @@ class FileOps {
     }
     // Links to files are left, which it did not see. Those are safe to delete.
     if (!await links.clear(at, stopped: stopped, begun: true)) return;
-    await _purge(client, r.fs, remote, job);
+    await _purge(client, fs, remote, job);
   }
 
   Future<void> _purge(

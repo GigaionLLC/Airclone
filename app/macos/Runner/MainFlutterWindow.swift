@@ -38,6 +38,13 @@ func wantsTrayLaunch(_ args: [String]) -> Bool {
   return !wantsNoWindow(args) && args.contains("--tray")
 }
 
+/// `--assistant-host`: started by another program that wants to ask Airclone
+/// something. Hidden like `--tray`, but not for the tray, so Dart is not told of
+/// a tray launch. Dart side: lib/src/assistant/host.dart.
+func wantsAssistantHost(_ args: [String]) -> Bool {
+  return !wantsNoWindow(args) && args.contains("--assistant-host")
+}
+
 class MainFlutterWindow: NSWindow {
   /// The one main window, for AppDelegate (Dock click, login launch).
   static weak var main: MainFlutterWindow?
@@ -56,6 +63,17 @@ class MainFlutterWindow: NSWindow {
   /// This launch should start in the tray.
   private(set) var startedHidden = false
 
+  /// Whether the hidden window was ever shown, and who waits to hear of it.
+  private var shown = false
+  private var untilShown: FlutterResult?
+
+  /// Whether the window was ever put on screen. A hidden-start app has not
+  /// lost its last window before this becomes true.
+  var hasBeenShown: Bool { shown }
+
+  /// Set while the window has the small size of a question: the frame it had.
+  private var frameBefore: NSRect?
+
   /// Held while the window is hidden. A hidden app with no visible window is
   /// what App Nap throttles, and the scheduler and transfers keep time with
   /// Dart timers that must not drift by minutes.
@@ -73,6 +91,7 @@ class MainFlutterWindow: NSWindow {
 
   func hideToTray() {
     orderOut(nil)
+    leaveQuestion()
     alphaValue = 1
     ignoresMouseEvents = false
     if hiddenActivity == nil {
@@ -83,7 +102,31 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
+  /// Shows a hidden window small, for a question. This is not opening Airclone,
+  /// so nobody who waits for that hears of it. False when it cannot be shown.
+  private func showQuestion() -> Bool {
+    if isMiniaturized {
+      deminiaturize(nil)
+    } else if !isVisible {
+      if frameBefore == nil { frameBefore = frame }
+      setContentSize(NSSize(width: 480, height: 440))
+      center()
+      alphaValue = 1
+      ignoresMouseEvents = false
+    }
+    makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    return isVisible
+  }
+
+  private func leaveQuestion() {
+    guard let before = frameBefore else { return }
+    frameBefore = nil
+    setFrame(before, display: true)
+  }
+
   func showFromTray() {
+    leaveQuestion()
     alphaValue = 1
     ignoresMouseEvents = false
     if let a = hiddenActivity {
@@ -93,12 +136,15 @@ class MainFlutterWindow: NSWindow {
     if isMiniaturized { deminiaturize(nil) }
     makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+    shown = true
+    untilShown?(nil)
+    untilShown = nil
   }
 
   /// The red button and Cmd-W both arrive here. A real quit (Cmd-Q, the tray's
   /// Quit) goes through NSApp.terminate and never does.
   override func performClose(_ sender: Any?) {
-    if interceptClose, let channel = windowChannel {
+    if interceptClose || frameBefore != nil, let channel = windowChannel {
       channel.invokeMethod("closeRequested", arguments: nil)
       return
     }
@@ -113,8 +159,25 @@ class MainFlutterWindow: NSWindow {
     case "show":
       showFromTray()
       result(nil)
+    case "showQuestion":
+      if showQuestion() {
+        result(frameBefore != nil)
+      } else {
+        result(FlutterError(code: "no-window", message: "the window cannot be shown", details: nil))
+      }
+    case "endQuestion":
+      // Not one that was opened meanwhile.
+      let up = frameBefore != nil
+      if up { hideToTray() }
+      result(up)
     case "startedHidden":
-      result(startedHidden)
+      result(startedHidden && !wantsAssistantHost(CommandLine.arguments))
+    case "untilShown":
+      if shown {
+        result(nil)
+      } else {
+        untilShown = result  // showFromTray answers
+      }
     case "trayHostAvailable":
       result(true)  // the menu bar is always there
     case "sessionEnding":
@@ -200,7 +263,9 @@ class MainFlutterWindow: NSWindow {
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.willPowerOffNotification, object: nil, queue: nil
     ) { [weak self] _ in self?.powerOffAsked = Date() }
-    if wantsTrayLaunch(CommandLine.arguments) { beginHidden() }
+    if wantsTrayLaunch(CommandLine.arguments) || wantsAssistantHost(CommandLine.arguments) {
+      beginHidden()
+    }
 
     // Hand-written, so it is NOT in GeneratedPluginRegistrant and has to be
     // registered here explicitly.

@@ -3,6 +3,7 @@
 /// same for every style; `side_list.dart` has the dragging.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -321,7 +322,9 @@ KitMenuItem? _explorerSwitch(WidgetRef ref, KitSide side) {
   }
   final shown = ref.read(layoutOptionsProvider).explorerPlaces;
   return KitMenuItem(
-    label: shown ? 'Hide “$name”' : 'Show “$name”',
+    label: shown
+        ? 'Hide “${displayName(name)}”'
+        : 'Show “${displayName(name)}”',
     icon: shown ? side.icons?.hide : side.icons?.show,
     onSelected: () => ref
         .read(layoutOptionsProvider.notifier)
@@ -362,7 +365,7 @@ List<KitMenuEntry> kitPlaceMoveRows(
     if (spot != null) ..._steps(side, spot),
     if (name != null)
       KitMenuItem(
-        label: 'Move the group “$name”',
+        label: 'Move the group “${displayName(name)}”',
         icon: side.icons?.group,
         children: () => kitGroupRows(ref, side, group!),
       ),

@@ -41,7 +41,10 @@ appear as first-class, cancellable jobs.
   connection · Edit · Duplicate · Delete remote — see
   [Remote & Config Management §1](feat-config-management.md#1-where-these-actions-live). Mount and
   Serve are toolbar buttons, Advanced-gated, not tile actions; a sidebar tile is also a **drop
-  target** (§4).
+  target** (§4). In Windows Style the navigation pane starts with `From Explorer` and This PC closed
+  and Quick access and Cloud open, remembers every opened or closed group, disk, cloud and folder
+  (`side_tree_memory.dart`), and can follow the open folder with **Show the open folder in the side
+  bar**; see [Side Bar: Pins and Order](../core/20-explorer-design.md).
 - **Dual pane** (desktop) — two independent browsers side by side; target any remote in either. The
   classic "source on the left, destination on the right, action between them" model.
 - **Tabs per pane** (desktop) — each pane holds multiple tabs, each pinned to a remote + path, so you
@@ -61,6 +64,13 @@ Adding/editing a remote never leaves the explorer:
   `operations/fsinfo` hides actions a backend can't do (public links, about, empty dirs).
 
 See [Core Architecture §5](../core/08-core-architecture.md) for the form/secrets details.
+
+Displayed names and paths use [displayName](../../app/lib/src/state/display_name.dart)
+to mark invisible controls, including in confirmation text. Original names drive
+search, sorting, clipboard paths, and engine calls. Regression checks cover
+[the formatter](../../app/test/display_name_test.dart),
+[rendered views](../../app/test/display_name_surfaces_test.dart) and
+[the view sources](../../app/test/display_name_source_test.dart).
 
 ## 4. In-app drag-and-drop (target-aware)
 
@@ -101,7 +111,23 @@ in-app [`PaneDragData`](../../app/lib/src/ui/pane_drag.dart) as `localData` and,
 the real files ([`drag_out.dart`](../../app/lib/src/ui/drag_out.dart)) — one gesture serving both an in-app drop and an OS drag-out. Plain text rides
 along as the in-app marker, which is how a drop region tells our own drag from an OS one.
 
+Rename and ordinary browser moves can enter [Undo history](../../docs/guide/browsing.md#undo-a-rename-or-move).
+A move or rename that succeeded and replaced nothing is its own proof of arrival, so recording lists
+nothing: one `stat` of what arrived. The checks are made when undoing. A folder is recorded by kind and
+name only. A reverse move is a regular transfer with a final check at dispatch.
+
+Folder sizes use a memory-only cache and one count queue. Manual counts use the
+existing cancellable engine job. Desktop local counts read metadata in an isolate
+with a one-second and 50,000-entry limit, and only publish the result after the
+walk. The sort order takes a snapshot when requested, so cells can update without
+moving the list.
+
 ## 5. The transfer engine (stat-then-dispatch)
+
+While a Replace question is up, the app looks at [the existing destination](../../app/lib/src/state/replacement_check.dart):
+a file, or a folder and what lies directly in it. It looks again at dispatch, and for staged extraction
+before putting the files in place, and refuses only a change it saw. A look that takes more than 10 seconds
+or fails holds nothing up. Times of a folder's files are left out where the storage says reading them is slow.
 
 1. **Stat the source** (`operations/stat` / list metadata) to learn `IsDir`.
 2. **Dispatch on that answer** (the source's shape, not the pair of ends):
@@ -112,6 +138,10 @@ along as the in-app marker, which is how a drop region tells our own drag from a
    - A link on a disk that is **copied** by itself → what it leads to (asked with `listFs`), unless the
      destination is in there, under its own name or any other (`TransferService._leadsTo`). A **move** takes
      the link, so it never empties what is behind it; it fails across disks, and `_orLink` says why.
+   - rclone 1.76.1 and later say of a link that there is nothing, so `movefile` refuses one and would silently
+     replace one in the way. [`disk_links.dart`](../../app/lib/src/state/disk_links.dart) names the link as itself
+     (`links=true`, `name.rclonelink`), allows only a rename (`MaxTransfer: 0`), and looks for a link at the
+     target first. A browser may not set `links`, so there the move of a link is refused.
    - After a folder from a disk, `TransferService._linksIn` lists the links that rclone left out, which it
      only logs. They become `Job.notice` of a job that went well, shown in every transfers list.
    - **Stop while the end of a job is looked into** (`JobsController.onEnded`) only cuts that short. The job
@@ -312,8 +342,10 @@ only when a transfer starts, so what another program writes there during a long 
 **Archives.** *Extract here* (into a subfolder named after the archive), *Extract to…* and *Compress…* ask
 the same question (`askWhereToWrite`). The archive commands ignore `--ignore-existing` and `--immutable`,
 so `ArchiveService.runJob` looks once more right before it starts them; what appears after that is not
-protected. rclone 1.75.1 and later (older ones are refused) stops at a member with `..` in its path and
-puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
+protected. Extraction uses the engine version gate. A zip, and another archive of up to 1 GiB on a local disk,
+is listed first: unsafe or conflicting paths and too little free space refuse it, and the listed size is the
+extraction limit. A list that takes more than 20 seconds or cannot be read is done without. rclone 1.75.1 and
+later refuses a member with `..` in its path and puts absolute paths inside the chosen folder. Over an existing folder an archive is extracted into a new
 folder `airclone-extract-…` inside it and moved into place when it is complete, so a Stop or a full disk
 changes nothing there. A remote that can neither move nor copy by itself is written to directly, and the job
 names the file that may be cut off. Members that get one name overwrite each other; the job then

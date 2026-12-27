@@ -60,6 +60,10 @@ RUNTIME_VERSION="${RUNTIME_VERSION:-$MANIFEST_RUNTIME}"
   echo "No Flutter bundle at $BUNDLE — run 'flutter build linux --release' first." >&2
   exit 1
 }
+[ -x "$BUNDLE/airclone-cli" ] || {
+  echo "No console program at $BUNDLE/airclone-cli — build it with 'dart tool/build_cli.dart --out $BUNDLE' first." >&2
+  exit 1
+}
 command -v flatpak >/dev/null || { echo "flatpak is not installed." >&2; exit 1; }
 command -v flatpak-builder >/dev/null || {
   echo "flatpak-builder is not installed." >&2; exit 1;
@@ -109,11 +113,27 @@ cp "$PKG/fusermount-wrapper.sh" "$CTX/"
 # manifest) while giving Flatpak the single `command` it expects on PATH.
 cat > "$CTX/airclone-launcher" <<'LAUNCHER'
 #!/bin/sh
+# `airclone-cli` starts the hidden host with flatpak-spawn, which waits for the
+# command in the new sandbox to exit. Return the launcher shell at once and keep
+# the app running in that sandbox: otherwise the caller's sandbox and its stdout
+# pipe stay open until the hidden app ends.
+if [ "${1:-}" = "--assistant-host" ]; then
+  /app/airclone/airclone "$@" </dev/null >/dev/null 2>&1 &
+  exit 0
+fi
 # The Flutter binary must be executed from its own directory tree so it can find
 # data/ and lib/ beside itself; exec keeps the PID so the sandbox still tracks it.
 exec /app/airclone/airclone "$@"
 LAUNCHER
 chmod +x "$CTX/airclone-launcher"
+# /app/bin/airclone-cli. The console program stays beside the app under
+# /app/airclone, where it finds Airclone as its sibling; this launcher gives it
+# the name `flatpak run --command=airclone-cli` expects.
+cat > "$CTX/airclone-cli-launcher" <<'LAUNCHER'
+#!/bin/sh
+exec /app/airclone/airclone-cli "$@"
+LAUNCHER
+chmod +x "$CTX/airclone-cli-launcher"
 echo "  staged $(du -sh "$CTX" | cut -f1)"
 
 say "Building"

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../state/display_name.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -251,7 +252,10 @@ class _ExplorerSearchResultsState extends State<ExplorerSearchResults> {
           Icon(icon, size: 16, color: s.c.warning),
           const SizedBox(width: Space.x2),
           Expanded(
-            child: Text(text, style: TextStyle(fontSize: 12, color: s.c.text)),
+            child: Text(
+              displayText(text),
+              style: TextStyle(fontSize: 12, color: s.c.text),
+            ),
           ),
         ],
       ),

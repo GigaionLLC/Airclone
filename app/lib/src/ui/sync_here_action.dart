@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,7 +77,7 @@ Future<void> runMarkedSyncInto(
     if (empty == null) {
       await _refuse(
         context,
-        "Couldn't read ${src.label}, so nothing was synced. The source may be "
+        "Couldn't read ${displayName(src.label)}, so nothing was synced. The source may be "
         'offline, renamed or deleted — check it and mark it again.',
       );
       return;
@@ -84,7 +85,7 @@ Future<void> runMarkedSyncInto(
     if (empty) {
       await _refuse(
         context,
-        '${src.label} is empty or no longer exists. Syncing from it would '
+        '${displayName(src.label)} is empty or no longer exists. Syncing from it would '
         'delete everything in $dstLabel.',
       );
       return;
@@ -127,7 +128,7 @@ Future<void> runMarkedSyncInto(
         if (!context.mounted) return;
         await _refuse(
           context,
-          "Couldn't compare $dstLabel with ${src.label}, so there is nothing "
+          "Couldn't compare $dstLabel with ${displayName(src.label)}, so there is nothing "
           'to preview and nothing was run. ($e)',
         );
         return;
@@ -160,14 +161,14 @@ Future<void> runMarkedSyncInto(
               .read(fileOpsProvider)
               .folderSize(src.fs, job: job)
               .then((r) => r.$1),
-          label: 'Counting what is in ${src.label}…',
+          label: 'Counting what is in ${displayName(src.label)}…',
           onCancel: job.cancel,
         );
       } catch (e) {
         if (job.cancelled || !context.mounted) return;
         await _refuse(
           context,
-          "Couldn't count what is in ${src.label}, so nothing was run. "
+          "Couldn't count what is in ${displayName(src.label)}, so nothing was run. "
           '(${failureReason(e)})',
         );
         return;
@@ -176,7 +177,7 @@ Future<void> runMarkedSyncInto(
       if (n == 0) {
         await _refuse(
           context,
-          '${src.label} contains no files, so syncing from it would delete '
+          '${displayName(src.label)} contains no files, so syncing from it would delete '
           'everything in $dstLabel. Nothing was run.',
         );
         return;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../state/linux_options.dart';
 import 'linux_grid_view.dart' show linuxNameLine;
 import 'linux_item.dart';
@@ -78,7 +79,7 @@ class LinuxGridTile extends StatelessWidget {
               ),
               if (showsFolder)
                 Tooltip(
-                  message: row.folder,
+                  message: displayName(row.folder),
                   excludeFromSemantics: true,
                   child: caption(linuxWhere(row)),
                 ),

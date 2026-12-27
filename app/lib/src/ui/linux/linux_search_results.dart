@@ -2,6 +2,7 @@
 /// none. The results themselves are drawn by the view in use.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,7 +47,8 @@ class LinuxNoResults extends ConsumerWidget {
       SearchScanStatus.scanning => LinuxMessage(
         glyph: Glyph.searchFolder,
         title: 'Searching\u2026',
-        text: 'Looking through $place and all folders in it.',
+        text:
+            'Looking through ${displayName(place ?? '')} and all folders in it.',
         actions: [('Stop', ctrl.cancelSearch)],
       ),
       SearchScanStatus.error => LinuxMessage(
@@ -63,14 +65,14 @@ class LinuxNoResults extends ConsumerWidget {
       ),
       _ when s.filter.trim().isEmpty => LinuxMessage(
         glyph: Glyph.searchFolder,
-        title: 'Search $place',
+        title: 'Search ${displayName(place ?? '')}',
         text: 'Type a part of a name, or of a folder and a name.',
       ),
       _ => LinuxMessage(
         glyph: Glyph.search,
         title: 'No results',
         text:
-            'Nothing in $place or its folders matches.'
+            'Nothing in ${displayName(place ?? '')} or its folders matches.'
             '${_hidden(search.leftOut)}'
             '${_missing(search)}',
       ),
@@ -113,7 +115,7 @@ class LinuxResultsNote extends StatelessWidget {
           children: [
             LinuxIcon(Glyph.warning, color: s.color.warning),
             const SizedBox(width: LinuxSizes.tabInset),
-            Expanded(child: Text(text, style: s.body)),
+            Expanded(child: Text(displayText(text), style: s.body)),
           ],
         ),
       ),

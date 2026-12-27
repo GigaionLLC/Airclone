@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -72,7 +73,7 @@ class _MacColumnGripState extends State<MacColumnGrip> {
     return Semantics(
       container: true,
       slider: true,
-      label: 'Width of ${widget.name}',
+      label: 'Width of ${displayName(widget.name)}',
       value: '${widget.width.round()}',
       increasedValue: '${(widget.width + MacColumnGrip.step).round()}',
       decreasedValue: '${(widget.width - MacColumnGrip.step).round()}',

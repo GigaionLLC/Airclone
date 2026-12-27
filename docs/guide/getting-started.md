@@ -37,11 +37,12 @@ your platform.
 
 | Platform | What happens |
 | :--- | :--- |
-| Windows | The engine ships with the app. Nothing to download. |
+| Windows, Linux, macOS | The engine ships with the app. Nothing to download. |
 | Android | The engine ships inside the app. Nothing to download. |
-| Linux | All three downloads include the engine as a library (`librclone.so`), so Airclone runs straight away with nothing to fetch. If it finds an `rclone` on your machine it prefers that instead. |
-| macOS (direct download) | Airclone looks for an rclone on your machine. If it does not find one, it shows a card headed **Set up the rclone engine** with a **Download rclone engine** button. Press it once; there is nothing else to install. |
 | iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
+
+To use an rclone of your own instead, name it in Settings; see
+[The rclone engine and updates](platforms.md#the-rclone-engine-and-updates).
 
 If the engine stops by itself while you work, Airclone starts it again. If it cannot be started, the
 card is headed **Engine error** and offers **Start again**, and where Airclone can download the
@@ -450,5 +451,7 @@ The phone shell has no keyboard shortcuts.
 - [Config and moving between devices](config-and-devices.md) — where your remotes are stored, and
   how to carry them to another machine.
 - [The command console](console.md) — running rclone commands inside Airclone.
+- [The command line](command-line.md) — Airclone's own commands from a terminal.
+- [AI assistants](ai-assistants.md) — letting an AI program on your computer use Airclone.
 - [Troubleshooting](troubleshooting.md) — when something does not work.
 - [All guide pages](README.md).

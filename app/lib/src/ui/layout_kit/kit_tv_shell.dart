@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/advanced_mode.dart';
 import '../../state/browser_controller.dart';
-import '../../state/engine_controller.dart';
 import '../../state/shell_layout.dart';
 import '../commands/side_panes.dart';
+import '../engine_gate.dart';
 import 'back.dart';
 import 'places.dart';
 import 'transfers.dart';
@@ -333,13 +333,14 @@ class _KitTvShellState extends ConsumerState<KitTvShell> {
     final (home, console) = ref.watch(
       paneProvider(pane).select((s) => (s.remote == null, s.activeIsConsole)),
     );
-    final ready =
-        ref.watch(engineControllerProvider.select((e) => e.isReady)) &&
-        widget.ready;
-    if (!ready || console) return widget.content;
-    return home
-        ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
-        : KitTvFiles(key: ValueKey(('files', pane)), pane: pane);
+    if (!widget.ready || console) return widget.content;
+    return EngineGateBeside(
+      frame: (context, card) =>
+          KitTvLarger(by: KitTvLook.of(context).otherText, child: card),
+      files: home
+          ? KitTvHome(key: ValueKey(('home', pane)), pane: pane)
+          : KitTvFiles(key: ValueKey(('files', pane)), pane: pane),
+    );
   }
 }
 

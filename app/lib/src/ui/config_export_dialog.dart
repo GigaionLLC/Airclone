@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../state/display_name.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -509,7 +510,10 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
       else ...[
         Text('Saved to', style: TextStyle(color: c.textFaint, fontSize: 11)),
         const SizedBox(height: 2),
-        Text(_savedPath!, style: TextStyle(color: c.textMuted, fontSize: 12)),
+        Text(
+          displayName(_savedPath!),
+          style: TextStyle(color: c.textMuted, fontSize: 12),
+        ),
       ],
       const SizedBox(height: Space.x4),
       Align(

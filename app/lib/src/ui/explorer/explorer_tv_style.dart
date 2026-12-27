@@ -216,6 +216,7 @@ class _Views extends KitTvViews {
   List<RcloneFile> order(WidgetRef ref, BrowserState s) => explorerOrder(
     s.visibleEntries,
     key: s.sortKey,
+    folderBytes: (file) => s.folderBytesAt(s.path, file),
     ascending: s.ascending,
     byType: ref.read(explorerViewProvider.notifier).byTypeIn(s),
   );

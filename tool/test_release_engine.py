@@ -131,7 +131,8 @@ class Workflows(unittest.TestCase):
                 continue
             text = workflow(name)
             uses = [line for line in text.split("\n")
-                    if "vars.MAC_RUNNER" in line and "runs-on:" in line]
+                    if ("vars.MAC_RUNNER" in line or "vars.IOS_RUNNER" in line)
+                    and "runs-on:" in line]
             if uses and re.search(r"(?m)^  pull_request:", text):
                 found.append(name)
                 for line in uses:

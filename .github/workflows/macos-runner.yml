@@ -21,6 +21,8 @@ on:
     branches: [main]
     paths:
       - 'app/macos/**'
+      - 'app/test/write_safety_test.dart'
+      - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
       - 'app/lib/src/webui/**'
@@ -29,6 +31,8 @@ on:
   pull_request:
     paths:
       - 'app/macos/**'
+      - 'app/test/write_safety_test.dart'
+      - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
       - 'app/lib/src/webui/**'
@@ -61,7 +65,7 @@ jobs:
       # Pinned to the release pin. A floating channel would test a different
       # embedder than the one that ships.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
       # super_native_extensions (drag-out) builds a Rust crate via cargokit.
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
         with: { toolchain: stable }
@@ -70,6 +74,9 @@ jobs:
         working-directory: app
       - run: flutter build macos --release
         working-directory: app
+      - name: Build airclone-cli into the app
+        working-directory: app
+        run: dart ../tool/build_cli.dart --out build/macos/Build/Products/Release/Airclone.app/Contents/MacOS
 
       # The Web UI needs an engine, and a CI build has none: the release bundles
       # librclone.dylib (built by a separate job) rather than a binary, and this
@@ -122,6 +129,106 @@ jobs:
       # counts windows and why a plain launch has to show one.
       - name: --webui serves without a window
         run: bash dev/macos/test-webui-window.sh app/build/macos/Build/Products/Release/Airclone.app
+
+      - name: airclone-cli places starts the hidden app and answers (again after 20 s)
+        working-directory: app
+        run: |
+          set -euo pipefail
+          app="$PWD/build/macos/Build/Products/Release/Airclone.app"
+          helper="$app/Contents/MacOS/airclone-cli"
+          test -x "$helper" || { echo "::error::no airclone-cli in the app"; exit 1; }
+          run_limited() {
+            local secs="$1"; shift
+            "$@" &
+            local pid=$!
+            local waited=0
+            while kill -0 "$pid" 2>/dev/null; do
+              if [ "$waited" -ge "$secs" ]; then
+                kill "$pid" 2>/dev/null || true
+                wait "$pid" 2>/dev/null || true
+                return 124
+              fi
+              sleep 1
+              waited=$((waited + 1))
+            done
+            wait "$pid"
+          }
+          home="$RUNNER_TEMP/cli-home"
+          rm -rf "$home"
+          support="$home/Library/Application Support/com.gigaionllc.airclone"
+          mkdir -p "$support"
+          assistant='{"schema":1,"enabled":true,"cliEnabled":true,"set":"lookOnly","places":[]}'
+          printf '%s\n' "$assistant" > "$support/assistant.json"
+          cat > "$home/rclone.conf" <<'CONF'
+          [TestPlace]
+          type = local
+          CONF
+          kill_tree() {
+            local root="$1" line kid kppid krest
+            while read -r kid kppid krest; do
+              case "$kid" in ''|*[!0-9]*) continue ;; esac
+              [ "$kppid" = "$root" ] || continue
+              kill_tree "$kid"
+            done < <(ps -axo pid=,ppid=,command= 2>/dev/null || true)
+            kill "$root" 2>/dev/null || true
+          }
+          cleanup() {
+            local pid ppid rest roots="" envline
+            while read -r pid ppid rest; do
+              case "$pid" in ''|*[!0-9]*) continue ;; esac
+              [ "$pid" = "$$" ] && continue
+              case "$rest" in
+                *"$app/Contents/MacOS/Airclone"*|*"$app/Contents/MacOS/airclone-cli"*)
+                  roots="$roots $pid" ;;
+                *"/rclone"*)
+                  envline="$(ps eww -p "$pid" 2>/dev/null || true)"
+                  case "$envline" in
+                    *"RCLONE_CONFIG=$home/rclone.conf"*) roots="$roots $pid" ;;
+                  esac ;;
+              esac
+            done < <(ps -axo pid=,ppid=,command= 2>/dev/null || true)
+            for pid in $roots; do kill_tree "$pid"; done
+          }
+          trap cleanup EXIT
+          cleanup
+          socket="$home/Library/Caches/com.gigaionllc.airclone/run/bridge.sock"
+          echo "home=$home socket=$socket (${#socket} bytes)"
+          run_places() {
+            local label="$1"; shift
+            local code=0 out
+            out="$(run_limited 90 env HOME="$home" CFFIXED_USER_HOME="$home" RCLONE_CONFIG="$home/rclone.conf" "$@" places 2>&1)" || code=$?
+            echo "$label: exit=$code $out"
+            if [ "$code" -ne 0 ]; then
+              echo "--- diagnostics after $label ---"
+              ps -ef | grep -i '[A]irclone' || true
+              find "$home/Library" -maxdepth 6 \( -type s -o -name 'assistant.json*' -o -name 'bridge.*' \) -ls 2>/dev/null || true
+              log show --last 2m --predicate 'process == "Airclone"' --style compact 2>&1 | tail -60 || true
+              return 1
+            fi
+            case "$out" in
+              *TestPlace*) ;;
+              *) echo "::error::$label did not answer with TestPlace"; return 1 ;;
+            esac
+          }
+          run_places "first" "$helper"
+          sleep 20
+          run_places "second" "$helper"
+          run_places "via Airclone handover" "$app/Contents/MacOS/Airclone"
+
+      - name: Canonical filename equivalents on the actual Mac volume
+        working-directory: app
+        run: |
+          set -euo pipefail
+          export AIRCLONE_RCLONE="$PWD/build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/rclone"
+          export PUB_CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+          lane_home="$(mktemp -d)"
+          trap 'rm -rf -- "$lane_home"' EXIT
+          mkdir -p "$lane_home"/{home,config,cache,data,state,tmp}
+          env HOME="$lane_home/home" XDG_CONFIG_HOME="$lane_home/config" \
+            XDG_CACHE_HOME="$lane_home/cache" XDG_DATA_HOME="$lane_home/data" \
+            XDG_STATE_HOME="$lane_home/state" TMPDIR="$lane_home/tmp" \
+            flutter test --no-pub --concurrency=6 test/write_safety_test.dart \
+              --plain-name 'canonical equivalents on the macOS test volume'
 
       # Last, because it builds the app again with a test in it.
       - name: The Trash, through the app's own Swift code

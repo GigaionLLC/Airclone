@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/advanced_mode.dart';
 import '../state/browser_controller.dart';
 import 'shell/pane_sides.dart';
@@ -77,7 +78,7 @@ class PaneTabStrip extends ConsumerWidget {
                           ],
                           Flexible(
                             child: Text(
-                              tabs[i].label,
+                              displayName(tabs[i].label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

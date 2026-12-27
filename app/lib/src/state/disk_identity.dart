@@ -13,6 +13,10 @@ typedef RealPath = Future<String?> Function(String path);
 
 final realPathProvider = Provider<RealPath>((_) => realPath);
 
+typedef LinkCheck = Future<bool> Function(String path);
+
+final linkCheckProvider = Provider<LinkCheck>((_) => isLinkAt);
+
 /// Where [path] is once every link on the way is followed, with `/` between the
 /// names. What is not there yet keeps its name. Null when it cannot be told, as
 /// with a link that leads nowhere, and always in a browser.

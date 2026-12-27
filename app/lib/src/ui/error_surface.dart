@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../state/display_name.dart';
 import 'package:flutter/widgets.dart';
 
 /// Replaces Flutter's release error box with something a user can act on.
@@ -76,7 +77,11 @@ class AircloneErrorSurface extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(summary, maxLines: 6, overflow: TextOverflow.ellipsis),
+              Text(
+                displayText(summary),
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+              ),
               const SizedBox(height: 8),
               const Text(
                 'The rest of the app still works. Settings → Diagnostics → '

@@ -520,8 +520,8 @@ a card instead of your files:
 - **`Starting Airclone`** — a spinner. Nothing to do.
 - **`Set up the rclone engine`** — "Airclone uses the rclone engine. Download it
   now — nothing else to install." with a `Download rclone engine` button. This
-  never appears on **Windows or Android**, where the engine ships inside the
-  app.
+  should not appear any more: the engine ships inside the app. If it does, a file
+  of the app is missing; the button repairs that.
 - **`Engine error`** — with `Start again`. An engine that stops by itself is
   started again without asking; this card comes up when it stops a second time
   within a minute, or does not start. If the message says the installed rclone is
@@ -532,8 +532,8 @@ a card instead of your files:
 
 **Your rclone config is encrypted and locked.** The card reads `Unlock your
 config`, with "Your rclone config is encrypted. Enter its password to unlock."
-Type the password and press `Unlock`. A wrong one comes back as `Incorrect
-password (or the engine failed to start). Try again.` The password is not
+Type the password and press `Unlock`. After a wrong one the
+card asks again: `Wrong password, try again`. The password is not
 persisted unless you have turned on `Remember config password` in Settings →
 Security. Nothing can browse, transfer, mount or serve while the config is
 locked — the remotes are literally unreadable until it opens.
@@ -683,4 +683,6 @@ The full statement is in [PRIVACY.md](../../PRIVACY.md).
 - [Mounting and sharing](mount-and-share.md)
 - [Config and devices](config-and-devices.md)
 - [The command console](console.md)
+- [The command line](command-line.md)
+- [AI assistants](ai-assistants.md)
 - [Guide index](README.md)

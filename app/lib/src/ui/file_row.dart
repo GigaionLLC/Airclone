@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'column_header.dart';
 import 'file_icon.dart';
+import 'folder_size_cell.dart';
 import 'file_tap.dart';
 import 'format.dart';
 import 'native_drag.dart';
@@ -11,6 +12,8 @@ import 'pane_drag.dart';
 import 'theme/tokens.dart';
 import 'touch.dart';
 import 'tv_row_actions.dart';
+
+import '../state/display_name.dart';
 
 /// One Details row: icon · name · size · modified · ⋯, shared by the flat list
 /// and the tree so the two cannot drift apart (tree-view plan §4.B).
@@ -212,7 +215,7 @@ class _FileRowState extends ConsumerState<FileRow> {
                 Expanded(
                   child: widget.subtitle == null
                       ? Text(
-                          file.name,
+                          displayName(file.name),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: c.text, fontSize: t.bodySize),
                         )
@@ -233,11 +236,22 @@ class _FileRowState extends ConsumerState<FileRow> {
                   const SizedBox(width: Space.x2),
                   SizedBox(
                     width: widths.size,
-                    child: Text(
-                      file.isDir ? '' : humanSize(file.size),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(color: c.textFaint, fontSize: 12),
-                    ),
+                    child: file.isDir
+                        ? FolderSizeCell(
+                            at: (
+                              remote: widget.dragData.remote,
+                              path: joinPath(
+                                widget.dragData.parentPath,
+                                file.name,
+                              ),
+                            ),
+                            style: TextStyle(color: c.textFaint, fontSize: 12),
+                          )
+                        : Text(
+                            humanSize(file.size),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: c.textFaint, fontSize: 12),
+                          ),
                   ),
                   if (widget.showModified) ...[
                     const SizedBox(width: Space.x2),
@@ -335,7 +349,7 @@ class NameWithSubtitle extends StatelessWidget {
         // the inherited font, the name measured narrower than it drew and was
         // cut while the folder had room to spare (phone emulator).
         text: TextSpan(
-          text: name,
+          text: displayName(name),
           style: DefaultTextStyle.of(context).style.merge(nameStyle),
         ),
         textDirection: Directionality.of(context),
@@ -351,7 +365,7 @@ class NameWithSubtitle extends StatelessWidget {
           SizedBox(
             width: nameWidth,
             child: Text(
-              name,
+              displayName(name),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
@@ -361,7 +375,7 @@ class NameWithSubtitle extends StatelessWidget {
           const SizedBox(width: _gap),
           Expanded(
             child: Text(
-              subtitle,
+              displayName(subtitle),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,

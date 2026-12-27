@@ -102,6 +102,7 @@ void main() {
       'Get Info',
       '-',
       'Paste',
+      'Calculate sizes in this folder',
       '-',
       'View >',
       'Sort By >',

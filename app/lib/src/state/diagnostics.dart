@@ -91,6 +91,10 @@ class DiagEntry {
 /// Patterns replaced before anything is stored. Ordered most-specific first: a
 /// `token = {...}` blob must be caught before the generic key/value rule reduces
 /// it to a partial match.
+//
+// Every one of these has to be done quickly with any text: some of it comes from
+// other programs, and the window stands still meanwhile. So a word is looked at
+// once, from its start, and not again from each sign in it.
 final List<(RegExp, String Function(Match))> _redactions = [
   // FIRST, deliberately — rule ORDER is load-bearing here. The generic
   // `key = value` rule below matches `key: -----BEGIN` and rewrites the PEM's
@@ -115,7 +119,7 @@ final List<(RegExp, String Function(Match))> _redactions = [
   // already handled the argv shape; the two redactors were not at parity.
   (
     RegExp(
-      r'''(--[\w-]*(?:pass|token|secret|key|auth|credential|cookie)[\w-]*)\s+(?!-)([^\s]+)''',
+      r'''(?<!-)(--(?=[\w-]*(?:pass|token|secret|key|auth|credential|cookie))[\w-]*)\s+(?!-)([^\s]+)''',
       caseSensitive: false,
     ),
     (m) => '${m[1]} <redacted>',
@@ -133,7 +137,7 @@ final List<(RegExp, String Function(Match))> _redactions = [
   ),
   // `scheme://user:secret@host` — credentials embedded in a URL.
   (
-    RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@'),
+    RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]{0,30}://)[^/\s:@]+:[^/\s@]+@'),
     (m) => '${m[1]}<credentials>@',
   ),
   // An OAuth token blob as rclone stores it: `token = {"access_token":...}`.
@@ -155,7 +159,7 @@ final List<(RegExp, String Function(Match))> _redactions = [
   // harmless `monkey = 3` is a trade we take every time.
   (
     RegExp(
-      r'''([\w.-]*(?:pass|token|secret|key|auth|credential|cookie)[\w.-]*)"?'''
+      r'''(?<![\w.-])(?=[\w.-]*(?:pass|token|secret|key|auth|credential|cookie))([\w.-]+)"?'''
       r'''\s*[=:]\s*"?([^\s,"}\]]+)''',
       caseSensitive: false,
     ),

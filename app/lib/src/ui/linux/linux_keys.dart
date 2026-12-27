@@ -44,6 +44,7 @@ final linuxKeys = LayoutKeys({
     const CommandKey(_K.insert, primary: true),
   ],
   'cut': [const CommandKey(_K.keyX, primary: true)],
+  'undo': [const CommandKey(_K.keyZ, primary: true)],
   'paste': [
     const CommandKey(_K.keyV, primary: true),
     const CommandKey(_K.insert, shift: true),

@@ -30,9 +30,11 @@ import 'dart:math';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../state/closed_folder.dart';
 import '../state/cloud_placeholder.dart';
+import '../state/disk_links.dart';
 import '../state/recycle_bin.dart';
 import 'webui_assets.dart';
 import 'webui_bin.dart';
+import 'webui_copy_url.dart';
 import 'webui_credentials.dart';
 import 'webui_login_page.dart';
 import 'webui_options.dart';
@@ -65,6 +67,9 @@ class WebUiServer {
     this.bundle,
     this.bin,
     this.closedFolders = const ClosedFolderCheck(on: false),
+    this.copyUrlLookup,
+    this.copyUrlClientFactory,
+    this.copyUrlTimeout = const Duration(seconds: 60),
     WebUiSessions? sessions,
     LoginThrottle? throttle,
   }) : _sessions = sessions ?? WebUiSessions(),
@@ -100,11 +105,19 @@ class WebUiServer {
   /// Tells a folder that this app may not open from an empty one. Asked here
   /// because a browser cannot look at the disk of this computer.
   final ClosedFolderCheck closedFolders;
+
+  /// Name resolution and transport for `operations/copyurl`; tests replace
+  /// them so no real DNS or public address is needed.
+  final HostLookup? copyUrlLookup;
+  final CopyUrlClientFactory? copyUrlClientFactory;
+  final Duration copyUrlTimeout;
+
   final WebUiSessions _sessions;
   final LoginThrottle _throttle;
 
   HttpServer? _server;
   HttpClient? _upstream;
+  final Set<CopyUrlSession> _copyUrls = {};
   final Random _nonceRandom = Random.secure();
 
   bool get isRunning => _server != null;
@@ -172,6 +185,10 @@ class WebUiServer {
   Future<void> stop() async {
     final server = _server;
     _server = null;
+    for (final session in _copyUrls.toList()) {
+      await session.close();
+    }
+    _copyUrls.clear();
     _sessions.revokeAll();
     _upstream?.close(force: true);
     _upstream = null;
@@ -503,7 +520,6 @@ class WebUiServer {
         rcParamsViolation(method, params, existingRemote: existingRemote) ??
         switch (method) {
           'serve/start' => serveStartViolation(params),
-          'operations/copyurl' => await copyUrlViolation(params),
           _ => null,
         };
     if (paramViolation != null) {
@@ -515,6 +531,54 @@ class WebUiServer {
         'error': paramViolation,
         'method': method,
       });
+    }
+
+    // copyurl is fetched here, after every redirect target is checked and from
+    // the checked address; the engine only reads a one-time loopback URL.
+    CopyUrlSession? copyUrl;
+    var callParams = params;
+    if (method == 'operations/copyurl') {
+      try {
+        final session = await openCopyUrl(
+          params: params,
+          lookup: copyUrlLookup,
+          clientFactory: copyUrlClientFactory,
+          timeout: copyUrlTimeout,
+          onClosed: (session) => _copyUrls.remove(session),
+        );
+        copyUrl = session;
+        _copyUrls.add(session);
+        callParams = {...params, 'url': session.url};
+      } on CopyUrlRefusal catch (e) {
+        log(
+          WebUiLogLevel.warning,
+          'Web UI refused $method from ${_peerKey(request)}: ${e.message}',
+        );
+        return _json(request, HttpStatus.forbidden, {
+          'error': e.message,
+          'method': method,
+        });
+      } on CopyUrlFailure catch (e) {
+        log(
+          WebUiLogLevel.warning,
+          'Web UI could not fetch the link for $method from '
+          '${_peerKey(request)}: ${e.message}',
+        );
+        return _json(request, HttpStatus.badGateway, {
+          'error': e.message,
+          'method': method,
+        });
+      } catch (_) {
+        log(
+          WebUiLogLevel.warning,
+          'Web UI could not fetch the link for $method from '
+          '${_peerKey(request)}.',
+        );
+        return _json(request, HttpStatus.badGateway, {
+          'error': 'Could not fetch the link.',
+          'method': method,
+        });
+      }
     }
 
     // Allowed, but a genuine escalation in capability — it republishes the
@@ -529,20 +593,46 @@ class WebUiServer {
       );
     }
 
+    var copyUrlHeldByJob = false;
     try {
-      final answer = engineClient().rpc(method, params);
+      final engine = engineClient();
+      // Ours, not the engine's: taken out whatever the method is.
+      final checkUndoLink =
+          method == 'operations/stat' && callParams['aircloneUndoLink'] == true;
+      // A request without parameters comes with a map that cannot be changed.
+      if (callParams.containsKey('aircloneUndoLink')) {
+        callParams.remove('aircloneUndoLink');
+      }
+      final answer = engine.rpc(method, callParams);
       final result = method == 'operations/list'
           ? await closedFolders.check(
-              '${params['fs']}',
-              '${params['remote'] ?? ''}',
+              '${callParams['fs']}',
+              '${callParams['remote'] ?? ''}',
               answer,
               (r) => r['list'] is List && (r['list'] as List).isEmpty,
             )
           : await answer;
+      // A job answer means the engine has not read the link yet; the session
+      // closes itself after serving, failing or timing out.
+      if (copyUrl != null && result['jobid'] is num) {
+        copyUrlHeldByJob = true;
+      }
       return await _json(
         request,
         HttpStatus.ok,
-        annotatePlaceholders(method, params, result),
+        annotatePlaceholders(
+          method,
+          callParams,
+          checkUndoLink
+              ? {
+                  ...result,
+                  'AircloneUndoLink': await DiskLinks(engine).hasName((
+                    fs: callParams['fs'] as String,
+                    path: callParams['remote'] as String,
+                  )),
+                }
+              : result,
+        ),
       );
     } on ClosedFolder catch (e) {
       return _json(request, HttpStatus.forbidden, {
@@ -554,9 +644,14 @@ class WebUiServer {
       // a missing path) and the client maps it onto its own error handling, so
       // it is relayed rather than logged as a server fault.
       return _json(request, e.statusCode ?? HttpStatus.badGateway, {
-        'error': e.message,
+        'error': copyUrl?.redact(e.message) ?? e.message,
         'method': method,
       });
+    } finally {
+      if (copyUrl != null && !copyUrlHeldByJob) {
+        _copyUrls.remove(copyUrl);
+        await copyUrl.close();
+      }
     }
   }
 

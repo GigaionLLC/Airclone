@@ -4,6 +4,7 @@ import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/window_tabs.dart';
@@ -114,7 +115,7 @@ mixin _Finds<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             onSelected: () => go(i),
           ),
         KitMenuItem(
-          label: remote.name,
+          label: displayName(remote.name),
           art: ServiceLogo(remote, child: MacIcon(macFolderGlyph(remote, ''))),
           on: names.isEmpty,
           mark: CommandMark.radio,
@@ -527,7 +528,9 @@ class _Bar extends ConsumerWidget {
               builder: (context, _) {
                 final titled = (scrolled?.value ?? double.infinity) > room;
                 final back = MacPressable(
-                  label: console ? 'Close the console' : 'Back to $parent',
+                  label: console
+                      ? 'Close the console'
+                      : 'Back to ${displayName(parent)}',
                   radius: s.size.capsule / 2,
                   onPressed: () => console
                       ? unawaited(Navigator.of(context).maybePop())

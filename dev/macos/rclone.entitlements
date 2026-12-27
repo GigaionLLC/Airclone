@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- For "Mount as a drive": rclone loads the library of macFUSE or FUSE-T,
+	     which another team signed. Under the Hardened Runtime macOS refuses
+	     that without this. Nothing else is needed, and it is not sandboxed
+	     (direct download only, not the Mac App Store build). -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

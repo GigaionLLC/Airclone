@@ -1,10 +1,11 @@
 # Google Play - upload-ready assets (`store-ready/`)
 
-The phone and tablet pictures show **Airclone 1.3.0**, the release build for Android,
-running on Android emulators. `dev/store/frame.py` put each capture on the brand
+The tablet pictures 01, 02, 03, 05 and 06 show **Airclone 1.3.1**. The phone pictures
+and the tablet picture 04 show **Airclone 1.3.0**, where 1.3.1 looks the same for 04.
+All are the release build for Android, running on Android emulators. `dev/store/frame.py` put each capture on the brand
 gradient with one caption. The app is never enlarged: one pixel of the capture is one
-pixel of the picture. The 7-inch pictures are captures of their own at 1560x880, not
-the 10-inch ones made smaller.
+pixel of the picture. The 7-inch pictures are captures of their own at 1560x880 and
+density 180, not the 10-inch ones made smaller.
 
 Check all of them (size, format, no alpha) from the repository root:
 
@@ -77,6 +78,9 @@ The photos are crops of the six CC0 photographs listed in
 There are no people in them.
 
 ## If you take them again
+
+Use the [tablet capture script](../../../../dev/store/play/README.md) to stage
+fresh tablet pictures and frame them with the captions above.
 
 - Start the emulator with `-gpu host`. With software rendering it closed by itself
   several times.

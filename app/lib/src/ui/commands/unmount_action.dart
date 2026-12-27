@@ -3,6 +3,7 @@
 /// again.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:airclone_rc/airclone_rc.dart' show MountInfo;
@@ -62,7 +63,7 @@ Future<void> unmountRemote(
     if (!w.context.mounted) return;
     ScaffoldMessenger.maybeOf(w.context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(displayText(text))));
   }
 
   final mounts = mountsOf(w.ref, remote);
@@ -70,7 +71,7 @@ Future<void> unmountRemote(
     for (final m in mounts) {
       waitFor(m.mountPoint, null);
     }
-    return say('${remote.name} stays mounted.');
+    return say('${displayName(remote.name)} stays mounted.');
   }
   final control = w.ref.read(mountControllerProvider.notifier);
   for (final m in mounts) {

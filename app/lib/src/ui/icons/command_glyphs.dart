@@ -27,6 +27,7 @@ const Map<String, Glyph> kCommandGlyphs = {
   // The clipboard and the selection.
   'cut': Glyph.cut,
   'copy': Glyph.copy,
+  'undo': Glyph.undo,
   'paste': Glyph.paste,
   'pasteInto': Glyph.pasteInto,
   'moveHere': Glyph.pasteInto,
@@ -127,6 +128,8 @@ const Map<String, Glyph> kCommandGlyphs = {
   'listArchive': Glyph.listArchive,
   // Tools for the open folder.
   'folderSize': Glyph.folderSize,
+  'calculateFolder': Glyph.folderSize,
+  'calculateFolderSizes': Glyph.folderSize,
   'storageBreakdown': Glyph.storage,
   'findDuplicates': Glyph.findDuplicates,
   'emptyTrash': Glyph.emptyTrash,

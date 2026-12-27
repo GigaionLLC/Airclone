@@ -1,0 +1,1 @@
+{"ok":true,"data":{"places":[{"id":"p_3fa9c2d18a01","name":"Google Drive","kind":"cloud","type":"drive","roots":["Backups"]},{"id":"p_local","name":"This device","kind":"localFolder","type":"folder","roots":[]}]}}

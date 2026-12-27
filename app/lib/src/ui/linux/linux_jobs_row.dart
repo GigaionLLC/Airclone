@@ -79,11 +79,14 @@ class LinuxJobsNews {
 final linuxJobsNewsProvider = Provider<LinuxJobsNews?>((ref) {
   final phase = ref.watch(engineControllerProvider.select((e) => e.phase));
   final engine = switch (phase) {
-    EnginePhase.ready => null,
+    EnginePhase.ready ||
+    EnginePhase.idle ||
+    EnginePhase.locating ||
+    EnginePhase.starting => null,
     EnginePhase.needsPassword => 'Password needed',
     EnginePhase.notInstalled => 'Engine missing',
     EnginePhase.error => 'Engine error',
-    _ => 'Starting\u2026',
+    EnginePhase.provisioning => 'Setting up the engine\u2026',
   };
   if (engine != null) {
     return LinuxJobsNews(

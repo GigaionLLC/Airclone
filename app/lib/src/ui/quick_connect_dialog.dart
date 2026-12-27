@@ -2,6 +2,7 @@
 /// saved unless the user asks for it.
 library;
 
+import '../state/display_name.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -503,7 +504,10 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
         if (_missing case final why?)
           Padding(
             padding: const EdgeInsets.only(top: Space.x2),
-            child: Text(why, style: TextStyle(color: c.error, fontSize: 13)),
+            child: Text(
+              displayText(why),
+              style: TextStyle(color: c.error, fontSize: 13),
+            ),
           ),
         const SizedBox(height: Space.x2),
         Wrap(
@@ -525,7 +529,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
               ),
             if (_folder.isNotEmpty)
               Text(
-                'Opens in: $_folder',
+                'Opens in: ${displayName(_folder)}',
                 style: TextStyle(color: c.textMuted, fontSize: 12),
               ),
             if (recent.isNotEmpty)
@@ -713,7 +717,7 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(text),
+              Text(displayText(text)),
               if (print.isNotEmpty) ...[
                 Container(
                   margin: const EdgeInsets.symmetric(vertical: Space.x3),
@@ -776,7 +780,9 @@ Future<void> saveQuickConnection(
     builder: (_) => _SaveDialog(c),
   );
   if (name != null) {
-    messenger?.showSnackBar(SnackBar(content: Text('Saved as "$name".')));
+    messenger?.showSnackBar(
+      SnackBar(content: Text('Saved as "${displayName(name)}".')),
+    );
   }
 }
 
@@ -895,7 +901,7 @@ Future<void> askDisconnectQuick(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: Text('Disconnect ${c.name}?'),
+        title: Text('Disconnect ${displayName(c.name)}?'),
         content: Text(
           running == 1
               ? 'A transfer is still running. It may stop if you disconnect now.'

@@ -32,6 +32,15 @@ class DesktopWindow {
   /// Show the main window again and bring it to the front.
   static Future<void> show() => _call<void>('show');
 
+  /// Bring the window up for a question. A hidden one comes up small and does
+  /// not count as opened: `untilShown` is not answered. True when it is small,
+  /// null when it cannot be shown.
+  static Future<bool?> showQuestion() => _call<bool>('showQuestion');
+
+  /// Hide the window if it still is small. True when it was.
+  static Future<bool> endQuestion() async =>
+      await _call<bool>('endQuestion') ?? false;
+
   /// True when the runner was started with `--tray` (or, on macOS, as a login
   /// item): the window stays hidden until the user opens it from the tray.
   static Future<bool> startedHidden() async =>

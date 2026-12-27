@@ -23,6 +23,7 @@ import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
 import '../state/quick/quick_client.dart';
 import '../state/recycle_bin.dart';
+import '../state/webui_activity.dart';
 import 'webui_assets.dart';
 import 'webui_credentials.dart';
 import 'webui_options.dart';
@@ -205,6 +206,7 @@ class WebUiController extends Notifier<WebUiUi> {
       );
       await server.start();
       _server = server;
+      ref.read(webUiOnProvider.notifier).state = true;
       state = state.copyWith(
         certFingerprint: server.tls?.fingerprint,
         running: true,
@@ -241,6 +243,7 @@ class WebUiController extends Notifier<WebUiUi> {
     state = state.copyWith(busy: true);
     await _server?.stop();
     _server = null;
+    ref.read(webUiOnProvider.notifier).state = false;
     state = const WebUiUi(
       options: WebUiOptions(),
     ).copyWith(options: state.options);

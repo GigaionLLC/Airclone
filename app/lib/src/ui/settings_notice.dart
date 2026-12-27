@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/display_name.dart';
 import '../state/settings_file.dart';
 import 'escape_cancels.dart';
 import 'explorer/explorer_file_area_details.dart' show explorerDate;
@@ -85,11 +86,11 @@ Future<bool> showSettingsNotice(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(text),
+            Text(displayText(text)),
             if (start.path case final path?) ...[
               const SizedBox(height: Space.x2),
               SelectableText(
-                path,
+                displayName(path),
                 style: TextStyle(color: AircloneTheme.of(dctx).textMuted),
               ),
             ],

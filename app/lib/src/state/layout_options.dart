@@ -21,7 +21,7 @@ class LayoutOptions {
     this.checkBoxes = false,
     this.compact = false,
     this.explorerPlaces = true,
-    this.explorerPlacesFolded = false,
+    this.showOpenFolder = false,
   });
 
   /// Show hidden files and folders.
@@ -36,10 +36,11 @@ class LayoutOptions {
   /// Rows closer together, for a mouse.
   final bool compact;
 
-  /// Windows only: show what Explorer has on its left side, and whether that
-  /// group is folded.
+  /// Show what the file manager of this computer has on its left side.
   final bool explorerPlaces;
-  final bool explorerPlacesFolded;
+
+  /// Open the tree of the side bar down to the folder one is in.
+  final bool showOpenFolder;
 
   LayoutOptions copyWith({
     bool? hiddenItems,
@@ -47,14 +48,14 @@ class LayoutOptions {
     bool? checkBoxes,
     bool? compact,
     bool? explorerPlaces,
-    bool? explorerPlacesFolded,
+    bool? showOpenFolder,
   }) => LayoutOptions(
     hiddenItems: hiddenItems ?? this.hiddenItems,
     extensions: extensions ?? this.extensions,
     checkBoxes: checkBoxes ?? this.checkBoxes,
     compact: compact ?? this.compact,
     explorerPlaces: explorerPlaces ?? this.explorerPlaces,
-    explorerPlacesFolded: explorerPlacesFolded ?? this.explorerPlacesFolded,
+    showOpenFolder: showOpenFolder ?? this.showOpenFolder,
   );
 
   Map<String, dynamic> toJson() => {
@@ -63,7 +64,7 @@ class LayoutOptions {
     'checkBoxes': checkBoxes,
     'compact': compact,
     'explorerPlaces': explorerPlaces,
-    'explorerPlacesFolded': explorerPlacesFolded,
+    'showOpenFolder': showOpenFolder,
   };
 
   static LayoutOptions fromJson(Map<String, dynamic> j) {
@@ -76,10 +77,7 @@ class LayoutOptions {
       checkBoxes: read('checkBoxes', normal.checkBoxes),
       compact: read('compact', normal.compact),
       explorerPlaces: read('explorerPlaces', normal.explorerPlaces),
-      explorerPlacesFolded: read(
-        'explorerPlacesFolded',
-        normal.explorerPlacesFolded,
-      ),
+      showOpenFolder: read('showOpenFolder', normal.showOpenFolder),
     );
   }
 
@@ -91,7 +89,7 @@ class LayoutOptions {
       other.checkBoxes == checkBoxes &&
       other.compact == compact &&
       other.explorerPlaces == explorerPlaces &&
-      other.explorerPlacesFolded == explorerPlacesFolded;
+      other.showOpenFolder == showOpenFolder;
 
   @override
   int get hashCode => Object.hash(
@@ -100,7 +98,7 @@ class LayoutOptions {
     checkBoxes,
     compact,
     explorerPlaces,
-    explorerPlacesFolded,
+    showOpenFolder,
   );
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart'
@@ -295,12 +296,18 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
   );
 
   Widget _cloudEnd(MacStyle s, AsyncValue<List<KitPlace>> remotes) {
-    final failed = remotes.hasError && !remotes.hasValue;
+    final note = ref.watch(cloudsNoteProvider);
+    final failed = note == null && remotes.hasError && !remotes.hasValue;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.x2),
+              child: Text(note, style: s.text(13, color: s.detail)),
+            ),
           if (failed) ...[
             Text(
               'The remotes could not be read.',
@@ -367,7 +374,7 @@ class _Place extends ConsumerWidget {
       container: true,
       button: true,
       selected: picked,
-      label: [place.label, ...facts].join(', '),
+      label: [place.label, ...facts].map(displayName).join(', '),
       onTap: onOpen,
       excludeSemantics: true,
       child: MacPlaceDropArea(

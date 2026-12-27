@@ -1,4 +1,5 @@
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 
 import '../rclone/models/remote.dart';
@@ -640,7 +641,7 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             ),
             Expanded(
               child: Text(
-                pathBelow(widget.basePath, f.path) ?? f.path,
+                displayName(pathBelow(widget.basePath, f.path) ?? f.path),
                 style: TextStyle(
                   color: willDelete ? c.textFaint : c.text,
                   fontSize: 12,
@@ -733,7 +734,10 @@ class _DedupeDialogState extends State<_DedupeDialog> {
             ),
             const SizedBox(height: Space.x3),
           ],
-          Text(text, style: TextStyle(color: c.textFaint, fontSize: 12)),
+          Text(
+            displayText(text),
+            style: TextStyle(color: c.textFaint, fontSize: 12),
+          ),
         ],
       ),
     );

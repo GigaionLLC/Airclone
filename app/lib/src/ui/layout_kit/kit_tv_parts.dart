@@ -11,6 +11,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/display_name.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'kit_tv_look.dart';
@@ -171,7 +172,7 @@ class _KitTvItemState extends State<KitTvItem> {
       container: true,
       button: true,
       selected: widget.selected,
-      label: widget.label,
+      label: displayName(widget.label),
       onTap: widget.onOpen,
       onLongPress: widget.onMenu,
       child: Focus(
@@ -347,13 +348,13 @@ class KitTvHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     KitTvName(
-                      title,
+                      displayName(title),
                       look: s,
                       style: s.font(s.title, strong: true),
                     ),
                     if (detail case final detail?)
                       KitTvName(
-                        detail,
+                        displayName(detail),
                         look: s,
                         style: s.font(s.small, muted: true),
                       ),

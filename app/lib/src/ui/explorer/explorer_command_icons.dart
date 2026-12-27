@@ -112,6 +112,9 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'listArchive': FluentIcons.text_bullet_list_square_20_regular,
   // Tools for the open folder.
   'folderSize': FluentIcons.ruler_20_regular,
+  'calculateFolder': FluentIcons.ruler_20_regular,
+  'calculateFolderSizes': FluentIcons.ruler_20_regular,
+  'undo': FluentIcons.arrow_undo_20_regular,
   'storageBreakdown': FluentIcons.data_pie_20_regular,
   'findDuplicates': FluentIcons.document_multiple_20_regular,
   'emptyTrash': FluentIcons.bin_recycle_20_regular,

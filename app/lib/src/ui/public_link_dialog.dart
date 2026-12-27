@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter/services.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -123,7 +124,7 @@ class _PublicLinkDialogState extends State<_PublicLinkDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.name,
+              displayName(widget.name),
               style: TextStyle(color: c.textMuted, fontSize: 12),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -745,7 +746,7 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
                 const SizedBox(width: Space.x2),
                 Expanded(
                   child: OverflowName(
-                    '${m.mountPoint}   ${m.fs}',
+                    '${m.mountPoint}   ${displayName(m.fs)}',
                     style: TextStyle(color: c.text, fontSize: 12),
                   ),
                 ),
@@ -759,7 +760,7 @@ class _MountDialogState extends ConsumerState<_MountDialog> {
                     setState(() {
                       _refreshMsg = err == null
                           ? 'Refreshing the directory cache of '
-                                '${m.fs.isEmpty ? 'the mount' : m.fs} in the '
+                                '${displayName(m.fs.isEmpty ? 'the mount' : m.fs)} in the '
                                 'background…'
                           : 'Refresh failed: $err';
                     });

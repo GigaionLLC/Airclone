@@ -15,7 +15,7 @@
   ]
  },
  "conflict-guard.png": {
-  "sha256": "e29f4abcfcac1781221b7566f0091c8d76c1fa7bb351a1afb88afd3a608f677a",
+  "sha256": "4810bc9e73f478767c0d3a25e5d2384a9029e29432a1038f1cf8c15f50873032",
   "width": 1280,
   "height": 800,
   "sizes": [
@@ -30,7 +30,7 @@
   ]
  },
  "quick-connect.png": {
-  "sha256": "75bfc9a34e1feaa6acd0966746a6503c5ca279d28469beb5c5ff53ddaff2ef3f",
+  "sha256": "a959d359bb94fb5120a73dc2ef9c306a832ce187c3af3bb1ebcab9e28a98a9cc",
   "width": 1280,
   "height": 800,
   "sizes": [
@@ -45,7 +45,7 @@
   ]
  },
  "sync-dry-run.png": {
-  "sha256": "721e601c7c7108494811936826a9e11ca7d9c2fa7a91c567f99798f9fbe9029f",
+  "sha256": "298b25905e6ef813249c5908eaa40a7634369403aa9f3a6a169e4393525e9d03",
   "width": 1280,
   "height": 800,
   "sizes": [
@@ -60,7 +60,7 @@
   ]
  },
  "thumbnails-grid.png": {
-  "sha256": "124b0c2f3b8795255d00e862587053f65bfe48ffbe71b1408cc4f4a8d8a5e669",
+  "sha256": "84f22eea53aec0801d3c1a6ec11713d783825dffe0201d844ec8fda92173d53a",
   "width": 1280,
   "height": 800,
   "sizes": [
@@ -75,7 +75,7 @@
   ]
  },
  "webui-desktop.png": {
-  "sha256": "b1760f4cf8688675f6f3e31268e1f11bf6156fdc5f6712b782db4e92aac09e4d",
+  "sha256": "07e66525fff2ed0e0031b482aec5fae7c2647c265149cdf6940f3b592c097b69",
   "width": 1920,
   "height": 1140,
   "sizes": [

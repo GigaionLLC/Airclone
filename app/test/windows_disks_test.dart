@@ -5,6 +5,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'support/side_open.dart';
+
 import 'package:airclone/src/native/native_probes.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
@@ -130,7 +132,7 @@ class _Engine extends EngineController {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues(kSideOpen));
 
   /// Runs [body] with the disks of a computer being watched.
   void pcTest(

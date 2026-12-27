@@ -3,6 +3,7 @@
 /// what stands in them: cards with rows, and switches.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/device_form.dart';
@@ -427,7 +428,7 @@ class LinuxChoices extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(text, style: s.second),
+                  Text(displayText(text), style: s.second),
                   const SizedBox(height: LinuxSizes.cardPadding),
                   LinuxCard(children: children),
                 ],

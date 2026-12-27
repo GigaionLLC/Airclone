@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_layout.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
+import '../../state/host_platform.dart';
 import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart';
 import '../console_pane.dart';
@@ -19,6 +20,7 @@ import 'mac_region.dart';
 import 'mac_side_head.dart';
 import 'mac_start_page.dart';
 import 'mac_style.dart';
+import '../startup_content_trace.dart';
 
 /// The files, in one or two panes, with the transfers under them while those are
 /// open, and until the engine runs what it is waiting for.
@@ -31,11 +33,14 @@ class MacContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final engine = ref.watch(engineControllerProvider);
-    if (engine.phase != EnginePhase.ready) return EngineGate(engine: engine);
+    if (HostPlatform.isWeb && engine.phase != EnginePhase.ready) {
+      return EngineGate(engine: engine);
+    }
     // What is open belongs to the layout before this one until then.
     if (!ref.watch(layoutSessionProvider(AppLayout.mac))) {
       return const SizedBox.expand();
     }
+    traceStartupContent(ref);
     if (only case final pane?) return _Pane(pane: pane);
     return WithJobsDock(
       onClose: () => ref.read(jobsDockExpandedProvider.notifier).state = false,

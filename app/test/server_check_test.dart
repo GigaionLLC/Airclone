@@ -104,6 +104,23 @@ void main() {
     await expectLater(readHostKey('127.0.0.1', gone), throwsA(anything));
   });
 
+  test('a server that hangs up in the middle leaves no stray error', () async {
+    for (final (hello, ask) in [
+      ('SSH-2.0-X\r\n', readHostKey),
+      ('220 hi\r\n', ftpCanEncrypt),
+    ]) {
+      final port = await _serve((s, _) async {
+        s.done.ignore();
+        s.add(ascii.encode(hello));
+        await s.flush();
+        s.destroy();
+      });
+      for (var i = 0; i < 100; i++) {
+        await expectLater(ask('127.0.0.1', port), throwsA(anything));
+      }
+    }
+  });
+
   test(
     'asks an FTP server whether it encrypts, and says nothing else',
     () async {

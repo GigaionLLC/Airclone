@@ -13,12 +13,14 @@ List<RcloneFile> fileOrder(
   List<RcloneFile> files, {
   required SortKey key,
   required bool ascending,
+  int? Function(RcloneFile)? folderBytes,
 }) {
   final rows = explorerOrder(
     files,
     key: key,
     ascending: ascending,
     byType: key == SortKey.type ? ascending : null,
+    folderBytes: folderBytes,
   );
   if (key != SortKey.size) return rows;
   bool unknown(RcloneFile f) => !f.isDir && f.size < 0;

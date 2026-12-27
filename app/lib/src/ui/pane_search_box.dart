@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -544,7 +545,10 @@ class SearchResultsList extends StatelessWidget {
         Icon(icon, size: 16, color: c.warning),
         const SizedBox(width: Space.x2),
         Expanded(
-          child: Text(text, style: TextStyle(color: c.textMuted, fontSize: 11)),
+          child: Text(
+            displayText(text),
+            style: TextStyle(color: c.textMuted, fontSize: 11),
+          ),
         ),
       ],
     ),

@@ -5,9 +5,12 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
+import 'package:airclone/src/state/replacement_check.dart';
 import 'package:airclone/src/state/archive_command.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/browser_controller.dart';
@@ -32,6 +35,7 @@ import 'package:airclone/src/ui/delete_action.dart';
 import 'package:airclone/src/ui/leftovers_dialog.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -430,7 +434,11 @@ class _Archives extends ArchiveService {
   _Archives(super.ref);
   final ran = <(String, bool)>[];
   @override
-  Future<int> runJob(ArchiveCommand cmd, {bool replaces = false}) async {
+  Future<int> runJob(
+    ArchiveCommand cmd, {
+    bool replaces = false,
+    ReplacementCheck? approval,
+  }) async {
     ran.add((cmd.destLabel, replaces));
     return 0;
   }
@@ -1924,6 +1932,7 @@ void main() {
 class _Rcd implements RcloneClient, ObjectUploader {
   _Rcd(this.port);
   final int port;
+  int? freeSpaceForTest;
   final _http = HttpClient();
 
   @override
@@ -1931,6 +1940,9 @@ class _Rcd implements RcloneClient, ObjectUploader {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'operations/about' && freeSpaceForTest != null) {
+      return {'free': freeSpaceForTest};
+    }
     final req = await _http.post('127.0.0.1', port, method);
     req.headers.contentType = ContentType.json;
     req.write(jsonEncode(params ?? const {}));
@@ -2050,6 +2062,7 @@ void _realEngine() {
     late Process engine;
     late ProviderContainer c;
     late Remote disk;
+    late ArchiveCheckLimits limits;
 
     Future<_Rcd> launch(File config) async {
       final socket = await ServerSocket.bind('127.0.0.1', 0);
@@ -2079,6 +2092,7 @@ void _realEngine() {
     }
 
     setUp(() async {
+      limits = (listedBytes: 1 << 30, time: const Duration(seconds: 20));
       home = Directory.systemTemp.createTempSync('airclone-safety');
       root = home.path.replaceAll(r'\', '/');
       final config = File('$root/empty.conf')..writeAsStringSync('');
@@ -2089,6 +2103,7 @@ void _realEngine() {
         settingsControllerProvider.overrideWith(
           () => _Settings(exe, config.path),
         ),
+        archiveCheckLimitsProvider.overrideWith((_) => limits),
       ]);
     });
     tearDown(() async {
@@ -2116,6 +2131,750 @@ void _realEngine() {
     RandomAccessFile lock(String path) =>
         File('$root/w/$path').openSync(mode: FileMode.append)
           ..lockSync(FileLock.exclusive);
+
+    test('seeded small-tree operations preserve every unapproved file', () async {
+      final seedText = Platform.environment['AIRCLONE_SAFETY_SEED'];
+      final seed = seedText == null ? 13103 : int.parse(seedText);
+      final random = Random(seed);
+      // ignore: avoid_print
+      print('AIRCLONE_SAFETY_SEED=$seed');
+      final scratch = Directory('$root/w/seeded')..createSync();
+
+      // A link is a directory entry of its own. Never read its target while
+      // checking the final tree, as that would hide link changes.
+      Map<String, String> snapshot(Directory folder) => {
+        for (final e in folder.listSync(recursive: true, followLinks: false))
+          if (e is File || e is Link)
+            e.path
+                .substring(folder.path.length + 1)
+                .replaceAll(r'\', '/'): e is Link
+                ? 'link:${e.targetSync()}'
+                : (e as File).readAsStringSync(),
+      };
+
+      const names = [
+        'a.txt',
+        'A.txt',
+        'b.txt',
+        'a (2).txt',
+        'hidden\u200B.txt',
+      ];
+      int interruptions = 0;
+      for (var n = 0; n < 100; n++) {
+        final box = Directory('${scratch.path}/$n')..createSync();
+        final a = Directory('${box.path}/from')..createSync();
+        final b = Directory('${box.path}/to')..createSync();
+        final r = Remote(
+          name: 'test',
+          type: 'local',
+          fs: '${box.path}/',
+          isLocal: true,
+        );
+        var serial = 0;
+        void put(String path, {int size = 0}) {
+          final f = File('${box.path}/$path');
+          // Case twins are separate on some volumes and the same on others.
+          if (!f.existsSync()) {
+            f.createSync(recursive: true);
+            f.writeAsStringSync('case $n file ${serial++} ${'x' * size}');
+          }
+        }
+
+        for (final name in names.take(4)) {
+          put('from/noise/$name');
+          if (random.nextBool()) put('to/noise/nested/$name');
+        }
+        put('kept');
+        if (!Platform.isWindows) {
+          Link('${a.path}/link').createSync('../kept');
+          Link('${a.path}/dead').createSync('../absent');
+        }
+        final interrupt = n % 28 == 10;
+        final action = interrupt ? 0 : random.nextInt(5);
+        final isFolder = !interrupt && action != 4 && random.nextInt(3) == 0;
+        final name = isFolder ? 'folder' : names[random.nextInt(names.length)];
+        if (isFolder) {
+          put('from/$name/shared');
+          put('from/$name/sub/source');
+        } else {
+          put('from/$name', size: interrupt ? 1 << 19 : 0);
+        }
+        final hasCollision = !interrupt && action < 2 && random.nextBool();
+        if (hasCollision) {
+          put(isFolder ? 'to/$name/shared' : 'to/$name');
+          if (isFolder) put('to/$name/sub/destination');
+        }
+        final picked =
+            !isFolder &&
+                !interrupt &&
+                !Platform.isWindows &&
+                random.nextInt(5) == 0
+            ? (random.nextBool() ? 'link' : 'dead')
+            : name;
+        final before = snapshot(box);
+        final mayDelete = <String>{};
+        final maySend = <String, String>{};
+        final approved = <String>{};
+        String description = '$action $picked';
+        switch (action) {
+          case 0 || 1:
+            final captured = b
+                .listSync()
+                .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
+                .toSet();
+            final choice = ConflictChoice
+                .values[random.nextInt(ConflictChoice.values.length)];
+            final copies = collidingNames([picked], captured).isEmpty
+                ? ConflictChoice.skip
+                : choice;
+            final plan = planPaste(
+              [picked],
+              captured,
+              copies,
+              folders: {if (isFolder) picked},
+            );
+            if (plan.isEmpty) break;
+            final target = plan.single.dst;
+            final replaces =
+                copies == ConflictChoice.overwrite && captured.contains(target);
+            description = '$description → $target ($copies)';
+            for (final path in before.keys.where(
+              (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+            )) {
+              final dest = 'to/$target${path.substring('from/$picked'.length)}';
+              maySend[path] = dest;
+              if (replaces) approved.add(dest);
+            }
+            final svc = c.read(transferServiceProvider);
+            if (interrupt) {
+              await c.read(engineControllerProvider).client!.rpc(
+                'core/bwlimit',
+                {'rate': '64k'},
+              );
+            }
+            await svc.transfer(
+              srcRemote: r,
+              srcPath: 'from/$picked',
+              dstRemote: r,
+              dstPath: 'to/$target',
+              type: action == 0 ? JobType.copy : JobType.move,
+              replaces: replaces,
+            );
+            if (interrupt) {
+              final clock = Stopwatch()..start();
+              while (b.listSync().whereType<File>().every(
+                (f) => f.lengthSync() == 0,
+              )) {
+                expect(
+                  clock.elapsed,
+                  lessThan(const Duration(seconds: 5)),
+                  reason: 'seed $seed case $n did not begin writing',
+                );
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+              if (interruptions++ % 2 == 0) {
+                await c
+                    .read(jobsControllerProvider.notifier)
+                    .stop(c.read(jobsControllerProvider).last.id);
+                expect((await _over(c)).status, JobStatus.canceled);
+                await c.read(engineControllerProvider).client!.rpc(
+                  'core/bwlimit',
+                  {'rate': 'off'},
+                );
+              } else {
+                expect(engine.kill(), isTrue);
+                await engine.exitCode;
+                c.dispose();
+                c = _container(await launch(File('$root/empty.conf')));
+              }
+            } else {
+              await _over(c);
+            }
+          case 2:
+            final target = random.nextBool()
+                ? picked.toUpperCase()
+                : 'renamed-$picked';
+            description = '$description → $target';
+            for (final path in before.keys.where(
+              (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+            )) {
+              maySend[path] =
+                  'from/$target${path.substring('from/$picked'.length)}';
+            }
+            try {
+              await c
+                  .read(fileOpsProvider)
+                  .rename(r, 'from/$picked', target, isDir: isFolder);
+            } on RcloneException {
+              // A filesystem can refuse a rename, but none of the bytes may go.
+            }
+          case 3:
+            mayDelete.addAll(
+              before.keys.where(
+                (p) => p == 'from/$picked' || p.startsWith('from/$picked/'),
+              ),
+            );
+            await c.read(deleteServiceProvider).deleteAll(r, [
+              (parentPath: 'from', file: _file(picked, dir: isFolder)),
+            ], explain: deleteOutcomeText);
+          case 4:
+            await c.read(fileOpsProvider).newFolder(r, 'to', 'new-$picked');
+            expect(Directory('${b.path}/new-$picked').existsSync(), isTrue);
+        }
+
+        final after = snapshot(box);
+        final reason = 'seed $seed, case $n, $description';
+        for (final MapEntry(key: old, value: bytes) in before.entries) {
+          final sent = maySend[old];
+          final copiedLink = action == 0 && bytes == 'link:../kept';
+          final arrived =
+              sent != null &&
+              after[sent] == (copiedLink ? before['kept'] : bytes);
+          final replaced =
+              approved.contains(old) &&
+              maySend.entries.any(
+                (e) => e.value == old && after[old] == before[e.key],
+              );
+          final aside = after.entries.any(
+            (e) =>
+                e.value == bytes &&
+                e.key.split('/').any((leaf) => leftoverLabel(leaf) != null),
+          );
+          expect(
+            after[old] == bytes ||
+                arrived ||
+                replaced ||
+                aside ||
+                mayDelete.contains(old),
+            isTrue,
+            reason: '$reason lost $old',
+          );
+        }
+        for (final MapEntry(key: path, value: bytes) in after.entries) {
+          final moved = maySend.entries.any((e) {
+            if (e.value != path) return false;
+            final old = before[e.key];
+            return bytes == old ||
+                action == 0 && old == 'link:../kept' && bytes == before['kept'];
+          });
+          final aside =
+              path.split('/').any((leaf) => leftoverLabel(leaf) != null) &&
+              before.containsValue(bytes);
+          final unfinished =
+              interrupt &&
+              path.endsWith('.partial') &&
+              maySend.keys.any(
+                (source) =>
+                    before[source]!.startsWith(bytes) &&
+                    after[source] == before[source],
+              );
+          expect(
+            before[path] == bytes || moved || aside || unfinished,
+            isTrue,
+            reason: '$reason changed or misplaced $path',
+          );
+        }
+        box.deleteSync(recursive: true);
+      }
+      expect(interruptions, greaterThanOrEqualTo(3));
+      // A hundred cases with a real engine: about half a minute, more on a
+      // busy machine, which is over the usual limit for one test.
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test(
+      'replace refuses a different disk file with the same size and time',
+      () async {
+        write({'from/item': 'new', 'to/item': 'old', 'to/other': 'alt'});
+        final client = c.read(engineControllerProvider).client!;
+        final approval = await ReplacementCheck.capture(client, (
+          fs: disk.fs,
+          path: 'to/item',
+        ));
+        expect(await approval.stillApproved(client), isTrue);
+        final original = File('$root/w/to/item');
+        final stamp = original.lastModifiedSync();
+        original.renameSync('$root/w/to/kept');
+        File(
+          '$root/w/to/other',
+        ).renameSync(original.path).setLastModifiedSync(stamp);
+        await c
+            .read(transferServiceProvider)
+            .transfer(
+              srcRemote: disk,
+              srcPath: 'from/item',
+              dstRemote: disk,
+              dstPath: 'to/item',
+              type: JobType.copy,
+              replaces: true,
+              approval: approval,
+            );
+        expect((await _over(c)).error, replacementChanged);
+        expect(read(), {
+          'from/item': 'new',
+          'to/item': 'alt',
+          'to/kept': 'old',
+        });
+      },
+      skip: exe.isEmpty || !(Platform.isLinux || Platform.isMacOS),
+    );
+
+    test(
+      'canonical equivalents on the macOS test volume keep both files',
+      () async {
+        const composed = 'caf\u00E9.txt';
+        const decomposed = 'cafe\u0301.txt';
+        write({'source/$decomposed': 'new', 'dest/$composed': 'old'});
+        final alias = File('$root/w/dest/$decomposed');
+        expect(
+          alias.existsSync(),
+          isTrue,
+          reason: 'requires a normalizing macOS test volume',
+        );
+        final ops = c.read(fileOpsProvider);
+        write({'dest/rename.txt': 'unchanged'});
+        await expectLater(
+          ops.rename(disk, 'dest/rename.txt', decomposed),
+          throwsA(isA<RcloneException>()),
+        );
+        expect(alias.readAsStringSync(), 'old');
+        expect(File('$root/w/dest/rename.txt').readAsStringSync(), 'unchanged');
+
+        for (final kind in [JobType.copy, JobType.move]) {
+          final existing = kind == JobType.copy
+              ? {composed}
+              : {composed, 'caf\u00E9 (2).txt'};
+          final plan = planPaste(
+            [decomposed],
+            existing,
+            ConflictChoice.keepBoth,
+          ).single;
+          final job = await _move(
+            c,
+            'source/${plan.src}',
+            'dest/${plan.dst}',
+            src: disk,
+            dst: disk,
+            type: kind,
+            replaces: false,
+          );
+          expect(job.status, JobStatus.success, reason: job.error);
+          expect(alias.readAsStringSync(), 'old');
+          expect(File('$root/w/dest/${plan.dst}').readAsStringSync(), 'new');
+        }
+      },
+      skip: exe.isEmpty || !Platform.isMacOS,
+    );
+
+    test('a folder replaces one that spells a name the other way', () async {
+      const composed = 'caf\u00E9.txt';
+      const decomposed = 'cafe\u0301.txt';
+      write({'from/F/$decomposed': 'new content', 'to/F/$composed': 'old'});
+      final client = c.read(engineControllerProvider).client!;
+      final approval = await ReplacementCheck.capture(client, (
+        fs: disk.fs,
+        path: 'to/F',
+      ));
+      await c
+          .read(transferServiceProvider)
+          .transfer(
+            srcRemote: disk,
+            srcPath: 'from/F',
+            dstRemote: disk,
+            dstPath: 'to/F',
+            type: JobType.copy,
+            replaces: true,
+            approval: approval,
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(
+        [
+          for (final e in read().entries)
+            if (e.key.startsWith('to/')) e.value,
+        ],
+        ['new content'],
+      );
+    });
+
+    // What `tar -r` makes: the newer file at the end, under the same name. The
+    // same size, so nothing but the order tells them apart.
+    for (final replaces in [false, true]) {
+      test('a tar with a name twice leaves the last one ($replaces)', () async {
+        if (replaces) write({'out/a.txt': 'here', 'out/other.txt': 'keep'});
+        final tar = File('$root/appended.tar')
+          ..writeAsBytesSync(
+            TarEncoder().encode(
+              Archive()
+                ..addFile(ArchiveFile.string('a.txt', 'old!'))
+                ..addFile(ArchiveFile.string('b.txt', 'other')),
+            ),
+          );
+        // An Archive keeps one file of a name, so the second is joined on.
+        final later = TarEncoder().encode(
+          Archive()..addFile(ArchiveFile.string('a.txt', 'new!')),
+        );
+        // A tar ends in two empty blocks of 512 bytes; the next entry goes there.
+        final first = tar.readAsBytesSync();
+        var end = first.length;
+        while (end >= 512 &&
+            first.sublist(end - 512, end).every((b) => b == 0)) {
+          end -= 512;
+        }
+        tar.writeAsBytesSync([...first.sublist(0, end), ...later]);
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: tar.path,
+                dest: '${disk.fs}out',
+              ),
+              replaces: replaces,
+            );
+        final job = await _over(c);
+        // Unpacked, and said as 1.3.0 said it: only the last was kept.
+        expect(job.error, contains('only the last of each was kept: a.txt'));
+        expect(read(), {
+          'out/a.txt': 'new!',
+          'out/b.txt': 'other',
+          if (replaces) 'out/other.txt': 'keep',
+        });
+      });
+    }
+
+    test('a zip with a name twice is refused', () async {
+      // Written under two names, then one is renamed in the bytes: the encoder
+      // itself keeps only one file of a name.
+      final bytes = ZipEncoder().encode(
+        Archive()
+          ..addFile(ArchiveFile.string('a.txt', 'one'))
+          ..addFile(ArchiveFile.string('b.txt', 'two')),
+      );
+      for (var i = 0; i + 5 <= bytes.length; i++) {
+        if (String.fromCharCodes(bytes, i, i + 5) == 'b.txt') bytes[i] = 0x61;
+      }
+      final zip = File('$root/twice.zip')..writeAsBytesSync(bytes);
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: zip.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      expect((await _over(c)).error, contains('more than once'));
+      expect(Directory('${disk.fs}out').existsSync(), isFalse);
+    });
+
+    // A zip made on a Mac, unpacked over a folder whose file has the other
+    // spelling. The engine takes the two for one file: the present one is
+    // replaced, and its name becomes the archive's spelling.
+    test('unpacking over a file that spells its name the other way', () async {
+      const composed = 'caf\u00E9.txt';
+      const decomposed = 'cafe\u0301.txt';
+      write({'out/$composed': 'old', 'out/other.txt': 'keep'});
+      final zipped = File('$root/mac.zip')
+        ..writeAsBytesSync(
+          ZipEncoder().encode(
+            Archive()..addFile(ArchiveFile.string(decomposed, 'new content')),
+          ),
+        );
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: zipped.path,
+              dest: '${disk.fs}out',
+            ),
+            replaces: true,
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(read(), {
+        'out/$decomposed': 'new content',
+        'out/other.txt': 'keep',
+      });
+    });
+
+    test('archive extraction refuses two spellings of the same name', () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('caf\u00E9/a.txt', 'one'))
+        ..addFile(ArchiveFile.string('cafe\u0301/b.txt', 'two'));
+      final zipped = File('$root/notes.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
+      final svc = c.read(archiveServiceProvider);
+      await svc.runJob(
+        buildArchiveCommand(
+          op: ArchiveOp.extract,
+          source: zipped.path,
+          dest: '${disk.fs}out',
+        ),
+      );
+      expect(
+        (await _over(c)).error,
+        contains('Two names would land in the same place'),
+      );
+      expect(Directory('${disk.fs}out').existsSync(), isFalse);
+      expect(zipped.existsSync(), isTrue);
+    });
+
+    test('archive keeps case twins where the disk can store them', () async {
+      final zip = Archive()
+        ..addFile(ArchiveFile.string('A.txt', 'upper'))
+        ..addFile(ArchiveFile.string('a.txt', 'lower'))
+        ..addFile(ArchiveFile.string('note\u202E.txt', 'marked'));
+      final file = File('$root/names.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(zip));
+      write({'probe/A.txt': 'probe', 'neighbor.txt': 'keep'});
+      final foldsCase = File('$root/w/probe/a.txt').existsSync();
+      final out = '${disk.fs}out';
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: out,
+            ),
+          );
+      final job = await _over(c);
+      if (foldsCase) {
+        expect(job.error, contains('Two names would land in the same place'));
+        expect(Directory(out).existsSync(), isFalse);
+      } else {
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read(), containsPair('out/A.txt', 'upper'));
+        expect(read(), containsPair('out/a.txt', 'lower'));
+        expect(read(), containsPair('out/note\u202E.txt', 'marked'));
+      }
+      expect(read()['neighbor.txt'], 'keep');
+      expect(file.existsSync(), isTrue);
+    });
+
+    test(
+      'archive stops before writing when the reported destination is full',
+      () async {
+        final zip = Archive()
+          ..addFile(ArchiveFile.string('letter.txt', 'normal file'));
+        final file = File('$root/letter.zip')
+          ..writeAsBytesSync(ZipEncoder().encode(zip));
+        final client = c.read(engineControllerProvider).client! as _Rcd;
+        client.freeSpaceForTest = 1;
+        write({'out/letter.txt': 'keep', 'neighbor.txt': 'also keep'});
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: file.path,
+                dest: '${disk.fs}out',
+              ),
+              replaces: true,
+            );
+        final job = await _over(c);
+        expect(job.status, JobStatus.failed);
+        expect(
+          job.error,
+          'There is not enough free space. Nothing was extracted.',
+        );
+        expect(read(), {'out/letter.txt': 'keep', 'neighbor.txt': 'also keep'});
+        expect(file.existsSync(), isTrue);
+      },
+    );
+
+    // Unpacks [archive] next to a neighbour that must not change, and says how
+    // the job ended. Everything that can be written lies under [root].
+    Future<Job> unpack(Archive archive, {bool tar = false}) async {
+      final file = File('$root/hostile.${tar ? 'tar' : 'zip'}')
+        ..writeAsBytesSync(
+          tar ? TarEncoder().encode(archive) : ZipEncoder().encode(archive),
+        );
+      write({'neighbor.txt': 'keep'});
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      return _over(c);
+    }
+
+    // Every file under [root] that the test did not put there itself.
+    List<String> written() => [
+      for (final e in Directory(root).listSync(recursive: true))
+        if (e is! Directory)
+          e.path.replaceAll(r'\', '/').substring(root.length + 1),
+    ].where((p) => p != 'empty.conf' && !p.startsWith('hostile.')).toList();
+
+    for (final name in [
+      '../outside.txt',
+      r'..\outside.txt',
+      'sub/../../outside.txt',
+      '/absolute.txt',
+    ]) {
+      test('a hostile archive entry "$name" writes nothing', () async {
+        final job = await unpack(
+          Archive()
+            ..addFile(ArchiveFile.string('first.txt', 'fine'))
+            ..addFile(ArchiveFile.string(name, 'hostile')),
+          tar: true,
+        );
+        expect(job.status, JobStatus.failed);
+        expect(job.error, contains('Nothing was extracted.'));
+        expect(written(), ['w/neighbor.txt']);
+      });
+    }
+
+    // Without the list: rclone itself keeps what it writes inside the folder.
+    for (final (why, unlisted) in [
+      ('too big to list', (listedBytes: 0, time: const Duration(seconds: 20))),
+      ('too slow to list', (listedBytes: 1 << 30, time: Duration.zero)),
+    ]) {
+      test('a tar $why is unpacked without the list', () async {
+        limits = unlisted;
+        final job = await unpack(
+          Archive()
+            ..addFile(ArchiveFile.string('one.txt', 'first'))
+            ..addFile(ArchiveFile.string('sub/two.txt', 'second')),
+          tar: true,
+        );
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read()['out/one.txt'], 'first');
+        expect(read()['out/sub/two.txt'], 'second');
+      });
+
+      for (final name in [
+        '../outside.txt',
+        r'..\outside.txt',
+        'sub/../../outside.txt',
+        '/absolute.txt',
+        'door/outside.txt',
+      ]) {
+        test('a tar $why with "$name" writes nothing outside', () async {
+          limits = unlisted;
+          Directory('$root/elsewhere').createSync();
+          await unpack(
+            Archive()
+              ..addFile(ArchiveFile.symlink('door', '$root/elsewhere'))
+              ..addFile(ArchiveFile.string(name, 'hostile')),
+            tar: true,
+          );
+          expect(
+            written(),
+            everyElement(anyOf('w/neighbor.txt', startsWith('w/out/'))),
+          );
+          expect(read()['neighbor.txt'], 'keep');
+        });
+      }
+    }
+
+    test('a link followed by a file through it writes nothing', () async {
+      Directory('$root/elsewhere').createSync();
+      final job = await unpack(
+        Archive()
+          ..addFile(ArchiveFile.symlink('door', '$root/elsewhere'))
+          ..addFile(ArchiveFile.string('door/outside.txt', 'hostile')),
+        tar: true,
+      );
+      expect(job.status, JobStatus.failed);
+      expect(job.error, contains('Nothing was extracted.'));
+      expect(written(), ['w/neighbor.txt']);
+    });
+
+    test('an ordinary tarball of a folder is unpacked', () async {
+      final job = await unpack(
+        Archive()..addFile(ArchiveFile.string('./letter.txt', 'normal')),
+        tar: true,
+      );
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(read()['out/letter.txt'], 'normal');
+    });
+
+    test('an entry that lies about its size cannot grow past it', () async {
+      const real = 1 << 20;
+      final zip = ZipEncoder().encode(
+        Archive()..addFile(ArchiveFile('big.bin', real, List.filled(real, 0))),
+      );
+      // The size is written twice: before the data and in the directory.
+      final data = ByteData.sublistView(zip as Uint8List);
+      var patched = 0;
+      for (var i = 0; i + 28 < zip.length; i++) {
+        final mark = data.getUint32(i, Endian.little);
+        final at = mark == 0x04034b50 ? 22 : (mark == 0x02014b50 ? 24 : null);
+        if (at == null) continue;
+        data.setUint32(i + at, 8, Endian.little);
+        patched++;
+      }
+      expect(patched, 2);
+      final file = File('$root/hostile.zip')..writeAsBytesSync(zip);
+      write({'neighbor.txt': 'keep'});
+      await c
+          .read(archiveServiceProvider)
+          .runJob(
+            buildArchiveCommand(
+              op: ArchiveOp.extract,
+              source: file.path,
+              dest: '${disk.fs}out',
+            ),
+          );
+      final job = await _over(c);
+      expect(job.status, JobStatus.failed, reason: job.error);
+      expect(job.error, startsWith('Unpacking stopped.'));
+      for (final path in written()) {
+        expect(path, anyOf('w/neighbor.txt', startsWith('w/out/')));
+        expect(File('$root/$path').lengthSync(), lessThanOrEqualTo(8));
+      }
+      expect(read()['neighbor.txt'], 'keep');
+    });
+
+    test('a huge file from a tiny archive needs the room first', () async {
+      const real = 1 << 22;
+      final client = c.read(engineControllerProvider).client! as _Rcd;
+      client.freeSpaceForTest = real - 1;
+      final job = await unpack(
+        Archive()..addFile(ArchiveFile('big.bin', real, List.filled(real, 0))),
+      );
+      expect(File('$root/hostile.zip').lengthSync(), lessThan(real ~/ 100));
+      expect(
+        job.error,
+        'There is not enough free space. Nothing was extracted.',
+      );
+      expect(written(), ['w/neighbor.txt']);
+    });
+
+    test(
+      'a benign archive link leaves an ordinary file inside the folder',
+      () async {
+        final tar = Archive()
+          ..addFile(ArchiveFile.symlink('alias', 'letter.txt'))
+          ..addFile(ArchiveFile.string('letter.txt', 'inside'));
+        final file = File('$root/letter.tar')
+          ..writeAsBytesSync(TarEncoder().encode(tar));
+        write({'neighbor.txt': 'keep'});
+        await c
+            .read(archiveServiceProvider)
+            .runJob(
+              buildArchiveCommand(
+                op: ArchiveOp.extract,
+                source: file.path,
+                dest: '${disk.fs}out',
+              ),
+            );
+        final job = await _over(c);
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read()['out/letter.txt'], 'inside');
+        expect(read()['neighbor.txt'], 'keep');
+        expect(
+          FileSystemEntity.typeSync('${disk.fs}out/alias', followLinks: false),
+          isNot(FileSystemEntityType.link),
+        );
+      },
+    );
 
     test('a search below the top finds the file itself, not one of the same '
         'name a folder deeper', () async {
@@ -2551,7 +3310,10 @@ void _realEngine() {
             _container(client, [
               leftoverStoreProvider.overrideWithValue((last = _Run(own)).store),
             ]);
-        for (final wait in [250, 600]) {
+        final old = Directory('$root/w/a');
+        // When so many are left, not after a time: how many a second moves
+        // depends on the computer.
+        for (final left in [n * 9 ~/ 10, n ~/ 2]) {
           write(before);
           final first = await start(c.read(engineControllerProvider).client!);
           await first
@@ -2563,18 +3325,22 @@ void _realEngine() {
                 dstLabel: '',
                 options: const TransferOptions(mode: TransferMode.move),
               );
-          await Future<void>.delayed(Duration(milliseconds: wait));
+          final waiting = Stopwatch()..start();
+          while (old.listSync().length > left) {
+            expect(waiting.elapsed, lessThan(const Duration(seconds: 30)));
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
           engine.kill();
           await engine.exitCode;
           await last!.dies();
           c.dispose();
           final client = await launch(File('$root/empty.conf'));
           c = _container(client);
-          final left = (await start(client)).read(leftoversProvider);
-          final found = await left.find();
+          final kept = (await start(client)).read(leftoversProvider);
+          final found = await kept.find();
           if (found.isNotEmpty) {
-            final rest = await left.putBack(found.single);
-            if (rest != null) expect(await left.remove(rest), isNull);
+            final rest = await kept.putBack(found.single);
+            if (rest != null) expect(await kept.remove(rest), isNull);
           }
           final now = read();
           expect(

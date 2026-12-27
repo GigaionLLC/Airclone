@@ -178,6 +178,7 @@ final _commandGroups = <(String, List<_Line>)>[
       _of(AppCommands.deleteForGood),
       _of(AppCommands.cut),
       _of(AppCommands.copy),
+      _of(AppCommands.undo, 'Undo a rename or move'),
       _of(AppCommands.paste),
       _of(AppCommands.moveHere),
       _of(AppCommands.duplicate),

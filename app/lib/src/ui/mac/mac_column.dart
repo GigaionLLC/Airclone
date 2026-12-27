@@ -7,6 +7,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/column_view.dart';
 import '../../state/tree_state.dart' show leafOf;
@@ -398,7 +399,11 @@ class MacColumnRow extends StatelessWidget {
       container: true,
       selected: selected,
       focused: focused,
-      label: [file.name, if (file.isDir) 'folder', ?note].join(', '),
+      label: [
+        displayName(file.name),
+        if (file.isDir) 'folder',
+        ?note,
+      ].join(', '),
       value: open ? 'open' : null,
       onTap: onTap,
       explicitChildNodes: editor != null,
@@ -444,7 +449,10 @@ class MacColumnRow extends StatelessWidget {
                       ExcludeSemantics(
                         child: Padding(
                           padding: const EdgeInsetsDirectional.only(start: pad),
-                          child: Text(note, style: s.text(11, color: color)),
+                          child: Text(
+                            displayText(note),
+                            style: s.text(11, color: color),
+                          ),
                         ),
                       ),
                     if (file.isDir)

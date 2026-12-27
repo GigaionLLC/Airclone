@@ -1,0 +1,46 @@
+name: airclone_ipc
+
+# The local bridge package is pure Dart with platform-specific code: POSIX
+# Unix sockets (libc FFI) on Linux/macOS and named pipes (Win32 FFI) on Windows.
+# Every runner proves its own platform's tests; the jobs on all three are the
+# only CI that runs the Windows and macOS paths.
+
+on:
+  push:
+    paths:
+      - 'packages/airclone_ipc/**'
+      - '.github/workflows/airclone-ipc.yml'
+  pull_request:
+    paths:
+      - 'packages/airclone_ipc/**'
+      - '.github/workflows/airclone-ipc.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/airclone_ipc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91  # v1.9.0
+      - name: Install dependencies
+        run: dart pub get
+      - name: Verify formatting
+        if: runner.os == 'Linux'
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Analyze
+        run: dart analyze --fatal-infos
+      - name: Test
+        run: dart test --reporter expanded

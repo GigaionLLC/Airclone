@@ -20,6 +20,7 @@ void main() {
   late Directory staging;
   late MinisignPublicKey key;
   late Map<String, List<int>> served;
+  late Map<String, Uri> redirects;
   const assetName = 'Airclone-x86_64.AppImage';
 
   setUp(() async {
@@ -35,10 +36,18 @@ void main() {
       ).readAsBytesSync(),
       assetName: File('${dir.path}/asset.bin').readAsBytesSync(),
     };
+    redirects = {};
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
-      final body = served[request.uri.pathSegments.last];
-      if (body == null) {
+      final name = request.uri.pathSegments.last;
+      final body = served[name];
+      if (redirects[name] case final redirect?) {
+        request.response.statusCode = HttpStatus.found;
+        request.response.headers.set(
+          HttpHeaders.locationHeader,
+          redirect.toString(),
+        );
+      } else if (body == null) {
         request.response.statusCode = 404;
       } else {
         request.response.add(body);
@@ -52,8 +61,14 @@ void main() {
     if (staging.existsSync()) staging.deleteSync(recursive: true);
   });
 
+  http.Client loopbackClient() {
+    final client = http.Client();
+    addTearDown(client.close);
+    return client;
+  }
+
   UpdateFetcher fetcher() => UpdateFetcher(
-    client: http.Client(),
+    client: loopbackClient(),
     stagingDir: staging,
     trustedKeys: [key],
     assetUrl: ({required String tag, required String asset}) =>
@@ -138,6 +153,75 @@ void main() {
         expect(message, isNotEmpty, reason: '$refusal');
         expect(message, isNot(contains(refusal.name)), reason: '$refusal');
       }
+    });
+  });
+
+  group('cross-host redirects', () {
+    late HttpServer mirror;
+    late List<String> requested;
+    late List<int> asset;
+    late File running;
+
+    setUp(() async {
+      asset = served[assetName]!;
+      running = File('${staging.path}/running.AppImage')
+        ..writeAsStringSync('running build');
+      requested = [];
+      mirror = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => mirror.close(force: true));
+      for (final name in ['SHA256SUMS', 'SHA256SUMS.minisig', assetName]) {
+        redirects[name] = Uri.parse('http://localhost:${mirror.port}/$name');
+        expect(redirects[name]!.host, isNot(server.address.host));
+      }
+      mirror.listen((request) async {
+        final name = request.uri.pathSegments.last;
+        requested.add(name);
+        request.response.add(served[name]!);
+        await request.response.close();
+      });
+    });
+
+    Future<UpdateJobController> download(ProviderContainer c) async {
+      final controller = c.read(updateJobProvider.notifier);
+      await controller.download(
+        tag: 'v9.9.9',
+        target: SelfUpdateTarget.linuxAppImage,
+        currentVersion: '0.13.6',
+        fetcher: fetcher(),
+      );
+      return controller;
+    }
+
+    test('a redirected unsigned manifest cannot reach the installer', () async {
+      // Leave the manifest with the correct hash for the asset. The only
+      // missing permission to install it is the verified signature.
+      served['SHA256SUMS.minisig'] = utf8.encode('unsigned');
+      final c = container();
+      final controller = await download(c);
+      expect(requested, ['SHA256SUMS', 'SHA256SUMS.minisig']);
+      expect(c.read(updateJobProvider), isA<UpdateFailed>());
+      await controller.install(environment: {'APPIMAGE': running.path});
+      expect(running.readAsStringSync(), 'running build');
+      expect(staging.listSync().map((e) => e.path), [running.path]);
+    });
+
+    test('a redirected asset still needs the verified manifest hash', () async {
+      served[assetName] = [...asset, 0x00];
+      final c = container();
+      final controller = await download(c);
+      expect(requested, ['SHA256SUMS', 'SHA256SUMS.minisig', assetName]);
+      expect(c.read(updateJobProvider), isA<UpdateFailed>());
+      await controller.install(environment: {'APPIMAGE': running.path});
+      expect(running.readAsStringSync(), 'running build');
+      expect(staging.listSync().map((e) => e.path), [running.path]);
+    });
+
+    test('a redirected asset can be staged after both checks pass', () async {
+      final c = container();
+      await download(c);
+      final ready = c.read(updateJobProvider);
+      expect(ready, isA<UpdateReady>());
+      expect((ready as UpdateReady).file.readAsBytesSync(), asset);
     });
   });
 

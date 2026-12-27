@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/display_name.dart';
 import '../state/cloud_placeholder.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
@@ -182,7 +183,7 @@ class _GridTile extends StatelessWidget {
                 Expanded(child: _thumbBox(selected)),
                 const SizedBox(height: Space.x1),
                 Text(
-                  file.name,
+                  displayName(file.name),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

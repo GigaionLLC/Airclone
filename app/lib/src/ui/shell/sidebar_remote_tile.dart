@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../layout_kit/cloud_tree.dart';
 import '../layout_kit/menu_panel.dart';
@@ -121,7 +122,7 @@ class SidebarRemoteTile extends StatelessWidget {
                     Text(
                       label == null || label == remote.name
                           ? serviceName(remote.type)
-                          : remote.name,
+                          : displayName(remote.name),
                       style: TextStyle(color: subFg, fontSize: 11),
                     ),
                 ],

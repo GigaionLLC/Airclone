@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
@@ -153,7 +154,7 @@ String _handOffMessage(Object e) {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.maybeOf(
     context,
-  )?.showSnackBar(SnackBar(content: Text(message)));
+  )?.showSnackBar(SnackBar(content: Text(displayText(message))));
 }
 
 /// Result of the staging dialog: exactly one of [path]/[error] is set unless
@@ -245,7 +246,7 @@ class _StagingDialogState extends State<_StagingDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.name,
+            displayName(widget.name),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: c.text, fontSize: 14),
@@ -256,7 +257,10 @@ class _StagingDialogState extends State<_StagingDialog> {
             child: LinearProgressIndicator(value: value, minHeight: 6),
           ),
           const SizedBox(height: Space.x2),
-          Text(detail, style: TextStyle(color: c.textFaint, fontSize: 12)),
+          Text(
+            displayText(detail),
+            style: TextStyle(color: c.textFaint, fontSize: 12),
+          ),
         ],
       ),
       actions: [

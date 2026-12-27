@@ -37,6 +37,7 @@ const _table = <String, (List<String>, List<String>?)>{
   'getInfo': (['Alt+Enter', 'Ctrl+I'], null),
   'copy': (['Ctrl+C', 'Ctrl+Insert'], null),
   'cut': (['Ctrl+X'], null),
+  'undo': (['Ctrl+Z'], null),
   'paste': (['Ctrl+V', 'Shift+Insert'], null),
   'selectAll': (['Ctrl+A'], null),
   'invertSelection': (['Ctrl+Shift+I'], null),

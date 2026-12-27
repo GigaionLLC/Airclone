@@ -104,6 +104,12 @@ jobs:
       # a Flutter update that wants others this fails and says how to renew them.
       - name: Put the fonts into the Web UI files
         run: dart tool/web_fonts.dart fetch
+      - name: Build the console program and check its help
+        working-directory: .
+        run: |
+          dart format --output=none --set-exit-if-changed tool/build_cli.dart
+          dart analyze tool/build_cli.dart
+          dart tool/build_cli.dart --out "$RUNNER_TEMP/airclone-cli"
 
   # The name that the rules of main ask for: green only when the two jobs above
   # are. always(), because a job that is skipped counts as passed there.
@@ -168,7 +174,7 @@ jobs:
           # the app is built with, so both sides are analyzed by one toolchain.
           channel: stable
           flutter-version: 3.47.0
-          cache: true
+          cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install dependencies
         run: dart pub get
       # Platform-independent, so one leg answers for all three.
@@ -233,7 +239,8 @@ jobs:
           flutter pub get
           flutter test test/engine_program_test.dart
           # Quick Connect, with rclone as the server too, and links on a real SSH server.
-          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart
+          flutter test test/quick_connect_engine_test.dart test/bucket_folders_engine_test.dart test/folder_size_engine_test.dart test/file_undo_engine_test.dart test/links_behind_remote_test.dart
+          flutter test test/assistant_engine_test.dart test/assistant_change_engine_test.dart test/assistant_delete_engine_test.dart test/assistant_tasks_engine_test.dart
           docker run -d --name airclone-sftp -p 127.0.0.1::22 alpine:3 sh -c '
             apk add --no-cache openssh && ssh-keygen -A &&
             adduser -D test && echo test:airclone-test | chpasswd &&
@@ -285,6 +292,7 @@ jobs:
         run: |
           python tool/test_check_names.py
           python tool/check_names.py
+          python tool/test_check_test_leftovers.py
       - name: Byte-compile the store scripts
         working-directory: .
         run: python -m compileall -q tool/
@@ -335,6 +343,15 @@ jobs:
         # test also reads the workflows: no release job may go on without its
         # library, and none may ask for our own Mac for a fork or Dependabot.
         run: python tool/test_release_engine.py
+      - name: Test the console-program check of a release
+        working-directory: .
+        # tool/release_cli.py looks for airclone-cli in the desktop packages,
+        # and the test reads the workflows so no package can leave it out.
+        run: |
+          python tool/test_release_cli.py
+          python tool/test_apprun.py
+          python tool/test_release_mobile.py
+          python tool/test_msix_cli_alias.py
       - name: Check the workflow files
         working-directory: .
         # GitHub's parser is the only authority on a workflow file and it has no

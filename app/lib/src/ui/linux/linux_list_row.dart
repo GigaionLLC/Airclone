@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../folder_size_cell.dart';
+import '../../state/folder_sizes.dart';
 
 import '../../state/diagnostics.dart' show redactSensitive;
 import '../../state/linux_options.dart';
@@ -97,6 +99,7 @@ class LinuxListRow extends StatelessWidget {
     required this.name,
     required this.art,
     required this.fit,
+    this.sizeAt,
     required this.look,
     this.open = false,
     this.loading = false,
@@ -104,6 +107,7 @@ class LinuxListRow extends StatelessWidget {
   });
 
   final LinuxRow row;
+  final FolderSizeAddress? sizeAt;
   final String name;
   final Widget art;
   final LinuxListFit fit;
@@ -192,6 +196,10 @@ class LinuxListRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (file.isDir &&
+                    sizeAt != null &&
+                    !fit.columns.containsKey(LinuxColumn.size))
+                  FolderSizeCell(at: sizeAt!, style: s.caption),
                 for (final MapEntry(key: column, value: width)
                     in fit.columns.entries)
                   Container(
@@ -204,13 +212,21 @@ class LinuxListRow extends StatelessWidget {
                     alignment: column == LinuxColumn.modified
                         ? AlignmentDirectional.centerEnd
                         : AlignmentDirectional.centerStart,
-                    child: Text(
-                      text(column),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: body.copyWith(color: s.color.second),
-                    ),
+                    child:
+                        column == LinuxColumn.size &&
+                            file.isDir &&
+                            sizeAt != null
+                        ? FolderSizeCell(
+                            at: sizeAt!,
+                            style: body.copyWith(color: s.color.second),
+                          )
+                        : Text(
+                            text(column),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: body.copyWith(color: s.color.second),
+                          ),
                   ),
                 // The files hear of the press; see `_down`.
                 if (fit.menu > 0)

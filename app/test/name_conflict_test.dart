@@ -2,6 +2,29 @@ import 'package:airclone/src/state/name_conflict.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('canonical equivalents collide without changing the real names', () {
+    const short = 'caf\u00E9.txt';
+    const long = 'cafe\u0301.txt';
+    expect(collidingNames([long], [short]), [long]);
+    expect(collidingNames([long, short], []), [short]);
+    expect(collidingNames(['CAFE\u0301.txt'], [short]), isEmpty);
+    expect(collidingNames(['CAFE\u0301.txt'], [short], ignoreCase: true), [
+      'CAFE\u0301.txt',
+    ]);
+    expect(planPaste([long], {short}, ConflictChoice.overwrite), [
+      (src: long, dst: 'cafe\u0301 (2).txt'),
+    ]);
+    expect(
+      planPaste([long], {short, 'caf\u00E9 (2).txt'}, ConflictChoice.keepBoth),
+      [(src: long, dst: 'cafe\u0301 (3).txt')],
+    );
+    expect(
+      uniqueName(long, {short, 'caf\u00E9 (2).txt'}),
+      'cafe\u0301 (3).txt',
+    );
+    expect(canonicalName('①.txt'), isNot(canonicalName('1.txt')));
+  });
+
   test('what is a file here and a folder there gets another name', () {
     expect(
       planPaste(
@@ -11,6 +34,15 @@ void main() {
         unlike: {'one'},
       ),
       [(src: 'one', dst: 'one (2)'), (src: 'a.txt', dst: 'a.txt')],
+    );
+  });
+
+  test('canonical path collisions include implied parent folders', () {
+    expect(canonicalPathCollision(['caf\u00E9/a', 'cafe\u0301/b']), isTrue);
+    expect(canonicalPathCollision(['caf\u00E9/', 'caf\u00E9/a']), isFalse);
+    expect(
+      canonicalPathCollision(['caf\u00E9/a', 'elsewhere/cafe\u0301/a']),
+      isFalse,
     );
   });
 

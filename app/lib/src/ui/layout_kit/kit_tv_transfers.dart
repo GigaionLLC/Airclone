@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/jobs_controller.dart';
@@ -250,7 +251,7 @@ class _KitTvTransfersState extends ConsumerState<KitTvTransfers> {
                     for (final it in recent.take(50))
                       KitTvItem(
                         label:
-                            '${it.name}, ${it.succeeded ? 'done' : 'failed'}',
+                            '${displayName(it.name)}, ${it.succeeded ? 'done' : 'failed'}',
                         onOpen: () {},
                         padding: const EdgeInsets.symmetric(
                           horizontal: Space.x3,
@@ -262,7 +263,7 @@ class _KitTvTransfersState extends ConsumerState<KitTvTransfers> {
                             const SizedBox(width: Space.x3),
                             Expanded(
                               child: Text(
-                                it.name,
+                                displayName(it.name),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: s.font(s.body),

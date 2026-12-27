@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -175,7 +176,7 @@ class _StorageBreakdownDialogState
               const SizedBox(width: Space.x2),
               Expanded(
                 child: Text(
-                  r.name,
+                  displayName(r.name),
                   style: TextStyle(color: c.text, fontSize: 12),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

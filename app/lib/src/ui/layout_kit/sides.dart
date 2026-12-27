@@ -1,6 +1,7 @@
 /// The two sides of a split window, for every layout.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
@@ -506,7 +507,7 @@ class KitSideNote extends ConsumerWidget {
                 ),
                 if (name != null)
                   _Link(
-                    'Open $name again',
+                    'Open ${displayName(name)} again',
                     look: look,
                     tooltip: aside!.isHome ? null : aside.location,
                     onPressed: () => bringSideBack(ref),

@@ -12,6 +12,7 @@ import 'closed_folder.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
 import 'hidden_files.dart';
+import 'startup_browsing.dart';
 import 'undecryptable_names.dart';
 import 'windows_disks.dart';
 
@@ -64,6 +65,7 @@ class ListTicket {
   ListRank _wanted;
   bool _background;
   _Run? _run;
+  bool _readingDevice = false;
 
   /// The names Windows hides in the folder, once it is listed. Null when there
   /// was nothing to ask.
@@ -73,7 +75,7 @@ class ListTicket {
 
   /// Whether the engine is working on it. What it answers may be older than
   /// anything that happened since.
-  bool get running => _run != null;
+  bool get running => _run != null || _readingDevice;
 
   bool get _crypt => remote.type == 'crypt';
 }
@@ -128,9 +130,11 @@ class ColumnLister {
     this.flagsOf,
     this.closed = const ClosedFolderCheck(on: false),
     this.failure,
+    this.listDevice,
   });
 
   final RcloneClient? Function() _client;
+  final Future<List<RcloneFile>>? Function(Remote, String)? listDevice;
 
   /// How many listings run at once.
   final int places;
@@ -157,6 +161,7 @@ class ColumnLister {
 
   /// The runs that hold a place, stopped ones included.
   final _runs = <_Run>[];
+  int _deviceReads = 0;
 
   /// Stopped crypt listings the engine may still be working on. Their notices
   /// about unreadable names would be counted for another folder.
@@ -200,6 +205,7 @@ class ColumnLister {
   /// Nobody wants [ticket] any more: it leaves the queue, or its job is stopped.
   void cancel(ListTicket ticket) {
     _waiting.remove(ticket);
+    ticket._readingDevice = false;
     final run = ticket._run;
     ticket._run = null;
     if (run != null) _stop(run);
@@ -244,7 +250,7 @@ class ColumnLister {
         }
         continue;
       }
-      if (_runs.length < places) {
+      if (_runs.length + _deviceReads < places) {
         _waiting.remove(ticket);
         unawaited(_start(ticket));
         continue;
@@ -278,7 +284,12 @@ class ColumnLister {
   Future<void> _start(ListTicket ticket) async {
     final client = _client();
     if (client == null) {
-      ticket._onFailed('Engine not ready');
+      final listing = listDevice?.call(ticket.remote, ticket.folder);
+      if (listing == null) {
+        ticket._onFailed('Engine not ready');
+      } else {
+        await _startDeviceRead(ticket, listing);
+      }
       return;
     }
     final run = ticket._run = _Run(ticket, client);
@@ -313,6 +324,31 @@ class ColumnLister {
         : 0;
     onListed?.call(ticket.remote, ticket.folder, files);
     ticket._onDone(files, hidden);
+  }
+
+  Future<void> _startDeviceRead(
+    ListTicket ticket,
+    Future<List<RcloneFile>> listing,
+  ) async {
+    _deviceReads++;
+    ticket._readingDevice = true;
+    try {
+      final flags = flagsOf?.call(ticket.remote, ticket.folder);
+      final files = await listing;
+      final flagged = await flags;
+      if (_disposed || !ticket._readingDevice) return;
+      ticket
+        .._readingDevice = false
+        ..flagged = flagged;
+      ticket._onDone(files, 0);
+    } catch (error) {
+      if (_disposed || !ticket._readingDevice) return;
+      ticket._readingDevice = false;
+      ticket._onFailed(failure?.call(ticket.remote, error) ?? '$error');
+    } finally {
+      _deviceReads--;
+      _queuePump();
+    }
   }
 
   Future<List<RcloneFile>?> _list(_Run run) async {
@@ -448,6 +484,7 @@ class ColumnLister {
 final columnListerProvider = Provider<ColumnLister>((ref) {
   final lister = ColumnLister(
     client: () => ref.read(engineControllerProvider).client,
+    listDevice: listBeforeEngine,
     onListed: (remote, folder, files) => ref
         .read(folderPreviewServiceProvider)
         .folderListed(remote, folder, files),

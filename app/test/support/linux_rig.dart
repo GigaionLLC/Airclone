@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
+import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/home_screen.dart';
@@ -50,6 +51,8 @@ Future<Shell> pumpLinux(
     overrides: [
       if (device != DeviceForm.desktop)
         deviceFormProvider.overrideWith(() => _Device(device)),
+      // The real disk does not answer while the clock of a test stands still.
+      linkCheckProvider.overrideWithValue((_) async => false),
       ...overrides,
     ],
   );

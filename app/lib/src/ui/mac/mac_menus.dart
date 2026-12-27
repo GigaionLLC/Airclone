@@ -2,6 +2,7 @@
 /// is made from the shared commands.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../state/arranged_layout.dart' show narrowViewsProvider;
@@ -192,6 +193,7 @@ final _more = [
       [AppCommands.delete, AppCommands.deleteForGood],
       [
         AppCommands.folderSize,
+        AppCommands.calculateFolderSizes,
         AppCommands.storageBreakdown,
         AppCommands.findDuplicates,
       ],
@@ -202,6 +204,7 @@ final _more = [
         AppCommands.cut,
         AppCommands.copy,
         AppCommands.paste,
+        AppCommands.undo,
         AppCommands.moveHere,
       ],
       [
@@ -262,7 +265,12 @@ final _item = [
     AppCommands.duplicate,
     AppCommands.preview,
   ],
-  [AppCommands.copy, AppCommands.pasteInto, AppCommands.share],
+  [
+    AppCommands.copy,
+    AppCommands.pasteInto,
+    AppCommands.share,
+    AppCommands.calculateFolder,
+  ],
   [
     _submenu('itemMore', 'More', [
       [AppCommands.cut, AppCommands.transfer, AppCommands.download],
@@ -285,7 +293,12 @@ final _item = [
 final _folder = [
   [AppCommands.newFolder],
   [AppCommands.getInfo],
-  [AppCommands.paste, AppCommands.moveHere],
+  [
+    AppCommands.paste,
+    AppCommands.moveHere,
+    AppCommands.undo,
+    AppCommands.calculateFolderSizes,
+  ],
   [_submenu('folderView', 'View', _view), AppCommands.sort],
   [
     _submenu('folderMore', 'More', [
@@ -440,7 +453,7 @@ String macCommandLabel(AppCommand c, CommandScope s) {
     final verb = copies ? 'Copy' : 'Compress';
     final what = switch (s.files.length) {
       0 => '',
-      1 => ' "${_short(s.files.single.name)}"',
+      1 => ' "${displayName(_short(s.files.single.name))}"',
       final n => ' $n Items',
     };
     return '$verb$what${copies ? '' : '\u2026'}';

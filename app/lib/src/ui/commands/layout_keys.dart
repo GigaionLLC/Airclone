@@ -49,6 +49,7 @@ final aircloneKeys = LayoutKeys({
   'newFolder': [const CommandKey(_K.keyN, control: true, shift: true)],
   'cut': [const CommandKey(_K.keyX, control: true)],
   'copy': [const CommandKey(_K.keyC, control: true)],
+  'undo': [const CommandKey(_K.keyZ, primary: true)],
   'paste': [const CommandKey(_K.keyV, control: true)],
   'rename': [const CommandKey(_K.f2)],
   'delete': [const CommandKey(_K.delete)],
@@ -89,6 +90,7 @@ final commonKeys = <String, List<CommandKey>>{
   'newFolder': [const CommandKey(_K.keyN, primary: true, shift: true)],
   'cut': [const CommandKey(_K.keyX, primary: true)],
   'copy': [const CommandKey(_K.keyC, primary: true)],
+  'undo': [const CommandKey(_K.keyZ, primary: true)],
   'paste': [const CommandKey(_K.keyV, primary: true)],
   'rename': [const CommandKey(_K.f2)],
   'delete': [

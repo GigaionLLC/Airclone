@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -409,7 +410,7 @@ class TransferItemRow extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    name,
+                    displayName(name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: c.text),
@@ -432,13 +433,13 @@ class TransferItemRow extends ConsumerWidget {
             if (job.canRetry)
               StatusIconButton(
                 icon: FluentIcons.arrow_clockwise_20_regular,
-                tooltip: 'Retry $name',
+                tooltip: 'Retry ${displayName(name)}',
                 onPressed: () => _retry(ref, [job]),
               )
             else if (job.isActive)
               StatusIconButton(
                 icon: FluentIcons.dismiss_20_regular,
-                tooltip: 'Cancel $name',
+                tooltip: 'Cancel ${displayName(name)}',
                 onPressed: () => _cancel(ref, [job]),
               )
             else

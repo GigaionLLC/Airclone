@@ -1,5 +1,18 @@
 import Cocoa
+import Darwin
 import FlutterMacOS
+import Security
+
+/// Terminal command words that hand over to `airclone-cli` beside the app. Same
+/// list as kCommandNames in packages/airclone_wire/lib/src/cli/parse.dart; the
+/// parity test holds them together.
+private let cliCommands: Set<String> = [
+  "places", "ls", "find", "stat", "size", "cat", "mkdir", "copy",
+  "move", "rename", "delete", "task", "transfers", "stop", "console", "cli", "mcp",
+]
+
+private let macOSCommandsLine =
+  "\n  airclone <command> ...  Run a terminal command; see airclone-cli --help.\n"
 
 /// What `--help` prints. Written a third time here - Dart has `usageText` for
 /// the flags it answers, Linux has `PrintHelp` in C++ - because these three
@@ -42,6 +55,53 @@ private func airCloneVersion() -> String {
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Earliest point: before AppKit, the nib or any engine exists.
+  ///
+  /// `airclone <command>` and `airclone --mcp` belong to `airclone-cli` beside
+  /// the app (D3). A macOS App Store build is sandboxed and carries no console
+  /// program, so it starts ordinarily; a direct build without the program says
+  /// so on stderr and exits 1 with no window.
+  static func main() {
+    let args = CommandLine.arguments
+    if args.count > 1, cliCommands.contains(args[1]) || args[1] == "--mcp" {
+      if !appIsSandboxed() { handOverToCli() }
+    }
+    exit(NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv))
+  }
+
+  private static func appIsSandboxed() -> Bool {
+    guard let task = SecTaskCreateFromSelf(nil) else { return false }
+    guard
+      let value = SecTaskCopyValueForEntitlement(
+        task, "com.apple.security.app-sandbox" as CFString, nil
+      )
+    else { return false }
+    return (value as? NSNumber)?.boolValue ?? false
+  }
+
+  private static func cliPath() -> String? {
+    Bundle.main.executableURL?
+      .resolvingSymlinksInPath()
+      .deletingLastPathComponent()
+      .appendingPathComponent("airclone-cli").path
+  }
+
+  private static func handOverToCli() {
+    let path = cliPath()
+    guard let cli = path, FileManager.default.isExecutableFile(atPath: cli) else {
+      let expected = path ?? "airclone-cli"
+      let message =
+        "airclone: airclone-cli is missing beside this program (expected at \(expected)).\n"
+      FileHandle.standardError.write(Data(message.utf8))
+      exit(1)
+    }
+    _ = cli.withCString { execv($0, CommandLine.unsafeArgv) }
+    let reason = String(cString: strerror(errno))
+    let message = "airclone: could not run \(cli): \(reason)\n"
+    FileHandle.standardError.write(Data(message.utf8))
+    exit(1)
+  }
+
   /// `--version` and `--help`, answered HERE, before the engine exists.
   ///
   /// THE BUG THIS FIXES: `Airclone.app/Contents/MacOS/Airclone --version` never
@@ -61,9 +121,18 @@ class AppDelegate: FlutterAppDelegate {
     }
     if args.contains("--help") || args.contains("-h") {
       print(airCloneVersion())
-      print(macOSUsageText)
+      var help = macOSUsageText
+      if let cli = AppDelegate.cliPath(),
+        FileManager.default.isExecutableFile(atPath: cli)
+      {
+        help += macOSCommandsLine
+      }
+      print(help)
       exit(0)
     }
+    // macOS keeps to one Airclone only when it is opened, not when a program
+    // starts the executable.
+    if wantsAssistantHost(args) && anotherAircloneIsRunning() { exit(0) }
     if wantsNoWindow(args) {
       startHeadlessEngine(args)
     } else {
@@ -77,6 +146,22 @@ class AppDelegate: FlutterAppDelegate {
       ) { [weak self] _ in self?.didFinishLaunchingWindowed() }
     }
     super.applicationWillFinishLaunching(notification)
+  }
+
+  /// Of two that start at the same moment, the first one stays. One that serves
+  /// the Web UI or runs a task has no window (`startHeadlessEngine`) and does not
+  /// count.
+  private func anotherAircloneIsRunning() -> Bool {
+    guard let id = Bundle.main.bundleIdentifier else { return false }
+    let me = NSRunningApplication.current
+    return NSRunningApplication.runningApplications(withBundleIdentifier: id).contains {
+      guard $0.processIdentifier != me.processIdentifier, $0.activationPolicy == .regular
+      else { return false }
+      guard let its = $0.launchDate, let mine = me.launchDate, its != mine else {
+        return $0.processIdentifier < me.processIdentifier
+      }
+      return its < mine
+    }
   }
 
   private var launchObserver: NSObjectProtocol?
@@ -163,9 +248,21 @@ class AppDelegate: FlutterAppDelegate {
   /// With the tray up (#54) the main window is only ever hidden, and quitting
   /// is the tray's Quit or Cmd-Q; closing the last image pop-out while the main
   /// window sits in the tray must not end the app either.
+  ///
+  /// `--tray` and `--assistant-host` start hidden, so AppKit asks this right
+  /// after launch when no window is on screen. Before that window was ever
+  /// shown it has not been closed by anyone; hiding it must not quit the engine
+  /// or the bridge. Once shown and closed by the user, the old answer applies.
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    if wantsNoWindow(CommandLine.arguments) { return false }
-    return !(MainFlutterWindow.main?.interceptClose ?? false)
+    let answer: Bool
+    if wantsNoWindow(CommandLine.arguments) {
+      answer = false
+    } else if let w = MainFlutterWindow.main, w.startedHidden, !w.hasBeenShown {
+      answer = false
+    } else {
+      answer = !(MainFlutterWindow.main?.interceptClose ?? false)
+    }
+    return answer
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

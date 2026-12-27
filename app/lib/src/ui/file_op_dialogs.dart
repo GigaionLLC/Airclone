@@ -1,6 +1,7 @@
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import '../state/hidden_files.dart' show takenNameText;
 import 'dialog_body.dart';
@@ -82,7 +83,7 @@ int? _beforeExtension(String name) {
   final plain = files.length - folders;
   if (files.length == 1) {
     return (
-      title: 'Delete "${files.single.name}"?',
+      title: 'Delete "${displayName(files.single.name)}"?',
       warning: folders == 1
           ? 'This permanently deletes the folder and everything inside it. '
                 'This cannot be undone.'
@@ -116,10 +117,10 @@ String sharedNameWarning(List<RcloneFile> shared) {
   if (shared.length == 1) {
     final f = shared.single;
     final kind = f.isDir ? 'folder' : 'file';
-    return 'Another $kind here is also called "${f.name}". '
+    return 'Another $kind here is also called "${displayName(f.name)}". '
         "They can't be told apart, so that one may be deleted instead.";
   }
-  final names = {for (final f in shared) '"${f.name}"'}.toList();
+  final names = {for (final f in shared) '"${displayName(f.name)}"'}.toList();
   final list = names.length <= 3
       ? names.join(', ')
       : '${names.take(3).join(', ')} and ${names.length - 3} more';
@@ -131,7 +132,9 @@ String sharedNameWarning(List<RcloneFile> shared) {
 /// folders when they come from several.
 String deletePlace(Remote remote, Iterable<String> folders) {
   final all = folders.toSet();
-  if (all.length > 1) return '${all.length} folders of ${remote.name}';
+  if (all.length > 1) {
+    return '${all.length} folders of ${displayName(remote.name)}';
+  }
   final path = all.isEmpty ? '' : all.single;
   if (!remote.isLocal) return '${remote.name}:$path';
   if (path.isEmpty) return remote.name;
@@ -178,13 +181,22 @@ Future<bool> showDeleteConfirm(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('In $place', style: TextStyle(color: c.text, fontSize: 13)),
+            Text(
+              'In ${displayName(place)}',
+              style: TextStyle(color: c.text, fontSize: 13),
+            ),
             const SizedBox(height: Space.x2),
             if (why != null) ...[
-              Text(why, style: TextStyle(color: c.text, fontSize: 13)),
+              Text(
+                displayText(why),
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
               const SizedBox(height: Space.x2),
             ],
-            Text(warning, style: TextStyle(color: c.textMuted, fontSize: 13)),
+            Text(
+              displayText(warning),
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
             if (alsoBinned != null) ...[
               const SizedBox(height: Space.x2),
               Text(
@@ -243,7 +255,10 @@ Future<void> showOpFailed(BuildContext context, String message) =>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Radii.md),
           ),
-          content: Text(message, style: TextStyle(color: c.text, fontSize: 13)),
+          content: Text(
+            displayText(message),
+            style: TextStyle(color: c.text, fontSize: 13),
+          ),
           actions: [
             TextButton(
               autofocus: true,

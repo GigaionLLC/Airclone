@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../rclone/models/remote.dart';
+import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
@@ -264,6 +265,7 @@ class Leftovers {
     if (path == null) return false;
     final ops = RcApi(_client).operations;
     if (await ops.stat(fs, path) != null) return true;
+    if (await DiskLinks(_client).isAt((fs: fs, path: path))) return true;
     // A disk that is not connected has nothing either. This throws then.
     final (:folder, :name) = splitOff((fs: fs, path: path));
     final inside = await ops.listOrNull(
@@ -331,7 +333,8 @@ class Leftovers {
             discard: l.kind == LeftoverKind.archive,
           );
           if (left != null &&
-              await RcApi(client).operations.stat(l.fs, l.path) == null) {
+              await RcApi(client).operations.stat(l.fs, l.path) == null &&
+              !await DiskLinks(client).isAt((fs: l.fs, path: l.path))) {
             throw LeftoverError(left);
           }
         case LeftoverKind.folder || LeftoverKind.extract:
@@ -357,7 +360,11 @@ class Leftovers {
       if (leftoverLabel(path) == null) continue;
       if (path == l.old &&
           (l.kind == LeftoverKind.file || l.kind == LeftoverKind.archive)) {
-        await RcApi(_client).operations.deleteFile(l.fs, path);
+        final links = DiskLinks(_client);
+        final at = (fs: l.fs, path: path);
+        await (await links.isUnseenAt(at)
+            ? links.delete(at)
+            : RcApi(_client).operations.deleteFile(l.fs, path));
       } else {
         await ops.removeFolder(remote, path);
       }

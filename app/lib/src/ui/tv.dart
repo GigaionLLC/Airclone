@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../state/android_native.dart' show androidIsTelevision;
 import 'theme/motion.dart';
 import 'theme/tokens.dart';
-import 'touch.dart' show textEditingHasFocus;
+import 'touch.dart' show textFieldHasFocus;
 
 /// Everything specific to running on a television.
 ///
@@ -652,7 +652,7 @@ class _TvKeyboardRoomState extends State<TvKeyboardRoom> {
   void _measure() {
     var up = 0.0;
     final self = context.findRenderObject();
-    if (textEditingHasFocus() && self is RenderBox && self.hasSize) {
+    if (textFieldHasFocus() && self is RenderBox && self.hasSize) {
       final field = FocusManager.instance.primaryFocus?.context
           ?.findRenderObject();
       if (field is RenderBox && field.attached && field.hasSize) {

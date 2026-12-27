@@ -13,6 +13,164 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 19:13] - v1.4.0, build 184
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`
+
+The final version. The Mac App Store gets it when Apple is done with 1.3.0 there: `ship.yml` stops that job by itself, and
+`gh run rerun <ship run> --failed` sends it later.
+
+## [2026-12-27 14:50] - Building the Web UI and airclone-cli without internet
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/tool/web_fonts.dart`, `app/test/web_fonts_test.dart`, `tool/build_cli.dart`, `wiki/core/04-directory-structure.md`
+
+A source build without a network can now take the web fonts from a folder the packager names with `dart tool/web_fonts.dart fetch --from DIR`; every file is still checked against `web_fonts.sha256`, and a missing or different one is an error. Without `--from` the font step works exactly as before; the new tests cover a good folder, a missing file and a wrong checksum. `tool/build_cli.dart` now tries `dart pub get --offline` first and only falls back to the network, so `airclone-cli` builds from cached packages without internet. The build section of the directory wiki lists the three inputs an offline source build needs, where each comes from and the order of steps.
+
+## [2026-12-27 14:16] - v1.4.0-rc4, build 183
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `dev/releases/v1.4.0-rc4.md` (new), `app/pubspec.yaml`
+
+The text for rc4: the pictures in the MetaInfo and the build with newer compilers. The app itself works as in rc3.
+
+## [2026-12-27 12:05] - Workflows: no Flutter cache on our own Mac
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** the workflows in `.github/workflows/` with a job that can run on our own Mac
+
+Saving the Flutter cache from our own Mac hung until the job ran out of time, twice on one day (release.yml, macos-runner.yml), after all
+checks had passed. The cache is now used only on GitHub's own machines (`runner.environment`).
+
+## [2026-12-27 11:15] - Pictures for software centres
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `docs/screenshots/flathub/` (new), `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `app/test/linux_metainfo_test.dart`
+
+Five pictures of the 1.4.0-rc3 Flatpak in Windows Style (2000x1400, for scale 2), with invented files. The MetaInfo names them by commit, so that commit
+must stay in the history: merge this branch with a merge commit, never squashed.
+
+## [2026-12-27 10:35] - Linux: warnings in outside plugins stop no build
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/linux/CMakeLists.txt`
+
+Every plugin was built with `-Werror`, and clang 22 has a new warning for the json.hpp of `flutter_secure_storage_linux`. Now a warning in a
+plugin is shown and stops nothing; our own runner keeps `-Werror`. Built with clang 22 in the freedesktop 26.08 SDK: runs.
+
+## [2026-12-27 09:10] - Flatpak: the real disk size for "Computer"
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/flatpak_disk.dart` (new)
+- `app/lib/src/state/remote_about.dart`
+- `app/test/flatpak_disk_test.dart` (new)
+- `wiki/core/07-state-context.md`, `wiki/core/14-performance-standards.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Inside a Flatpak the local root `/` is the sandbox's own tmpfs, so "Computer"
+showed the sandbox size (~7.5 GB) instead of the disk. A pure helper now picks the path
+`operations/about` asks about: `/run/host/etc` (host root, right also with a separate `/home`)
+when `[Context] filesystems=` grants `host`, every other disk unchanged, and no bar (never
+asked) in a Flatpak with only some folders. Outside a Flatpak nothing changes.
+
+## [2026-12-27 07:55] - v1.4.0-rc3, build 182
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `dev/releases/v1.4.0-rc3.md` (new), `dev/releases/v1.4.0.md`, `app/pubspec.yaml`, `packages/airclone_wire/pubspec.lock` (new), `packages/airclone_wire/.gitignore`
+
+The texts for rc3 and the same news in those of 1.4.0. `airclone-cli` is a program, not a library, so its `pubspec.lock` is in the repo now:
+a build without internet needs to know the exact versions.
+
+## [2026-12-27 07:30] - Assistant review fixes: dry run, own files, rcd environment, console filter
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/remote_reach.dart` (new)
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/assistant/protected_paths.dart` (new)
+- `app/lib/src/assistant/core.dart`
+- `app/lib/src/assistant/look_actions.dart`
+- `app/lib/src/assistant/read_action.dart`
+- `app/lib/src/assistant/window_actions.dart`
+- `app/lib/src/assistant/change_actions.dart`
+- `app/lib/src/assistant/delete_action.dart`
+- `packages/airclone_rc/lib/src/http_rclone_client.dart`
+- `packages/airclone_wire/lib/src/cli/parse.dart`
+- `packages/airclone_wire/lib/src/cli/runner.dart`
+- `docs/guide/ai-assistants.md`, `docs/guide/command-line.md`
+- tests `assistant_dryrun_engine_test.dart`, `assistant_dryrun_rules_test.dart` (new), `assistant_own_files_test.dart` (new), `assistant_core_test.dart`, `start_command_env_test.dart`, `settings_test.dart`, `console_test.dart`
+
+Dry run only now follows alias, union, combine, chunker, compress, hasher, crypt, `:local:` and
+chains of them to every disk folder and cloud place behind a change; a crypt compares its whole
+backing folder, and an unreadable remote is dry beside any dry place. Assistants no longer see or
+change Airclone's app-support folder, its config backups, the engine's config file, other rclone
+config files Airclone knows, or a folder holding one; saved tasks made by the user stay as they
+are. The rcd child no longer inherits any `RCLONE_RC_*` from its parent, while `RCLONE_CONFIG` and
+other variables stay. The mcp allow prompt shows the path with control signs as marks, console
+output passes only colours, cursor moves and line erasing of rclone's progress, and the guide says
+what search and transfers actually do. A review round makes the reach of each call fresh while
+protected paths stay kept per engine, follows unknown remotes that have a `remote` setting like an
+alias, treats an unknown `upstreams` setting or an unknown dry grant as unknown, and keeps the clean
+disk path when real-path lookup fails.
+
+## [2026-12-27 06:30] - Linux: the listing for software centres, and the window title
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `com.gigaionllc.airclone.metainfo.xml`, `my_application.cc`, `linux_metainfo_test.dart` (new), `dev/store-release-playbook.md`
+
+The MetaInfo stood at 0.8.1. It now has the final releases from 1.0.0 on, a summary of 28 characters, brand colours and texts that fit
+1.4.0. The window is called "Airclone" instead of "airclone". A test keeps the newest release there equal to the version of the app;
+the date of 1.4.0 has to be set to the day of the release. Screenshots are still missing: they have to be taken on Linux.
+
+## [2026-12-27 07:14] - 1.4.0 review fixes: Web UI copyurl, disk links, archive sizes
+
+**Agent:** DeepSeek V4.1 Flash 1214 (DeepSeek V4.1 Flash 1214)
+
+**Files Modified:**
+- `app/lib/src/webui/webui_copy_url.dart` (new)
+- `app/lib/src/webui/webui_param_guards.dart`
+- `app/lib/src/webui/webui_server.dart`
+- `app/lib/src/state/server_links.dart`
+- `app/lib/src/state/follows_links.dart` (new)
+- `app/lib/src/state/transfer_service.dart`
+- `app/lib/src/state/file_ops.dart`
+- `app/lib/src/assistant/host.dart`
+- `app/lib/src/state/archive_inventory.dart`
+- `app/test/webui_copy_url_test.dart` (new)
+- `app/test/webui_server_test.dart`
+- `app/test/follows_links_test.dart` (new)
+- `app/test/links_behind_remote_test.dart`
+- `app/test/archive_inventory_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** The Web UI server now fetches an `operations/copyurl` link itself, checks every redirect hop (at most 10, http/https, no https-to-http) for a public resolved address, connects only to the checked address with TLS verified against the host name, and passes Content-Disposition, Content-Length and Last-Modified through to the engine from a one-time loopback URL with a 32-byte random token. The session lives on for an async job answer until the body is served completely or fails, times out before a read, or the Web UI stops, then closes its listener, client and open-set entry. autoFilename keeps the final URL's last path segment, and the desktop app is unchanged. Move and rename check disk paths, `local` remotes and aliases behind them for folder links only when the engine's flags or environment may follow links, through the shared `follows_links.dart` check also used by the assistant host; where that cannot be known (the Web UI browser or an engine Airclone did not start) they keep looking. They refuse and change nothing, while a single rename still takes its links along and behavior without the flag is unchanged and makes no link-scan listings. An archive entry whose declared size is numeric but too large (or overflows) is refused as not enough free space, while an unreadable listing line stays unreadable and is not refused.
+
+## [2026-12-26 21:30] - Phone apps without the desktop-only part, and plain words about AI
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `tool/release_mobile.py` and its test (new), `release.yml`, `ci.yml`, `host.dart`, `cli_info.dart`, `assistant_section.dart`,
+the guide, `README.md`, `docs/store/store-release-notes-windows.txt`, the notes of 1.4.0, `dev/store-release-playbook.md`
+
+The command line and Assistant access were never shown on phones and TVs. Now the last two words of them are out of the compiled apps too,
+and every build of the Android and iPhone apps is checked for them. All texts say that Airclone has no AI of its own and only lets an AI
+program of the user work with it. Texts for phones do not name it, also not as missing; the playbook has the rule and the answers for stores.
+
 ## [2026-12-26 20:10] - Homebrew
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -29,6 +187,431 @@ The site takes the guide from the newest release, so `corrections.json` adds the
 The playbook says where a new way to install has to be named.
 On the home page the button of the Linux bar covered the word "Flatpak" in windows about 1280 wide; it has room now.
 
+## [2026-12-26 19:55] - Dry run only per place for assistants
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/assistant/settings.dart`
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/assistant/core.dart`
+- `app/lib/src/assistant/change_actions.dart`
+- `app/lib/src/assistant/delete_action.dart`
+- `app/lib/src/assistant/task_actions.dart`
+- `app/lib/src/assistant/look_actions.dart`
+- `app/lib/src/assistant/window_actions.dart`
+- `app/lib/src/assistant/activity_log.dart`
+- `app/lib/src/assistant/errors.dart`
+- `app/lib/src/state/transfer_service.dart`
+- `app/lib/src/state/assistant_settings_provider.dart`
+- `app/lib/src/ui/assistant_section.dart`
+- `app/lib/src/ui/assistant_audit_view.dart`
+- `packages/airclone_wire/lib/src/mcp/tool_catalog.dart`
+- `packages/airclone_wire/lib/src/cli/text_format.dart`
+- `packages/airclone_wire/lib/src/exit_codes.dart`
+- `docs/guide/ai-assistants.md`
+- `dev/releases/v1.4.0.md`
+- `app/test/assistant_core_test.dart`
+- `app/test/assistant_change_test.dart`
+- `app/test/assistant_audit_view_test.dart`
+- `app/test/assistant_section_widget_test.dart`
+- `app/test/assistant_page_shots_test.dart`
+- `app/test/assistant_dryrun_engine_test.dart` (new)
+- `app/test/assistant_dryrun_page_test.dart` (new)
+- `app/test/transfer_may_not_start_test.dart` (new)
+- `app/test/assistant_rig.dart`
+- `app/test/assistant_page_rig.dart`
+- `packages/airclone_wire/test/mcp_catalog_test.dart`
+- `packages/airclone_wire/test/mcp_test.dart`
+- `packages/airclone_wire/test/settings_test.dart`
+
+**Database/API Changes:** `assistant.json` grants gain optional `dryRunOnly` (missing = false); `places` rows and `mcp status` show it; dry results carry `dryRun: true` and a note.
+
+**Summary:** Added `PlaceGrant.dryRunOnly` for assistant places: one gate rule makes a call dry when any ticked dry-run-only grant covers a changed place, plans without a question, forces rclone dry run for saved tasks, re-reads the tick for waiting transfers, marks the audit list, and adds the Settings tick and CLI status. Review corrections: waiting transfers throw `MayNotStart` so `_mayStart` marks only its own job with the reason; alias/disk overlap is resolved with `SamePlace.diskPath` on both targets and dry grants only when dry grants exist, with name fallback.
+
+## [2026-12-26 19:30] - `airclone-cli console`: rclone commands in the terminal
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `packages/airclone_ipc/lib/src/frames.dart`, `posix.dart`, `windows.dart`
+- `packages/airclone_rc/lib/src/rclone_command.dart` (new), `http_rclone_client.dart`, `airclone_rc.dart`
+- `packages/airclone_wire/lib/src/cli/parse.dart`, `runner.dart`, `terminal.dart`, `help.dart`, `text_format.dart`, `exit_codes.dart`, `bridge/bridge_client.dart`
+- `app/lib/src/assistant/console_action.dart` (new), `core.dart`, `gate.dart`, `commands.dart`, `settings.dart`, `errors.dart`, `host.dart`, `bridge_server.dart`, `look_actions.dart`
+- `app/lib/src/state/assistant_settings_provider.dart`, `app/lib/src/ui/assistant_section.dart`, `assistant_audit_view.dart`, `app/lib/src/ui/app.dart`
+- `app/linux/runner/main.cc`, `app/macos/Runner/AppDelegate.swift`
+- tests in `app/test/`, `packages/airclone_{ipc,rc,wire}/test/`
+- `docs/guide/command-line.md`, `console.md`, `ai-assistants.md`, `platforms.md`, `dev/releases/v1.4.0.md`, this changelog
+
+**Database/API Changes:** Bridge app->client `output` frame (max 64 KiB base64); console call args bounded in BridgeLimits; `assistant.json` gains `consoleEnabled` (missing = off).
+
+**Summary:** `airclone-cli console` runs rclone commands through the terminal console switch: app-side checks from the parsed words, no questions, the engine's own rclone program spawned by the app with its config and password (environment only), binary stdout and redacted stderr as output frames with back pressure, rclone exit codes, job rows with Stop, at most four at once, and every call logged. Not offered to assistants.
+
+## [2026-12-26 18:55] - A finished job's answer is let go after big folders
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `packages/airclone_rc/lib/src/job_expiry_sweep.dart` (new)
+- `packages/airclone_rc/lib/src/http_rclone_client.dart`
+- `packages/airclone_rc/lib/src/ffi_rclone_client.dart`
+- `packages/airclone_rc/lib/airclone_rc.dart`
+- `packages/airclone_rc/test/job_expiry_sweep_test.dart` (new)
+- `packages/airclone_rc/test/job_expiry_sweep_rcd_integration_test.dart` (new)
+- `app/lib/src/state/webui_activity.dart` (new)
+- `app/lib/src/state/engine_controller.dart`
+- `app/lib/src/webui/webui_controller.dart`
+- `app/lib/src/webui/webui_runner.dart`
+- `app/lib/src/assistant/gate.dart`
+- `app/lib/src/ui/assistant_section.dart`
+- `app/test/assistant_section_widget_test.dart`
+- `dev/releases/v1.4.0.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Added `RcJobExpirySweep` for both RC engines. The HTTP `rcd` engine keeps its normal 24h value and, after 32 MiB of answers received, lowers `JobExpireDuration` to 30s for 45s then restores 24h; one sweep at a time, restore retried while the engine lives, all timers cancelled on dispose/exit. A sweep waits while an `_async` job has not been seen finished/gone by `job/status` or stopped, waits for the next answer after that, and puts the normal value back (up to 2s) before a new `_async` call during a sweep. `MountController.refreshCache`'s `vfs/refresh` is the one fire-and-forget caller; only those jobs are cleared through `job/list` runningIds. Sweeps are off while the Web UI is on (`webUiOnProvider`, both the Settings server and `--webui` host). librclone's normal default is already 1m0s, so its instance is disabled and its value untouched. Fake-clock tests and live-rclone rcd tests cover the rules. Also applied the review corrections (`gate.dart` helper comment, restored the terminal-switch warning in `assistant_section.dart`) and merged `feat/1.4.0`.
+
+## [2026-12-26 16:30] - Guide matched to the merged 1.4.0 code
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md`
+- `docs/guide/ai-assistants.md`
+- `docs/guide/platforms.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Corrected the command-line and AI-assistant guides for feat/1.4.0: Microsoft Store `airclone-cli.exe`, AppImage/Flatpak/Mac start and command handover, copy/move/task run waiting by default with `--no-wait`, all pages for `ls`/`find` with `--limit`, `--timeout` for the whole command, exit 130, 600 terminal and 60 assistant calls a minute, the five-minute pause after two questions without a yes, and the link/shortcut and same-user limits.
+
+## [2026-12-26 18:35] - Undo can be reached with the remote of a TV
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `home_screen.dart`, `browser_pane.dart`, `app/test/file_undo_ui_test.dart`, `docs/guide/browsing.md`, `dev/releases/v1.3.1.md`
+
+The check of v1.3.1-rc3 on an Android TV emulator showed that no key of the remote gets to the button in the message
+after a rename. On a TV the message now has no button and says which menu holds Undo. The earlier Airclone look had it in
+no menu a remote can open; it is now in `Tools` and `More` there, on every device, while there is something to undo.
+
+## [2026-12-26 14:30] - A link behind an alias or a crypt is deleted, not what it leads to
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `server_links.dart`, `file_ops.dart`, `transfer_service.dart`, `app/test/links_behind_remote_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** A remote that leads to a disk with `copy_links` on followed links when a folder was deleted for good, and emptied what they lead to. The delete now follows none: one more call (`operations/rmdir`) for a remote on a disk, none for a cloud. A move or rename that would go into such a link is refused, as on SFTP.
+
+## [2026-12-26 14:15] - Guide for the command line and AI assistants
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `docs/guide/command-line.md` (new)
+- `docs/guide/ai-assistants.md` (new)
+- `docs/guide/platforms.md`
+- `docs/guide/README.md`
+- `docs/guide/console.md`
+- `docs/guide/installing.md`
+- `docs/guide/config-and-devices.md`
+- `docs/guide/getting-started.md`
+- `docs/guide/troubleshooting.md`
+- `README.md`
+- `dev/releases/v1.4.0.md` (new)
+
+**Database/API Changes:** None
+
+**Summary:** Added user-guide pages for `airclone-cli` and AI assistants, two rows and missing-feature reasons in the platform checklist, links from the guide and README, and a draft v1.4.0 release note. Command-line and assistant behaviour was tried on Linux with a build of `airclone-cli`, a home and config of its own, and a bridge speaking the app's protocol.
+
+## [2026-12-26 13:00] - Unpack over the other spelling of a name, and appended tars
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive inventory and service, their tests, the browsing guide.
+
+**Database/API Changes:** None
+
+**Summary:** An accent spelled another way than in a present file no longer refuses unpacking, and a tar that names a file twice is unpacked, the last one staying.
+
+## [2026-12-26 12:30] - Find what tests leave behind
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tool/check_test_leftovers.py`, `tool/test_check_test_leftovers.py`, `app/test/quick_connections_test.dart`, `.github/workflows/ci.yml`
+
+**Database/API Changes:** None
+
+**Summary:** A tool runs tests with empty home, config and temp folders and lists what is left; the Quick Connect tests clean up now, and one thumbnail test still leaves a folder, so CI does not run the tool over the suite yet.
+
+## [2026-12-26] - Show folder sizes in the file list
+
+**Agent:** Codex (GPT-6), finished by Claude Sonnet 5.6
+
+**Files Modified:** The classic, Windows, macOS, Linux and TV file lists and
+menus, Appearance settings, folder size state and its local worker, and the
+browser and platform guides.
+
+**Database/API Changes:** New saved Appearance preference; folder sizes are kept
+only in memory.
+
+**Summary:** Calculate one folder or the folders in a view, with Stop. Eligible
+local folders on desktop can be counted one at a time off the UI isolate. The
+list keeps its place as numbers arrive and uses them the next time it is sorted.
+
+## [2026-12-26] - Undo file renames and ordinary moves
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** File operation and transfer state, browser command menus and
+keyboard handling, rclone file metadata, and the browser and transfer guides.
+
+**Database/API Changes:** None.
+
+**Summary:** The file browser remembers verified renames and ordinary moves in
+memory. Undo checks each item and its old name, uses the usual move protection,
+then reports where the item ended up.
+
+## [2026-12-26 10:40] - Never refuse or slow down for what was not seen
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Archive extraction and inventory, the replacement check, the Replace question, the transfer service, their tests, and the guide.
+
+**Database/API Changes:** None
+
+**Summary:** Only archives that are quick to list are checked first, a folder is compared one level deep while the question is up, two spellings of an accent no longer block replacing a folder, and a look that fails or takes too long stops nothing.
+
+## [2026-12-26 10:20] - Mark hidden signs in names everywhere and test for it
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** Views in `app/lib/src/ui/`, `app/lib/src/state/display_name.dart`, `app/test/display_name_source_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Names in notices, titles, tooltips, lists and messages are shown through the shared function, and a test reads the view sources for places that skip it.
+
+## [2026-12-26 09:50] - Tie each security promise to a test
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `wiki/core/15-security.md`, `tool/check-docs.py`
+
+**Database/API Changes:** None
+
+**Summary:** The security page lists each protection with its test, and the docs check fails when a named test or test file is gone.
+
+## [2026-12-26 09:30] - Unpack ordinary tarballs again and test hostile archives with the engine
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/archive_inventory.dart`, `app/test/archive_inventory_test.dart`, `app/test/write_safety_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** A tarball whose names start with `./` was refused and is unpacked again; climbing, absolute, through-a-link, lying and oversized archives now have tests with the real engine.
+
+## [2026-12-26 09:10] - Test the update request and redirected downloads
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/test/update_request_test.dart`, `app/test/update_controller_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** Tests hold the update check to a plain release request and hold a download redirected to another host to the signature and hash checks.
+
+## [2026-12-26 08:45] - Check archives before opening the destination
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Archive inventory and extraction service, archive regression tests, and browsing docs.
+
+**Database/API Changes:** None
+
+**Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
+
+
+## [2026-12-26 08:43] - Keep both when accents are written in different ways
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Name conflict checks, rename, paste, archive preflight, regression tests, and the macOS test workflow.
+
+**Database/API Changes:** None
+
+**Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
+
+
+## [2026-12-26 08:40] - Check the agreed destination again before replacing
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Replacement check, paste and archive dispatch, regression tests, and the transfer guide.
+
+**Database/API Changes:** None
+
+**Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
+
+
+## [2026-12-26 08:32] - Check file operations with replayable random trees
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** `app/test/write_safety_test.dart`.
+
+**Database/API Changes:** None
+
+**Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
+
+
+## [2026-12-26 08:25] - Make hidden signs in names visible
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Shared display formatter, file and remote views, breadcrumbs, tabs, dialogs, notices, transfers, and browsing docs.
+
+**Database/API Changes:** None
+
+**Plan:** [1.3.1-rc3 safety](../plans/safety-rc3.md)
+
+**Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
+
+
+## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** new `app/lib/src/state/disk_links.dart`; `transfer_service.dart`, `file_ops.dart`, `set_aside.dart` and `archive_service.dart` next to it; `copy_links_test.dart`, `write_safety_test.dart`; the transfer guide and the file browser page.
+
+**Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
+
+
+## [2026-12-26 09:00] - A wrong config password is asked for again
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `engine_gate.dart`, `librclone_ffi_io.dart`, `troubleshooting.md`; `wrong_config_password_test.dart` (new), `engine_gate_card_test.dart`, `librclone_integration_test.dart`.
+
+**Summary:** rclone starts with any config password and only fails when it reads the config, so a wrong one counted as right: the card went away, the lists failed, and the password was kept if that was on. Now the config is read before the engine counts as ready, and the card says "Wrong password, try again" with an empty field. The in-process engine never saw the password at all and waited for one on a terminal; it now gets it by `config/unlock`, not through the environment, never asks, and drops the key before a config without a password. Tested with rclone 1.73.5 and 1.76.1 and with the real library.
+
+## [2026-12-26 08:30] - No list says "no clouds" before that is known
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `engine_controller.dart`, `remotes_provider.dart`, the side bars and start pages of every style, the television page, Settings and the pane's first-run page; `engine_gate_card_test.dart`.
+
+**Summary:** With a locked config, or without an engine, the classic side bar, the phone and TV list and the Linux page said that there are no clouds, and Settings counted 0. Now every list says "Unlock your config to see your clouds" or "Your clouds show here once the engine runs", and nothing while the engine starts. "Connect your first remote" no longer shows for a moment after unlocking. Tested in every phase, style and form.
+
+## [2026-12-26] - Startup review: first frame, commands, card and hints
+
+**Agent:** Claude (Opus 5.6)
+
+**Files Modified:** Home screen, engine gate, television and phone shells, command rules, engine
+controller, startup probe memory, startup listing, window tabs, tab restoring, startup trace and lab
+scripts, and their tests.
+
+**Summary:** The window is arranged before the first frame is drawn, so the saved folder is in it in
+every style instead of an empty pane. The classic layout and the phone start on Home again. Commands
+that only touch the window work before the engine, and the others say why they wait. The card for the
+password leaves the tabs, the status bar and the keyboard free, and on a television it is part of the
+page. Remembered answers of rclone are dropped when the engine does not start with them. Folders are
+read 32 entries at a time. Tabs are kept again while the list of clouds fails.
+
+## [2026-12-26] - Paint the native home pane on the first frame
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Layout session and native content widgets, status rows,
+and startup regression tests.
+
+**Summary:** Shows the browsing surface on the first frame before the layout
+session is installed. Keeps ordinary startup status quiet until it runs long.
+
+## [2026-12-26] - Prepare the first frame concurrently
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** The app entry point.
+
+**Summary:** Prepared layout, scale, device paths and backdrop concurrently
+after settings recovery. Native media setup now runs after the first frame
+is built.
+
+## [2026-12-26] - Open the browser before rclone is ready
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Browse state and startup listing reader, shell and
+command surfaces, restoration preferences and startup widget coverage.
+
+**Summary:** Shows device folders while rclone starts, defers cloud identities
+and engine-dependent commands, and keeps the gate for user actions.
+
+## [2026-12-26] - Faster rclone startup probes
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Engine discovery, startup probe memory, RC readiness
+polling, and probe regression tests.
+
+**Summary:** Parallelized version probes, reused validated startup hints and
+checked RC readiness sooner after spawn.
+
+## [2026-12-26] - Airclone startup baseline
+
+**Agent:** Codex (GPT-6)
+
+**Files Modified:** Startup trace points in the app and rclone package, plus the
+[headless lab](../headless-lab.md).
+
+**Summary:** Added opt-in debug and profile startup milestones and a repeatable
+Linux cold-launch and restart benchmark.
+
+## [2026-12-25 18:50] - Quick Connect: no stray error when a server hangs up
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/lib/src/state/quick/server_check.dart` and its test.
+
+**Summary:** A server that closed the connection while Airclone was still sending left an error that nobody caught, next to the one that was shown. Found through a check of the pull request that failed now and then. 750 of 3,000 cut connections did it before, none do now, and a test keeps it so.
+
+## [2026-12-25 18:28] - Google Play tablet pictures of 1.3.1
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** [Tablet capture script](../store/play/shots.sh) and its notes, tablet pictures 01, 02, 03, 05 and 06 of both sizes, and the Play picture manifest.
+
+**Summary:** Ran the script on the emulator and fixed what the runs showed: adb reading the scene list, a dropped `adb root`, the Wi-Fi and doubled status icons, the side-bar scroll, the active Split pane, the folder labels, the notification prompt and the transfer timing. The 7-inch density is 180, which matches the earlier pictures.
+
+## [2026-12-25 17:40] - Google Play tablet capture script
+
+**Agent:** Codex
+
+**Files Modified:** [Tablet capture tooling](../store/play/README.md), the emulator check harness, and the Play picture manifest.
+
+**Summary:** Added independently sized tablet captures and the existing Play captions. The capture job reuses the emulator harness and loads invented connections and scene preferences into the installed release APK on a disposable AVD.
+
+## [2026-12-25 17:25] - 1.3.1 screenshot review fixes
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab Dockerfile, browser composite script, guide and website images, and [capture notes](../headless-lab.md)
+
+**Summary:** Made the fontconfig aliases readable in restrictive checkouts so Windows Style filenames match the original line breaks. Regenerated the guide pictures and their website copies, and refined both browser composites with rounded phone screens, even bezels, and the example LAN address.
+
+## [2026-12-25 17:14] - 1.3.1 screenshot refresh
+
+**Agent:** Codex
+
+**Files Modified:** Headless lab and browser capture tools, guide PNGs, website WebPs, and [capture notes](../headless-lab.md)
+
+**Summary:** Captured the 1.3.1 layouts with collapsed navigation groups, refreshed the desktop Web UI and browser-and-phone pictures from the demo kit, and scripted the home-page WebP crops. The [1.3.1 plan](../plans/screenshots-1.3.1.md) also tracks the separate Windows capture workflow.
+
 ## [2026-12-25 11:50] - Android emulator scripts: local APK and 1.3.1 layout compatibility
 
 **Agent:** OpenCode (DeepSeek V4.1 Flash 1214)
@@ -37,6 +620,13 @@ On the home page the button of the Linux bar covered the word "Flatpak" in windo
 - `dev/android-emulator.md`, `dev/logs/agent-changelog.md`
 **Database/API Changes:** None
 **Summary:** The check, soak and TV probe scripts accept a local APK with `--apk FILE --apk-sha256 HEX` (both required; the file is hashed before an emulator starts and a mismatch exits 2) and otherwise keep using the published release checked against `SHA256SUMS`. Local APKs uninstall the existing app first on the test AVD (a hand-started build may use another signing key), the wrapper hashes and copies the APK to the VM and passes the options through, and every summary records the APK path/hash plus the installed `versionName`/`versionCode` from `dumpsys package`. The scripts were checked against the `release/v1.3.1` `app/lib` diff: home detection and Settings/TV focus now tolerate the closed `From Explorer`/`This PC` sections, the renamed restore-tabs row and the new open-folder Settings row, while still working on 1.3.0; `dev/android-emulator.md` lists each dependency.
+
+## [2026-12-25 06:40] - 1.3.1: the side bar at first start, remembered rows, and the release texts
+
+**Agent:** Claude Code (Claude Opus 5.6)
+**Files Modified:** `app/pubspec.yaml`, `app/lib/src/state/side_tree_memory.dart` (new), `layout_options.dart`, `cloud_folders.dart`, `local_locations.dart`, `app/lib/src/ui/explorer/explorer_nav_pane*.dart`, `explorer_spec.dart`, `app/lib/src/ui/mac/mac_sidebar*.dart`, `mac_compact_browse.dart`, `app/lib/src/ui/layout_kit/show_open_folder_row.dart` (new), `cloud_tree.dart`, `places.dart`, `restore_tabs_row.dart`, `app/lib/src/state/restore_tabs.dart`, tests, `docs/guide/browsing.md`, `dev/releases/v1.3.1.md`, `docs/store/store-release-notes.txt`, `store-release-notes-windows.txt`, `store-release-notes-mac.txt` (deleted `store-release-notes-ios.txt`), `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`, `website/pages/corrections.json`, `wiki/core/05-app-structure.md`, `wiki/core/07-state-context.md`, `wiki/core/20-explorer-design.md`, `wiki/features/feat-file-browser.md`, this changelog
+**Database/API Changes:** New SharedPreferences `side_tree_v1` (groups and rows of the Windows Style navigation tree) and layout option `showOpenFolder`; `explorerPlacesFolded` is gone, and `mac_folded_sections` and `collapsed_sidebar_sections` now start with the two long groups closed. No rclone config change.
+**Summary:** The 1.3.1 branch makes the side bar shorter at the first start: `From Explorer`/`From Finder`/`From the file manager` and `This PC`/`Locations`/`DISKS` start closed, while pins and clouds stay open, in Windows Style, macOS Style and the Airclone design. Windows Style remembers every group, disk, cloud and folder opened or closed in `side_tree_memory.dart` (`side_tree_v1`), lists rows open at the start one at a time in the background, closes an unreachable cloud without a message, and forgets removed clouds; the new Settings → Appearance switch `Show the open folder in the side bar` (`LayoutOptions.showOpenFolder`) follows the active folder down the tree without remembering those automatic rows. `Restore tabs when Airclone starts` is now `Continue where I left off` (`restoreTabsProvider`, `TabKeeper`), on for phones and tablets and off on a desktop until turned on. The version is 1.3.1+174; the store "What's new" texts are written for 1.3.1 (common, Windows and Mac; the iOS file is deleted), the Apple review notes say `NEW IN 1.3.1`, the website corrections list is empty because every correction is in the docs, and the wiki matches the code. No code was changed by this wrap-up commit beyond the version.
 
 ## [2026-12-25 11:30] - Android emulator scripts and host/Xvfb testing
 

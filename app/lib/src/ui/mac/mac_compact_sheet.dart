@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
@@ -373,7 +374,7 @@ class _TabRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = MacStyle.of(context);
     final side = tab.front;
-    final label = side.isHome ? macBrowse : tab.label;
+    final label = side.isHome ? macBrowse : displayName(tab.label);
     return Row(
       children: [
         Expanded(
@@ -423,9 +424,10 @@ class _TabRow extends StatelessWidget {
                                 fontWeight: front ? FontWeight.w600 : null,
                               ),
                             ),
-                            if (!side.isHome && tab.location != label)
+                            if (!side.isHome &&
+                                displayName(tab.location) != label)
                               OverflowName(
-                                tab.location,
+                                displayName(tab.location),
                                 style: TextStyle(
                                   fontSize: MacSizes.compactFact,
                                   color: s.detail,

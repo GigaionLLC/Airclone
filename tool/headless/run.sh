@@ -57,7 +57,7 @@ out="$(cd "$out" && pwd)"
 box="$PREFIX-run-$name"
 docker run -d --rm --init --name "$box" "${limit[@]}" \
   --network none --cap-drop ALL --security-opt no-new-privileges \
-  --shm-size 256m --memory 4g \
+  --shm-size 256m --memory "$(memory 6g)" \
   -v "$PREFIX-build-$build:/work:ro" -v "$PREFIX-shaders:/shaders" -v "$(hostpath "$out"):/out" "${sample[@]}" \
   -e HOME=/home/sample -e DISPLAY=:99 -e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe \
   -e MESA_SHADER_CACHE_DIR=/shaders \

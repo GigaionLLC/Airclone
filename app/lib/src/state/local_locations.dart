@@ -462,24 +462,28 @@ final userLocationsProvider =
     NotifierProvider<UserLocations, List<LocalLocation>>(UserLocations.new);
 
 /// Which sidebar sections are collapsed (by key: `locations`/`disks`/`cloud`).
-/// Persisted so a collapsed section stays collapsed across launches.
+/// Persisted so a collapsed section stays collapsed across launches. Until the
+/// first choice the two that can be long are collapsed.
 class CollapsedSections extends Notifier<Set<String>> {
   static const _key = 'collapsed_sidebar_sections';
+  static const _atFirst = {'explorer', 'disks'};
+
+  bool _chosen = false;
 
   @override
   Set<String> build() {
     _load();
-    return <String>{};
+    return _atFirst;
   }
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
-      if (raw == null) return;
+      if (raw == null || _chosen) return;
       state = (jsonDecode(raw) as List).whereType<String>().toSet();
     } catch (_) {
-      // default: nothing collapsed
+      // The normal choice holds.
     }
   }
 
@@ -495,6 +499,7 @@ class CollapsedSections extends Notifier<Set<String>> {
   void toggle(String key) {
     final next = Set<String>.of(state);
     next.contains(key) ? next.remove(key) : next.add(key);
+    _chosen = true;
     state = next;
     _persist();
   }

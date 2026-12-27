@@ -12,34 +12,44 @@ import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/app_layout.dart' show layoutPreferencesProvider;
 import '../../state/engine_controller.dart';
+import '../../state/explorer_places.dart' show explorerPlacesName;
 import '../../state/jobs_controller.dart';
 import '../../state/mount_controller.dart';
+import '../../state/side_bar_order.dart' show SideBarGroup;
 import '../commands/window_scope.dart';
 import '../layout_kit/transfers.dart';
+import 'mac_side.dart' show macSide;
 import 'mac_style.dart';
 
 /// The row that adds a folder of this computer, where that has to be done first
 /// (`foldersNeedGrantProvider`).
 const kMacAddFolder = 'Add a folder\u2026';
 
-/// The titles of the sections that are folded.
-class MacFolded extends Notifier<Set<String>> {
+/// The titles of the sections that are folded, or null until somebody folds or
+/// unfolds one.
+class MacFolded extends Notifier<Set<String>?> {
   static const _key = 'mac_folded_sections';
 
   /// A choice made while the stored one was being read wins.
   bool _chosen = false;
 
+  /// What is folded in the side bar until then: the two that can be long.
+  static Set<String> get atFirst => {
+    explorerPlacesName,
+    macSide.nameOf(SideBarGroup.computer)!,
+  };
+
   @override
-  Set<String> build() {
+  Set<String>? build() {
     final loaded = ref.watch(layoutPreferencesProvider);
     if (loaded != null) return _read(loaded);
     unawaited(_load());
-    return const {};
+    return null;
   }
 
-  static Set<String> _read(SharedPreferences p) => switch (p.get(_key)) {
+  static Set<String>? _read(SharedPreferences p) => switch (p.get(_key)) {
     final List<Object?> all => {...all.whereType<String>()},
-    _ => const {},
+    _ => null,
   };
 
   Future<void> _load() async {
@@ -47,15 +57,17 @@ class MacFolded extends Notifier<Set<String>> {
       final p = await SharedPreferences.getInstance();
       if (!_chosen) state = _read(p);
     } catch (_) {
-      // They stay open.
+      // As a new user finds them.
     }
   }
 
-  void fold(String title, bool folded) {
-    if (state.contains(title) == folded) return;
+  /// [shown] is what was folded where the user did it.
+  void fold(String title, bool folded, {required Set<String> shown}) {
+    if (shown.contains(title) == folded) return;
     _chosen = true;
-    state = folded ? {...state, title} : state.difference({title});
-    unawaited(_save([...state]));
+    final next = folded ? {...shown, title} : shown.difference({title});
+    state = next;
+    unawaited(_save([...next]));
   }
 
   Future<void> _save(List<String> all) async {
@@ -68,7 +80,7 @@ class MacFolded extends Notifier<Set<String>> {
   }
 }
 
-final macFoldedProvider = NotifierProvider<MacFolded, Set<String>>(
+final macFoldedProvider = NotifierProvider<MacFolded, Set<String>?>(
   MacFolded.new,
 );
 

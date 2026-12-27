@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/backup_prune.dart';
@@ -37,7 +38,7 @@ Future<String?> openBackupForRestore(WidgetRef ref, TransferTask task) async {
   if (remote == null) {
     // Naming the remote is the useful half: "gdrive is gone" tells the user
     // what to reconnect, where "could not open backup" tells them nothing.
-    return 'The remote "${split.remoteName}" no longer exists, '
+    return 'The remote "${displayName(split.remoteName)}" no longer exists, '
         'so this backup cannot be opened.';
   }
 
@@ -135,7 +136,7 @@ Future<void> showVersionCleanup(
                       children: [
                         for (final v in preview.candidates)
                           Text(
-                            v.path,
+                            displayName(v.path),
                             style: TextStyle(
                               color: c.textMuted,
                               fontSize: 11,

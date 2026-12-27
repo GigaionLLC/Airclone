@@ -260,6 +260,7 @@ extension _Following on _ExplorerFileAreaState {
       s.filter,
       s.sortKey,
       s.ascending,
+      s.orderedFolderSizes,
       byType,
       // Hidden items left out or not: the same list as long as nothing changed.
       identityHashCode(s.shownIn(s.path, s.entries)),
@@ -277,6 +278,7 @@ extension _Following on _ExplorerFileAreaState {
       key: s.sortKey,
       ascending: s.ascending,
       byType: byType,
+      folderBytes: (f) => s.folderBytesAt(s.path, f),
     );
     _groups = explorerGroups(_files, by, now: now, firstWeekday: _firstWeekday);
     if (_groups.isNotEmpty) {

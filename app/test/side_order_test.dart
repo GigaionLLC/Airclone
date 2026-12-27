@@ -4,6 +4,7 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/arranged_layout.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/side_bar_order.dart';
@@ -13,7 +14,7 @@ import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/layout_kit/side_order.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_harness.dart';
@@ -44,6 +45,7 @@ Future<WidgetRef> _start(
   await t.pumpWidget(
     ProviderScope(
       overrides: [
+        engineIn(EnginePhase.ready),
         remotesProvider.overrideWith((_) => const [kBox, kDrive]),
         userLocationsProvider.overrideWith(_Folders.new),
         drivesProvider.overrideWithValue(const [kDisk]),

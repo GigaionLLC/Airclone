@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../layout_kit/drag.dart';
 import '../layout_kit/place_drop.dart';
 import '../overflow_name.dart';
@@ -55,7 +56,7 @@ class MacDropLabel extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: sentence
-                ? Text(text, style: s.text(12))
+                ? Text(displayText(text), style: s.text(12))
                 : OverflowName(text, style: s.text(12)),
           ),
         ],

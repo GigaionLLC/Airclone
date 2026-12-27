@@ -1,0 +1,2 @@
+# CI runs `dart analyze --fatal-infos` here, so any info-level lint fails.
+include: package:lints/recommended.yaml

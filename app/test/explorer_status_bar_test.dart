@@ -262,9 +262,11 @@ void main() {
     }
   });
 
-  testWidgets('names the engine only while it is not ready', (t) async {
+  testWidgets('ordinary startup leaves the status bar quiet', (t) async {
     await pump(t, phase: EnginePhase.starting);
-    expect(find.text('Engine starting...'), findsOneWidget);
+    expect(find.text('Engine starting...'), findsNothing);
+    await pump(t, phase: EnginePhase.error);
+    expect(find.text('Engine error'), findsOneWidget);
     await pump(t);
     expect(find.textContaining('Engine'), findsNothing);
   });

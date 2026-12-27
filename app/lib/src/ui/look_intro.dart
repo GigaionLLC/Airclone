@@ -6,6 +6,7 @@
 /// puts everything back as it was.
 library;
 
+import '../state/display_name.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -320,7 +321,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
     // something that was never named.
     final named = _scrolls
         ? Text(
-            'Selected: ${selected.name}',
+            'Selected: ${displayName(selected.name)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: wide ? TextAlign.start : TextAlign.center,

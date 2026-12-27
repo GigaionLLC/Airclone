@@ -5,6 +5,7 @@
 /// dragged: each of their places has them in its menu.
 library;
 
+import '../../state/display_name.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -48,7 +49,7 @@ KitSideLook linuxSideLook(BuildContext context) => KitSideLook(
 /// Under the pointer while a row of the side bar or a card is dragged.
 Widget linuxSidePicture(KitPlace? place, String name) => LinuxDragLabel(
   glyph: place == null ? Glyph.menu : linuxPlaceGlyph(place),
-  text: name,
+  text: displayName(name),
 );
 
 /// The menu of a place, with what moves it and its group at the end.

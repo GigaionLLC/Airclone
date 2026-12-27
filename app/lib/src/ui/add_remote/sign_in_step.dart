@@ -6,6 +6,7 @@
 /// and nowhere else.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -36,7 +37,7 @@ class SignInStart extends ConsumerWidget {
             children: [
               Text(
                 state.reconnect
-                    ? 'Sign in to ${state.editName} again'
+                    ? 'Sign in to ${displayName(state.editName ?? '')} again'
                     : 'Connect $label',
                 style: TextStyle(
                   color: c.text,

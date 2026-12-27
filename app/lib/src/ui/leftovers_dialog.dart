@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,7 +198,7 @@ class _LeftoversDialogState extends ConsumerState<LeftoversDialog> {
     final hasOld = left?.old != null;
     return [
       const SizedBox(height: Space.x4),
-      Text(first.place, style: theme.textTheme.titleSmall),
+      Text(displayName(first.place), style: theme.textTheme.titleSmall),
       const SizedBox(height: Space.x1),
       Text(
         '${_what(first)} on ${words.formatMediumDate(at)}, '

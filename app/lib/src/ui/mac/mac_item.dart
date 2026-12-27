@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart' show BrowserState;
 import '../../state/file_type_label.dart';
@@ -75,9 +76,10 @@ class MacName extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      final safe = displayName(name);
       final shown = macShortName(
         context,
-        name,
+        safe,
         style: style,
         room: box.maxWidth,
         lines: lines,
@@ -88,12 +90,12 @@ class MacName extends StatelessWidget {
         softWrap: lines > 1,
         overflow: TextOverflow.clip,
         textAlign: align,
-        semanticsLabel: name,
+        semanticsLabel: safe,
         style: style,
       );
-      return shown == name
+      return shown == safe
           ? text
-          : Tooltip(message: name, excludeFromSemantics: true, child: text);
+          : Tooltip(message: safe, excludeFromSemantics: true, child: text);
     },
   );
 }

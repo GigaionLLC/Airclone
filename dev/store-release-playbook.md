@@ -91,6 +91,7 @@ Do every check. If any check fails, stop before phase 1.
 | :-- | :--- | :--- | :--- |
 | P1 | Version and build | `grep -n '^version:' app/pubspec.yaml` | Prints `version: {VERSION}+{BUILD}`. `{BUILD}` is higher than every build already used on Play and Apple ([apple-handoff.md](apple-handoff.md) state table) |
 | P2 | Release notes exist **before** the tag | `test -s dev/releases/{TAG}.md && echo ok` | `ok`. The GitHub release body comes from this file. If the file is missing you only get a `::warning::` and a generated commit list |
+| P2b | Linux MetaInfo | `grep -m1 "<release version" app/linux/packaging/com.gigaionllc.airclone.metainfo.xml` | {VERSION}, with **today** as the date (a future date fails validation). A new version needs its own `<release>` with two or three sentences |
 | P3 | Store "what's new" fits | `wc -c < docs/store/store-release-notes.txt` | Under 500. Otherwise `publish-play.yml` fails. The files of single stores beside it are written anew for {VERSION} or deleted ([rules](../docs/store/store-release-notes.md)) |
 | P4 | CI green at the commit you will tag | `gh run list --branch main --limit 5 --json headSha,name,conclusion` | `CI` is `success` on that exact `headSha`. A tag never runs `check-docs` or `check-workflows` |
 | P5 | Nothing half-shipped from last time | Read the RESUME block in [apple-handoff.md](apple-handoff.md) and the coordinator's notes | You know which Apple versions are held and whether an MS draft is pending |
@@ -222,6 +223,11 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
   the table under "Downloads and price" in `README.md`, `docs/guide/installing.md` and `getting-started.md`, the bar of its system in
   `website/index.html`, `website/pages/downloads.json`, and `website/pages/corrections.json` while the newest release does not know it.
   First install with it once from scratch. Store texts never name a way outside the store.
+- **AI in store texts and store questions (the owner, 2026-12-26).** Airclone has no AI in it: no model, no AI service, and it makes no
+  content. On a computer it only has an interface that an AI program of the user can use. Where a store asks whether the app uses or
+  makes content with AI, the answer is no. Texts for Windows say first that Airclone has no AI of its own.
+  **Android, iPhone, iPad and the Mac App Store: the command line and Assistant access are not in these apps, so their store texts,
+  release notes and review notes do not name them at all, also not as missing.** `tool/release_mobile.py` checks the finished phone apps.
 - **Homebrew:** nothing to do. `GigaionLLC/homebrew-tap` takes a final release by itself within six hours, after it installed and
   started it on a Mac. Check: `gh run list -R GigaionLLC/homebrew-tap -L 3`.
 

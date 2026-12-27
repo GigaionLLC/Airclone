@@ -32,6 +32,7 @@ extension _Drawing on _ExplorerFileAreaState {
     final picking = _picking;
     final Widget item = ExplorerFileItem(
       file: f,
+      sizeAt: (remote: s.remote!, path: joinPath(s.path, f.name)),
       view: view,
       compact: compact,
       // The box for the name has the room of the tick.

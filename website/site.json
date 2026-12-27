@@ -9,7 +9,7 @@
     { "title": "Files and folders", "files": ["browsing", "transferring", "mount-and-share"] },
     { "title": "Backups and schedules", "files": ["backup", "scheduling", "photos-android", "tray"] },
     { "title": "On other devices", "files": ["config-and-devices", "web-ui", "docker"] },
-    { "title": "When you need it", "files": ["troubleshooting", "console"] }
+    { "title": "When you need it", "files": ["troubleshooting", "console", "command-line", "ai-assistants"] }
   ],
   "signs": {
     "default": { "✅": ["yes", "Yes"], "❌": ["no", "No"], "⚠": ["note", "Yes, with a condition"], "⏳": ["wait", "Not yet"], "🧪": ["test", "Tested by us"], "❔": ["ask", "Expected to work"] },

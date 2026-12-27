@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../state/display_name.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -173,7 +174,7 @@ class _ExplorerAddressBarState extends ConsumerState<ExplorerAddressBar> {
         _looking = false;
         if (_text.text != text) return;
         _problem =
-            'There is no "$name" there. Check the spelling and try '
+            'There is no "${displayName(name)}" there. Check the spelling and try '
             'again.';
       });
       _focus.requestFocus();

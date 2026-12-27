@@ -58,12 +58,12 @@ defaults:
 
 jobs:
   build-upload:
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
+    runs-on: ${{ github.event_name != 'pull_request' && vars.IOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-go@v7
         with: { go-version: 'stable', cache: false }
 

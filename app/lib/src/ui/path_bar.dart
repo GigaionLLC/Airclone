@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../state/display_name.dart';
 import '../rclone/models/remote.dart';
 import 'layout_kit/service_logo.dart';
 import 'layout_kit/text_size.dart';
@@ -406,7 +407,7 @@ class _PathBarState extends State<PathBar> {
             ],
             if (most == null)
               Text(
-                label,
+                displayName(label),
                 maxLines: 1,
                 overflow: TextOverflow.clip,
                 softWrap: false,
@@ -437,7 +438,7 @@ class _PathBarState extends State<PathBar> {
               color: c.textFaint,
             ),
             onPressed: () => widget.onSegment(i),
-            child: Text(segs[i]),
+            child: Text(displayName(segs[i])),
           ),
       ],
       builder: (context, controller, _) => _HoverCrumb(
@@ -476,7 +477,7 @@ class _PathBarState extends State<PathBar> {
           Padding(
             padding: const EdgeInsets.only(left: Space.x1, right: Space.x1),
             child: Text(
-              '${widget.remote?.name ?? '—'}/',
+              '${displayName(widget.remote?.name ?? '—')}/',
               style: TextStyle(
                 color: c.textMuted,
                 fontSize: 13,

@@ -54,13 +54,21 @@ const _ciphers =
     'chacha20-poly1305@openssh.com,aes128-cbc';
 const _macs = 'hmac-sha2-256,hmac-sha2-512,hmac-sha1';
 
+Future<Socket> _connect(String host, int port) async {
+  final socket = await Socket.connect(bareHost(host), port, timeout: _wait);
+  // A server that hangs up while something is sent to it says so twice: to the
+  // reader, which answers the question, and here, where nobody listens.
+  socket.done.ignore();
+  return socket;
+}
+
 /// Asks an SSH server for its key, as every SSH program does first, and hangs up.
 /// Nothing is agreed on and nothing is sent about the user.
 ///
 /// It proves nothing yet: whether the server also has the secret half is checked by
 /// rclone, which gets this key and refuses every other one.
 Future<HostKey> readHostKey(String host, int port) async {
-  final socket = await Socket.connect(bareHost(host), port, timeout: _wait);
+  final socket = await _connect(host, port);
   final from = _Incoming(socket);
   try {
     return await _askKey(socket, from).timeout(_wait);
@@ -237,7 +245,7 @@ class _Incoming {
 
 /// Whether an FTP server can encrypt. Asked before anything about the user is sent.
 Future<bool> ftpCanEncrypt(String host, int port) async {
-  final socket = await Socket.connect(bareHost(host), port, timeout: _wait);
+  final socket = await _connect(host, port);
   final from = _Incoming(socket);
   try {
     // An answer can have several lines; the last one has a space after the number.

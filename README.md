@@ -78,6 +78,7 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.
+- **Use it from a terminal or from your own AI program**, on Windows, Linux and with the Mac download. [The command line](docs/guide/command-line.md) works even while Airclone is closed. Airclone has no AI in it, but [an AI program you already use](docs/guide/ai-assistants.md) can work with it: only in the places and with the rights you give it, and it asks you before deleting, replacing or syncing.
 
 ## A small tour
 
@@ -154,7 +155,7 @@ for you.
 | Your device | Free download | Store version (small fee) |
 | :--- | :--- | :--- |
 | **Windows** 10 or 11 | **[Installer](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-setup-x64.exe)** · [portable .zip](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-windows-x64.zip) · [.msix](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone.msix) | [Microsoft Store](https://apps.microsoft.com/detail/9PJ6LRTS2B8X) |
-| **Mac** (macOS 12 or newer) | **[.dmg](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.dmg)** · [.zip](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.zip) · [Homebrew](docs/guide/installing.md#with-homebrew-on-a-mac) | [App Store](https://apps.apple.com/app/id6790176897) |
+| **Mac** (macOS 13 or newer) | **[.dmg](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.dmg)** · [.zip](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-macos.zip) · [Homebrew](docs/guide/installing.md#with-homebrew-on-a-mac) | [App Store](https://apps.apple.com/app/id6790176897) |
 | **Linux** (most PCs) | **[AppImage](https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-x86_64.AppImage)** · [Flatpak](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone.flatpak) · [.tar.gz](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-linux-x64.tar.gz) | |
 | **Linux on ARM** (such as Raspberry Pi 4 or 5) | **[AppImage](https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-aarch64.AppImage)** · [Flatpak](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-aarch64.flatpak) · [.tar.gz](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-linux-arm64.tar.gz) | |
 | **Android** phone, tablet, TV | **[.apk](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-universal.apk)** · smaller: [arm64](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-arm64-v8a.apk), [arm32](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-armeabi-v7a.apk), [x86_64](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-x86_64.apk) | [Google Play](https://play.google.com/store/apps/details?id=com.gigaionllc.airclone) |
@@ -167,7 +168,7 @@ Older versions, release notes and checksums are on the [Releases](https://github
 
 ## First steps
 
-1. **Install and open Airclone.** On a Mac, the free download may ask to fetch rclone. Press **Download rclone engine**.
+1. **Install and open Airclone.** rclone is included; there is nothing else to install.
 2. **Pick a style.** You can change it later.
 3. **Add your first cloud.** Choose **Add a remote**, pick your service and sign in. (*Remote* is rclone's word for a
    storage place you have connected.)

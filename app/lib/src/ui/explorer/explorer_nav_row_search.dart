@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../layout_kit/text_size.dart';
 import '../theme/tokens.dart';
@@ -196,7 +197,7 @@ class _ExplorerSearchBoxState extends ConsumerState<ExplorerSearchBox> {
     final enabled = widget.enabled;
     final collapsed = widget.collapsed;
     final engaged = filter.isNotEmpty || scope == SearchScope.subfolders;
-    final hint = 'Search ${widget.title}';
+    final hint = 'Search ${displayName(widget.title)}';
     final small = ExplorerSizing.of(context).smallButton;
     return LayoutBuilder(
       builder: (context, box) => ExplorerFieldBox(

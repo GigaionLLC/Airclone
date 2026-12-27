@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart' show PaneKind;
 import '../../state/window_tabs.dart';
 import '../icons/app_glyph.dart';
@@ -204,7 +205,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                     child: _isRemote(tab)
                         ? ExplorerPlaceLabel(tab.label, style: style)
                         : Text(
-                            tab.label,
+                            displayName(tab.label),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.fade,
@@ -253,7 +254,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
             selected: current,
             button: true,
             label: [
-              tab.label,
+              displayName(tab.label),
               if (tab.split) 'two sides',
               if (tab.loading) 'loading',
               if (tab.error != null) 'could not be listed',
@@ -284,7 +285,7 @@ class _ExplorerTabChipState extends State<ExplorerTabChip> {
                         ? TooltipTriggerMode.manual
                         : null,
                     message: [
-                      for (final side in tab.sides) side.location,
+                      for (final side in tab.sides) displayName(side.location),
                       if (tab.error != null) 'This folder could not be listed',
                     ].join('\n'),
                     waitDuration: const Duration(milliseconds: 700),

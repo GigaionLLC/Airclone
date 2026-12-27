@@ -966,10 +966,11 @@ class ColumnView implements ListingKeeper {
 
   /// The engine was started again: what the old one was asked never comes, and
   /// what failed because it was down can work now.
-  void engineChanged() {
+  void engineChanged({bool refreshDevice = false}) {
     final open = [
       for (final folder in _state.folders)
-        if (_tickets.containsKey(folder) ||
+        if (refreshDevice ||
+            _tickets.containsKey(folder) ||
             _state.listings[folder]?.error != null)
           folder,
     ];

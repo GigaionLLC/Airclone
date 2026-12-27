@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/side_open.dart';
 import 'support/explorer_names.dart';
 import 'support/explorer_shot.dart';
 
@@ -128,17 +130,23 @@ Future<(ProviderContainer, _Client)> _pump(
   ExplorerPlaceMenu? onMenu,
   VoidCallback? onAddRemote,
   ExplorerPlaceDrop? onDrop,
+  Map<String, Object>? prefs = kSideOpen,
+  List<Remote> remotes = const [_nas, _drive],
+  _Client? on,
+  bool settle = true,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  // Null is the next start on the same computer.
+  if (prefs != null) SharedPreferences.setMockInitialValues(prefs);
   t.view.physicalSize = const Size(260, 620);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final client = _Client();
+  final client = on ?? _Client();
   await t.pumpWidget(
     ProviderScope(
+      key: UniqueKey(),
       overrides: [
         engineControllerProvider.overrideWith(() => _Engine(client)),
-        remotesProvider.overrideWith((_) => [_nas, _drive, localHomeRemote()]),
+        remotesProvider.overrideWith((_) => [...remotes, localHomeRemote()]),
         userLocationsProvider.overrideWith(_Locations.new),
         drivesProvider.overrideWithValue(const [_c]),
         bookmarksProvider.overrideWith(_Favorites.new),
@@ -170,7 +178,7 @@ Future<(ProviderContainer, _Client)> _pump(
       ),
     ),
   );
-  await t.pumpAndSettle();
+  settle ? await t.pumpAndSettle() : await t.pump();
   return (
     ProviderScope.containerOf(t.element(find.byType(ExplorerNavPane))),
     client,
@@ -209,8 +217,206 @@ String _current(WidgetTester t) => t
     .item
     .id;
 
+Future<Map<String, dynamic>> _saved() async =>
+    jsonDecode(
+          (await SharedPreferences.getInstance()).getString('side_tree_v1')!,
+        )
+        as Map<String, dynamic>;
+
+const _follows = {'layout_options_v1': '{"showOpenFolder":true}'};
+
 void main() {
   final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+  group('what stays open', () {
+    testWidgets('a new user finds This PC closed, the clouds open', (t) async {
+      final (_, client) = await _pump(t, prefs: {});
+      expect(_labels(t), [
+        'Quick access',
+        '2026',
+        'Documents',
+        'Pictures',
+        'This PC',
+        'Cloud',
+        'Old NAS',
+        'work',
+        'Add a remote',
+        'Quick Connect',
+      ]);
+      expect(client.asked, isEmpty);
+    }, variant: windows);
+
+    testWidgets('each group, cloud and folder is as it was left', (t) async {
+      await _pump(t, prefs: {});
+      await _fold(t, 'This PC');
+      await _fold(t, 'Quick access');
+      await _fold(t, 'work');
+      await t.pumpAndSettle();
+      await _fold(t, 'Photos');
+      await t.pumpAndSettle();
+      final before = _labels(t);
+      expect(
+        before,
+        containsAllInOrder(['Disk (C:)', 'work', 'Photos', '2025']),
+      );
+      expect(before, isNot(contains('Documents')));
+
+      final (_, client) = await _pump(t, prefs: null);
+      expect(_labels(t), before);
+      expect(client.asked, ['work: ', 'work: Photos']);
+
+      await _fold(t, 'Cloud');
+      await _fold(t, 'This PC');
+      final (_, quiet) = await _pump(t, prefs: null);
+      expect(_labels(t), ['Quick access', 'This PC', 'Cloud']);
+      expect(quiet.asked, isEmpty, reason: 'nothing of it is on the screen');
+
+      // What was open in a closed group is still open in it.
+      await _fold(t, 'Cloud');
+      await t.pumpAndSettle();
+      expect(
+        _labels(t),
+        containsAllInOrder(['work', 'Photos', '2025', '2026']),
+      );
+    }, variant: windows);
+
+    testWidgets('one folder at a time, also of two clouds', (t) async {
+      final client = _Client()..folders['nas: '] = ['backups'];
+      await _pump(t, on: client);
+      await _fold(t, 'work');
+      await _fold(t, 'Old NAS');
+      await t.pumpAndSettle();
+      final next = _Client()..folders['nas: '] = ['backups'];
+      next.held['nas: '] = Completer();
+      await _pump(t, prefs: null, on: next, settle: false);
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(next.asked, ['nas: ']);
+      // It never answers: the other one does not wait for ever.
+      await t.pump(const Duration(seconds: 20));
+      await t.pumpAndSettle();
+      expect(next.asked, ['nas: ', 'work: ']);
+      expect(_labels(t), contains('Invoices'));
+      expect(find.text('Could not load'), findsNothing);
+    }, variant: windows);
+
+    testWidgets('a cloud that is away is closed, without a word, and open '
+        'again next time', (t) async {
+      final client = _Client()..folders['nas: '] = ['backups'];
+      await _pump(t, on: client);
+      await _fold(t, 'Old NAS');
+      await t.pumpAndSettle();
+      expect(find.text('backups'), findsOneWidget);
+
+      await _pump(t, prefs: null);
+      expect(find.text('Could not load'), findsNothing);
+      expect(find.text('backups'), findsNothing);
+      // Asked for, it does say why.
+      await _fold(t, 'Old NAS');
+      await t.pumpAndSettle();
+      expect(find.text('Could not load'), findsOneWidget);
+
+      await _pump(t, prefs: null, on: client);
+      expect(find.text('backups'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('a removed cloud leaves nothing behind', (t) async {
+      final (box, _) = await _pump(t);
+      await _fold(t, 'work');
+      await _fold(t, 'Disk (C:)');
+      await t.pumpAndSettle();
+      expect((await _saved())['rows'], ['cloud|@work:', 'pc|c:']);
+      box.updateOverrides([
+        engineControllerProvider.overrideWith(() => _Engine(_Client())),
+        remotesProvider.overrideWith((_) => [_nas, localHomeRemote()]),
+        userLocationsProvider.overrideWith(_Locations.new),
+        drivesProvider.overrideWithValue(const [_c]),
+        bookmarksProvider.overrideWith(_Favorites.new),
+        jobsControllerProvider.overrideWith(_Jobs.new),
+      ]);
+      box.invalidate(remotesProvider);
+      await t.pumpAndSettle();
+      expect((await _saved())['rows'], ['pc|c:']);
+    }, variant: windows);
+
+    testWidgets('a server of Quick Connect is not written down', (t) async {
+      const quick = Remote(
+        name: 'example.org',
+        type: 'sftp',
+        fs: 'quick:',
+        temporary: true,
+      );
+      final client = _Client()..folders['quick: '] = ['public'];
+      await _pump(t, prefs: {}, remotes: [quick, _drive], on: client);
+      await _fold(t, 'example.org');
+      await t.pumpAndSettle();
+      expect(find.text('public'), findsOneWidget);
+      final p = await SharedPreferences.getInstance();
+      expect('${p.get('side_tree_v1')}', isNot(contains('quick')));
+    }, variant: windows);
+
+    testWidgets('nonsense in the settings is like nothing', (t) async {
+      for (final bad in <Object>['{', '[]', '{"groups":3,"rows":{}}', 7]) {
+        await _pump(t, prefs: {'side_tree_v1': bad});
+        expect(_labels(t), contains('work'), reason: '$bad');
+        expect(_labels(t), isNot(contains('Disk (C:)')), reason: '$bad');
+      }
+    }, variant: windows);
+  });
+
+  group('the open folder', () {
+    Future<void> goTo(ProviderContainer box, Remote remote, String path) =>
+        box.read(paneProvider(0).notifier).goTo(remote, path);
+
+    testWidgets('is only marked unless the setting is on', (t) async {
+      final (box, client) = await _pump(t, prefs: {});
+      await goTo(box, _drive, 'Photos/2025');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@work:');
+      expect(client.asked, isEmpty);
+    }, variant: windows);
+
+    testWidgets('is shown, and that is not remembered', (t) async {
+      final (box, client) = await _pump(t, prefs: _follows);
+      await goTo(box, _drive, 'Photos/2025');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@work:/Photos/2025');
+      expect(client.asked, ['work: ', 'work: Photos']);
+      await goTo(box, _c.remote, 'Users/me');
+      await t.pumpAndSettle();
+      expect(_current(t), 'pc|c:/users/me');
+      // What was open before stays.
+      expect(_labels(t), contains('2025'));
+      final p = await SharedPreferences.getInstance();
+      expect(p.get('side_tree_v1'), isNull);
+    }, variant: windows);
+
+    testWidgets('stays closed when it is closed by hand', (t) async {
+      final (box, _) = await _pump(t, prefs: _follows);
+      await goTo(box, _drive, 'Photos/2025');
+      await t.pumpAndSettle();
+      await _fold(t, 'work');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@work:');
+      await goTo(box, _drive, 'Invoices');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@work:/Invoices');
+    }, variant: windows);
+
+    testWidgets('without a row, or in a cloud that is away', (t) async {
+      final (box, client) = await _pump(t, prefs: _follows);
+      await goTo(box, _drive, 'Photos/secret/deep');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@work:/Photos');
+      client.asked.clear();
+      await goTo(box, _nas, 'backups');
+      await t.pumpAndSettle();
+      expect(_current(t), 'cloud|@nas:');
+      expect(client.asked, ['nas: ']);
+      expect(find.text('Could not load'), findsNothing);
+    }, variant: windows);
+  });
 
   testWidgets('shows pins, disks and remotes and lists nothing', (t) async {
     final (_, client) = await _pump(t);

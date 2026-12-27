@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/browser_controller.dart';
@@ -91,7 +92,7 @@ String? macHidden(BrowserState s) {
       s.selectionCount > 0 &&
       s.selectionFolder != s.openFolder;
   return beside
-      ? '${groupDigits(n)} hidden in ${macFolderName(s.remote, s.openFolder)}'
+      ? '${groupDigits(n)} hidden in ${displayName(macFolderName(s.remote, s.openFolder))}'
       : '${groupDigits(n)} hidden';
 }
 

@@ -6,10 +6,13 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart' show visibleForTesting;
 
+import '../startup_trace.dart';
 import 'engine_exit.dart';
+import 'job_expiry_sweep.dart';
 import 'oauth_flow.dart';
 import 'platform.dart';
 import 'rclone_client.dart';
+import 'rclone_command.dart';
 import 'log_redaction.dart';
 import 'rclone_log.dart';
 import 'windows_child_job.dart';
@@ -182,7 +185,11 @@ Future<T> sendWithConnectionRetry<T>(
 /// Desktop [RcloneClient]: spawns `rclone rcd` bound to loopback with per-session
 /// credentials, and drives it over HTTP. See `wiki/core/08-core-architecture.md` §3.
 class HttpRcloneClient
-    implements RcloneClient, ObjectUploader, AuthUrlObserver {
+    implements
+        RcloneClient,
+        RcloneCommandHost,
+        ObjectUploader,
+        AuthUrlObserver {
   HttpRcloneClient({
     required this.instanceTag,
     required this.rclonePath,
@@ -194,10 +201,28 @@ class HttpRcloneClient
     this.onUndecryptableName,
     this.echoEngineLines = false,
     this.requestTimeout = const Duration(seconds: 30),
+    this.sweepsBlocked,
+    this.parentEnvironment,
+    @visibleForTesting this.jobSweepFactory,
   }) : assert(
          _tagShape.hasMatch(instanceTag),
          'instanceTag must be a short filename-safe token: $instanceTag',
        );
+
+  /// Whether the finished-job sweep must wait now (the Web UI is on: its pages
+  /// follow their own jobs).
+  final bool Function()? sweepsBlocked;
+
+  /// Test seam for the parent environment of a command child.
+  final Map<String, String>? parentEnvironment;
+
+  /// Test seam for a sweep with a fake clock or other thresholds. Null builds
+  /// the normal one: 32 MiB, 30 s for 45 s, normal value 24h.
+  final RcJobExpirySweep Function(
+    RcJobSweepSend send,
+    bool Function()? sweepsBlocked,
+  )?
+  jobSweepFactory;
 
   /// Names this host's `rcd` children apart from every other host's.
   ///
@@ -273,6 +298,7 @@ class HttpRcloneClient
   String? _rcPass;
   String? _version;
   bool _quitting = false;
+  RcJobExpirySweep? _jobSweep;
   // Created on demand and CLOSED when the engine stops, rather than living as
   // long as the object. One client per process is fine for an app that starts
   // one engine and keeps it; a host that creates and quits clients — a test
@@ -538,21 +564,16 @@ class HttpRcloneClient
       ],
     ];
 
-    // RCLONE_CONFIG_PASS unlocks an encrypted config; inherits the parent env.
-    final env = <String, String>{
-      ...extraEnv,
-      // rclone reads every flag from RCLONE_<FLAG> too, so this is exactly
-      // --rc-pass without putting it in argv. Placed AFTER extraEnv so a user's
-      // engine environment cannot replace the per-session credential.
-      'RCLONE_RC_PASS': pass,
-      if (configPassword != null && configPassword!.isNotEmpty)
-        'RCLONE_CONFIG_PASS': configPassword!,
-    };
+    // RCLONE_CONFIG_PASS unlocks an encrypted config; the user's RCLONE_CONFIG
+    // and other variables stay, but no RCLONE_RC_* of the parent reaches rcd.
+    final env = rcdEnvironment(pass);
+    startupMark('rclone rcd');
     _process = await Process.start(
       rclonePath,
       args,
       runInShell: false,
-      environment: env.isEmpty ? null : env,
+      environment: env,
+      includeParentEnvironment: false,
     );
     // Windows: bind the child to a kill-on-close job object so that even a hard
     // exit of THIS process (crash, "End task") cannot leave an orphaned rcd
@@ -580,6 +601,8 @@ class HttpRcloneClient
           _process = null;
           _port = null;
           _authHeader = null;
+          _jobSweep?.dispose();
+          _jobSweep = null;
           _noteUnexpectedExit(code, DateTime.now().difference(startedAt));
           onDied?.call();
         }
@@ -601,6 +624,72 @@ class HttpRcloneClient
       await _teardown();
       rethrow;
     }
+    _jobSweep =
+        jobSweepFactory?.call(_rpcUnwatched, sweepsBlocked) ??
+        RcJobExpirySweep(
+          send: _rpcUnwatched,
+          normalExpire: '24h',
+          sweepsBlocked: sweepsBlocked,
+        );
+  }
+
+  Map<String, String> _withConfigPassword(Map<String, String> env) => {
+    ...env,
+    if (configPassword != null && configPassword!.isNotEmpty)
+      'RCLONE_CONFIG_PASS': configPassword!,
+  };
+
+  static bool _isRcEnv(String key) => key.toUpperCase().startsWith('RCLONE_RC');
+
+  /// The environment of the `rcd` child: the parent's (and [extraEnv]) except
+  /// every RCLONE_RC_* variable, plus the per-session password and the config
+  /// password. RCLONE_CONFIG and the rest of the user's variables stay.
+  @visibleForTesting
+  Map<String, String> rcdEnvironment(String pass) => _withConfigPassword({
+    for (final e in (parentEnvironment ?? Platform.environment).entries)
+      if (!_isRcEnv(e.key)) e.key: e.value,
+    for (final e in extraEnv.entries)
+      if (!_isRcEnv(e.key)) e.key: e.value,
+    'RCLONE_RC_PASS': pass,
+  });
+
+  /// Starts the engine's own program for one command: same binary, same config
+  /// file first (before the verb), same config password by environment only, no
+  /// shell, stdin closed, in [workingDirectory]. Parent RCLONE_* variables are
+  /// left out (only this config's password is put back).
+  @override
+  Future<RcloneCommand> startCommand(
+    List<String> args, {
+    String? workingDirectory,
+  }) async {
+    final config = await engineConfigPath();
+    // Before the verb: after a user's `--` rclone would take `--config` and its
+    // path as two more positional paths.
+    final fullArgs = <String>[
+      if (config != null && config.isNotEmpty) ...['--config', config],
+      ...args,
+    ];
+    final env = <String, String>{
+      for (final e in (parentEnvironment ?? Platform.environment).entries)
+        if (!e.key.toUpperCase().startsWith('RCLONE_')) e.key: e.value,
+      ...extraEnv,
+    };
+    final ready = _withConfigPassword(env);
+    final proc = await Process.start(
+      rclonePath,
+      fullArgs,
+      workingDirectory: workingDirectory,
+      runInShell: false,
+      environment: ready,
+      includeParentEnvironment: false,
+    );
+    WindowsChildJob.adopt(proc.pid);
+    try {
+      await proc.stdin.close();
+    } catch (_) {
+      // No stdin is what a command gets.
+    }
+    return RcloneCommand(proc);
   }
 
   /// Stops the child if there is one and returns this object to its
@@ -608,6 +697,8 @@ class HttpRcloneClient
   /// no reap marker, no reap lock. Idempotent, and safe when nothing started.
   Future<void> _teardown() async {
     _quitting = true;
+    _jobSweep?.dispose();
+    _jobSweep = null;
     final proc = _process;
     if (proc != null) {
       proc.kill();
@@ -759,15 +850,20 @@ class HttpRcloneClient
   }
 
   Future<void> _awaitReady() async {
-    final deadline = DateTime.now().add(const Duration(seconds: 15));
-    while (DateTime.now().isBefore(deadline)) {
+    final elapsed = Stopwatch()..start();
+    while (elapsed.elapsed < const Duration(seconds: 15)) {
       if (_process == null) break;
       try {
         final res = await rpc('core/version');
         _version = res['version'] as String?;
         return;
       } catch (_) {
-        await Future.delayed(const Duration(milliseconds: 250));
+        final wait = switch (elapsed.elapsedMilliseconds) {
+          < 250 => 25,
+          < 1000 => 75,
+          _ => 250,
+        };
+        await Future<void>.delayed(Duration(milliseconds: wait));
       }
     }
     throw RcloneException('start', 'rclone rcd did not become ready in time');
@@ -778,8 +874,44 @@ class HttpRcloneClient
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    final p = params ?? const <String, dynamic>{};
+    final sweep = _jobSweep;
+    await sweep?.beforeCall(method, p);
+    final result = await _rawCall(method, p);
+    sweep?.afterCall(
+      method,
+      p,
+      body: result.body,
+      error: result.error,
+      bytes: result.bytes,
+    );
+    final error = result.error;
+    if (error != null) throw error;
+    return result.body!;
+  }
+
+  /// One rc call without the job sweep seeing it, for the sweep's own calls.
+  Future<Map<String, dynamic>> _rpcUnwatched(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
+    final result = await _rawCall(method, params);
+    final error = result.error;
+    if (error != null) throw error;
+    return result.body!;
+  }
+
+  /// Sends one call and returns its body or error plus the answer's byte count.
+  Future<({Map<String, dynamic>? body, int bytes, Object? error})> _rawCall(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
     if (_port == null) {
-      throw RcloneException(method, 'engine not started');
+      return (
+        body: null,
+        bytes: 0,
+        error: RcloneException(method, 'engine not started'),
+      );
     }
     http.Response res;
     try {
@@ -792,26 +924,37 @@ class HttpRcloneClient
                 'Authorization': _authHeader!,
                 'Content-Type': 'application/json',
               },
-              body: jsonEncode(params ?? const {}),
+              body: jsonEncode(params),
             )
             .timeout(requestTimeout),
         onTransportFailure: (e, {required recovered}) =>
             _noteTransportFailure(method, e, recovered: recovered),
       );
     } on Object catch (e) {
-      throw RcloneException(method, 'transport error: $e');
+      return (
+        body: null,
+        bytes: 0,
+        error: RcloneException(method, 'transport error: $e'),
+      );
     }
-
-    final body = res.body.isEmpty
-        ? const <String, dynamic>{}
-        : jsonDecode(res.body) as Map<String, dynamic>;
-
-    if (res.statusCode ~/ 100 != 2) {
-      final msg = (body['error'] ?? res.reasonPhrase ?? 'unknown error')
-          .toString();
-      throw RcloneException(method, msg, statusCode: res.statusCode);
+    final bytes = res.bodyBytes.length;
+    try {
+      final body = res.body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode ~/ 100 != 2) {
+        final msg = (body['error'] ?? res.reasonPhrase ?? 'unknown error')
+            .toString();
+        return (
+          body: body,
+          bytes: bytes,
+          error: RcloneException(method, msg, statusCode: res.statusCode),
+        );
+      }
+      return (body: body, bytes: bytes, error: null);
+    } on Object catch (e) {
+      return (body: null, bytes: bytes, error: e);
     }
-    return body;
   }
 
   // Rate limits kept SEPARATE by severity on purpose: a recovered blip must
@@ -949,6 +1092,8 @@ class HttpRcloneClient
     // NOT `if (_process == null) return`: the child may have died on its own,
     // and the marker, the lock and the HTTP client would then outlive it.
     // Asking rclone to exit is the only part that needs a live process.
+    _jobSweep?.dispose();
+    _jobSweep = null;
     if (_process != null) {
       _quitting = true;
       try {

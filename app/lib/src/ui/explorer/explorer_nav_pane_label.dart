@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../state/display_name.dart';
+
 /// One line of text that loses its middle, not its end, when space is short:
 /// remotes and folders often differ only in their last few characters. The
 /// whole text is then in a tooltip.
@@ -26,15 +28,16 @@ class ExplorerPlaceLabel extends StatelessWidget {
         return painter.width <= box.maxWidth;
       }
 
-      var shown = text;
-      if (!fits(text)) {
+      final safe = displayName(text);
+      var shown = safe;
+      if (!fits(safe)) {
         var low = 1;
-        var high = max(1, text.characters.length - 1);
+        var high = max(1, safe.characters.length - 1);
         while (low < high) {
           final middle = (low + high + 1) ~/ 2;
-          fits(_cut(middle)) ? low = middle : high = middle - 1;
+          fits(_cut(safe, middle)) ? low = middle : high = middle - 1;
         }
-        shown = _cut(low);
+        shown = _cut(safe, low);
       }
       painter.dispose();
       final line = Text(
@@ -42,13 +45,13 @@ class ExplorerPlaceLabel extends StatelessWidget {
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.clip,
-        semanticsLabel: shown == text ? null : text,
+        semanticsLabel: shown == safe ? null : safe,
         style: style,
       );
-      return shown == text
+      return shown == safe
           ? line
           : Tooltip(
-              message: text,
+              message: safe,
               waitDuration: const Duration(milliseconds: 500),
               excludeFromSemantics: true,
               child: line,
@@ -57,7 +60,7 @@ class ExplorerPlaceLabel extends StatelessWidget {
   );
 
   /// [text] with its middle cut out to leave at most [max] characters.
-  String _cut(int max) {
+  String _cut(String text, int max) {
     final all = text.characters;
     if (max < 3) return '\u2026';
     final tail = (max - 1) ~/ 2;

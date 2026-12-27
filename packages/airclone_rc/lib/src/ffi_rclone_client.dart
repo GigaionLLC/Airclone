@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'job_expiry_sweep.dart';
 import 'librclone_ffi.dart';
 import 'librclone_object_server.dart';
 import 'playlist_exts.dart';
@@ -34,8 +35,8 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
   /// method after Initialize. Null lets rclone use its default location.
   final String? configPath;
 
-  /// Config-encryption password (set on the process env before Initialize, then
-  /// cleared). Null for unencrypted configs.
+  /// Config-encryption password (handed over by `config/unlock`, which does not
+  /// check it: the first read of the config does). Null for unencrypted configs.
   final String? configPassword;
 
   /// Writable dir for the preview byte bridge ([LibrcloneObjectServer]). When
@@ -44,6 +45,7 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
   final String? previewCacheDir;
 
   final LibrcloneEngine _engine = LibrcloneEngine();
+  RcJobExpirySweep? _jobSweep;
   LibrcloneObjectServer? _objectServer;
   String? _version;
   bool _started = false;
@@ -62,6 +64,9 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
       configPass: configPassword,
     );
     _started = true;
+    // librclone leaves rclone's normal JobExpireDuration at its default
+    // 1m0s (short already), so the shared sweep is present but disabled.
+    _jobSweep = RcJobExpirySweep(send: _rpcUnwatched, normalExpire: null);
     // Prove the engine answers RC before we report ready (mirrors the HTTP
     // client awaiting core/version), and cache the version for status().
     final res = await rpc('core/version');
@@ -90,22 +95,52 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    final p = params ?? const <String, dynamic>{};
+    final sweep = _jobSweep;
+    await sweep?.beforeCall(method, p);
     final int status;
     final String output;
+    var bytes = 0;
+    Map<String, dynamic>? body;
+    Object? error;
     try {
-      final r = await _engine.rpc(method, jsonEncode(params ?? const {}));
-      status = r.$1;
-      output = r.$2;
-    } on Object catch (e) {
-      throw RcloneException(method, 'ffi error: $e');
+      try {
+        final r = await _engine.rpc(method, jsonEncode(p));
+        status = r.$1;
+        output = r.$2;
+        if (sweep?.isEnabled ?? false) {
+          bytes = utf8.encode(output).length;
+        }
+      } on Object catch (e) {
+        error = RcloneException(method, 'ffi error: $e');
+        throw error;
+      }
+      try {
+        body = mapRpcResult(method, status, output);
+        return body;
+      } on Object catch (e) {
+        error = e;
+        rethrow;
+      }
+    } finally {
+      sweep?.afterCall(method, p, body: body, error: error, bytes: bytes);
     }
-    return mapRpcResult(method, status, output);
+  }
+
+  Future<Map<String, dynamic>> _rpcUnwatched(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
+    final r = await _engine.rpc(method, jsonEncode(params));
+    return mapRpcResult(method, r.$1, r.$2);
   }
 
   @override
   Future<void> quit() async {
     _started = false;
     _version = null;
+    _jobSweep?.dispose();
+    _jobSweep = null;
     final server = _objectServer;
     _objectServer = null;
     await server?.stop();

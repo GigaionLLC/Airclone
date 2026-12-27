@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../state/display_name.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -611,7 +612,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(detail, style: TextStyle(color: c.textMuted, fontSize: 11)),
+          Text(
+            displayText(detail),
+            style: TextStyle(color: c.textMuted, fontSize: 11),
+          ),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(Radii.sm),
@@ -916,7 +920,10 @@ class _ConsolePaneState extends ConsumerState<ConsolePane> {
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(why, style: TextStyle(fontSize: 12, color: c.textMuted)),
+      Text(
+        displayText(why),
+        style: TextStyle(fontSize: 12, color: c.textMuted),
+      ),
       if (offer != null) ...[
         const SizedBox(height: Space.x1),
         InkWell(

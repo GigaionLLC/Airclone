@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../state/display_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/encrypt_remote_controller.dart';
@@ -69,7 +70,8 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
     if (name.isEmpty) return setState(() => _formError = 'Enter a name.');
     if (existingNames.contains(name)) {
       return setState(
-        () => _formError = 'A remote named "$name" already exists.',
+        () => _formError =
+            'A remote named "${displayName(name)}" already exists.',
       );
     }
     if (_base == null) {

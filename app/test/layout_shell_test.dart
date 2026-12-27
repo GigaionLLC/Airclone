@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_harness.dart';
+import 'support/side_open.dart';
 
 const _explorerSaved = {'layout_desktop': 'explorer'};
 const _explorerOn = {..._explorerSaved, 'show_experimental_layouts': true};
@@ -47,7 +48,7 @@ SkinChrome _chrome(WidgetTester tester) =>
 
 Future<Map<String, Object?>> _stored() async {
   final p = await SharedPreferences.getInstance();
-  return {for (final k in p.getKeys()) k: p.get(k)};
+  return storedIn(p);
 }
 
 void main() {

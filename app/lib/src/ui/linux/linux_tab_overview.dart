@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/window_tabs.dart';
@@ -212,7 +213,7 @@ class _CardState extends State<_Card> {
   Widget build(BuildContext context) {
     final s = LinuxStyle.of(context);
     final tab = widget.tab;
-    final name = tab.front.isHome ? linuxPlaces : tab.label;
+    final name = tab.front.isHome ? linuxPlaces : displayName(tab.label);
     final corners = BorderRadius.circular(LinuxSizes.cardRadius);
     final close = s.size.button;
     return Column(
@@ -269,7 +270,7 @@ class _CardState extends State<_Card> {
                 width: close,
                 height: close,
                 child: LinuxCloseButton(
-                  label: 'Close $name',
+                  label: 'Close ${displayName(name)}',
                   onPressed: widget.onClose,
                 ),
               ),

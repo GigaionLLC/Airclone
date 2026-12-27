@@ -18,8 +18,21 @@ struct _MyApplication {
   // The main window, once built. A second activate (a second launch handed to
   // this primary instance) presents it instead of building another (#54).
   GtkWindow* window;
-  // `--tray`: keep the window hidden until the tray (Dart) shows it.
+  // `--tray` and `--assistant-host`: keep the window hidden until the tray
+  // (Dart) or a second launch shows it.
   gboolean start_hidden;
+  // `--assistant-host`: started by another program, not for the tray. Dart side:
+  // lib/src/assistant/host.dart.
+  gboolean assistant_host;
+  // Whether the hidden window was ever shown, and who waits to hear of it.
+  gboolean shown;
+  FlMethodCall* until_shown;
+  // The window has the small size of a question, until it is really opened. What
+  // it was like is kept when it is hidden, because only then GTK surely knows.
+  gboolean small;
+  gboolean placed;
+  gboolean maximized;
+  gint x, y, width, height;
   // 'airclone/window' (#54). Dart side: lib/src/state/desktop_window.dart.
   FlMethodChannel* window_channel;
 };
@@ -103,6 +116,7 @@ static void PrintHelp() {
       "\n"
       "  --version               Print the version and exit.\n"
       "  --help, -h              Print this and exit.\n"
+      "  airclone <command> ...  Run a terminal command; see airclone-cli --help.\n"
       "\n"
       "On Linux these open no window, but the app's engine still starts\n"
       "against a display and OpenGL ES. On a machine with neither, install\n"
@@ -126,6 +140,10 @@ static bool WantsWindowlessDart(char** args) {
     if (g_str_has_prefix(*a, "--run-task=")) return true;
   }
   return false;
+}
+
+static bool WantsAssistantHost(char** args) {
+  return !WantsWindowlessDart(args) && HasArg(args, "--assistant-host");
 }
 
 // Whether the OpenGL ES library the Flutter engine loads is present.
@@ -164,10 +182,74 @@ static gboolean TrayHostAvailable() {
   return owned;
 }
 
+static constexpr gint kWidth = 1280;
+static constexpr gint kHeight = 720;
+
+static void hide_window(MyApplication* self) {
+  if (self->window == nullptr) return;
+  if (!self->small && gtk_widget_get_visible(GTK_WIDGET(self->window))) {
+    self->maximized = gtk_window_is_maximized(self->window);
+    // The size below a maximized window cannot be asked for.
+    if (!self->maximized) {
+      gtk_window_get_size(self->window, &self->width, &self->height);
+      gtk_window_get_position(self->window, &self->x, &self->y);
+      self->placed = TRUE;
+    }
+  }
+  gtk_widget_hide(GTK_WIDGET(self->window));
+}
+
+// Shows a hidden window small, for a question. This is not opening Airclone, so
+// nobody who waits for that hears of it. Answers whether the window is small, or
+// null when it cannot be shown.
+static FlValue* show_question(MyApplication* self) {
+  if (self->window == nullptr) return nullptr;
+  GtkWidget* widget = GTK_WIDGET(self->window);
+  const gboolean hidden = !gtk_widget_get_visible(widget);
+  constexpr gint width = 480, height = 440;
+  if (hidden) {
+    self->small = TRUE;
+    gtk_window_unmaximize(self->window);
+    gtk_window_resize(self->window, width, height);
+    gtk_widget_show(widget);
+  }
+  gtk_window_present(self->window);
+  if (!gtk_widget_get_mapped(widget)) return nullptr;
+  if (hidden) {
+    // Many window managers place a window themselves when it comes up, so it is
+    // moved only then. On Wayland it cannot choose its place: nothing happens.
+    GdkDisplay* display = gtk_widget_get_display(widget);
+    GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+    if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+    if (monitor != nullptr) {
+      GdkRectangle area;
+      gdk_monitor_get_workarea(monitor, &area);
+      gtk_window_move(self->window, area.x + (area.width - width) / 2,
+                      area.y + (area.height - height) / 2);
+    }
+  }
+  return fl_value_new_bool(self->small);
+}
+
 static void present_window(MyApplication* self) {
   if (self->window == nullptr) return;
+  const gboolean was_small = self->small;
+  if (was_small) {
+    self->small = FALSE;
+    gtk_window_resize(self->window, self->width > 0 ? self->width : kWidth,
+                      self->height > 0 ? self->height : kHeight);
+  }
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  if (was_small) {
+    if (self->placed) gtk_window_move(self->window, self->x, self->y);
+    if (self->maximized) gtk_window_maximize(self->window);
+  }
+  self->shown = TRUE;
+  if (self->until_shown != nullptr) {
+    fl_method_call_respond_success(self->until_shown, nullptr, nullptr);
+    g_clear_object(&self->until_shown);
+  }
 }
 
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
@@ -175,18 +257,39 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   MyApplication* self = MY_APPLICATION(user_data);
   const gchar* method = fl_method_call_get_name(call);
   g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "untilShown") == 0 && !self->shown) {
+    // Answered by present_window.
+    g_set_object(&self->until_shown, call);
+    return;
+  }
   if (g_strcmp0(method, "hide") == 0) {
-    if (self->window != nullptr) gtk_widget_hide(GTK_WIDGET(self->window));
+    hide_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "showQuestion") == 0) {
+    g_autoptr(FlValue) small = show_question(self);
+    response = small != nullptr
+                   ? FL_METHOD_RESPONSE(fl_method_success_response_new(small))
+                   : FL_METHOD_RESPONSE(fl_method_error_response_new(
+                         "no-window", "the window cannot be shown", nullptr));
+  } else if (g_strcmp0(method, "endQuestion") == 0) {
+    // Not one that was opened meanwhile.
+    const gboolean up = self->small && self->window != nullptr &&
+                        gtk_widget_get_visible(GTK_WIDGET(self->window));
+    if (up) hide_window(self);
+    g_autoptr(FlValue) v = fl_value_new_bool(up);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
   } else if (g_strcmp0(method, "show") == 0) {
     present_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(method, "startedHidden") == 0) {
-    g_autoptr(FlValue) v = fl_value_new_bool(self->start_hidden);
+    g_autoptr(FlValue) v =
+        fl_value_new_bool(self->start_hidden && !self->assistant_host);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
   } else if (g_strcmp0(method, "trayHostAvailable") == 0) {
     g_autoptr(FlValue) v = fl_value_new_bool(TrayHostAvailable());
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(v));
+  } else if (g_strcmp0(method, "untilShown") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(method, "setInterceptClose") == 0) {
     // The close button already reaches Dart as an exit request here.
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -281,7 +384,7 @@ static void my_application_activate(GApplication* application) {
   // Linux - but it must never SHOW one.
   //
   // THE BUG THIS FIXES: `airclone --webui` opened an empty window titled
-  // "airclone" and left it there for as long as the server ran. Dart never
+  // "Airclone" and left it there for as long as the server ran. Dart never
   // calls runApp on that path, but binding init still schedules a warm-up
   // frame, so "first-frame" fired and first_frame_cb showed the toplevel. Our
   // own --help said "no window is shown", and someone serving the Web UI from a
@@ -317,18 +420,18 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "airclone");
+    gtk_header_bar_set_title(header_bar, "Airclone");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "airclone");
+    gtk_window_set_title(window, "Airclone");
   }
 
   // Must run BEFORE the window is realized: setting the visual on an
   // already-realized window has no effect.
   apply_window_chrome(window);
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, kWidth, kHeight);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -405,8 +508,10 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  if (WantsWindowlessDart(self->dart_entrypoint_arguments) &&
-      !GlesAvailable()) {
+  self->assistant_host = WantsAssistantHost(self->dart_entrypoint_arguments);
+  const bool unseen = self->assistant_host ||
+                      WantsWindowlessDart(self->dart_entrypoint_arguments);
+  if (unseen && !GlesAvailable()) {
     g_printerr(
         "Airclone could not start: libGLESv2.so.2 (OpenGL ES) is not "
         "installed.\n"
@@ -428,8 +533,7 @@ static gboolean my_application_local_command_line(GApplication* application,
   // needs a GdkWindow, so GTK must be able to open a display even though
   // nothing is ever shown on it. Say so plainly: without this the user meets
   // GTK's own "cannot open display" and has no idea what to do about it.
-  if (WantsWindowlessDart(self->dart_entrypoint_arguments) &&
-      g_getenv("DISPLAY") == nullptr &&
+  if (unseen && g_getenv("DISPLAY") == nullptr &&
       g_getenv("WAYLAND_DISPLAY") == nullptr) {
     g_printerr(
         "Airclone could not start: no display.\n"
@@ -449,7 +553,8 @@ static gboolean my_application_local_command_line(GApplication* application,
   const gboolean windowless =
       WantsWindowlessDart(self->dart_entrypoint_arguments);
   self->start_hidden =
-      !windowless && HasArg(self->dart_entrypoint_arguments, "--tray");
+      self->assistant_host ||
+      (!windowless && HasArg(self->dart_entrypoint_arguments, "--tray"));
 
   // Single instance for the windowed app (#54), so "Start in the tray at sign
   // in" plus a launch from the app menu shows the running Airclone instead of
@@ -507,6 +612,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->window_channel);
+  g_clear_object(&self->until_shown);
   if (self->window != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->window),
                                  reinterpret_cast<gpointer*>(&self->window));

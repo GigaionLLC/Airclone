@@ -5,6 +5,7 @@
 /// `config/providers`, because that list is alphabetical and starts at `alias`.
 library;
 
+import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -266,7 +267,7 @@ class _RawTypeTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    provider.name,
+                    displayName(provider.name),
                     style: TextStyle(
                       color: c.text,
                       fontSize: 13,

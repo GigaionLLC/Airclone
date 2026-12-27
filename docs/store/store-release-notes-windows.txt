@@ -1,25 +1,12 @@
-Airclone 1.3.0
+Airclone 1.4.0
 
-TWO FOLDERS AT ONCE
-• The new Split button shows two folders side by side in one window, in every style.
-• "Open on the other side" is in the menu of every folder.
-
-YOUR SIDE BAR
-• Drop a folder between your pinned folders to pin it too.
-• Pins, clouds and whole groups can be put in the order you like.
-• Sort your clouds into folders and subfolders. Each cloud shows the logo of its service.
-• "From Explorer" has the folders of your Quick access and of programs such as OneDrive.
-
-ALSO NEW
-• Quick Connect opens a server, such as SFTP, FTP or a Windows share, without saving it.
-• A Console button opens a console for many rclone commands below your files.
-• Open in Terminal opens a folder of your PC in Windows Terminal or PowerShell.
-• A USB stick shows up soon after you plug it in.
-
-SAFER WITH YOUR FILES
-• On an SFTP server, deleting, moving or syncing a folder no longer empties another folder that a link in it leads to.
-• A copy tells you which links it left out.
-
-SCHEDULED TASKS
-• If you have scheduled tasks, open Airclone once after this update. They may not start before that.
-• While Airclone is closed, a task can only start when "Also run while Airclone is closed" is switched on for it.
+• A command line: airclone-cli.exe uses your clouds and saved tasks from a terminal, also while Airclone is closed.
+• Works with your own AI program: Airclone has no AI in it. If you use a program such as Claude Desktop, Cursor or VS Code, you can let it use Airclone in Settings, Assistant access. It gets only the places and rights you tick, and deleting, replacing and syncing always ask you in an Airclone window. Off until you turn it on.
+• Undo a rename or a move, with Ctrl+Z or from the menu of the folder.
+• Folder sizes in the list: choose "Calculate size" in the menu of a folder. Smaller folders on your own disks are counted by themselves.
+• Airclone opens faster and needs less memory after very big folders.
+• Hidden characters in file names, which can make a program look like a picture, are shown as marks.
+• Before a file is replaced, Airclone checks once more that it has not changed.
+• The side bar stays as you left it, also after a restart. "From Explorer" and This PC start closed.
+• "Continue where I left off" opens your folders, tabs and split views from last time. It is the new name of "Restore tabs when Airclone starts", in Settings under Appearance.
+• New in Settings under Appearance: "Show the open folder in the side bar".

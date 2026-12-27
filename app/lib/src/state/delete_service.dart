@@ -7,9 +7,31 @@ import '../rclone/models/remote.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
 import 'recycle_bin.dart';
+import 'tree_state.dart' show parentOf;
 
 /// One entry to delete and the folder it lives in.
 typedef DeleteItem = ({String parentPath, RcloneFile file});
+
+/// [items] minus anything inside a folder that is itself being deleted. The
+/// tree can select both, and the folder takes its contents with it - deleting
+/// them again would only report failures for files that are rightly gone.
+List<DeleteItem> withoutNested(List<DeleteItem> items) {
+  final folders = {
+    for (final i in items)
+      if (i.file.isDir) join(i.parentPath, i.file.name),
+  };
+  bool nested(String parent) {
+    for (var p = parent; p.isNotEmpty; p = parentOf(p)) {
+      if (folders.contains(p)) return true;
+    }
+    return false;
+  }
+
+  return [
+    for (final i in items)
+      if (!nested(i.parentPath)) i,
+  ];
+}
 
 /// What became of the entries of one delete, by name.
 @immutable

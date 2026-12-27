@@ -29,7 +29,7 @@ class ShellStatusBar extends ConsumerWidget {
       EnginePhase.provisioning => (c.textFaint, 'setting up the engine…'),
       EnginePhase.idle ||
       EnginePhase.locating ||
-      EnginePhase.starting => (c.textFaint, 'engine starting…'),
+      EnginePhase.starting => (Colors.transparent, ''),
     };
 
     // Active-pane summary: item count · selection · free/total space.

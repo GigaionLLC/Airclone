@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -359,7 +360,9 @@ class _ScanFromDesktopScreenState
       if (d.collision) {
         final v = _renames[d.name]!.text.trim();
         if (v.isEmpty) {
-          setState(() => _previewError = 'Give "${d.name}" a new name.');
+          setState(
+            () => _previewError = 'Give "${displayName(d.name)}" a new name.',
+          );
           return null;
         }
         if (!_validRemoteName.hasMatch(v)) {
@@ -839,7 +842,7 @@ class _ScanFromDesktopScreenState
                       const SizedBox(width: Space.x2),
                       Expanded(
                         child: Text(
-                          'Replace the existing "${d.name}"',
+                          'Replace the existing "${displayName(d.name)}"',
                           style: TextStyle(
                             color: _replace.contains(d.name)
                                 ? c.error
@@ -1055,7 +1058,10 @@ class _ScanFromDesktopScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name, style: TextStyle(color: c.text, fontSize: 12)),
+              Text(
+                displayName(name),
+                style: TextStyle(color: c.text, fontSize: 12),
+              ),
               if (detail != null)
                 Text(
                   detail,

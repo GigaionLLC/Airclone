@@ -5,6 +5,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/display_name.dart';
 import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/hidden_files.dart';
@@ -44,7 +45,7 @@ TextStyle _styleOf(BuildContext context, ExplorerStyle s) =>
 double _crumbWidth(BuildContext context, TextStyle style, String text) {
   final sizing = ExplorerSizing.of(context);
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: TextSpan(text: displayName(text), style: style),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
@@ -146,7 +147,7 @@ class ExplorerCrumbs extends ConsumerWidget {
                 for (final i in hidden)
                   ExplorerJump(
                     i,
-                    titles[i],
+                    displayName(titles[i]),
                     explorerPlaceIcon(s, i == 0 ? null : remote, pathOf(i)),
                   ),
               ],
@@ -165,7 +166,9 @@ class ExplorerCrumbs extends ConsumerWidget {
         final width = max(0.0, widths[i] - chevron);
         final crumb = ExplorerChromeButton(
           key: ValueKey('crumb-$i'),
-          tooltip: i == 0 ? titles.first : addressOf(remote!, pathOf(i)),
+          tooltip: displayName(
+            i == 0 ? titles.first : addressOf(remote!, pathOf(i)),
+          ),
           width: width,
           height: height,
           onPressed: () => go(i),
@@ -209,7 +212,7 @@ class ExplorerCrumbs extends ConsumerWidget {
 Widget _name(String text, TextStyle style, {required bool remote}) => remote
     ? ExplorerPlaceLabel(text, style: style)
     : Text(
-        text,
+        displayName(text),
         style: style,
         maxLines: 1,
         softWrap: false,
@@ -337,7 +340,7 @@ class _ChevronState extends ConsumerState<_Chevron> {
         : FluentIcons.chevron_right_12_regular,
     tooltip: widget.remote == null
         ? 'All places'
-        : 'Folders in ${widget.title}',
+        : 'Folders in ${displayName(widget.title)}',
     width: widget.width,
     height: widget.height,
     iconSize: 10,
@@ -364,7 +367,7 @@ class ExplorerTrail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Semantics(
     label:
         'Address: '
-        '${explorerAddress(remote, path, home: explorerHomeName(ref))}',
+        '${displayName(explorerAddress(remote, path, home: explorerHomeName(ref)))}',
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onEdit,
