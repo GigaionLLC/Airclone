@@ -35,6 +35,22 @@ void main() {
     expect(summary, isNot(endsWith('.')));
   });
 
+  test('the pictures are there and their addresses never change', () {
+    if (!checkedOut) return;
+    final pictures = RegExp(
+      r'<image [^>]*>([^<]+)</image>',
+    ).allMatches(File(file).readAsStringSync()).map((m) => m.group(1)!);
+    expect(pictures, isNotEmpty, reason: 'Flathub refuses an app without them');
+    for (final address in pictures) {
+      final path = RegExp(
+        r'^https://raw\.githubusercontent\.com/GigaionLLC/Airclone/'
+        r'[0-9a-f]{40}/(docs/screenshots/flathub/[\w-]+\.png)$',
+      ).firstMatch(address)?.group(1);
+      expect(path, isNotNull, reason: '$address must name a commit');
+      expect(File('../$path').existsSync(), isTrue, reason: '$path is missing');
+    }
+  });
+
   test('the window is called Airclone, not by the name of the program', () {
     if (!checkedOut) return;
     final runner = File('linux/runner/my_application.cc').readAsStringSync();

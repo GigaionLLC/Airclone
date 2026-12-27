@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 11:15] - Pictures for software centres
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `docs/screenshots/flathub/` (new), `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `app/test/linux_metainfo_test.dart`
+
+Five pictures of the 1.4.0-rc3 Flatpak in Windows Style (2000x1400, for scale 2), with invented files. The MetaInfo names them by commit, so that commit
+must stay in the history: merge this branch with a merge commit, never squashed.
+
 ## [2026-12-27 10:35] - Linux: warnings in outside plugins stop no build
 
 **Agent:** Claude Code (Claude Opus 5.6)

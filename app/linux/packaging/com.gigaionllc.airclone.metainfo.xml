@@ -85,6 +85,32 @@
 
   <content_rating type="oars-1.1" />
 
+  <!-- Made from the Flatpak. The addresses name a commit, so a picture never
+       changes under a release that is already out. Flathub refuses an app
+       without pictures. -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>Two folders from two clouds side by side</caption>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/GigaionLLC/Airclone/e8715fb563ed4508599badf6788833a3716ee26d/docs/screenshots/flathub/03-split.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your folders, drives and clouds on one page</caption>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/GigaionLLC/Airclone/e8715fb563ed4508599badf6788833a3716ee26d/docs/screenshots/flathub/01-home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Previews of photos on a remote server</caption>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/GigaionLLC/Airclone/e8715fb563ed4508599badf6788833a3716ee26d/docs/screenshots/flathub/02-photo-grid.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Copying straight from one cloud to another</caption>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/GigaionLLC/Airclone/e8715fb563ed4508599badf6788833a3716ee26d/docs/screenshots/flathub/04-transfer.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>See what a sync would do before it runs</caption>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/GigaionLLC/Airclone/e8715fb563ed4508599badf6788833a3716ee26d/docs/screenshots/flathub/05-sync-preview.png</image>
+    </screenshot>
+  </screenshots>
+
   <branding>
     <color type="primary" scheme_preference="light">#a3cfff</color>
     <color type="primary" scheme_preference="dark">#14234d</color>
