@@ -1,5 +1,6 @@
-Airclone 1.4.0
+Airclone 1.4.1
 
+• iCloud: "Sign in again" renews a sign-in that Apple has ended.
 • Undo a rename or a move from the menu of the folder.
 • See how big folders are: "Calculate size" in the menu of a folder.
 • Hidden characters in file names are shown as marks.

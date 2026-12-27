@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 20:46] - v1.4.1, build 185, instead of 1.4.0
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `dev/releases/v1.4.1.md` (was `v1.4.0.md`), the store texts and both Apple listings, the MetaInfo, the version in `packages/airclone_wire`
+
+The owner stopped 1.4.0 before any store had it, so that the iCloud sign-in goes out with it. The tag v1.4.0 stays and was never published;
+1.4.1 holds everything of it.
+
 ## [2026-12-27 19:13] - v1.4.0, build 184
 
 **Agent:** Claude Code (Claude Opus 5.6)
