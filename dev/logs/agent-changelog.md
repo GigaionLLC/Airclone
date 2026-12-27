@@ -13,6 +13,23 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 23:57] - iCloud: review corrections
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/lib/src/ui/add_remote/{fields,guided_steps,advanced_form}.dart`,
+`app/lib/src/ui/add_remote_dialog.dart`, `app/lib/src/state/{reconnect,add_remote_controller}.dart`,
+`app/test/{icloud_signin_test,guided_setup_steps_test}.dart`, `wiki/features/feat-add-a-cloud.md`
+
+**Database/API Changes:** None
+
+**Summary:** Secret hiding now wins over `email`/`user` names in any option; only the exact
+`apple_id` option of a code sign-in backend (iCloud) may be shown, and passwords stay hidden even
+with that name. Audited all rclone 1.76.1 providers' options: the only hiding difference from
+v1.4.1 is `iclouddrive.apple_id`. Smart dashes and smart quotes are off for every single-line
+field of the add/edit/sign-in forms, ordinary fields included. `isAppleSignInRefused` now requires
+a code sign-in provider, so another cloud's "incorrect username or password" stays as it is.
+
 ## [2026-12-27 23:53] - iCloud: Apple ID normalisation, exact-typing fields, refusal message
 
 **Agent:** DeepSeek V4.1 Flash 1214

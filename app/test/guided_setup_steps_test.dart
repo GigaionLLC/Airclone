@@ -13,6 +13,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/state/add_remote_controller.dart';
 import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/state/remote_setup_recipes.dart';
+import 'package:airclone/src/ui/add_remote/fields.dart';
 import 'package:airclone/src/ui/add_remote/guided_steps.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -120,6 +121,50 @@ void main() {
         crypt.fields.firstWhere((f) => f.option == 'remote').kind,
         FieldKind.remote,
       );
+    });
+  });
+
+  group('textEntryKindForOption hides secrets by made-up names', () {
+    test(
+      'only the exact apple_id of a code-sign-in backend escapes secret',
+      () {
+        for (final name in [
+          'made_up_email_password',
+          'made_up_user_token',
+          'made_up_secret_email',
+          'made_up_user_secret',
+          'made_up_mail_key',
+        ]) {
+          expect(
+            textEntryKindForOption(name, secret: true, codeSignIn: true),
+            TextEntryKind.secret,
+            reason: name,
+          );
+        }
+        expect(
+          textEntryKindForOption('apple_id', secret: true, codeSignIn: true),
+          TextEntryKind.email,
+        );
+        expect(
+          textEntryKindForOption('apple_id', secret: true, codeSignIn: false),
+          TextEntryKind.secret,
+        );
+        expect(
+          textEntryKindForOption(
+            'apple_id',
+            secret: true,
+            codeSignIn: true,
+            isPassword: true,
+          ),
+          TextEntryKind.secret,
+        );
+      },
+    );
+
+    test('non-secret email and user names still quiet the keyboard', () {
+      expect(textEntryKindForOption('made_up_email'), TextEntryKind.email);
+      expect(textEntryKindForOption('made_up_user'), TextEntryKind.userName);
+      expect(textEntryKindForOption('made_up_host'), TextEntryKind.ordinary);
     });
   });
 

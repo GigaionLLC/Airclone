@@ -14,6 +14,8 @@ import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/providers_provider.dart';
 import 'package:airclone/src/state/reconnect.dart';
+import 'package:airclone/src/state/remote_setup_recipes.dart';
+import 'package:airclone/src/ui/add_remote/fields.dart';
 import 'package:airclone/src/ui/add_remote_dialog.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -255,11 +257,14 @@ class _FakeEngine extends EngineController {
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
 }
 
-ProviderContainer _container(_ICloudClient client) {
+ProviderContainer _container(
+  _ICloudClient client, {
+  List<RcloneProvider> providers = const [_icloudProvider],
+}) {
   final c = ProviderContainer(
     overrides: [
       engineControllerProvider.overrideWith(() => _FakeEngine(client)),
-      providersProvider.overrideWith((ref) async => [_icloudProvider]),
+      providersProvider.overrideWith((ref) async => providers),
       urlOpenerProvider.overrideWithValue((_) async => true),
     ],
   );
@@ -754,8 +759,43 @@ void main() {
       expect(out, contains('<redacted>'));
       expect(out, isNot(contains('authSRPComplete: sign')));
       // Even that already-redacted form is recognised as the known refusal.
-      expect(isAppleSignInRefused(out), isTrue);
+      expect(isAppleSignInRefused(out, _icloudProvider), isTrue);
     });
+
+    test(
+      'another cloud keeps "incorrect username or password" as it is',
+      () async {
+        const other = RcloneProvider(
+          name: 'my-other-cloud',
+          description: 'Anything else',
+          options: [
+            ProviderOption(name: 'host', required: true),
+            ProviderOption(name: 'user'),
+            ProviderOption(name: 'pass', isPassword: true),
+          ],
+        );
+        expect(
+          isAppleSignInRefused(
+            'authSRPComplete: sign in failed: incorrect username or password',
+            other,
+          ),
+          isFalse,
+        );
+        final client = _ICloudClient()
+          ..refusal = 'incorrect username or password';
+        final c = _container(client, providers: const [other]);
+        final ctrl = c.read(addRemoteControllerProvider.notifier);
+        ctrl.pickProviderGuided(other);
+        ctrl.setName('box');
+        ctrl.setValue('host', 'example.com');
+        ctrl.setValue('pass', 'secret');
+        await ctrl.submit();
+        final s = c.read(addRemoteControllerProvider);
+        expect(s.phase, AddPhase.error);
+        expect(s.error, 'incorrect username or password');
+        expect(s.error, isNot(kAppleSignInRefusedMessage));
+      },
+    );
   });
 
   group('widgets at narrow phone width', () {
@@ -1042,6 +1082,11 @@ void main() {
       expect(f.textCapitalization, TextCapitalization.none);
     }
 
+    void expectExactPunctuation(TextField f) {
+      expect(f.smartDashesType, SmartDashesType.disabled);
+      expect(f.smartQuotesType, SmartQuotesType.disabled);
+    }
+
     testWidgets('guided iCloud: Apple ID e-mail keyboard, password exact also '
         'while shown', (tester) async {
       await pumpAdd(tester, _ICloudClient());
@@ -1050,6 +1095,10 @@ void main() {
       expect(apple.autocorrect, isFalse);
       expect(apple.enableSuggestions, isFalse);
       expect(apple.obscureText, isFalse);
+      expectExactPunctuation(apple);
+      for (final f in tester.widgetList<TextField>(find.byType(TextField))) {
+        expectExactPunctuation(f);
+      }
 
       await tester.ensureVisible(fieldIn('guided-password'));
       const typed = '  PaSs "quoted" — dash  ';
@@ -1071,11 +1120,17 @@ void main() {
       tester,
     ) async {
       await pumpAdd(tester, _ICloudClient(), providers: const [sftp]);
+      final host = tester.widget<TextField>(fieldIn('guided-host'));
+      expectExactPunctuation(host);
       final user = tester.widget<TextField>(fieldIn('guided-user'));
       expect(user.autocorrect, isFalse);
       expect(user.enableSuggestions, isFalse);
+      expectExactPunctuation(user);
       await tester.ensureVisible(fieldIn('guided-pass'));
       expectSecret(tester.widget<TextField>(fieldIn('guided-pass')));
+      for (final f in tester.widgetList<TextField>(find.byType(TextField))) {
+        expectExactPunctuation(f);
+      }
       expect(tester.takeException(), isNull);
     });
 
@@ -1117,6 +1172,88 @@ void main() {
         tester.widget<TextField>(fieldIn('guided-password')).controller!.text,
         'right-password',
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('made-up secret names with email/user stay hidden; only the '
+        'exact code-sign-in apple_id is shown', (tester) async {
+      Future<TextField> pumpOne(
+        String name, {
+        required bool secret,
+        bool codeSignIn = false,
+        bool isPassword = false,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: RecipeFieldEntry(
+                key: ValueKey('made-$name-$secret-$codeSignIn-$isPassword'),
+                field: RecipeField(
+                  name,
+                  name,
+                  kind: secret ? FieldKind.secret : FieldKind.text,
+                ),
+                option: ProviderOption(
+                  name: name,
+                  isPassword: isPassword,
+                  sensitive: secret,
+                ),
+                value: '',
+                remoteNames: const [],
+                codeSignIn: codeSignIn,
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        return tester.widget<TextField>(find.byType(TextField));
+      }
+
+      for (final (name, isPassword) in [
+        ('made_up_email_password', true),
+        ('made_up_user_token', false),
+        ('made_up_secret_email', false),
+        ('made_up_user_secret', false),
+      ]) {
+        final f = await pumpOne(
+          name,
+          secret: true,
+          codeSignIn: true,
+          isPassword: isPassword,
+        );
+        expect(f.obscureText, isTrue, reason: name);
+        expect(f.autocorrect, isFalse, reason: name);
+        expect(f.enableSuggestions, isFalse, reason: name);
+        expectExactPunctuation(f);
+      }
+      final ordinary = await pumpOne('made_up_ordinary', secret: false);
+      expect(ordinary.obscureText, isFalse);
+      expectExactPunctuation(ordinary);
+      final email = await pumpOne('made_up_email', secret: false);
+      expect(email.obscureText, isFalse);
+      expect(email.keyboardType, TextInputType.emailAddress);
+      expect(email.autocorrect, isFalse);
+      expectExactPunctuation(email);
+      final user = await pumpOne('made_up_user', secret: false);
+      expect(user.obscureText, isFalse);
+      expect(user.autocorrect, isFalse);
+      expect(user.enableSuggestions, isFalse);
+      expectExactPunctuation(user);
+
+      final appleOk = await pumpOne('apple_id', secret: true, codeSignIn: true);
+      expect(appleOk.obscureText, isFalse);
+      expect(appleOk.keyboardType, TextInputType.emailAddress);
+      final appleOther = await pumpOne('apple_id', secret: true);
+      expect(appleOther.obscureText, isTrue);
+      final applePassword = await pumpOne(
+        'apple_id',
+        secret: true,
+        codeSignIn: true,
+        isPassword: true,
+      );
+      expect(applePassword.obscureText, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

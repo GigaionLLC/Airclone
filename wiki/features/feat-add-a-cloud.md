@@ -81,11 +81,14 @@ and the in-process library.
   Airclone and saved in the rclone config) and a verification code Apple sends to trusted devices,
   or by text message after `sms`. Its first page says so and gives Apple's iCloud web-access setting.
   The Apple ID is trimmed on the way out and lower-cased when it is an e-mail (a phone number only
-  loses surrounding spaces). Password, key and token fields turn off autocorrect, suggestions,
-  smart dashes and smart quotes and start-up capitals, also while shown; mail and user-name fields
-  turn off autocorrect and suggestions, and the Apple ID gets the e-mail keyboard. Apple's 403
-  "incorrect username or password" answer shows our own explanation and returns to the add/edit form
-  with every value kept; status-coded answers stay visible with their code, secrets redacted.
+  loses surrounding spaces). Every single-line field turns off smart dashes and smart quotes;
+  password, key and token fields also turn off autocorrect, suggestions and start-up capitals, also
+  while shown; mail and user-name fields turn off autocorrect and suggestions, and the Apple ID
+  gets the e-mail keyboard. Only the exact Apple ID option of a code sign-in backend is shown from
+  rclone's sensitive fields; every other password or secret option stays hidden. Apple's 403
+  "incorrect username or password" answer (for a code sign-in backend only) shows our own
+  explanation and returns to the add/edit form with every value kept; status-coded answers stay
+  visible with their code, secrets redacted.
 - **Waiting is indefinite**, with the link on screen and Cancel available throughout. At ~45 s a
   quiet nudge offers another way without cancelling.
 

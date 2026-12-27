@@ -960,7 +960,7 @@ class AddRemoteController extends Notifier<AddRemoteState> {
     final p = state.provider;
     final msg = _explain(raw);
     if (p != null && providerUsesCodeSignIn(p)) {
-      if (isAppleSignInRefused(raw)) {
+      if (isAppleSignInRefused(raw, p)) {
         if (state.reconnect) {
           // A reconnect has the saved Apple ID and no form; let the person type
           // the password Apple is asking for, with the same plain explanation.

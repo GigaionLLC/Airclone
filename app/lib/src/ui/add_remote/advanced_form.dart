@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
+import '../../state/reconnect.dart';
 import '../disclosure.dart';
 import '../theme/tokens.dart';
 import 'fields.dart';
@@ -155,12 +156,17 @@ class _OptionField extends ConsumerWidget {
         onChanged: (v) => ctrl.setValue(o.name, v),
       );
     } else {
-      final kind = textEntryKindForOption(o.name, secret: looksSecret(o));
+      final kind = textEntryKindForOption(
+        o.name,
+        secret: looksSecret(o),
+        codeSignIn: providerUsesCodeSignIn(state.provider),
+        isPassword: o.isPassword,
+      );
       input = TextEntry(
         key: key,
         initial: value,
         kind: kind,
-        obscure: o.isPassword && kind == TextEntryKind.secret,
+        obscure: o.isPassword,
         keyboardNumber: o.isInt,
         hint: o.defaultStr,
         onChanged: (v) => ctrl.setValue(o.name, v),

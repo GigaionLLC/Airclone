@@ -59,15 +59,18 @@ const String kAppleSignInRefusedMessage =
     'because Apple may refuse for a while. Apple can refuse a correct '
     'password too.';
 
-/// Whether [raw] is rclone's known 403 refusal for an iCloud sign-in.
+/// Whether [raw] is rclone's known 403 refusal for an iCloud sign-in of the
+/// code sign-in [provider].
 ///
 /// The redacted form (`authSRPComplete = ` then `<redacted>`, then
 /// `in failed: incorrect username or password`) is matched too, in case a
 /// message already passed through `redactSensitive`. Other answers — 401
 /// with a service code, 400
 /// with `-900007`, 503 — carry an HTTP status and body, and must stay as they
-/// are so their code remains visible.
-bool isAppleSignInRefused(String raw) {
+/// are so their code remains visible. Any other cloud's
+/// `incorrect username or password` is not this refusal and stays as it is.
+bool isAppleSignInRefused(String raw, RcloneProvider? provider) {
+  if (!providerUsesCodeSignIn(provider)) return false;
   final m = raw.toLowerCase();
   if (!m.contains('incorrect username or password')) return false;
   if (RegExp(r'sign in failed:\s*\d{3}\b').hasMatch(m)) return false;
