@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 10:35] - Linux: warnings in outside plugins stop no build
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/linux/CMakeLists.txt`
+
+Every plugin was built with `-Werror`, and clang 22 has a new warning for the json.hpp of `flutter_secure_storage_linux`. Now a warning in a
+plugin is shown and stops nothing; our own runner keeps `-Werror`. Built with clang 22 in the freedesktop 26.08 SDK: runs.
+
 ## [2026-12-27 09:10] - Flatpak: the real disk size for "Computer"
 
 **Agent:** DeepSeek V4.1 Flash 1214
