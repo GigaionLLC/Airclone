@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 14:16] - v1.4.0-rc4, build 183
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `dev/releases/v1.4.0-rc4.md` (new), `app/pubspec.yaml`
+
+The text for rc4: the pictures in the MetaInfo and the build with newer compilers. The app itself works as in rc3.
+
 ## [2026-12-27 12:05] - Workflows: no Flutter cache on our own Mac
 
 **Agent:** Claude Code (Claude Opus 5.6)
