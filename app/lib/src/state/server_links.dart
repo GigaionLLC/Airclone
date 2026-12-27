@@ -47,7 +47,7 @@ class _Lanes {
 /// Where links are looked for: on SFTP servers, on every disk (for a delete or
 /// for a move/rename, which the engine's own flag can make follow links), or
 /// only on remotes set to follow links.
-enum _End { server, disk, following, anyDisk, configured }
+enum _End { server, disk, following, anyDisk }
 
 /// Links on an SFTP server.
 ///
@@ -239,8 +239,7 @@ class ServerLinks {
       case 'local':
         return _end == _End.disk ||
                 _end == _End.anyDisk ||
-                (_end == _End.following || _end == _End.configured) &&
-                    _follows(config)
+                _end == _End.following && _follows(config)
             ? '${_withoutCopying(head)}$tail'
             : null;
       case 'sftp':
@@ -262,12 +261,9 @@ class ServerLinks {
         final inner = await _without(remote, depth + 1);
         return inner == null ? null : '${_with(head, 'remote', inner)}$tail';
     }
-    // A kind that this does not know, on top of others. For a delete a disk is
-    // only a reason to stop when its settings follow links; for a move or
-    // rename any disk may follow them through the engine's own flag.
-    final look = _end == _End.disk
-        ? ServerLinks._of(this, _End.configured)
-        : this;
+    // A kind that this does not know, on top of others. A disk is only a reason
+    // to stop when it is known to follow links.
+    final look = _end == _End.disk ? following : this;
     for (final up in [
       if (remote is String) remote,
       if (config['upstreams'] is String)
