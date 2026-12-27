@@ -30,6 +30,9 @@ const _note =
 
 const _all = {...Permission.values};
 
+String _obscure(String text) =>
+    '${Process.runSync(_exe, ['obscure', text]).stdout}'.trim();
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -201,8 +204,24 @@ void main() {
       });
       put(
         'r.conf',
-        '[real]\ntype = local\ncopy_links = true\n'
-            '[seen]\ntype = alias\nremote = real:${disk.path}/a\n',
+        '[real]\ntype = local\n'
+            '[seen]\ntype = alias\nremote = real:${disk.path}/a\n'
+            '[crypta]\ntype = crypt\nremote = seen:\n'
+            'password = ${_obscure('p1')}\n'
+            'filename_encryption = off\ndirectory_name_encryption = false\n'
+            '[uniona]\ntype = union\n'
+            'upstreams = real:${disk.path}/a real:${disk.path}/b\n'
+            '[unionb]\ntype = union\n'
+            'upstreams = real:${disk.path}/b real:${disk.path}/private\n'
+            '[combinea]\ntype = combine\n'
+            'upstreams = x=real:${disk.path}/a y=real:${disk.path}/b\n'
+            '[chunkera]\ntype = chunker\nremote = real:${disk.path}/a\n'
+            'chunk_size = 1M\n'
+            '[compresseda]\ntype = compress\nremote = real:${disk.path}/a\n'
+            '[hashera]\ntype = hasher\nremote = real:${disk.path}/a\n'
+            'hashes = md5\n'
+            '[unionlocal]\ntype = union\n'
+            'upstreams = :local:${disk.path}/a :local:${disk.path}/b\n',
       );
       put('a/one.txt', 'one');
       put('a/sub/two.txt', 'two');
@@ -830,5 +849,69 @@ void main() {
         expect(snapshot(), before2);
       },
     );
+
+    test('a change behind a wrapper to a dry folder is dry', () async {
+      Future<String> wrapper(String label) => rig.allow(label, _all);
+
+      await setDry(a, true);
+      final before = snapshot();
+      final ids = <String, String>{};
+      for (final (label, parent, name) in [
+        ('crypta', '', 'drycrypt'),
+        ('uniona', '', 'dryunion'),
+        ('unionlocal', '', 'drylocal'),
+        ('chunkera', '', 'drychunk'),
+        ('compresseda', '', 'drycompress'),
+        ('hashera', '', 'dryhash'),
+        ('combinea', 'x', 'drycombine'),
+      ]) {
+        final place = ids[label] = await wrapper(label);
+        final Map<String, Object?> answer;
+        try {
+          answer = await rig.ask('new_folder', {
+            'place': place,
+            'parent': parent,
+            'name': name,
+          });
+        } catch (e) {
+          throw StateError('$label: $e');
+        }
+        expect(answer['dryRun'], true, reason: '$label: $answer');
+        expect(answer['note'], _note, reason: '$label: $answer');
+        expect(snapshot(), before, reason: label);
+      }
+
+      // The combine upstream that is not dry is not affected.
+      final answer = await rig.ask('new_folder', {
+        'place': ids['combinea']!,
+        'parent': 'y',
+        'name': 'realone',
+      });
+      expect(answer['dryRun'], isNull, reason: '$answer');
+      expect(Directory('${disk.path}/b/realone').existsSync(), true);
+    });
+
+    test('a remote that does not lead to the dry folder is not dry', () async {
+      await setDry(a, true);
+      final before = snapshot();
+      final answer = await rig.ask('new_folder', {
+        'place': b,
+        'parent': '',
+        'name': 'fine',
+      });
+      expect(answer['dryRun'], isNull, reason: '$answer');
+      expect(Directory('${disk.path}/b/fine').existsSync(), true);
+      expect(answer['created'], true);
+
+      final plain = await rig.allow('unionb', _all);
+      final other = await rig.ask('new_folder', {
+        'place': plain,
+        'parent': '',
+        'name': 'fine2',
+      });
+      expect(other['dryRun'], isNull, reason: '$other');
+      expect(Directory('${disk.path}/b/fine2').existsSync(), true);
+      expect(snapshot(), isNot(before));
+    });
   });
 }

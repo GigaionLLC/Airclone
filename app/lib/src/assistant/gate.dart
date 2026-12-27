@@ -9,7 +9,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../state/display_name.dart';
 import '../state/name_conflict.dart' show isWithin, placeOf;
 import '../state/places.dart';
-import '../state/same_place.dart';
+import '../state/remote_reach.dart';
 import 'commands.dart';
 import 'errors.dart';
 import 'place_path.dart';
@@ -41,68 +41,32 @@ Future<bool> wouldBeDryRunOnly(
   ];
   if (grants.isEmpty || changed.isEmpty) return false;
 
-  String joined(String fs, String path) {
-    if (path.isEmpty) return fs;
-    if (fs.endsWith('/') || fs.endsWith(':')) return '$fs$path';
-    return '$fs/$path';
-  }
-
-  final samePlace = SamePlace(client);
-  Future<String?> diskOf(String fs, String path) async {
-    try {
-      final found = await samePlace.diskPath((fs: fs, path: path));
-      return found.onDisk ? found.path : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<List<List<String>>> ways(
-    String namedFs,
-    String namedPath,
-    String? disk,
-  ) async {
-    final out = <List<String>>[placeOf(namedFs, namedPath)];
-    if (disk != null) {
-      String? real;
-      try {
-        real = await catalog.realPath(disk);
-      } catch (_) {
-        // Stay with the name when the disk lookup fails.
-      }
-      out.add(placeOf(real ?? disk));
-    }
-    return out;
-  }
-
-  final targets = <List<List<String>>>[];
+  final reach = RemoteReach(client, realPath: catalog.realPath);
+  final targets = <Reach>[];
   for (final c in changed) {
-    final String? disk;
-    if (c.place.remote.isLocal) {
-      disk = joined(c.place.remote.fs, c.path);
-    } else {
-      disk = await diskOf(c.place.remote.fs, c.path);
-    }
-    targets.add(await ways(c.place.remote.fs, c.path, disk));
+    final target = await reach.of(c.place.remote.fs, c.path);
+    // What cannot be read could lead anywhere a dry place is.
+    if (target.unknown) return true;
+    targets.add(target);
   }
+  Future<bool> same(List<String> a, List<String> b) =>
+      isWithin(a, b, () async => true);
+  Future<bool> overlaps(Reach target, Reach grant) async {
+    final marks = [...grant.ways, ...grant.opaqueWays];
+    for (final way in [...target.ways, ...target.opaqueWays]) {
+      for (final mark in marks) {
+        if (await same(way, mark) || await same(mark, way)) return true;
+      }
+    }
+    return false;
+  }
+
   for (final grant in grants) {
     if (await grant.placeIn(catalog) == null) continue;
-    final namedFs = grant.disk ?? '${grant.remote}:';
-    final String? disk;
-    if (grant.disk != null) {
-      disk = joined(grant.disk!, grant.root);
-    } else {
-      disk = await diskOf(namedFs, grant.root);
-    }
-    final marked = await ways(namedFs, grant.root, disk);
+    final fs = grant.disk ?? '${grant.remote}:';
+    final marked = await reach.of(fs, grant.root);
     for (final target in targets) {
-      for (final way in target) {
-        for (final mark in marked) {
-          Future<bool> same(List<String> a, List<String> b) =>
-              isWithin(a, b, () async => true);
-          if (await same(way, mark) || await same(mark, way)) return true;
-        }
-      }
+      if (await overlaps(target, marked)) return true;
     }
   }
   return false;
