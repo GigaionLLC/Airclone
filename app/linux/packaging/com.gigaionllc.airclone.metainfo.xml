@@ -7,7 +7,7 @@
   <id>com.gigaionllc.airclone</id>
 
   <name>Airclone</name>
-  <summary>All your clouds in one file manager</summary>
+  <summary>All your clouds in one place</summary>
 
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
@@ -24,12 +24,12 @@
       them, copy files between them, and keep folders backed up.
     </p>
     <p>
-      It is a graphical front end for rclone, and the rclone engine is built in,
-      so there is no command line and nothing else to install.
+      It is a graphical front end for rclone. The rclone engine is built in, so
+      there is nothing else to install and no command to learn.
     </p>
     <p>Features:</p>
     <ul>
-      <li>Browse every remote like a local folder, with two panes side by side</li>
+      <li>Browse every remote like a local folder, with two folders side by side when you want</li>
       <li>Copy or move files directly between two clouds</li>
       <li>Copy, move, sync or two-way sync, with a dry run that shows exactly what would change</li>
       <li>Back up a folder on a schedule, keeping replaced files as versions you can restore</li>
@@ -85,12 +85,78 @@
 
   <content_rating type="oars-1.1" />
 
+  <branding>
+    <color type="primary" scheme_preference="light">#a3cfff</color>
+    <color type="primary" scheme_preference="dark">#14234d</color>
+  </branding>
+
+  <!-- Newest first, final releases only. The newest one must be the version in
+       app/pubspec.yaml (test/linux_metainfo_test.dart), and its date must be the
+       day of the release: a date in the future fails validation. -->
   <releases>
-    <release version="0.8.1" date="2026-09-10">
+    <release version="1.4.0" date="2026-12-27">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.0</url>
       <description>
         <p>
-          Fixes a freeze when scrolling a folder containing many photos or
-          videos, and adds this Linux package.
+          Undo a rename or a move, see the sizes of folders in the list, and
+          continue with the folders you had open last time. Airclone also opens
+          faster.
+        </p>
+        <p>
+          New for the terminal: airclone-cli works with your saved clouds and
+          tasks. If you allow it, an AI program of your own can work with
+          Airclone too, only in the places you choose.
+        </p>
+        <p>
+          Deleting a link no longer empties the folder it leads to, also when the
+          link is inside a folder you delete.
+        </p>
+      </description>
+    </release>
+    <release version="1.3.0" date="2026-12-25">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.3.0</url>
+      <description>
+        <p>
+          Split shows two folders at once, Quick Connect opens a server without
+          saving it, and servers can be imported from FileZilla, WinSCP or
+          Cyberduck. Sort your clouds into folders and put the side bar in your
+          own order.
+        </p>
+        <p>
+          On an SFTP server, deleting a link to a folder now removes only the link
+          and never the files it leads to.
+        </p>
+      </description>
+    </release>
+    <release version="1.2.0" date="2026-12-23">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.2.0</url>
+      <description>
+        <p>
+          Choose how Airclone looks: Windows Style, macOS Style or Linux Style.
+          Deleted files on your computer now go to the Trash.
+        </p>
+        <p>
+          Fixes several faults that could lose files when deleting links,
+          deleting from a search, replacing files or removing duplicates.
+        </p>
+      </description>
+    </release>
+    <release version="1.1.0" date="2026-12-14">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.1.0</url>
+      <description>
+        <p>
+          Retrying a failed transfer re-runs it in the same row, and there are
+          more ways to clear the list of transfers. Includes rclone 1.76.1, a
+          security release.
+        </p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-12-06">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.0.0</url>
+      <description>
+        <p>
+          The first stable release, after more than 70 beta releases. It works the
+          same as version 0.31.2.
         </p>
       </description>
     </release>

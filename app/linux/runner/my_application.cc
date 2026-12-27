@@ -384,7 +384,7 @@ static void my_application_activate(GApplication* application) {
   // Linux - but it must never SHOW one.
   //
   // THE BUG THIS FIXES: `airclone --webui` opened an empty window titled
-  // "airclone" and left it there for as long as the server ran. Dart never
+  // "Airclone" and left it there for as long as the server ran. Dart never
   // calls runApp on that path, but binding init still schedules a warm-up
   // frame, so "first-frame" fired and first_frame_cb showed the toplevel. Our
   // own --help said "no window is shown", and someone serving the Web UI from a
@@ -420,11 +420,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "airclone");
+    gtk_header_bar_set_title(header_bar, "Airclone");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "airclone");
+    gtk_window_set_title(window, "Airclone");
   }
 
   // Must run BEFORE the window is realized: setting the visual on an

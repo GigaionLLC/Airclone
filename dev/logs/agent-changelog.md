@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 06:30] - Linux: the listing for software centres, and the window title
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `com.gigaionllc.airclone.metainfo.xml`, `my_application.cc`, `linux_metainfo_test.dart` (new), `dev/store-release-playbook.md`
+
+The MetaInfo stood at 0.8.1. It now has the final releases from 1.0.0 on, a summary of 28 characters, brand colours and texts that fit
+1.4.0. The window is called "Airclone" instead of "airclone". A test keeps the newest release there equal to the version of the app;
+the date of 1.4.0 has to be set to the day of the release. Screenshots are still missing: they have to be taken on Linux.
+
 ## [2026-12-26 21:30] - Phone apps without the desktop-only part, and plain words about AI
 
 **Agent:** Claude Code (Claude Opus 5.6)
