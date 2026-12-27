@@ -13,7 +13,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
-## [2026-12-27 06:56] - 1.4.0 review fixes: Web UI copyurl, disk links, archive sizes
+## [2026-12-27 07:14] - 1.4.0 review fixes: Web UI copyurl, disk links, archive sizes
 
 **Agent:** DeepSeek V4.1 Flash 1214 (DeepSeek V4.1 Flash 1214)
 
@@ -22,17 +22,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 - `app/lib/src/webui/webui_param_guards.dart`
 - `app/lib/src/webui/webui_server.dart`
 - `app/lib/src/state/server_links.dart`
+- `app/lib/src/state/follows_links.dart` (new)
 - `app/lib/src/state/transfer_service.dart`
 - `app/lib/src/state/file_ops.dart`
+- `app/lib/src/assistant/host.dart`
 - `app/lib/src/state/archive_inventory.dart`
 - `app/test/webui_copy_url_test.dart` (new)
 - `app/test/webui_server_test.dart`
+- `app/test/follows_links_test.dart` (new)
 - `app/test/links_behind_remote_test.dart`
 - `app/test/archive_inventory_test.dart`
 
 **Database/API Changes:** None
 
-**Summary:** The Web UI server now fetches an `operations/copyurl` link itself, checks every redirect hop (at most 10, http/https, no https-to-http) for a public resolved address, connects only to the checked address with TLS verified against the host name, and passes Content-Disposition, Content-Length and Last-Modified through to the engine from a one-time loopback URL with a 32-byte random token that closes after one read, a failure, a timeout or when the Web UI stops; autoFilename keeps the final URL's last path segment, and the desktop app is unchanged. Move and rename now check every disk path, `local` remote and alias behind them for folder links when the engine may follow links, refusing and changing nothing, while a single rename still takes its links along and behavior without the flag is unchanged. An archive entry whose declared size is numeric but too large (or overflows) is refused as not enough free space, while an unreadable listing line stays unreadable and is not refused.
+**Summary:** The Web UI server now fetches an `operations/copyurl` link itself, checks every redirect hop (at most 10, http/https, no https-to-http) for a public resolved address, connects only to the checked address with TLS verified against the host name, and passes Content-Disposition, Content-Length and Last-Modified through to the engine from a one-time loopback URL with a 32-byte random token. The session lives on for an async job answer until the body is served completely or fails, times out before a read, or the Web UI stops, then closes its listener, client and open-set entry. autoFilename keeps the final URL's last path segment, and the desktop app is unchanged. Move and rename check disk paths, `local` remotes and aliases behind them for folder links only when the engine's flags or environment may follow links, through the shared `follows_links.dart` check also used by the assistant host; where that cannot be known (the Web UI browser or an engine Airclone did not start) they keep looking. They refuse and change nothing, while a single rename still takes its links along and behavior without the flag is unchanged and makes no link-scan listings. An archive entry whose declared size is numeric but too large (or overflows) is refused as not enough free space, while an unreadable listing line stays unreadable and is not refused.
 
 ## [2026-12-26 21:30] - Phone apps without the desktop-only part, and plain words about AI
 
