@@ -212,7 +212,11 @@ To try it without configuring a real cloud account: no folder of the Mac is list
 To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macOS Style: "Add a remote…" in the side bar, under Cloud), and pick any provider.
 
 NEW IN 1.4.0
-- Small fixes; no new features in this edition.
+- "Undo" after a rename or a move: Cmd+Z, or the menu of the folder.
+- "Calculate size" in the menu of a folder. Smaller folders on the Mac's own disks are counted by themselves (switch in Settings under Appearance).
+- Hidden characters in file names are shown as marks. A file is checked again before it is replaced.
+- In Windows Style, the side bar stays as the user left it, and "Show the open folder in the side bar" is new in Settings.
+- "Continue where I left off" is the new name of "Restore tabs when Airclone starts".
 - The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
