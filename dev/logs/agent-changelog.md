@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 07:55] - v1.4.0-rc3, build 182
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `dev/releases/v1.4.0-rc3.md` (new), `dev/releases/v1.4.0.md`, `app/pubspec.yaml`, `packages/airclone_wire/pubspec.lock` (new), `packages/airclone_wire/.gitignore`
+
+The texts for rc3 and the same news in those of 1.4.0. `airclone-cli` is a program, not a library, so its `pubspec.lock` is in the repo now:
+a build without internet needs to know the exact versions.
+
 ## [2026-12-27 07:30] - Assistant review fixes: dry run, own files, rcd environment, console filter
 
 **Agent:** DeepSeek V4.1 Flash 1214
