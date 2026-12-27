@@ -135,6 +135,7 @@ class AssistantCore {
     places: places,
     followsLinks: followsLinks,
     actions: {...actions.keys},
+    appFolders: () => [settings.file.parent.path, log.file.parent.path],
     now: _now,
   );
 

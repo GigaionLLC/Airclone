@@ -13,6 +13,7 @@ import '../state/remote_reach.dart';
 import 'commands.dart';
 import 'errors.dart';
 import 'place_path.dart';
+import 'protected_paths.dart';
 import 'settings.dart';
 
 /// What a result says when a place is set to dry run only.
@@ -104,6 +105,7 @@ class AllowedCall {
     this.dryRunOnly,
     this.dryRunPlaces,
     this.recheck,
+    this.own,
   );
 
   final Caller caller;
@@ -148,6 +150,17 @@ class AllowedCall {
 
   /// This call is the second check of one that was made before.
   final bool recheck;
+
+  /// Airclone's own protected paths; null for a command in a terminal.
+  final OwnFiles? own;
+
+  /// Whether [at] is itself one of Airclone's protected files or folders.
+  Future<bool> isOwnFile(ResolvedPath at) async =>
+      own != null && await own!.isProtected(at.place.remote.fs, at.path);
+
+  /// Whether [at] is a folder that holds one of them.
+  Future<bool> holdsOwnFile(ResolvedPath at) async =>
+      own != null && await own!.containsProtected(at.place.remote.fs, at.path);
 }
 
 /// What the list of what was done says beside the answer. The label of a place is
@@ -170,8 +183,11 @@ class AssistantGate {
     required this.places,
     required this.followsLinks,
     required this.actions,
+    this.appFolders = _noFolders,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  static Iterable<String> _noFolders() => const <String>[];
 
   final AssistantSettingsFile settings;
 
@@ -185,6 +201,25 @@ class AssistantGate {
   /// The commands that can be done. The others are refused here.
   final Set<String> actions;
   final DateTime Function() _now;
+
+  /// Folders of Airclone's own data, such as its app-support folder.
+  final Iterable<String> Function() appFolders;
+
+  RcloneClient? _ownFor;
+  Future<OwnFiles>? _own;
+
+  /// Airclone's protected paths, asked of the engine once and kept for it.
+  Future<OwnFiles> _ownFiles(RcloneClient client) {
+    if (identical(client, _ownFor)) return _own!;
+    _ownFor = client;
+    return _own = () async {
+      final paths = await ProtectedPaths.compute(
+        client: client,
+        appFolders: appFolders(),
+      );
+      return OwnFiles(paths, RemoteReach(client));
+    }();
+  }
 
   /// Of all assistants together, and of all terminals. Apart, because a command
   /// asks once a second how far a copy is, and that must not lock the others out.
@@ -259,6 +294,7 @@ class AssistantGate {
 
     final client = await engine();
     final catalog = await places(client);
+    final own = caller.cli ? null : await _ownFiles(client);
     final open = await _open(caller, now, catalog);
 
     // The place is resolved once and put in as its id, so every later check
@@ -342,6 +378,7 @@ class AssistantGate {
       forcedDry,
       dryPlaces,
       again,
+      own,
     );
   }
 

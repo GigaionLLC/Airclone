@@ -137,6 +137,9 @@ Future<Answer> _places(AllowedCall call, CallStop _, Progress _) async {
 
 Future<Answer> list(AllowedCall call, KeptListings kept) async {
   final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
   final all = (await kept.of(call, () => _read(call))).rows;
   final from = int.parse(call.args['cursor'] as String? ?? '0');
   final limit = call.args['limit'] as int? ?? 500;
@@ -152,26 +155,27 @@ Future<Answer> list(AllowedCall call, KeptListings kept) async {
 
 Future<Listing> _read(AllowedCall call) async {
   final at = call.target!;
+  final own = call.own;
+  final roots = own == null
+      ? const <String>[]
+      : await own.rootsOf(at.place.remote.fs, at.path);
   final all = await listFolder(call.client, at.fs, at.path);
   // How big a file is that a link leads to, and from when, is not told: it can
   // be anywhere on this computer or the server.
-  final own = !at.mayHaveLinks
+  final ownNames = !at.mayHaveLinks
       ? null
       : {
           for (final f in await listNames(call.client, at.noLinksFs, at.path))
             f.name,
         };
-  all.sort((a, b) => a.name.compareTo(b.name));
-  return (
-    rows: [
-      for (final f in all)
-        own == null || own.contains(f.name)
+  final rows = [
+    for (final f in all)
+      if (own == null || !own.childProtected(roots, f.name))
+        ownNames == null || ownNames.contains(f.name)
             ? f
             : RcloneFile(name: f.name, path: f.path, isDir: f.isDir),
-    ],
-    scanned: all.length,
-    cut: false,
-  );
+  ]..sort((a, b) => a.name.compareTo(b.name));
+  return (rows: rows, scanned: rows.length, cut: false);
 }
 
 Future<Answer> search(
@@ -179,6 +183,10 @@ Future<Answer> search(
   CallStop stop,
   KeptListings kept,
 ) async {
+  final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
   final all = await kept.of(call, () => _find(call, stop));
   final from = int.parse(call.args['cursor'] as String? ?? '0');
   final limit = call.args['limit'] as int? ?? 100;
@@ -208,11 +216,20 @@ Future<Listing> _find(AllowedCall call, CallStop stop) async {
     job: job,
   );
   if (found == null) throw AssistantError(stop.why ?? AssistantCode.cancelled);
+  final own = call.own;
+  final roots = own == null
+      ? const <String>[]
+      : await own.rootsOf(at.place.remote.fs, at.path);
   return (
     rows: [
       for (final h in found.hits)
         if (pathBelow(at.place.root, h.absPath) case final path?)
-          RcloneFile(name: h.entry.name, path: path, isDir: h.entry.isDir),
+          if (own == null ||
+              !own.childProtected(
+                roots,
+                pathBelow(at.path, h.absPath) ?? h.entry.name,
+              ))
+            RcloneFile(name: h.entry.name, path: path, isDir: h.entry.isDir),
     ],
     scanned: found.scanned,
     cut: found.truncated,
@@ -221,6 +238,9 @@ Future<Listing> _find(AllowedCall call, CallStop stop) async {
 
 Future<Answer> _details(AllowedCall call, CallStop _, Progress _) async {
   final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
   final found = await detailsOf(
     call.client,
     at.fs,
@@ -257,6 +277,7 @@ Future<FolderCount> countFiles(
   required CallStop stop,
   required Duration most,
   int? mostFiles,
+  bool Function(String path)? skip,
   void Function(int files)? progress,
 }) async {
   final time = Stopwatch()..start();
@@ -273,6 +294,7 @@ Future<FolderCount> countFiles(
       return;
     }
     for (final f in inside) {
+      if (skip != null && skip(f.path)) continue;
       if (f.isDir) {
         todo.add(f.path);
       } else if (f.name != kFolderKeeper) {
@@ -307,12 +329,22 @@ Future<Answer> _folderSize(
   Progress progress,
 ) async {
   final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
+  final own = call.own;
+  final roots = own == null
+      ? const <String>[]
+      : await own.rootsOf(at.place.remote.fs, at.path);
   final all = await countFiles(
     call.client,
     at.noLinksFs,
     at.path,
     stop: stop,
     most: Duration(seconds: call.args['timeout'] as int? ?? 300),
+    skip: own == null
+        ? null
+        : (path) => own.childProtected(roots, pathBelow(at.path, path) ?? path),
     progress: (files) => progress(files, null, 'Counting files'),
   );
   return Answer({

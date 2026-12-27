@@ -26,6 +26,9 @@ abstract class AppWindow {
 
 Future<Answer> openInAirclone(AllowedCall call, AppWindow window) async {
   final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
   final found = await detailsOf(call.client, at.fs, at.path);
   if (found == null) throw const AssistantError(AssistantCode.notFound);
   if (found.entry.isDir) {

@@ -25,8 +25,20 @@ import 'errors.dart';
 import 'gate.dart';
 import 'look_actions.dart';
 import 'place_path.dart';
+import 'protected_paths.dart';
 import 'settings.dart';
 import 'window_actions.dart';
+
+/// Throws when an assistant would change Airclone's own files or a folder that
+/// holds one. A terminal caller is not limited here.
+Future<void> refuseOwnChange(AllowedCall call, String fs, String path) async {
+  final own = call.own;
+  if (own == null) return;
+  if (await own.isProtected(fs, path) ||
+      await own.containsProtected(fs, path)) {
+    throw const AssistantError(AssistantCode.badRequest, kOwnFilesMessage);
+  }
+}
 
 /// What a look has found: how to do it, and what the user has to allow before.
 @immutable
@@ -220,6 +232,11 @@ class ChangeActions {
     final name = call.args['name']! as String;
     if (name.contains('/')) throw _wrong('A name cannot contain "/".');
     final to = await _goal(call, 'place', join(parent, name));
+    await refuseOwnChange(
+      call,
+      to.folder.place.remote.fs,
+      join(to.folder.path, name),
+    );
     if (await _isTaken(to)) throw _exists(name, 'Use another name.');
     if (call.dryRun) {
       return Found(
@@ -240,6 +257,7 @@ class ChangeActions {
 
   Future<Found> rename(AllowedCall call) async {
     final what = await _item(call, 'place', 'path');
+    await refuseOwnChange(call, what.at.place.remote.fs, what.at.path);
     final rel = what.at.rel;
     final slash = rel.lastIndexOf('/');
     final old = rel.substring(slash + 1);
@@ -250,6 +268,11 @@ class ChangeActions {
       call,
       'place',
       '${rel.substring(0, slash + 1)}$name',
+    );
+    await refuseOwnChange(
+      call,
+      to.folder.place.remote.fs,
+      join(to.folder.path, name),
     );
     // Its own name in other letters is free.
     final ownName =
@@ -312,6 +335,12 @@ class ChangeActions {
   }) async {
     final (:folder, :name, :rel, :there) = to;
     final (at: src, :file, :ways) = what;
+    await refuseOwnChange(call, src.place.remote.fs, src.path);
+    await refuseOwnChange(
+      call,
+      folder.place.remote.fs,
+      join(folder.path, name),
+    );
     for (final goal in _waysTo(folder, name)) {
       for (final self in ways) {
         if (await isWithin(goal, self, there.ignoresCase)) {

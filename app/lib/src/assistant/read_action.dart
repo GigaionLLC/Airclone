@@ -50,6 +50,9 @@ Future<Answer> readFile(
   ReadBudget budget,
 ) async {
   final at = call.target!;
+  if (await call.isOwnFile(at)) {
+    throw const AssistantError(AssistantCode.notFound);
+  }
   if (at.path.isEmpty) throw const AssistantError(AssistantCode.notText);
   // Not asked by its name: that shows a pipe or a device as an empty file, and
   // reading one never ends. A listing leaves them out.

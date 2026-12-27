@@ -186,6 +186,7 @@ Future<List<_Doomed>> _find(AllowedCall call) async {
       );
     }
     final at = await call.resolve(place, raw);
+    await refuseOwnChange(call, at.place.remote.fs, at.path);
     final cut = at.path.lastIndexOf('/');
     final parent = cut < 0 ? '' : at.path.substring(0, cut);
     final name = at.path.substring(cut + 1);

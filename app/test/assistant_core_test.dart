@@ -633,6 +633,8 @@ void main() {
       // Nothing that changes anything, nothing with options, and no text of the
       // caller but as a path.
       const looks = {
+        'config/paths',
+        'config/get',
         'config/dump',
         'operations/list',
         'operations/stat',
