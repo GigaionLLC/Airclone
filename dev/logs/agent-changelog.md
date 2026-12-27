@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 22:32] - v1.4.1, build 186
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`
+
+The final build. v1.4.1-rc1 was build 185. The owner asked for the release to every store; on the Mac App Store it takes the place of 1.3.0 if
+that is still in review.
+
 ## [2026-12-27 20:46] - v1.4.1, build 185, instead of 1.4.0
 
 **Agent:** Claude Code (Claude Opus 5.6)
