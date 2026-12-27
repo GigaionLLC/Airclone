@@ -44,9 +44,10 @@ class _Lanes {
   }
 }
 
-/// Where links are looked for: on SFTP servers, on every disk, or only on disks
-/// that are set to follow links.
-enum _End { server, disk, following }
+/// Where links are looked for: on SFTP servers, on every disk (for a delete or
+/// for a move/rename, which the engine's own flag can make follow links), or
+/// only on remotes set to follow links.
+enum _End { server, disk, following, anyDisk }
 
 /// Links on an SFTP server.
 ///
@@ -79,6 +80,10 @@ class ServerLinks {
 
   /// For a move, which should not search a disk that follows no links.
   late final following = ServerLinks._of(this, _End.following);
+
+  /// For a move or rename: the engine's own flag may make any disk follow
+  /// links, so every disk is taken for one that does.
+  late final anyDisk = ServerLinks._of(this, _End.anyDisk);
 
   RcOperations get _ops => RcApi(_client).operations;
 
@@ -211,10 +216,20 @@ class ServerLinks {
   /// [fs] itself when there is none.
   Future<String> without(String fs) async => await _without(fs, 0) ?? fs;
 
+  /// Whether [a] and [b] become the same remote head with links left out, so
+  /// the engine still moves between them as one rename.
+  Future<bool> unfollowsTogether(String a, String b) async {
+    final (wa, wb) = (await _without(a, 0), await _without(b, 0));
+    if (wa == null || wb == null) return false;
+    return _split(wa).$1 == _split(wb).$1;
+  }
+
   Future<String?> _without(String fs, int depth) async {
     if (fs.isEmpty) return null;
     if (await _isPath(fs)) {
-      return _end == _End.disk ? ':local,copy_links=false:$fs' : null;
+      return _end == _End.disk || _end == _End.anyDisk
+          ? ':local,copy_links=false:$fs'
+          : null;
     }
     if (depth > 8) throw _unknown();
     final (head, tail) = _split(fs);
@@ -222,7 +237,9 @@ class ServerLinks {
     final remote = config['remote'];
     switch (config['type']) {
       case 'local':
-        return _end == _End.disk || _end == _End.following && _follows(config)
+        return _end == _End.disk ||
+                _end == _End.anyDisk ||
+                _end == _End.following && _follows(config)
             ? '${_withoutCopying(head)}$tail'
             : null;
       case 'sftp':
