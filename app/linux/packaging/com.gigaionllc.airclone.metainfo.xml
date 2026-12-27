@@ -120,8 +120,8 @@
        app/pubspec.yaml (test/linux_metainfo_test.dart), and its date must be the
        day of the release: a date in the future fails validation. -->
   <releases>
-    <release version="1.4.0" date="2026-12-27">
-      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.0</url>
+    <release version="1.4.1" date="2026-12-27">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.1</url>
       <description>
         <p>
           Undo a rename or a move, see the sizes of folders in the list, and
@@ -132,6 +132,9 @@
           New for the terminal: airclone-cli works with your saved clouds and
           tasks. If you allow it, an AI program of your own can work with
           Airclone too, only in the places you choose.
+        </p>
+        <p>
+          iCloud can be signed in to again when Apple has ended the sign-in.
         </p>
         <p>
           Deleting a link no longer empties the folder it leads to, also when the

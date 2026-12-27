@@ -1,5 +1,6 @@
-Airclone 1.4.0
+Airclone 1.4.1
 
+• iCloud: "Sign in again" renews a sign-in that Apple has ended.
 • Undo a rename or a move, with Cmd+Z or from the menu of the folder. Airclone remembers the last 20 while it is open.
 • Folder sizes in the list: choose "Calculate size" in the menu of a folder. Smaller folders on your own disks are counted by themselves.
 • Hidden characters in file names, which can make a program look like a picture, are shown as marks.

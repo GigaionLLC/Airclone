@@ -13,6 +13,54 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 22:32] - v1.4.1, build 186
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`
+
+The final build. v1.4.1-rc1 was build 185. The owner asked for the release to every store; on the Mac App Store it takes the place of 1.3.0 if
+that is still in review.
+
+## [2026-12-27 20:46] - v1.4.1, build 185, instead of 1.4.0
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `dev/releases/v1.4.1.md` (was `v1.4.0.md`), the store texts and both Apple listings, the MetaInfo, the version in `packages/airclone_wire`
+
+The owner stopped 1.4.0 before any store had it, so that the iCloud sign-in goes out with it. The tag v1.4.0 stays and was never published;
+1.4.1 holds everything of it.
+
+## [2026-12-27 20:45] - iCloud signs in again, and Settings → About shows the rclone version
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/reconnect.dart`
+- `app/lib/src/state/add_remote_controller.dart`
+- `app/lib/src/ui/add_remote/icloud_steps.dart` (new)
+- `app/lib/src/ui/add_remote/sign_in_step.dart`, `app/lib/src/ui/add_remote/guided_steps.dart`, `app/lib/src/ui/add_remote_dialog.dart`
+- `app/lib/src/rclone/rclone_version.dart`, `app/lib/src/ui/about_section.dart`
+- tests `icloud_signin_test.dart` (new), `icloud_surfaces_test.dart` (new), `about_engine_version_test.dart` (new), `guided_setup_steps_test.dart`, `rclone_version_test.dart`
+- `docs/guide/troubleshooting.md`, `docs/guide/getting-started.md`
+
+**Database/API Changes:** None
+
+**Summary:** iCloud Drive/Photos is recognised by its `trust_token` and `cookies` options as a
+sign-in backend, so **Sign in again** appears wherever OAuth remotes have it — menus of every look,
+phone sheets, failed folders and Test connection. Its flow runs rclone's `config/update` with
+`nonInteractive`: the code screen accepts a code or `sms`, the phone picker shows phone numbers,
+SMS codes and wrong/blank codes can be retried in place; a refused code (rclone's `HTTP error 4xx`
+from the validation call) is named as such while a 5xx or timeout stays verbatim on the same
+screen. An Apple password can be typed when the saved one is refused (and is saved in the rclone
+config), and cancelling leaves the saved remote. Apple's ended-session messages (`trust token
+expired, please reauth`, `421` with `Invalid global session`, `Missing X-APPLE-WEBAUTH-TOKEN`) lead
+to that action; other backends are unchanged. Settings → About shows the running engine read-only on
+every platform and store build, with `, built in` only when the engine really came with Airclone
+(in-process library, Android APK engine or bundled desktop binary; never a named, downloaded or
+beta engine or the Web UI), while computers keep their Engine section. The guide covers the
+verification code and Apple's web-access setting.
+
 ## [2026-12-27 19:13] - v1.4.0, build 184
 
 **Agent:** Claude Code (Claude Opus 5.6)
