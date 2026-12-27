@@ -564,20 +564,16 @@ class HttpRcloneClient
       ],
     ];
 
-    // RCLONE_CONFIG_PASS unlocks an encrypted config; inherits the parent env.
-    final env = _withConfigPassword({
-      ...extraEnv,
-      // rclone reads every flag from RCLONE_<FLAG> too, so this is exactly
-      // --rc-pass without putting it in argv. Placed AFTER extraEnv so a user's
-      // engine environment cannot replace the per-session credential.
-      'RCLONE_RC_PASS': pass,
-    });
+    // RCLONE_CONFIG_PASS unlocks an encrypted config; the user's RCLONE_CONFIG
+    // and other variables stay, but no RCLONE_RC_* of the parent reaches rcd.
+    final env = rcdEnvironment(pass);
     startupMark('rclone rcd');
     _process = await Process.start(
       rclonePath,
       args,
       runInShell: false,
-      environment: env.isEmpty ? null : env,
+      environment: env,
+      includeParentEnvironment: false,
     );
     // Windows: bind the child to a kill-on-close job object so that even a hard
     // exit of THIS process (crash, "End task") cannot leave an orphaned rcd
@@ -642,6 +638,20 @@ class HttpRcloneClient
     if (configPassword != null && configPassword!.isNotEmpty)
       'RCLONE_CONFIG_PASS': configPassword!,
   };
+
+  static bool _isRcEnv(String key) => key.toUpperCase().startsWith('RCLONE_RC');
+
+  /// The environment of the `rcd` child: the parent's (and [extraEnv]) except
+  /// every RCLONE_RC_* variable, plus the per-session password and the config
+  /// password. RCLONE_CONFIG and the rest of the user's variables stay.
+  @visibleForTesting
+  Map<String, String> rcdEnvironment(String pass) => _withConfigPassword({
+    for (final e in (parentEnvironment ?? Platform.environment).entries)
+      if (!_isRcEnv(e.key)) e.key: e.value,
+    for (final e in extraEnv.entries)
+      if (!_isRcEnv(e.key)) e.key: e.value,
+    'RCLONE_RC_PASS': pass,
+  });
 
   /// Starts the engine's own program for one command: same binary, same config
   /// file first (before the verb), same config password by environment only, no
