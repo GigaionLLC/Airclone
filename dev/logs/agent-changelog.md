@@ -13,6 +13,15 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 12:05] - Workflows: no Flutter cache on our own Mac
+
+**Agent:** Claude Code (Claude Opus 5.6)
+
+**Files Modified:** the workflows in `.github/workflows/` with a job that can run on our own Mac
+
+Saving the Flutter cache from our own Mac hung until the job ran out of time, twice on one day (release.yml, macos-runner.yml), after all
+checks had passed. The cache is now used only on GitHub's own machines (`runner.environment`).
+
 ## [2026-12-27 11:15] - Pictures for software centres
 
 **Agent:** Claude Code (Claude Opus 5.6)

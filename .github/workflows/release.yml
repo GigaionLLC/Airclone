@@ -1135,7 +1135,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-go@v7
         with: { go-version: 'stable', cache: false }
       - name: Build librclone for iOS
@@ -1246,7 +1246,7 @@ jobs:
           channel: stable
           flutter-version: 3.47.0
           # From our own Mac, saving the cache can take longer than the job may.
-          cache: ${{ matrix.arch != 'arm64' }}
+          cache: ${{ runner.environment == 'github-hosted' }}
       - name: Build airclone-cli for macOS ${{ matrix.arch }}
         run: dart tool/build_cli.dart --out build/airclone-cli-macos-${{ matrix.arch }}
       - name: The slice is one Mac kind
@@ -1296,7 +1296,7 @@ jobs:
           echo "::error::Tagged release but APPLE_DEVELOPER_ID_APPLICATION_P12_BASE64 is missing — refusing to publish an unsigned macOS build."
           exit 1
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
-        with: { channel: stable, flutter-version: 3.47.0, cache: true }
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
       # super_native_extensions (drag-out) builds a Rust crate via cargokit.
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87  # stable branch
         with: { toolchain: stable }
