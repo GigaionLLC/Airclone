@@ -101,7 +101,7 @@ void main() {
     expect(spellings.checkNames(), contains('same place'));
   });
 
-  test('archive inventory sums bytes and does not refuse unreadable sizes', () {
+  test('archive inventory sums bytes and refuses a size too large to read', () {
     final inventory = ArchiveInventory(freeBytes: 10)
       ..read('     4 a.txt')
       ..read('     6 b.txt');
@@ -111,13 +111,18 @@ void main() {
     expect(inventory.problem, contains('not enough free space'));
 
     for (final line in [
-      '-1 broken.txt',
-      'unknown broken.txt',
       '9007199254740992 broken.txt',
+      '99999999999999999999999999 broken.txt',
     ]) {
       final invalid = ArchiveInventory()..read(line);
-      expect(invalid.problem, isNull);
-      expect(invalid.unreadable, isTrue);
+      expect(invalid.problem, contains('not enough free space'), reason: line);
+      expect(invalid.unreadable, isFalse, reason: line);
+    }
+
+    for (final line in ['-1 broken.txt', 'unknown broken.txt']) {
+      final invalid = ArchiveInventory()..read(line);
+      expect(invalid.problem, isNull, reason: line);
+      expect(invalid.unreadable, isTrue, reason: line);
     }
   });
 
