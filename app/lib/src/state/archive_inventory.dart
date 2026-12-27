@@ -32,13 +32,19 @@ class ArchiveInventory {
   static final _line = RegExp(r'^ *([0-9]+) (.+)$');
   static final _drive = RegExp(r'^[A-Za-z]:(/|$)');
   static const _largestExactSize = 0x1FFFFFFFFFFFFF;
+  static const _noRoom =
+      'There is not enough free space. Nothing was extracted.';
 
   void read(String line) {
     if (over) return;
     final item = _line.firstMatch(line);
-    final size = item == null ? null : int.tryParse(item[1]!);
-    if (item == null || size == null || size > _largestExactSize - bytes) {
+    if (item == null) {
       unreadable = true;
+      return;
+    }
+    final size = int.tryParse(item[1]!);
+    if (size == null || size > _largestExactSize - bytes) {
+      problem = _noRoom;
       return;
     }
     // `tar -C folder .` names everything "./..."; rclone drops that itself.
@@ -69,7 +75,7 @@ class ArchiveInventory {
     }
     bytes += size;
     if (freeBytes case final free? when bytes > free) {
-      problem = 'There is not enough free space. Nothing was extracted.';
+      problem = _noRoom;
     }
   }
 

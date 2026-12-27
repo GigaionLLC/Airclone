@@ -11,6 +11,7 @@ import 'disk_identity.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
+import 'follows_links.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
@@ -746,9 +747,12 @@ class TransferService {
     );
     try {
       if (mode == TransferMode.move) {
+        final configured = await servers.following.without(from.fs) != from.fs;
+        final follows = followsLinks(_ref);
         for (final (links, where) in [
           (servers, ' on the server'),
           (servers.following, ''),
+          if (!configured && follows != false) (servers.anyDisk, ''),
         ]) {
           if (await links.without(from.fs) == from.fs) continue;
           final onServer = links == servers;
@@ -757,8 +761,11 @@ class TransferService {
               await _isOneRename(client, links, from, to, onServer: onServer);
           // On a disk that takes a link itself along too.
           if (!onServer && await isOneRename()) {
-            onRename(links);
-            continue;
+            if (links != servers.anyDisk ||
+                await links.unfollowsTogether(from.fs, to.fs)) {
+              onRename(links);
+              continue;
+            }
           }
           if (await links.isLink(from)) {
             return 'This is a link to another folder$where, and moving it '

@@ -25,7 +25,7 @@ import '../state/close_to_tray.dart';
 import '../state/desktop_window.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
-import '../state/engine_flags.dart';
+import '../state/follows_links.dart';
 import '../state/host_platform.dart';
 import '../state/jobs_controller.dart';
 import '../state/local_locations.dart';
@@ -92,15 +92,6 @@ Future<RcloneClient> _engine(Ref ref) async {
     sub.close();
   }
 }
-
-/// Whether the flags or the environment tell the engine to go into links.
-bool _followsLinks(Ref ref) =>
-    parseEngineFlags(
-      ref.read(engineFlagsProvider),
-    ).any((f) => f == '-L' || f.replaceAll('_', '-').contains('copy-links')) ||
-    HostPlatform.environment.keys.any(
-      (k) => k.toUpperCase().endsWith('COPY_LINKS'),
-    );
 
 class _QuestionWindow implements QuestionWindow {
   const _QuestionWindow();
@@ -197,7 +188,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     log: ActivityLog(file('assistant.jsonl')),
     engine: () => _engine(ref),
     engineIsUp: () => ref.read(engineControllerProvider).isReady,
-    followsLinks: () => _followsLinks(ref),
+    followsLinks: () => followsLinks(ref) ?? true,
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),
     read: ref.read,
