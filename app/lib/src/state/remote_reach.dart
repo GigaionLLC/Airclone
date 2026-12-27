@@ -167,6 +167,17 @@ class RemoteReach {
           );
         }
       }
+      return;
+    }
+    final behind = config['remote'];
+    if (behind is String && behind.isNotEmpty) {
+      // A type this list does not know yet, such as cache or archive, names
+      // what it wraps the way an alias does.
+      await _walk(_join(behind, tail), reach, opaque: opaque, depth: depth + 1);
+      return;
+    }
+    if (config['upstreams'] != null) {
+      reach.unknown = true;
     }
   }
 
@@ -183,7 +194,12 @@ class RemoteReach {
     final ways = opaque ? reach.opaqueWays : reach.ways;
     ways.add(placeOf(clean));
     if (!opaque) reach.disks.add(clean);
-    final real = await realPath?.call(clean);
+    String? real;
+    try {
+      real = await realPath?.call(clean);
+    } catch (_) {
+      // Keep the clean path when the disk cannot be resolved.
+    }
     if (real != null && real.isNotEmpty && real != clean) {
       ways.add(placeOf(real));
     }

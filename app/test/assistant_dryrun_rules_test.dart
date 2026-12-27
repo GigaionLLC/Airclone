@@ -3,7 +3,9 @@ library;
 
 import 'package:airclone/src/assistant/gate.dart';
 import 'package:airclone/src/assistant/settings.dart';
+import 'package:airclone/src/state/name_conflict.dart' show placeOf;
 import 'package:airclone/src/state/places.dart';
+import 'package:airclone/src/state/remote_reach.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,8 @@ class _MapEngine extends FakeEngine {
   static const Map<String, Map<String, dynamic>> _conf = {
     'gd': {'type': 'drive'},
     'cryptgd': {'type': 'crypt', 'remote': 'gd:x'},
+    'wrapped': {'type': 'futurewrapper', 'remote': 'gd:x'},
+    'mystery': {'type': 'mystery', 'upstreams': 'plain:other'},
     'broken': {'type': 'drive'},
     'plain': {'type': 'drive'},
   };
@@ -148,4 +152,75 @@ void main() {
       expect(answer['note'], kDryRunOnlyNote);
     },
   );
+
+  test(
+    'an unknown type with a remote setting follows it like an alias',
+    () async {
+      await allow('gd', root: 'x', dry: true);
+      final wrapped = await allow('wrapped');
+      final dry = await rig.ask('new_folder', {
+        'place': wrapped,
+        'parent': '',
+        'name': 'new',
+      });
+      expect(dry['dryRun'], true, reason: '$dry');
+      expect(engine.made, isEmpty);
+    },
+  );
+
+  test(
+    'an unknown type with a remote setting does not match another folder',
+    () async {
+      await allow('gd', root: 'y', dry: true);
+      final wrapped = await allow('wrapped');
+      final free = await rig.ask('new_folder', {
+        'place': wrapped,
+        'parent': '',
+        'name': 'new',
+      });
+      expect(free['dryRun'], isNull, reason: '$free');
+      expect(engine.made, isNotEmpty);
+    },
+  );
+
+  test(
+    'an unknown type with upstreams is unknown and dry beside a dry place',
+    () async {
+      await allow('gd', root: 'x', dry: true);
+      final mystery = await allow('mystery');
+      final answer = await rig.ask('new_folder', {
+        'place': mystery,
+        'parent': '',
+        'name': 'new',
+      });
+      expect(answer['dryRun'], true, reason: '$answer');
+      expect(engine.made, isEmpty);
+    },
+  );
+
+  test(
+    'a dry place whose settings cannot be read makes any change dry',
+    () async {
+      final plain = await allow('plain');
+      await allow('broken', dry: true);
+      final answer = await rig.ask('new_folder', {
+        'place': plain,
+        'parent': '',
+        'name': 'new',
+      });
+      expect(answer['dryRun'], true, reason: '$answer');
+      expect(answer['note'], kDryRunOnlyNote);
+      expect(engine.made, isEmpty);
+    },
+  );
+
+  test('a disk path stays when resolving its real path throws', () async {
+    final reach = RemoteReach(
+      engine,
+      realPath: (_) async => throw StateError('no real path'),
+    );
+    final found = await reach.of('/tmp/place/', 'a');
+    expect(found.disks, ['/tmp/place/a']);
+    expect(found.ways, anyElement(placeOf('/tmp/place/a')));
+  });
 }

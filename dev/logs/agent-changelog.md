@@ -41,7 +41,10 @@ config files Airclone knows, or a folder holding one; saved tasks made by the us
 are. The rcd child no longer inherits any `RCLONE_RC_*` from its parent, while `RCLONE_CONFIG` and
 other variables stay. The mcp allow prompt shows the path with control signs as marks, console
 output passes only colours, cursor moves and line erasing of rclone's progress, and the guide says
-what search and transfers actually do.
+what search and transfers actually do. A review round makes the reach of each call fresh while
+protected paths stay kept per engine, follows unknown remotes that have a `remote` setting like an
+alias, treats an unknown `upstreams` setting or an unknown dry grant as unknown, and keeps the clean
+disk path when real-path lookup fails.
 
 ## [2026-12-27 06:30] - Linux: the listing for software centres, and the window title
 

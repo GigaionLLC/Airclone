@@ -8,6 +8,7 @@ import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/assistant/settings.dart';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/places.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/task_kind.dart';
@@ -34,6 +35,7 @@ void main() {
     late String seen;
     late String both;
     late String join;
+    late String harm;
     late String appHome;
     late File config;
 
@@ -110,6 +112,10 @@ upstreams = h=$root/home o=$root/out
 [join]
 type = union
 upstreams = $root/home $root/out
+
+[harm]
+type = alias
+remote = $root/out
 ''');
       put('home/custom.conf', '[custom]\ntype = drive\n');
       SharedPreferences.setMockInitialValues({
@@ -134,6 +140,7 @@ upstreams = $root/home $root/out
       seen = await rig.allow('seen', _all);
       both = await rig.allow('both', _all);
       join = await rig.allow('join', _all);
+      harm = await rig.allow('harm', _all);
       Directory(
         '${rig.home.path}/app/config-backups',
       ).createSync(recursive: true);
@@ -367,6 +374,53 @@ upstreams = $root/home $root/out
         {'ok': true},
       );
     });
+
+    test(
+      'an alias pointed at protected files meanwhile is checked anew',
+      () async {
+        final first = await rig.ask('read_file', {
+          'place': harm,
+          'path': 'fromout.txt',
+        });
+        expect(first['text'], 'out');
+        await RcApi(engine).config.update(
+          name: 'harm',
+          parameters: {'remote': '${disk.path}/home'},
+          extra: const {
+            'opt': {'nonInteractive': true, 'all': true},
+          },
+        );
+        // The changed remote gives the place a new binding; the check itself
+        // must still read the alias anew.
+        final catalog = await rig.catalogOf(engine);
+        final place = SavedPlace(
+          remote: catalog.all.singleWhere((p) => p.label == 'harm').remote,
+          label: 'harm',
+        );
+        final binding = (await catalog.binding(place))!;
+        await rig.settings.change(
+          (now) async => now.copyWith(
+            places: [
+              for (final g in now.places)
+                if (g.id != harm)
+                  g
+                else
+                  PlaceGrant.of(
+                    place,
+                    binding: binding,
+                    allow: g.allow,
+                    shared: g.shared,
+                    dryRunOnly: g.dryRunOnly,
+                  ),
+            ],
+          ),
+        );
+        await denied('read_file', {
+          'place': harm,
+          'path': '.config/rclone/rclone.conf',
+        });
+      },
+    );
 
     test('the command line of the person still reads them', () async {
       await rig.cliOn();

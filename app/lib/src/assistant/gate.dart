@@ -66,6 +66,8 @@ Future<bool> wouldBeDryRunOnly(
     if (await grant.placeIn(catalog) == null) continue;
     final fs = grant.disk ?? '${grant.remote}:';
     final marked = await reach.of(fs, grant.root);
+    // A dry place whose own settings cannot be read still makes the change dry.
+    if (marked.unknown) return true;
     for (final target in targets) {
       if (await overlaps(target, marked)) return true;
     }
@@ -205,20 +207,18 @@ class AssistantGate {
   /// Folders of Airclone's own data, such as its app-support folder.
   final Iterable<String> Function() appFolders;
 
-  RcloneClient? _ownFor;
-  Future<OwnFiles>? _own;
+  RcloneClient? _protectedFor;
+  Future<ProtectedPaths>? _protected;
 
   /// Airclone's protected paths, asked of the engine once and kept for it.
-  Future<OwnFiles> _ownFiles(RcloneClient client) {
-    if (identical(client, _ownFor)) return _own!;
-    _ownFor = client;
-    return _own = () async {
-      final paths = await ProtectedPaths.compute(
-        client: client,
-        appFolders: appFolders(),
-      );
-      return OwnFiles(paths, RemoteReach(client));
-    }();
+  /// Remote settings are read anew by each call's [RemoteReach].
+  Future<ProtectedPaths> _protectedPaths(RcloneClient client) {
+    if (identical(client, _protectedFor)) return _protected!;
+    _protectedFor = client;
+    return _protected = ProtectedPaths.compute(
+      client: client,
+      appFolders: appFolders(),
+    );
   }
 
   /// Of all assistants together, and of all terminals. Apart, because a command
@@ -294,7 +294,9 @@ class AssistantGate {
 
     final client = await engine();
     final catalog = await places(client);
-    final own = caller.cli ? null : await _ownFiles(client);
+    final own = caller.cli
+        ? null
+        : OwnFiles(await _protectedPaths(client), RemoteReach(client));
     final open = await _open(caller, now, catalog);
 
     // The place is resolved once and put in as its id, so every later check
