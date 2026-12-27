@@ -54,6 +54,34 @@ class LabeledField extends StatelessWidget {
   }
 }
 
+/// How a field's keyboard should treat the text beyond hiding it.
+///
+/// Passwords, keys and tokens must arrive exactly as typed: no autocorrect,
+/// suggestions, smart dashes or quotes, and no capital at the start — also
+/// while the eye shows them. Mail addresses and user names must at least not
+/// be corrected, and the Apple ID gets the e-mail keyboard.
+enum TextEntryKind { ordinary, secret, email, userName }
+
+/// Classifies an rclone option name for its keyboard behaviour.
+///
+/// The Apple ID is marked `Sensitive` by rclone, but it is an e-mail address
+/// (or a phone number), not a password: e-mail wins over the secret flag.
+TextEntryKind textEntryKindForOption(String option, {bool secret = false}) {
+  final n = option.toLowerCase();
+  if (n == 'apple_id' || n.contains('email') || n.contains('e-mail')) {
+    return TextEntryKind.email;
+  }
+  if (secret) return TextEntryKind.secret;
+  if (n == 'user' ||
+      n == 'username' ||
+      n == 'user_name' ||
+      n.endsWith('_user') ||
+      n.contains('user')) {
+    return TextEntryKind.userName;
+  }
+  return TextEntryKind.ordinary;
+}
+
 /// A single-line text field. [obscure] hides what is typed, with a reveal.
 class TextEntry extends StatefulWidget {
   const TextEntry({
@@ -62,6 +90,7 @@ class TextEntry extends StatefulWidget {
     required this.onChanged,
     this.hint = '',
     this.obscure = false,
+    this.kind = TextEntryKind.ordinary,
     this.keyboardNumber = false,
     this.autofocus = false,
     this.onSubmitted,
@@ -71,6 +100,7 @@ class TextEntry extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final String hint;
   final bool obscure;
+  final TextEntryKind kind;
   final bool keyboardNumber;
   final bool autofocus;
   final VoidCallback? onSubmitted;
@@ -93,11 +123,33 @@ class _TextEntryState extends State<TextEntry> {
 
   @override
   Widget build(BuildContext context) {
+    // A secret is secret whether the eye is open or closed; the eye only
+    // changes `obscureText` below.
+    final kind = widget.kind == TextEntryKind.ordinary && widget.obscure
+        ? TextEntryKind.secret
+        : widget.kind;
+    final secret = kind == TextEntryKind.secret;
+    final quiet =
+        secret || kind == TextEntryKind.email || kind == TextEntryKind.userName;
+    final keyboard = widget.keyboardNumber
+        ? TextInputType.number
+        : kind == TextEntryKind.email
+        ? TextInputType.emailAddress
+        : null;
     return TextField(
       controller: _c,
       obscureText: _hidden,
       autofocus: widget.autofocus,
-      keyboardType: widget.keyboardNumber ? TextInputType.number : null,
+      keyboardType: keyboard,
+      autocorrect: !quiet,
+      enableSuggestions: !quiet,
+      smartDashesType: secret
+          ? SmartDashesType.disabled
+          : SmartDashesType.enabled,
+      smartQuotesType: secret
+          ? SmartQuotesType.disabled
+          : SmartQuotesType.enabled,
+      textCapitalization: TextCapitalization.none,
       decoration: InputDecoration(
         isDense: true,
         hintText: widget.hint,
@@ -342,12 +394,16 @@ class RecipeFieldEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget input = switch (field.kind) {
-      FieldKind.secret => TextEntry(
-        initial: value,
-        obscure: true,
-        hint: field.hint,
-        onChanged: onChanged,
-      ),
+      FieldKind.secret => () {
+        final kind = textEntryKindForOption(field.option, secret: true);
+        return TextEntry(
+          initial: value,
+          kind: kind,
+          obscure: kind == TextEntryKind.secret,
+          hint: field.hint,
+          onChanged: onChanged,
+        );
+      }(),
       FieldKind.number => TextEntry(
         initial: value,
         keyboardNumber: true,
@@ -371,6 +427,7 @@ class RecipeFieldEntry extends StatelessWidget {
       ),
       FieldKind.text => TextEntry(
         initial: value,
+        kind: textEntryKindForOption(field.option),
         hint: field.hint,
         onChanged: onChanged,
       ),

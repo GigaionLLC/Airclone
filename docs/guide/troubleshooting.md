@@ -371,6 +371,12 @@ verification code to the Apple devices signed in to your Apple Account. Type tha
   your Apple Account password and lets you type it in before it sends the code.
 - **Only the sign-in changes.** Your folders, name and other settings stay as they are. Closing the
   dialog leaves the saved remote in place.
+- **Apple says the sign-in was refused.** Apple can refuse a correct Apple ID and password too.
+  Check the Apple ID and the normal password of your Apple Account — a password made for a single
+  app does not work. Web access to iCloud has to be on (below). After several tries, wait a day
+  before trying again, because Apple may refuse for a while. Airclone trims the spaces around the
+  Apple ID and lower-cases an e-mail Apple ID automatically; a phone number only loses surrounding
+  spaces.
 
 **Web access to iCloud must be on.** Apple requires iCloud data access on the web for rclone's
 iCloud sign-in, and turning it off blocks it. On iPhone or iPad with iOS or iPadOS 26.4 or later:

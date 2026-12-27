@@ -229,13 +229,22 @@ class _GuidedQuestionState extends ConsumerState<GuidedQuestion> {
                           exclusive: q.exclusive,
                           onChanged: (v) => setState(() => _value = v),
                         )
-                      : TextEntry(
-                          initial: _value,
-                          obscure: looksSecret(q),
-                          keyboardNumber: q.isInt,
-                          hint: q.defaultStr,
-                          onChanged: (v) => setState(() => _value = v),
-                          onSubmitted: () => ctrl.answer(_value),
+                      : Builder(
+                          builder: (context) {
+                            final kind = textEntryKindForOption(
+                              q.name,
+                              secret: looksSecret(q),
+                            );
+                            return TextEntry(
+                              initial: _value,
+                              kind: kind,
+                              obscure: kind == TextEntryKind.secret,
+                              keyboardNumber: q.isInt,
+                              hint: q.defaultStr,
+                              onChanged: (v) => setState(() => _value = v),
+                              onSubmitted: () => ctrl.answer(_value),
+                            );
+                          },
                         ),
                 ),
             ],

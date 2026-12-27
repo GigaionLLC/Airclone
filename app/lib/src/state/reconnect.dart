@@ -23,6 +23,57 @@ const kICloudCodeQuestion = 'config_2fa';
 const kICloudSmsQuestion = 'config_2fa_sms';
 const kICloudPhoneQuestion = 'config_2fa_phone';
 const kICloudPasswordQuestion = 'config_apple_password';
+const kICloudAppleIdOption = 'apple_id';
+
+/// The Apple ID option name when [p] is an iCloud (code sign-in) backend.
+///
+/// Detected from the provider's own options, exactly as [providerUsesCodeSignIn]
+/// does — never from a backend or remote name. Null for every other backend.
+String? appleIdOptionFor(RcloneProvider? p) {
+  if (!providerUsesCodeSignIn(p)) return null;
+  for (final o in p!.options) {
+    if (o.name == kICloudAppleIdOption) return o.name;
+  }
+  return null;
+}
+
+/// Trims the spaces around an Apple ID, and lower-cases it when it is an
+/// e-mail address (it holds an `@`). A phone number keeps its case and inner
+/// spaces, only the surrounding spaces go.
+///
+/// **Only an Apple ID goes through here.** A password must never be trimmed,
+/// case-folded or otherwise changed.
+String normalizeAppleId(String raw) {
+  final trimmed = raw.trim();
+  return trimmed.contains('@') ? trimmed.toLowerCase() : trimmed;
+}
+
+/// rclone 1.76.1's answer when Apple refuses the SRP completion with HTTP 403
+/// (`authSRPComplete: sign in failed: incorrect username or password`), which
+/// rclone returns for a wrong Apple ID and password alike — and which Apple
+/// also returns sometimes when both are right.
+const String kAppleSignInRefusedMessage =
+    'Apple refused the sign-in. Check the Apple ID and the normal password of '
+    'your Apple Account (a password made for a single app does not work). '
+    'Web access to iCloud has to be on. After several tries, wait a day, '
+    'because Apple may refuse for a while. Apple can refuse a correct '
+    'password too.';
+
+/// Whether [raw] is rclone's known 403 refusal for an iCloud sign-in.
+///
+/// The redacted form (`authSRPComplete = ` then `<redacted>`, then
+/// `in failed: incorrect username or password`) is matched too, in case a
+/// message already passed through `redactSensitive`. Other answers — 401
+/// with a service code, 400
+/// with `-900007`, 503 — carry an HTTP status and body, and must stay as they
+/// are so their code remains visible.
+bool isAppleSignInRefused(String raw) {
+  final m = raw.toLowerCase();
+  if (!m.contains('incorrect username or password')) return false;
+  if (RegExp(r'sign in failed:\s*\d{3}\b').hasMatch(m)) return false;
+  if (RegExp(r'\bhttp error \d{3}\b').hasMatch(m)) return false;
+  return true;
+}
 
 /// Whether rclone signs this backend in through a browser OAuth redirect.
 ///

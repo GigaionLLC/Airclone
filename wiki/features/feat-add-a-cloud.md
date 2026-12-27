@@ -30,7 +30,7 @@ answers on the user's behalf.
 | **+ Add a cloud** (sidebar, Home, browser empty state, mobile `+` sheet) | The picker: ten tiles, then everything |
 | **Advanced** — on each tile, in the guided step header, and on the failure screen | The full option form, values carried across |
 | **Edit remote** (a remote's ⋯ menu) | Always the Advanced form. Editing is unchanged. |
-| **Sign in again** (a remote's ⋯ menu; also a button on a browse or Test connection error that [`looksLikeExpiredSignIn`](../../app/lib/src/state/reconnect.dart)) | `SignInStart` without a name field. `startReconnect` → `config/update` with `config_refresh_token=true` plus the sign-in method's `config_*` answers and **nothing else**, so only the token changes. That is rclone's own `config reconnect` (which re-runs the backend's config flow), so follow-up questions (Drive Shared Drive, OneDrive drive type) appear on the normal question screens. iCloud Drive/Photos is detected from its `trust_token`+`cookies` options as a code sign-in instead: no browser, Apple sends a verification code to trusted devices (or `sms`), and its questions have dedicated screens ([`ui/add_remote/icloud_steps.dart`](../../app/lib/src/ui/add_remote/icloud_steps.dart)). The Apple Account password is typed into Airclone (and saved in the rclone config with the remote) when Apple refuses the saved one. It is an edit (`isEdit`): cancel deletes nothing, and it goes back to the reconnect start screen, not the picker. Issue #27. |
+| **Sign in again** (a remote's ⋯ menu; also a button on a browse or Test connection error that [`looksLikeExpiredSignIn`](../../app/lib/src/state/reconnect.dart)) | `SignInStart` without a name field. `startReconnect` → `config/update` with `config_refresh_token=true` plus the sign-in method's `config_*` answers and **nothing else** (an iCloud remote also sends its trimmed/lower-cased Apple ID), so only the token changes. That is rclone's own `config reconnect` (which re-runs the backend's config flow), so follow-up questions (Drive Shared Drive, OneDrive drive type) appear on the normal question screens. iCloud Drive/Photos is detected from its `trust_token`+`cookies` options as a code sign-in instead: no browser, Apple sends a verification code to trusted devices (or `sms`), and its questions have dedicated screens ([`ui/add_remote/icloud_steps.dart`](../../app/lib/src/ui/add_remote/icloud_steps.dart)). The Apple Account password is typed into Airclone (and saved in the rclone config with the remote) when Apple refuses the saved one. It is an edit (`isEdit`): cancel deletes nothing, and it goes back to the reconnect start screen, not the picker. Issue #27. |
 
 Code: [`ui/add_remote_dialog.dart`](../../app/lib/src/ui/add_remote_dialog.dart) is a thin router;
 the screens are in [`ui/add_remote/`](../../app/lib/src/ui/add_remote/); the driver is
@@ -80,6 +80,12 @@ and the in-process library.
 - **iCloud has no browser step.** rclone's `iclouddrive` needs the Apple Account password (typed in
   Airclone and saved in the rclone config) and a verification code Apple sends to trusted devices,
   or by text message after `sms`. Its first page says so and gives Apple's iCloud web-access setting.
+  The Apple ID is trimmed on the way out and lower-cased when it is an e-mail (a phone number only
+  loses surrounding spaces). Password, key and token fields turn off autocorrect, suggestions,
+  smart dashes and smart quotes and start-up capitals, also while shown; mail and user-name fields
+  turn off autocorrect and suggestions, and the Apple ID gets the e-mail keyboard. Apple's 403
+  "incorrect username or password" answer shows our own explanation and returns to the add/edit form
+  with every value kept; status-coded answers stay visible with their code, secrets redacted.
 - **Waiting is indefinite**, with the link on screen and Cancel available throughout. At ~45 s a
   quiet nudge offers another way without cancelling.
 
