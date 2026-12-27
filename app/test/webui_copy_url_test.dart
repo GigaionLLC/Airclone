@@ -506,6 +506,118 @@ void main() {
         addTearDown(client.quit);
       });
 
+      Future<void> waitJob(int id, {bool success = true}) async {
+        for (var i = 0; i < 200; i++) {
+          final st = await client.rpc('job/status', {'jobid': id});
+          if (st['finished'] == true) {
+            if (success) {
+              expect(st['success'], isTrue, reason: '${st['error']}');
+            }
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        fail('job $id did not finish');
+      }
+
+      test(
+        'with _async the file is whole and the session closes after serving',
+        () async {
+          final body = List.generate(20000, (i) => '${i % 10}').join();
+          final upstream = _Upstream((request) async {
+            await _reply(request, body: body);
+          });
+          await upstream.start();
+          addTearDown(upstream.close);
+          final lookup = _lookup({'public.test': '93.184.216.34'});
+          final factory = _loopback(upstream.port);
+          var closed = false;
+          final session = await openCopyUrl(
+            params: {
+              'url':
+                  'http://public.test:${upstream.port}/dir/final%20name.bin?x=1',
+              'autoFilename': true,
+            },
+            lookup: lookup,
+            clientFactory: factory,
+            timeout: const Duration(seconds: 5),
+            onClosed: (_) => closed = true,
+          );
+          addTearDown(session.close);
+          final res = await client.rpc('operations/copyurl', {
+            'fs': 'local:${home.path}/out',
+            'remote': '',
+            'url': session.url,
+            'autoFilename': true,
+            'noClobber': true,
+            '_async': true,
+          });
+          final jobid = res['jobid'];
+          expect(jobid, isA<num>());
+          await waitJob((jobid as num).toInt());
+          final saved = File('${home.path}/out/final name.bin');
+          expect(saved.existsSync(), isTrue);
+          expect(saved.lengthSync(), body.length);
+          expect(saved.readAsStringSync(), body);
+          for (var i = 0; i < 100 && !closed; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          expect(closed, isTrue);
+        },
+      );
+
+      test(
+        'noClobber with _async leaves nothing open after the timeout',
+        () async {
+          final existing = File('${home.path}/out/final name.bin')
+            ..writeAsStringSync('old');
+          final upstream = _Upstream((request) async {
+            await _reply(request, body: 'new body');
+          });
+          await upstream.start();
+          addTearDown(upstream.close);
+          final lookup = _lookup({'public.test': '93.184.216.34'});
+          final factory = _loopback(upstream.port);
+          var closed = false;
+          final session = await openCopyUrl(
+            params: {
+              'url':
+                  'http://public.test:${upstream.port}/dir/final%20name.bin?x=1',
+              'autoFilename': true,
+            },
+            lookup: lookup,
+            clientFactory: factory,
+            timeout: const Duration(milliseconds: 250),
+            onClosed: (_) => closed = true,
+          );
+          addTearDown(session.close);
+          final res = await client.rpc('operations/copyurl', {
+            'fs': 'local:${home.path}/out',
+            'remote': '',
+            'url': session.url,
+            'autoFilename': true,
+            'noClobber': true,
+            '_async': true,
+          });
+          final jobid = res['jobid'];
+          expect(jobid, isA<num>());
+          await waitJob((jobid as num).toInt(), success: false);
+          expect(existing.readAsStringSync(), 'old');
+          for (var i = 0; i < 100 && !closed; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+          expect(closed, isTrue);
+          final probe = HttpClient();
+          addTearDown(() => probe.close(force: true));
+          await expectLater(
+            probe
+                .getUrl(Uri.parse(session.url))
+                .then((request) => request.close()),
+            throwsA(anything),
+          );
+        },
+      );
+
       test('autoFilename, the header name and noClobber work', () async {
         final body = '0123456789' * 100;
         final upstream = _Upstream((request) async {

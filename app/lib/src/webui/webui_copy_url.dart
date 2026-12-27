@@ -96,6 +96,10 @@ Future<ConnectionTask<Socket>> copyUrlPinnedConnection(
 }
 
 /// One fetched link, served once to the engine from a loopback URL.
+///
+/// It closes itself, listener, client and its entry among the Web UI's open
+/// links, when the body is served completely, when serving fails, when [timeout]
+/// passes before a read, or when the Web UI stops it.
 class CopyUrlSession {
   CopyUrlSession._(
     this.url,
@@ -129,6 +133,7 @@ class CopyUrlSession {
   bool _closed = false;
   bool _listenerStopped = false;
   Future<void>? _bodyDone;
+  Future<void>? _closing;
 
   void startTimeout() {
     _timer?.cancel();
@@ -190,7 +195,10 @@ class CopyUrlSession {
     }
     response.headers.set(HttpHeaders.connectionHeader, 'close');
     response.bufferOutput = false;
-    _bodyDone = _serveBody(response);
+    _bodyDone = _serveBody(response).whenComplete(() {
+      _bodyDone = null;
+      unawaited(close());
+    });
   }
 
   Future<void> _serveBody(HttpResponse response) async {
@@ -221,8 +229,9 @@ class CopyUrlSession {
   }
 
   /// Stops serving the one-time URL and drops the upstream connection.
-  Future<void> close() async {
-    if (_closed) return;
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
     _closed = true;
     _timer?.cancel();
     await _stopListening(force: true);

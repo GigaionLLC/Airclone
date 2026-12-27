@@ -967,7 +967,10 @@ void main() {
       upstream = server;
     }
 
-    Future<void> startServer({int? port}) async {
+    Future<void> startServer({
+      int? port,
+      Duration timeout = const Duration(seconds: 5),
+    }) async {
       final target = port ?? upstream!.port;
       final server = WebUiServer(
         options: const WebUiOptions(enabled: true, port: 0),
@@ -987,7 +990,7 @@ void main() {
               Socket.startConnect(InternetAddress.loopbackIPv4, target);
           return client;
         },
-        copyUrlTimeout: const Duration(seconds: 5),
+        copyUrlTimeout: timeout,
         log: (level, message, {detail}) {
           logs.add('$level $message ${detail ?? ''}');
         },
@@ -1121,6 +1124,96 @@ void main() {
       }
       expect(second, isNot(HttpStatus.ok));
     });
+
+    test(
+      'an async job keeps the one-time URL until the engine reads it',
+      () async {
+        await startUpstream((request) async {
+          final bytes = utf8.encode('async body');
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..contentLength = bytes.length
+            ..add(bytes);
+          await request.response.close();
+        });
+        await startServer();
+        Uri? oneTime;
+        engine.onCopyUrl = (params) async {
+          oneTime = Uri.parse(params['url'] as String);
+          return {'jobid': 42};
+        };
+        final cookie = await signInLocal();
+        final response = await rcRequest(cookie, 'operations/copyurl', {
+          'fs': 'gdrive:',
+          'remote': '',
+          'url': 'http://public.test:${upstream!.port}/file.txt',
+          'autoFilename': true,
+          'noClobber': true,
+          '_async': true,
+        });
+        expect(response.statusCode, HttpStatus.ok);
+        final decoded =
+            (jsonDecode(await utf8.decoder.bind(response).join()) as Map)
+                .cast<String, dynamic>();
+        expect(decoded['jobid'], 42);
+        expect(oneTime, isNotNull);
+
+        final probe = HttpClient();
+        addTearDown(() => probe.close(force: true));
+        final served = await (await probe.getUrl(oneTime!)).close();
+        expect(served.statusCode, HttpStatus.ok);
+        expect(await utf8.decoder.bind(served).join(), 'async body');
+
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        Object? second;
+        try {
+          final again = await (await probe.getUrl(oneTime!)).close();
+          second = again.statusCode;
+          await again.drain<void>();
+        } catch (e) {
+          second = e;
+        }
+        expect(second, isNot(HttpStatus.ok));
+      },
+    );
+
+    test(
+      'an async job that never reads the link closes it at the timeout',
+      () async {
+        await startUpstream((request) async {
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..contentLength = 1
+            ..write('x');
+          await request.response.close();
+        });
+        await startServer(timeout: const Duration(milliseconds: 150));
+        Uri? oneTime;
+        engine.onCopyUrl = (params) async {
+          oneTime = Uri.parse(params['url'] as String);
+          return {'jobid': 7};
+        };
+        final cookie = await signInLocal();
+        final response = await rcRequest(cookie, 'operations/copyurl', {
+          'fs': 'gdrive:',
+          'remote': '',
+          'url': 'http://public.test:${upstream!.port}/file.txt',
+          'autoFilename': true,
+          '_async': true,
+        });
+        expect(response.statusCode, HttpStatus.ok);
+        await response.drain<void>();
+        expect(oneTime, isNotNull);
+
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        final probe = HttpClient();
+        addTearDown(() => probe.close(force: true));
+        await expectLater(
+          probe.getUrl(oneTime!).then((request) => request.close()),
+          throwsA(anything),
+        );
+      },
+    );
 
     test('a redirect to a private address never reaches the engine', () async {
       await startUpstream((request) async {

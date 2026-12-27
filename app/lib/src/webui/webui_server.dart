@@ -593,6 +593,7 @@ class WebUiServer {
       );
     }
 
+    var copyUrlHeldByJob = false;
     try {
       final engine = engineClient();
       // Ours, not the engine's: taken out whatever the method is.
@@ -611,6 +612,11 @@ class WebUiServer {
               (r) => r['list'] is List && (r['list'] as List).isEmpty,
             )
           : await answer;
+      // A job answer means the engine has not read the link yet; the session
+      // closes itself after serving, failing or timing out.
+      if (copyUrl != null && result['jobid'] is num) {
+        copyUrlHeldByJob = true;
+      }
       return await _json(
         request,
         HttpStatus.ok,
@@ -642,7 +648,7 @@ class WebUiServer {
         'method': method,
       });
     } finally {
-      if (copyUrl != null) {
+      if (copyUrl != null && !copyUrlHeldByJob) {
         _copyUrls.remove(copyUrl);
         await copyUrl.close();
       }
