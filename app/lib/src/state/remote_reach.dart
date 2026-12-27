@@ -122,7 +122,12 @@ class RemoteReach {
         return;
       }
       for (final up in ups) {
-        await _walk(_join(up, tail), reach, opaque: opaque, depth: depth + 1);
+        await _walk(
+          _join(_upstream(up), tail),
+          reach,
+          opaque: opaque,
+          depth: depth + 1,
+        );
       }
       return;
     }
@@ -143,7 +148,7 @@ class RemoteReach {
         if (first.isNotEmpty && up.substring(0, at) == first) {
           matched = true;
           await _walk(
-            _join(up.substring(at + 1), rest),
+            _join(_upstream(up.substring(at + 1)), rest),
             reach,
             opaque: opaque,
             depth: depth + 1,
@@ -155,7 +160,7 @@ class RemoteReach {
         for (final up in ups) {
           final at = up.indexOf('=');
           await _walk(
-            at < 0 ? up : up.substring(at + 1),
+            _upstream(at < 0 ? up : up.substring(at + 1)),
             reach,
             opaque: opaque,
             depth: depth + 1,
@@ -164,6 +169,10 @@ class RemoteReach {
       }
     }
   }
+
+  static final _use = RegExp(r':(ro|nc|writeback(=\d+)?)$');
+
+  static String _upstream(String value) => value.replaceFirst(_use, '');
 
   Future<void> _addDisk(
     String disk,
