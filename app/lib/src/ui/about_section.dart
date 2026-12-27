@@ -45,7 +45,11 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             const SizedBox(width: Space.x2),
             Expanded(
               child: Text(
-                engineAboutLabel(version, built: built),
+                engineAboutLabel(
+                  version,
+                  built: built,
+                  builtIn: engine.builtIn,
+                ),
                 style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
             ),

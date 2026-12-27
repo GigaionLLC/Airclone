@@ -110,11 +110,17 @@ String? engineLabelInFull(String? version, {DateTime? built}) {
 }
 
 /// The read-only line in Settings → About on every platform: the running
-/// engine's version, and that it comes with Airclone (`rclone v1.76.1, built
-/// in`). A beta keeps its build date.
-String engineAboutLabel(String? version, {DateTime? built}) {
+/// engine's version. Only when [builtIn] is true (the engine really came with
+/// Airclone) does it add `, built in`; another rclone, a downloaded one, a
+/// beta, or the Web UI's host engine shows just the version.
+String engineAboutLabel(
+  String? version, {
+  DateTime? built,
+  bool builtIn = false,
+}) {
   final parsed = version == null ? null : RcloneVersion.parse(version);
   if (parsed == null) return 'rclone (not running)';
   final label = engineLabel(version, built: built);
+  if (!builtIn) return label;
   return parsed.isBeta ? '$label · built in' : '$label, built in';
 }

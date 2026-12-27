@@ -984,17 +984,34 @@ class AddRemoteController extends Notifier<AddRemoteState> {
         : 'Enter the code Apple sent, or type sms for a text message.';
   }
 
-  static String _codeRejectedMessage(String question, String raw) {
+  static final _httpStatusInError = RegExp(
+    r'\bhttp error (\d{3})\b',
+    caseSensitive: false,
+  );
+
+  /// Whether [raw] is rclone 1.76.1's answer to a refused Apple code.
+  ///
+  /// `Validate2FACode` and `ValidateSMSCode` in rclone's iclouddrive API wrap
+  /// any failed `/verify/.../securitycode` call as `validate2FACode failed:`
+  /// or `validateSMSCode:` followed by the rest client's
+  /// `HTTP error <status> (<status>) returned body: ...`. Only a 4xx from that
+  /// check is Apple refusing the code (409 without the session token included).
+  /// A 5xx, a timeout, or any other failure must stay verbatim.
+  static bool _isRefusedAppleCode(String raw) {
     final m = raw.toLowerCase();
-    final rejected =
-        m.contains('validate2facode') ||
-        m.contains('validatesmscode') ||
-        m.contains('securitycode') ||
-        m.contains('incorrect') ||
-        m.contains('invalid') ||
-        m.contains('expired') ||
-        m.contains('code');
-    if (!rejected) return raw;
+    if (!m.contains('validate2facode failed:') &&
+        !m.contains('validatesmscode:') &&
+        !m.contains('validatesmscode failed:')) {
+      return false;
+    }
+    final status = _httpStatusInError.firstMatch(raw)?.group(1);
+    if (status == null) return false;
+    final code = int.parse(status);
+    return code >= 400 && code < 500 && code != 408 && code != 429;
+  }
+
+  static String _codeRejectedMessage(String question, String raw) {
+    if (!_isRefusedAppleCode(raw)) return redactSensitive(raw);
     return question == kICloudSmsQuestion
         ? 'That code did not work. Check the latest text message from Apple '
               'and try again.'

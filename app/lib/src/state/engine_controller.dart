@@ -82,6 +82,7 @@ class EngineUi {
     this.message,
     this.client,
     this.needsDownload = false,
+    this.builtIn = false,
   });
 
   final EnginePhase phase;
@@ -92,6 +93,12 @@ class EngineUi {
   /// Whether an error is one that another rclone would solve: there is none here,
   /// or it is too old. Otherwise the one that was found is to be started again.
   final bool needsDownload;
+
+  /// Whether the running engine is the one that came with Airclone: the
+  /// in-process library, Android's APK engine, or the bundled desktop binary —
+  /// not a beta, a downloaded engine, a program named in Settings, or the Web
+  /// UI's host engine. See [RcloneEngine.engineIsBuiltIn].
+  final bool builtIn;
 
   bool get isReady => phase == EnginePhase.ready && client != null;
 
@@ -124,11 +131,13 @@ class EngineUi {
     String? version,
     String? message,
     RcloneClient? client,
+    bool? builtIn,
   }) => EngineUi(
     phase: phase ?? this.phase,
     version: version ?? this.version,
     message: message,
     client: client ?? this.client,
+    builtIn: builtIn ?? this.builtIn,
   );
 }
 
@@ -1173,6 +1182,7 @@ class EngineController extends Notifier<EngineUi> {
         phase: EnginePhase.ready,
         version: status.version,
         client: client,
+        builtIn: await _engineIsBuiltIn(),
       );
     } catch (e) {
       await client.quit();
@@ -1188,6 +1198,28 @@ class EngineController extends Notifier<EngineUi> {
         state = EngineUi(phase: EnginePhase.error, message: '$e');
       }
     }
+  }
+
+  /// Whether the engine just started is the one that came with Airclone.
+  Future<bool> _engineIsBuiltIn() async {
+    if (HostPlatform.isWeb) return false;
+    final inProcess = _resolvedMode == EngineMode.inProcess;
+    final android = HostPlatform.isAndroid;
+    final beta = _beta != null;
+    String? bundled;
+    if (!inProcess && !android && !beta) {
+      bundled = await RcloneEngine.bundledDesktopBinary();
+    }
+    await ref.read(settingsControllerProvider.notifier).ensureLoaded();
+    return RcloneEngine.engineIsBuiltIn(
+      isWeb: false,
+      inProcess: inProcess,
+      isAndroid: android,
+      isBeta: beta,
+      runningPath: _rclonePath,
+      bundledPath: bundled,
+      overridePath: ref.read(settingsControllerProvider).rclonePathOverride,
+    );
   }
 }
 

@@ -314,10 +314,12 @@ it: you changed your password, revoked access, it expired, or it belongs to the 
 browsing fails with an error about a token, `invalid_grant`, or *401 Unauthorized*.
 
 Choose **Sign in again** from the remote's **⋯** menu. The screen is headed
-`Sign in to <name> again`. Press **Sign in with &lt;provider&gt;**, finish in the browser, and Airclone
-checks the remote answers. **Other ways to sign in** works exactly as it does when adding a cloud.
-iCloud Drive and iCloud Photos instead ask Apple to send a verification code to your Apple devices;
-type it (or `sms` for a text message) — see
+`Sign in to <name> again`. For clouds that sign in through a browser, press **Sign in with
+&lt;provider&gt;**, finish in the browser, and Airclone checks the remote answers. **Other ways to
+sign in** works exactly as it does when adding a cloud.
+iCloud Drive and iCloud Photos have no browser sign-in: they ask Apple to send a verification code
+to your Apple devices; type it (or `sms` for a text message). If Apple asks for your Apple Account
+password, Airclone shows a password field and saves it in the rclone config with the remote. See
 [iCloud asks to sign in again](troubleshooting.md#icloud-asks-to-sign-in-again) for the web-access
 setting Apple needs.
 Only the sign-in is replaced: the name, folders, Shared Drive and every other setting stay as they

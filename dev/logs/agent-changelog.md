@@ -32,13 +32,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 sign-in backend, so **Sign in again** appears wherever OAuth remotes have it — menus of every look,
 phone sheets, failed folders and Test connection. Its flow runs rclone's `config/update` with
 `nonInteractive`: the code screen accepts a code or `sms`, the phone picker shows phone numbers,
-SMS codes and wrong/blank codes can be retried in place, an Apple password can be typed when the
-saved one is refused, and cancelling leaves the saved remote. Apple's ended-session messages
-(`trust token expired, please reauth`, `421` with `Invalid global session`, `Missing
-X-APPLE-WEBAUTH-TOKEN`) lead to that action; other backends are unchanged. Settings → About shows
-the running engine read-only on every platform and store build (`rclone v1.76.1, built in`), while
-computers keep their Engine section. The guide covers the verification code and Apple's web-access
-setting.
+SMS codes and wrong/blank codes can be retried in place; a refused code (rclone's `HTTP error 4xx`
+from the validation call) is named as such while a 5xx or timeout stays verbatim on the same
+screen. An Apple password can be typed when the saved one is refused (and is saved in the rclone
+config), and cancelling leaves the saved remote. Apple's ended-session messages (`trust token
+expired, please reauth`, `421` with `Invalid global session`, `Missing X-APPLE-WEBAUTH-TOKEN`) lead
+to that action; other backends are unchanged. Settings → About shows the running engine read-only on
+every platform and store build, with `, built in` only when the engine really came with Airclone
+(in-process library, Android APK engine or bundled desktop binary; never a named, downloaded or
+beta engine or the Web UI), while computers keep their Engine section. The guide covers the
+verification code and Apple's web-access setting.
 
 ## [2026-12-27 19:13] - v1.4.0, build 184
 

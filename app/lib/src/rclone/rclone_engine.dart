@@ -101,6 +101,54 @@ class RcloneEngine {
     }
   }
 
+  /// Whether the engine actually running is the one that came with Airclone.
+  ///
+  /// "Bundled with the app" in Settings only says a Store/Flathub build cannot
+  /// update its engine; the About line must be true of the running engine too.
+  /// True for the in-process library (phones, Mac App Store, or chosen on a
+  /// computer) and Android's APK engine; on a computer true only when the
+  /// running binary is the bundled one, not a beta, a downloaded/updated
+  /// engine, or a program named in Settings. Never true in the Web UI, where
+  /// the engine runs on the host.
+  static bool engineIsBuiltIn({
+    required bool isWeb,
+    required bool inProcess,
+    required bool isAndroid,
+    required bool isBeta,
+    required String? runningPath,
+    required String? bundledPath,
+    required String? overridePath,
+  }) {
+    if (isWeb) return false;
+    if (inProcess) return true;
+    if (isAndroid) return true;
+    if (isBeta) return false;
+    if (runningPath == null || bundledPath == null) return false;
+    if (!_sameProgramPath(runningPath, bundledPath)) return false;
+    final named = _cleanProgramPath(overridePath ?? '');
+    if (named.isNotEmpty && _sameProgramPath(named, runningPath)) return false;
+    return true;
+  }
+
+  static String _cleanProgramPath(String path) {
+    final text = path.trim();
+    return text.length > 1 && text.startsWith('"') && text.endsWith('"')
+        ? text.substring(1, text.length - 1).trim()
+        : text;
+  }
+
+  static bool _sameProgramPath(String a, String b) {
+    try {
+      final pa = File(_cleanProgramPath(a)).absolute.path;
+      final pb = File(_cleanProgramPath(b)).absolute.path;
+      return HostPlatform.isWindows
+          ? pa.toLowerCase() == pb.toLowerCase()
+          : pa == pb;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whether this is the packaged Microsoft Store (MSIX) build, which must never
   /// download or update the engine at runtime — the Store forbids downloading
   /// executable code, and it refreshes the bundled engine when the app itself

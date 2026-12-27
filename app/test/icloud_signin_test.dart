@@ -72,6 +72,9 @@ class _ICloudClient implements RcloneClient {
   String? activeSession;
   final sessions = <String>[];
 
+  /// One-shot failures for a code answer, in order, before normal handling.
+  final codeFailures = <String>[];
+
   Iterable<({String method, Map<String, dynamic>? params})> to(String m) =>
       calls.where((c) => c.method == m);
 
@@ -112,6 +115,13 @@ class _ICloudClient implements RcloneClient {
     }
     for (final e in parameters.entries) {
       if (!e.key.startsWith('config_')) stored[e.key] = '${e.value}';
+    }
+
+    final answeringCode =
+        result.toLowerCase() != 'sms' &&
+        (state == '2fa_do' || state.startsWith('2fa_sms_'));
+    if (answeringCode && codeFailures.isNotEmpty) {
+      throw RcloneException('config/update', codeFailures.removeAt(0));
     }
 
     switch (state) {
@@ -168,7 +178,8 @@ class _ICloudClient implements RcloneClient {
         }
         throw RcloneException(
           'config/update',
-          'validate2FACode failed: HTTP error 400',
+          'validate2FACode failed: HTTP error 409 (409 ) returned body: '
+              '"{\\"securityCode\\":{\\"valid\\":false}}"',
         );
       case '2fa_sms_select':
         if (result == '1_sms' || result == '2_sms') {
@@ -197,7 +208,8 @@ class _ICloudClient implements RcloneClient {
           stored['_auth_session'] = '';
           throw RcloneException(
             'config/update',
-            'validateSMSCode failed: HTTP error 400',
+            'validateSMSCode: HTTP error 409 (409 ) returned body: '
+                '"{\\"securityCode\\":{\\"valid\\":false}}"',
           );
         }
         throw RcloneException('config/update', 'unknown state "$state"');
@@ -365,6 +377,66 @@ void main() {
       expect(s.reconnect, isTrue);
       expect(client.stored['trust_token'], 'NEW-TRUST');
       expect(client.writes.every((x) => x.method == 'config/update'), isTrue);
+    });
+
+    test('a 5xx from Apple stays verbatim on the code screen', () async {
+      final client = _ICloudClient()
+        ..codeFailures.add(
+          'validate2FACode failed: HTTP error 503 (503 Service Unavailable) '
+          'returned body: ""',
+        );
+      final c = _container(client);
+      final ctrl = c.read(addRemoteControllerProvider.notifier);
+      await ctrl.startReconnect(_icloudRemote);
+      await ctrl.signIn(SignInMethod.thisDevice);
+      await ctrl.answer('123456');
+      var s = c.read(addRemoteControllerProvider);
+      expect(s.phase, AddPhase.question);
+      expect(s.question!.name, kICloudCodeQuestion);
+      expect(s.questionError, contains('HTTP error 503'));
+      expect(s.questionError, isNot(contains('did not work')));
+      await ctrl.answer('123456');
+      s = c.read(addRemoteControllerProvider);
+      expect(s.phase, AddPhase.done);
+    });
+
+    test('a timeout stays verbatim on the code screen', () async {
+      final client = _ICloudClient()
+        ..codeFailures.add(
+          'validate2FACode failed: Post '
+          '"https://idmsa.apple.com/appleauth/auth/verify/trusteddevice/'
+          'securitycode": context deadline exceeded',
+        );
+      final c = _container(client);
+      final ctrl = c.read(addRemoteControllerProvider.notifier);
+      await ctrl.startReconnect(_icloudRemote);
+      await ctrl.signIn(SignInMethod.thisDevice);
+      await ctrl.answer('123456');
+      var s = c.read(addRemoteControllerProvider);
+      expect(s.phase, AddPhase.question);
+      expect(s.question!.name, kICloudCodeQuestion);
+      expect(s.questionError, contains('context deadline exceeded'));
+      expect(s.questionError, isNot(contains('did not work')));
+      await ctrl.answer('123456');
+      s = c.read(addRemoteControllerProvider);
+      expect(s.phase, AddPhase.done);
+    });
+
+    test('a refused code from rclone says the code did not work', () async {
+      final client = _ICloudClient()
+        ..codeFailures.add(
+          'validate2FACode failed: HTTP error 409 (409 ) returned body: '
+          '"{\\"securityCode\\":{\\"valid\\":false}}"',
+        );
+      final c = _container(client);
+      final ctrl = c.read(addRemoteControllerProvider.notifier);
+      await ctrl.startReconnect(_icloudRemote);
+      await ctrl.signIn(SignInMethod.thisDevice);
+      await ctrl.answer('123456');
+      final s = c.read(addRemoteControllerProvider);
+      expect(s.phase, AddPhase.question);
+      expect(s.question!.name, kICloudCodeQuestion);
+      expect(s.questionError, contains('That code did not work'));
     });
 
     test('a blank code is refused locally and asks again', () async {
@@ -563,6 +635,7 @@ void main() {
       );
       expect(find.text('Other ways to sign in'), findsNothing);
       expect(find.textContaining('browser'), findsNothing);
+      expect(find.textContaining('never sees'), findsNothing);
       expect(find.text('Send a code'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

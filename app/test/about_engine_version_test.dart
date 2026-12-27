@@ -3,6 +3,7 @@
 /// button there (the computer keeps its Engine section for that).
 library;
 
+import 'package:airclone/src/rclone/rclone_engine.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/install_source.dart';
 import 'package:airclone/src/state/website.dart';
@@ -28,10 +29,11 @@ const _appStore = InstallSource(
   storeName: 'the App Store',
 );
 
-EngineUi _engine(String version) => EngineUi(
+EngineUi _engine(String version, {bool builtIn = true}) => EngineUi(
   phase: EnginePhase.ready,
   version: version,
   client: _QuietClient(),
+  builtIn: builtIn,
 );
 
 class _QuietClient implements RcloneClient {
@@ -128,5 +130,81 @@ void main() {
       source: _direct,
     );
     expect(find.text('rclone (not running)'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a named, downloaded, beta or Web UI engine shows only the version',
+    (tester) async {
+      await _pump(
+        tester,
+        engine: _engine('v1.76.1', builtIn: false),
+        source: _direct,
+      );
+      expect(find.text('rclone v1.76.1'), findsOneWidget);
+      expect(find.textContaining('built in'), findsNothing);
+    },
+  );
+
+  group('whether the running engine came with Airclone', () {
+    bool builtIn({
+      bool isWeb = false,
+      bool inProcess = false,
+      bool isAndroid = false,
+      bool isBeta = false,
+      String? runningPath = '/opt/Airclone/rclone',
+      String? bundledPath = '/opt/Airclone/rclone',
+      String? overridePath = '',
+    }) => RcloneEngine.engineIsBuiltIn(
+      isWeb: isWeb,
+      inProcess: inProcess,
+      isAndroid: isAndroid,
+      isBeta: isBeta,
+      runningPath: runningPath,
+      bundledPath: bundledPath,
+      overridePath: overridePath,
+    );
+
+    test('the bundled desktop binary that came beside the app', () {
+      expect(builtIn(), isTrue);
+    });
+
+    test('a program named in Settings is another rclone', () {
+      expect(
+        builtIn(
+          runningPath: '/opt/custom/rclone',
+          overridePath: '/opt/custom/rclone',
+        ),
+        isFalse,
+      );
+    });
+
+    test('a downloaded or updated engine in the app data dir is not', () {
+      expect(
+        builtIn(runningPath: '/app-data/engine/rclone', overridePath: ''),
+        isFalse,
+      );
+    });
+
+    test('a beta chosen in Settings is not', () {
+      expect(builtIn(isBeta: true), isFalse);
+    });
+
+    test('the Web UI host engine is not', () {
+      expect(
+        builtIn(isWeb: true, runningPath: null, bundledPath: null),
+        isFalse,
+      );
+    });
+
+    test('the in-process library and Android APK engine are', () {
+      expect(
+        builtIn(inProcess: true, runningPath: null, bundledPath: null),
+        isTrue,
+      );
+      expect(
+        builtIn(isAndroid: true, runningPath: null, bundledPath: null),
+        isTrue,
+      );
+    });
   });
 }

@@ -120,10 +120,18 @@ void main() {
   });
 
   test('the About line on every platform', () {
-    expect(engineAboutLabel('v1.76.1'), 'rclone v1.76.1, built in');
+    expect(engineAboutLabel('v1.76.1'), 'rclone v1.76.1');
+    expect(
+      engineAboutLabel('v1.76.1', builtIn: true),
+      'rclone v1.76.1, built in',
+    );
     expect(engineAboutLabel(null), 'rclone (not running)');
     expect(
       engineAboutLabel(_beta, built: DateTime.utc(2026, 12, 21)),
+      'rclone 1.77.0 beta 10947, built December 21, 2026',
+    );
+    expect(
+      engineAboutLabel(_beta, built: DateTime.utc(2026, 12, 21), builtIn: true),
       'rclone 1.77.0 beta 10947, built December 21, 2026 · built in',
     );
   });

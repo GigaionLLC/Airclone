@@ -51,16 +51,11 @@ class SignInStart extends ConsumerWidget {
               const SizedBox(height: Space.x1),
               Text(
                 apple
-                    ? (state.reconnect
-                          ? 'Use this when $label has stopped letting Airclone '
-                                'in — its sign-in expired or was revoked. '
-                                'Apple sends a verification code to the Apple '
-                                'devices signed in to your Apple Account. '
-                                'Only the sign-in is replaced; every other '
-                                'setting stays as it is.'
-                          : 'Apple sends a verification code to the Apple '
-                                'devices signed in to your Apple Account. '
-                                'Airclone never sees your password.')
+                    ? 'Use this when $label has stopped letting Airclone '
+                          'in — its sign-in expired or was revoked. Apple '
+                          'sends a verification code to the Apple devices '
+                          'signed in to your Apple Account. Only the sign-in '
+                          'is replaced; every other setting stays as it is.'
                     : (state.reconnect
                           ? 'Use this when $label has stopped letting '
                                 'Airclone in — a sign-in that expired, was '
