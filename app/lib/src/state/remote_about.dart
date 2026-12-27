@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'engine_controller.dart';
+import 'flatpak_disk.dart';
 import 'reconnect.dart';
 import 'remotes_provider.dart';
 import 'sign_in_failure.dart';
@@ -205,10 +206,30 @@ class StorageBook extends Notifier<int> {
     final note = _notes[remote.fs] ??= _Note(remote);
     final question = note.out = Object();
     note.changed = false;
+    final fs = diskAboutFsFor(
+      remote: remote,
+      environment: ref.read(flatpakEnvironmentProvider),
+      flatpakInfo: ref.read(flatpakInfoProvider),
+      isDirectory: ref.read(flatpakDirectoryProbeProvider),
+    );
+    if (fs == null) {
+      // A Flatpak with only some folders allowed: the sandbox has no honest
+      // number for "Computer", so show no bar rather than a wrong one.
+      if (_over || !identical(note.out, question)) return;
+      note
+        ..out = null
+        ..known = true
+        ..at = ref.read(storageClockProvider)()
+        ..never = true
+        ..last = null
+        ..failures = 0;
+      state++;
+      return;
+    }
     RemoteAbout? answer;
     Object? error;
     try {
-      final res = await RcApi(client).operations.about(remote.fs);
+      final res = await RcApi(client).operations.about(fs);
       int? n(String k) => res[k] is num ? (res[k] as num).toInt() : null;
       answer = RemoteAbout(total: n('total'), used: n('used'), free: n('free'));
     } catch (e) {

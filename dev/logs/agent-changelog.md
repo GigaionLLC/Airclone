@@ -13,6 +13,25 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 09:10] - Flatpak: the real disk size for "Computer"
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/flatpak_disk.dart` (new)
+- `app/lib/src/state/remote_about.dart`
+- `app/test/flatpak_disk_test.dart` (new)
+- `wiki/core/07-state-context.md`, `wiki/core/14-performance-standards.md`
+- `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** None
+
+**Summary:** Inside a Flatpak the local root `/` is the sandbox's own tmpfs, so "Computer"
+showed the sandbox size (~7.5 GB) instead of the disk. A pure helper now picks the path
+`operations/about` asks about: `/run/host/etc` (host root, right also with a separate `/home`)
+when `[Context] filesystems=` grants `host`, every other disk unchanged, and no bar (never
+asked) in a Flatpak with only some folders. Outside a Flatpak nothing changes.
+
 ## [2026-12-27 07:55] - v1.4.0-rc3, build 182
 
 **Agent:** Claude Code (Claude Opus 5.6)
