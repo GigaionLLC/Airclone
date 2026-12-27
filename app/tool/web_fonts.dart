@@ -8,8 +8,12 @@
 ///     cd app
 ///     flutter build web --release --no-web-resources-cdn
 ///     dart tool/web_fonts.dart fetch            into build/web
+///     dart tool/web_fonts.dart fetch --from DIR use fonts already in DIR
 ///     dart tool/web_fonts.dart check DIR        is a packaged copy complete?
 ///     dart tool/web_fonts.dart renew            after a Flutter update
+///
+/// With --from, DIR holds the files at the paths web_fonts.sha256 lists. Every
+/// one is checked before anything is placed; a missing or different file fails.
 ///
 /// Which fonts: the list inside the installed Flutter. That they are the ones we
 /// looked at: web_fonts.sha256. About 22 MB, so they are not in git; a browser
@@ -247,6 +251,34 @@ class FontFetcher {
   }
 }
 
+/// Reads every font in [sums] from [source], refusing a missing or changed one.
+Map<String, File> localFonts(Directory source, Map<String, String> sums) {
+  if (!source.existsSync()) {
+    throw WebFontsError('No folder of web fonts at ${source.path}.');
+  }
+  final problems = <String>[];
+  final got = <String, File>{};
+  if (sums.isEmpty) problems.add('web_fonts.sha256 lists nothing');
+  sums.forEach((path, sum) {
+    final file = File('${source.path}/$path');
+    if (!file.existsSync()) {
+      problems.add('missing: $path');
+    } else if (_sum(file.readAsBytesSync()) != sum) {
+      problems.add('damaged: $path');
+    } else {
+      got[path] = file;
+    }
+  });
+  if (problems.isNotEmpty) {
+    throw WebFontsError(
+      'The web fonts in ${source.path} are not complete (${problems.length}): '
+      '${problems.take(5).join('; ')}. '
+      'Each one must match app/tool/web_fonts.sha256.',
+    );
+  }
+  return got;
+}
+
 /// Puts [fonts] into [webDir] and removes the ones of an earlier Flutter.
 void placeFonts(Map<String, File> fonts, Directory webDir) {
   final dir = Directory('${webDir.path}/$webFontsDir');
@@ -302,18 +334,45 @@ Future<void> main(List<String> args) async {
 
   try {
     switch (args) {
-      case ['fetch'] || ['fetch', _]:
+      case ['fetch', ...final rest]:
+        String? from;
+        final positional = <String>[];
+        for (var i = 0; i < rest.length; i++) {
+          final arg = rest[i];
+          if (arg == '--from') {
+            if (i + 1 >= rest.length) {
+              throw WebFontsError('--from needs a folder');
+            }
+            from = rest[++i];
+          } else if (arg.startsWith('--from=')) {
+            from = arg.substring('--from='.length);
+            if (from.isEmpty) throw WebFontsError('--from needs a folder');
+          } else if (arg.startsWith('-')) {
+            throw WebFontsError('unknown option: $arg');
+          } else {
+            positional.add(arg);
+          }
+        }
+        if (positional.length > 1) {
+          throw WebFontsError('fetch takes at most one web folder');
+        }
         final web = Directory(
-          args.length > 1 ? args[1] : '${app.path}/build/web',
+          positional.isEmpty ? '${app.path}/build/web' : positional.single,
         );
         if (!File('${web.path}/index.html').existsSync()) {
           throw WebFontsError('No web build in ${web.path}: build it first.');
         }
         final sums = known();
         checkSameList(wanted(), sums.keys.toSet());
-        final fetcher = FontFetcher(cache: cache);
-        placeFonts(await fetcher.fetch(sums.keys, sums), web);
-        stdout.writeln('Web fonts: ${fetcher.downloaded} downloaded.');
+        if (from != null) {
+          final fonts = localFonts(Directory(from), sums);
+          placeFonts(fonts, web);
+          stdout.writeln('Web fonts: ${fonts.length} taken from $from.');
+        } else {
+          final fetcher = FontFetcher(cache: cache);
+          placeFonts(await fetcher.fetch(sums.keys, sums), web);
+          stdout.writeln('Web fonts: ${fetcher.downloaded} downloaded.');
+        }
         check(web);
       case ['check', final dir]:
         check(Directory(dir));
@@ -339,7 +398,7 @@ Future<void> main(List<String> args) async {
         }
       default:
         throw WebFontsError(
-          'usage: dart tool/web_fonts.dart fetch [DIR] | check DIR | renew',
+          'usage: dart tool/web_fonts.dart fetch [--from DIR] [DIR] | check DIR | renew',
         );
     }
   } on WebFontsError catch (e) {

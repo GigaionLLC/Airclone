@@ -122,6 +122,56 @@ void main() {
     }
   });
 
+  group('a local folder instead of Google', () {
+    final sums = {thai: sum(font('thai')), emoji: sum(font('emoji'))};
+
+    Directory source() => Directory('${tmp.path}/fonts')..createSync();
+
+    void put(String path, List<int> bytes) {
+      final file = File('${tmp.path}/fonts/$path')
+        ..parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes);
+    }
+
+    test('takes every font when it matches its checksum', () {
+      put(thai, font('thai'));
+      put(emoji, font('emoji'));
+      final got = localFonts(source(), sums);
+      expect(got.keys, unorderedEquals([thai, emoji]));
+      expect(got[thai]!.readAsBytesSync(), font('thai'));
+      expect(got[emoji]!.readAsBytesSync(), font('emoji'));
+    });
+
+    test('a missing font is an error, naming it', () {
+      put(thai, font('thai'));
+      expect(
+        () => localFonts(source(), sums),
+        throwsA(
+          isA<WebFontsError>()
+              .having((e) => e.message, 'says missing', contains('missing'))
+              .having((e) => e.message, 'names the font', contains(emoji)),
+        ),
+      );
+      expect(
+        () => localFonts(Directory('${tmp.path}/none'), sums),
+        throwsA(isA<WebFontsError>()),
+      );
+    });
+
+    test('a wrong checksum is an error, naming the font', () {
+      put(thai, font('thai'));
+      put(emoji, font('wrong'));
+      expect(
+        () => localFonts(source(), sums),
+        throwsA(
+          isA<WebFontsError>()
+              .having((e) => e.message, 'says damaged', contains('damaged'))
+              .having((e) => e.message, 'names the font', contains(emoji)),
+        ),
+      );
+    });
+  });
+
   group('fetching', () {
     late HttpServer google;
     late Map<String, List<int>> answers;

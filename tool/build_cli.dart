@@ -54,11 +54,23 @@ Future<int> _run(List<String> args) async {
   }
 
   final dart = Platform.resolvedExecutable;
-  final pub = await _runToEnd(dart, const [
+  // Use the local pub cache first: a machine without internet has the
+  // packages after `pub get --offline`, but plain `dart pub get` still asks
+  // pub.dev for advisories and fails there. Fall back to the network when the
+  // cache cannot satisfy the lockfile.
+  var pub = await _runToEnd(dart, const [
     'pub',
     'get',
+    '--offline',
   ], workingDirectory: packageDir.path);
   if (pub == null) return 1;
+  if (pub.exitCode != 0) {
+    pub = await _runToEnd(dart, const [
+      'pub',
+      'get',
+    ], workingDirectory: packageDir.path);
+    if (pub == null) return 1;
+  }
   if (pub.exitCode != 0) {
     _printFailure('dart pub get failed in ${packageDir.path}', pub);
     return 1;

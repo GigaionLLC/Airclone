@@ -101,6 +101,35 @@ or macOS desktop app).
 A native **desktop** build also needs a **Rust toolchain** on `PATH`: `super_native_extensions`
 compiles a crate through cargokit.
 
+### Building without internet
+
+A build with no network during the build needs three inputs ready beforehand. Prepare them on a
+machine that has internet:
+
+- **Flutter 3.47.0 with its web files.** The SDK itself comes from Flutter's release archive. Its
+  web files — the web engine and the files that draw the app in the browser — come from Flutter's
+  download server when you run `flutter precache --web` (or any `flutter build web`) once.
+- **The Dart packages.** Run `flutter pub get` in `app/` and `dart pub get` in
+  `packages/airclone_wire/`; the packages come from `pub.dev` and stay in the pub cache. The two
+  packages inside this repository (`packages/airclone_rc`, `packages/airclone_ipc`) need no
+  download.
+- **The web fonts.** They are the files listed in `app/tool/web_fonts.sha256`, which
+  `dart tool/web_fonts.dart fetch` normally downloads from `fonts.gstatic.com`. Keep a copy in one
+  folder at the same relative paths as that file lists (for example `notosans/v37/...woff2`); a
+  connected build leaves exactly that folder in `app/.dart_tool/web_fonts/`.
+
+Then, with no network:
+
+1. In `app/`, `flutter pub get --offline` writes the package links from the pub cache.
+2. `flutter build web --release --no-web-resources-cdn --no-pub` builds the Web UI into
+   `app/build/web`. `--no-pub` stops Flutter from asking `pub.dev` again.
+3. `dart tool/web_fonts.dart fetch --from <fonts-folder>` (still in `app/`) takes the fonts from
+   your folder into `app/build/web/fallback-fonts` and checks every one against
+   `app/tool/web_fonts.sha256`. A missing or different font stops the build. Copy `app/build/web`
+   to `webui/` beside the program.
+4. From the repository root, `dart tool/build_cli.dart --out <folder>` builds `airclone-cli` (or
+   `airclone-cli.exe` on Windows) from the packages already in the pub cache, without the network.
+
 ### Local (Docker) — analyze, test, codegen
 ```powershell
 # Run docker via PowerShell (Git-Bash mangles `-w /work`). Pub cache is a named volume.
