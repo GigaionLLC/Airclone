@@ -7,6 +7,7 @@
 library;
 
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,9 +16,11 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/add_remote_controller.dart';
 import '../state/browser_controller.dart';
+import '../state/reconnect.dart';
 import '../state/remotes_provider.dart';
 import 'add_remote/advanced_form.dart';
 import 'add_remote/guided_steps.dart';
+import 'add_remote/icloud_steps.dart';
 import 'add_remote/own_client_id_step.dart';
 import 'add_remote/provider_picker.dart';
 import 'add_remote/sign_in_step.dart';
@@ -254,6 +257,12 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
 
       case AddPhase.question:
         final q = state.question;
+        if (state.provider != null &&
+            providerUsesCodeSignIn(state.provider) &&
+            isICloudQuestion(q?.name)) {
+          final step = icloudQuestionStep(q);
+          if (step != null) return step;
+        }
         if (isSharedClientIdQuestion(q)) return const SharedClientIdChoice();
         if (isOwnClientIdQuestion(q)) return OwnClientIdStep(question: q!);
         // rclone asks for a config token when the sign-in is being done
@@ -264,6 +273,13 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
 
       case AddPhase.setup:
         if (state.reconnect) return const SignInStart();
+        if (state.provider != null &&
+            providerUsesCodeSignIn(state.provider) &&
+            state.mode == AddMode.guided) {
+          // A guided iCloud sign-in still needs the Apple ID and password
+          // first; rclone asks for the verification code afterwards.
+          return const GuidedSetup();
+        }
         if (state.mode == AddMode.advanced) {
           return AdvancedForm(onSubmit: () => _onSubmit(state));
         }

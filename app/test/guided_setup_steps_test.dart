@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/state/add_remote_controller.dart';
+import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/state/remote_setup_recipes.dart';
 import 'package:airclone/src/ui/add_remote/guided_steps.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -230,6 +231,12 @@ void main() {
       expect(usesOAuth(fixture['b2']), isFalse);
       expect(usesOAuth(fixture['sftp']), isFalse);
       expect(usesOAuth(null), isFalse);
+    });
+
+    test('iCloud signs in by code, so it keeps the details form', () {
+      expect(providerUsesSignIn(fixture['iclouddrive']), isTrue);
+      expect(providerUsesCodeSignIn(fixture['iclouddrive']), isTrue);
+      expect(usesOAuth(fixture['iclouddrive']), isFalse);
     });
   });
 

@@ -165,7 +165,8 @@ void main() {
     t,
   ) async {
     final engine = await open(t);
-    expect(find.text('rclone $kStable'), findsOneWidget);
+    // Once in the Engine section and once in Settings → About, as on a computer.
+    expect(find.text('rclone $kStable'), findsNWidgets(2));
     expect(find.text('Use the newest beta'), findsNothing);
     await t.tap(find.text('Beta'));
     await settle(t);
@@ -244,7 +245,7 @@ void main() {
     expect(engine.asked, [kBeta]);
     expect(
       find.text('rclone 1.77.0 beta 10947, built December 21, 2026'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(find.text('Check for updates'), findsOneWidget, reason: 'the app');
 
@@ -261,7 +262,7 @@ void main() {
     await t.tap(find.text('Back to stable'));
     await settle(t);
     expect(engine.asked.last, 'stable');
-    expect(find.text('rclone $kStable'), findsOneWidget);
+    expect(find.text('rclone $kStable'), findsNWidgets(2));
     expect(find.text('Back on the stable engine.'), findsOneWidget);
   }, variant: desktop);
 
@@ -444,7 +445,7 @@ void main() {
     await open(t, version: kBeta);
     expect(
       find.text('rclone 1.77.0 beta 10947, built December 21, 2026'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(find.textContaining('test version of Airclone'), findsOneWidget);
   }, variant: desktop);

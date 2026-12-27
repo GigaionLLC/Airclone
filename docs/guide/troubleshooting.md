@@ -352,6 +352,38 @@ listed again. Where there is no such button, use **Edit** in the menu of the rem
 
 ---
 
+## iCloud asks to sign in again
+
+iCloud Drive and iCloud Photos keep a sign-in from Apple that can end: Apple stops accepting it,
+the trust token expires, or the saved password changes. Airclone then says `trust token expired,
+please reauth`, shows a `421` with `Invalid global session`, or reports `Missing
+X-APPLE-WEBAUTH-TOKEN`. Those errors carry a **Sign in again** button.
+
+Press **Sign in again** — on the message in the folder, in a failed **Test connection**, or in the
+remote's menu (on a phone, the **⋯** sheet). iCloud has no browser sign-in: Apple sends a
+verification code to the Apple devices signed in to your Apple Account. Type that code on the
+**Enter the verification code** screen.
+
+- **No Apple device?** Type `sms` instead of a code, choose one of your trusted phone numbers, and
+  type the code from the text message. A blank or wrong code keeps the same screen so you can try
+  again.
+- **Apple asks for the password.** If Apple no longer accepts the saved password, Airclone asks for
+  your Apple Account password and lets you type it in before it sends the code.
+- **Only the sign-in changes.** Your folders, name and other settings stay as they are. Closing the
+  dialog leaves the saved remote in place.
+
+**Web access to iCloud must be on.** Apple requires iCloud data access on the web for rclone's
+iCloud sign-in, and turning it off blocks it. On iPhone or iPad with iOS or iPadOS 26.4 or later:
+open **Settings**, tap your name, tap **iCloud**, tap **iCloud.com**, and turn on **Allow Data
+Access**. On earlier versions: **Settings → [your name] → iCloud → Access iCloud Data on the Web**.
+On a Mac the same switches are under **System Settings → [your name] → iCloud** (**Data Access on
+iCloud.com** on macOS 26.4 or later, otherwise **Access iCloud Data on the Web**). If **Advanced
+Data Protection** is on, it turns web access off automatically; turn it back on there and approve
+the request from a trusted device. Apple's page for these switches is
+[Manage web access to your iCloud data](https://support.apple.com/en-us/102630).
+
+---
+
 ## Google Drive or Google Photos is slow, or says there are too many requests
 
 From April 1, 2027, Google limits the sign-in that every app with rclone shares. A sign-in of your own is
