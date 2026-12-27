@@ -197,6 +197,8 @@ remote = seen:
 [plain]
 type = alias
 remote = $d
+[local]
+type = local
 [names]
 type = crypt
 remote = real:$d
@@ -462,6 +464,119 @@ remote = real:$d
       }
       await kept(r, '');
     });
+
+    // A disk path is followed by the engine's own flag on every kind of disk.
+    final diskKinds = <(String, Remote Function())>[
+      (
+        'bare disk path',
+        () => Remote(
+          name: 'disk',
+          type: 'local',
+          fs: '${home.path}/d/',
+          isLocal: true,
+        ),
+      ),
+      (
+        'local remote',
+        () => Remote(name: 'local', type: 'local', fs: 'local:${home.path}/d/'),
+      ),
+      ('alias to a disk', () => _remote('plain')),
+    ];
+    bool isLink(String path) =>
+        FileSystemEntity.typeSync(path, followLinks: false) ==
+        FileSystemEntityType.link;
+
+    for (final (label, remote) in diskKinds) {
+      test('$label: without --copy-links a move keeps its link', () async {
+        await start();
+        final r = remote();
+        await fill(r, '');
+        final job = await move(r, 'dir', out(), 'moved');
+        expect(job.error, isNull);
+        expect(File('${home.path}/out/moved/f').existsSync(), isTrue);
+        expect(isLink('${home.path}/out/moved/in'), isTrue);
+        await kept(r, '');
+      });
+
+      test(
+        '$label: without --copy-links a single rename keeps its link',
+        () async {
+          await start();
+          final r = remote();
+          await fill(r, '');
+          await box.read(fileOpsProvider).rename(r, 'dir', 'dir2', isDir: true);
+          expect(isLink(await own(r, 'dir2/in')), isTrue);
+          expect(await gone(r, 'dir'), isTrue);
+          await kept(r, '');
+        },
+      );
+
+      test(
+        '$label: with --copy-links a single rename keeps its link',
+        () async {
+          await start(['--copy-links']);
+          final r = remote();
+          await fill(r, '');
+          await box.read(fileOpsProvider).rename(r, 'dir', 'dir2', isDir: true);
+          expect(isLink(await own(r, 'dir2/in')), isTrue);
+          expect(await gone(r, 'dir'), isTrue);
+          await kept(r, '');
+        },
+      );
+
+      test(
+        '$label: with --copy-links moving dir away empties nothing',
+        () async {
+          await start(['--copy-links', '--exclude', 'Thumbs.db']);
+          final r = remote();
+          await fill(r, '');
+          final job = await move(r, 'dir', out(), 'moved');
+          expect(job.status, JobStatus.failed);
+          expect(job.error, contains('link to another folder'));
+          expect(isLink(await own(r, 'dir/in')), isTrue);
+          expect(Directory('${home.path}/out/moved').existsSync(), isFalse);
+          await kept(r, '');
+        },
+      );
+
+      test(
+        '$label: with --copy-links a rename with a filter empties nothing',
+        () async {
+          await start(['--copy-links', '--exclude', 'Thumbs.db']);
+          final r = remote();
+          await fill(r, '');
+          await expectLater(
+            box.read(fileOpsProvider).rename(r, 'dir', 'dir2', isDir: true),
+            throwsA(
+              isA<RcloneException>().having(
+                (e) => e.message,
+                'why',
+                contains('link to another folder'),
+              ),
+            ),
+          );
+          expect(isLink(await own(r, 'dir/in')), isTrue);
+          expect(await gone(r, 'dir2'), isTrue);
+          await kept(r, '');
+        },
+      );
+
+      test(
+        '$label: with --copy-links moved and renamed, links go along',
+        () async {
+          await start(['--copy-links']);
+          final r = remote();
+          await fill(r, '');
+          final job = await move(r, 'dir', r, 'full/dir');
+          expect(job.error, isNull);
+          await box
+              .read(fileOpsProvider)
+              .rename(r, 'full/dir', 'dir2', isDir: true);
+          expect(isLink(await own(r, 'full/dir2/in')), isTrue);
+          await kept(r, '');
+        },
+      );
+    }
 
     test('the undo of a move that has got a link since', () async {
       await start();

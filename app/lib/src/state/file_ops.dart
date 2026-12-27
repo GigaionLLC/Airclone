@@ -444,7 +444,7 @@ class FileOps {
     }
     final link =
         await links.linkInRename(from) ??
-        await links.following.linkInRename(from);
+        await links.anyDisk.linkInRename(from);
     if (link != null) {
       throw RcloneException(
         method,
