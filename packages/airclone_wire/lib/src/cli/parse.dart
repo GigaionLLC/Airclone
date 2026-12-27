@@ -137,7 +137,7 @@ class SettingsAction extends CliAction {
         final placeText = _displayArg(args['place']);
         final path = args['path'];
         final place = path is String && path.isNotEmpty
-            ? '$placeText:$path'
+            ? '$placeText:${_displayArg(path)}'
             : placeText;
         final permissions = (args['permissions'] as List?)?.join(', ') ?? '';
         return [

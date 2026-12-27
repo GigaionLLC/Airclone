@@ -469,6 +469,25 @@ void main() {
     },
   );
 
+  test('mcp allow shows control signs in the path as marks', () async {
+    final term = TestTerminal()..answer = 'yes';
+    final result = await run([
+      'mcp',
+      'allow',
+      'Google Drive:evil\u001b[31m',
+      'look',
+    ], terminal: term);
+    expect(result.code, 0);
+    final out = result.terminal.out.toString();
+    expect(out, contains('"Google Drive:evil\u27E6U+001B\u27E7[31m"'));
+    expect(out.contains('\u001b'), false);
+    expect(settingsFrames.last['args'], {
+      'place': 'Google Drive',
+      'path': 'evil\u001b[31m',
+      'permissions': ['look'],
+    });
+  });
+
   test(
     'allow and deny say the place label the app returns, including the folder',
     () async {
