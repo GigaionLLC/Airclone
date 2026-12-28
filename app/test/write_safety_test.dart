@@ -848,6 +848,69 @@ void main() {
     });
   });
 
+  group('in a browser', () {
+    ProviderContainer browser(_Disk disk) =>
+        _container(disk, [inBrowserProvider.overrideWithValue(true)]);
+    const changes = [
+      'operations/movefile',
+      'operations/copyfile',
+      'operations/mkdir',
+      'operations/deletefile',
+      'sync/move',
+      'sync/copy',
+    ];
+
+    test('a move that would replace a file or folder is refused', () async {
+      for (final (from, to) in [('a/f', 'b/f'), ('a/d', 'b/d')]) {
+        final files = {'a/f': 'new', 'b/f': 'old', 'a/d/x': '1', 'b/d/x': '2'};
+        final disk = _Disk(files);
+        final job = await _move(browser(disk), from, to);
+        expect(job.status, JobStatus.failed, reason: from);
+        expect(job.error, contains('the Web UI cannot replace files'));
+        expect(disk.files, files, reason: from);
+        expect(changes.expand(disk.sent), isEmpty, reason: from);
+      }
+    });
+
+    test('and so is a move with options into a folder with files', () async {
+      final files = {'a/d/x': '1', 'b/d/x': '2'};
+      final disk = _Disk(files);
+      final c = browser(disk);
+      await c
+          .read(transferServiceProvider)
+          .transferAdvancedRaw(
+            srcFs: 'gd:a/d',
+            dstFs: 'gd:b/d',
+            srcLabel: '',
+            dstLabel: '',
+            options: const TransferOptions(mode: TransferMode.move),
+          );
+      final job = await _over(c);
+      expect(job.error, contains('the Web UI cannot replace files'));
+      expect(disk.files, files);
+      expect(changes.expand(disk.sent), isEmpty);
+    });
+
+    test('a move to a free name and a replacing copy still work', () async {
+      final disk = _Disk({'a/f': 'new', 'a/g': 'moved', 'b/f': 'old'});
+      final c = browser(disk);
+      final moved = await _move(c, 'a/g', 'b/g', replaces: false);
+      expect(moved.status, JobStatus.success, reason: moved.error);
+      final copied = await _move(c, 'a/f', 'b/f', type: JobType.copy);
+      expect(copied.status, JobStatus.success, reason: copied.error);
+      expect(disk.files, {'a/f': 'new', 'b/f': 'old', 'b/g': 'moved'});
+      // This fake writes nothing for a copy: the call is what was asked.
+      expect(disk.sent('operations/copyfile').single['dstRemote'], 'b/f');
+    });
+
+    test('elsewhere the same move replaces', () async {
+      final disk = _Disk({'a/f': 'new', 'b/f': 'old'});
+      final job = await _move(_container(disk), 'a/f', 'b/f');
+      expect(job.status, JobStatus.success, reason: job.error);
+      expect(disk.files, {'b/f': 'new'});
+    });
+  });
+
   group('a move with options', () {
     Future<Job> run(
       ProviderContainer c,
