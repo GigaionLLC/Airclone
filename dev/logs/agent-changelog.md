@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 19:00] - QR gzip: the pure Dart encoder for the browser only
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/qr_gzip{,_io,_web}.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/offline_qr_dialog.dart`, `app/test/web_ui_config_test.dart`, `docs/guide/config-and-devices.md`
+
+**Database/API Changes:** None.
+
+**Summary:** Review: the pure Dart gzip on every platform packed 8 % worse than zlib on long tokens, so a config that fit 39 QR codes in 1.4.2 was refused. Computers and phones compress with `dart:io` again, chosen by conditional import; only the browser takes the pure Dart encoder, which tries a 32 KB and a 1 KB window and keeps the shorter. The same case then takes 39 codes there too. The "too large" message now names Export File Config.
+
 ## [2026-12-28 17:30] - Web UI: a download's link is revoked; the QR gzip is tested for real
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

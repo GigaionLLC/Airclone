@@ -3,7 +3,6 @@ import 'dart:io' show gzip;
 import 'dart:math' show Random, min;
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart' show GZipEncoderWeb;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'config_io.dart'
@@ -12,6 +11,7 @@ import 'config_io.dart'
         CorruptEnvelope,
         openConfigEnvelopeBytes,
         sealConfigEnvelopeBytes;
+import 'qr_gzip.dart';
 
 /// The OFFLINE, self-contained config QR (dev/archive-plans/config-portability-plan.md §5,
 /// user-requested 2026-07). Unlike the LAN pairing QR (`airclone-cfg:v3|url|salt|
@@ -102,12 +102,7 @@ bool isOfflineQrPayload(String raw) => raw.startsWith(kOfflineQrPrefix);
 String canonicalOfflineCode(String code) =>
     code.replaceAll(RegExp(r'[\s-]'), '');
 
-/// gzip in pure Dart, on every platform: a browser has no zlib in `dart:io`,
-/// which throws there. So the tests run the very encoder a browser runs.
-@visibleForTesting
-List<int> gzipBytes(List<int> data) => const GZipEncoderWeb().encodeBytes(data);
-
-/// How a payload builder compresses. [gzipBytes], unless a test watches it.
+/// How a payload builder compresses: [gzipBytes], unless a test says.
 typedef Gzip = List<int> Function(List<int> data);
 
 /// Builds the offline QR payload for [configText] under [code]:

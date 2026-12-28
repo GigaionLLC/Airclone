@@ -199,7 +199,7 @@ class _OfflineQrDialogState extends ConsumerState<_OfflineQrDialog> {
         _busy = false;
         _formError =
             'This config is too large even for a batch of offline QR codes. '
-            'Choose fewer remotes and try again.';
+            'Choose fewer remotes and try again, or use "Export File Config".';
       });
     } catch (e) {
       if (!mounted) return;

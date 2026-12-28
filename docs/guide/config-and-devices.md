@@ -227,7 +227,9 @@ can be attacked at leisure.
 Airclone splits it across several codes, which then cycle on their own on the computer's screen.
 Point the phone at the square and leave it there; it collects them in any order and shows "Scanned X
 of Y codes". The arrows and the pause button let you hold one code still if you prefer. A config too
-large even for a batch (more than 40 codes) is refused — choose fewer remotes and try again.
+large even for a batch (more than 40 codes) is refused — choose fewer remotes and try again, or use
+`Export File Config`. The Web UI packs the codes with another compressor than the app, so a config
+close to the limit can be refused there while the app on the computer still takes it.
 
 ### Where QR works, and where it does not
 
