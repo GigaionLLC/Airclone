@@ -120,6 +120,17 @@
        app/pubspec.yaml (test/linux_metainfo_test.dart), and its date must be the
        day of the release: a date in the future fails validation. -->
   <releases>
+    <release version="1.5.0" date="2026-12-28">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.5.0</url>
+      <description>
+        <p>
+          A new box in the transfer window, Keep file details (metadata), copies
+          permissions, owner, extra attributes and cloud details with each file,
+          where both sides support them. It is off unless you tick it, and the
+          choice can be remembered for new tasks.
+        </p>
+      </description>
+    </release>
     <release version="1.4.2" date="2026-12-28">
       <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.2</url>
       <description>

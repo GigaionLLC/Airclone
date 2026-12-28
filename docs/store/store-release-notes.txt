@@ -1,5 +1,4 @@
-Airclone 1.4.2
+Airclone 1.5.0
 
-• iCloud: Airclone removes spaces around the Apple ID and writes an e-mail Apple ID in lower case.
-• The keyboard no longer changes a password while it is shown.
-• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
+• New in Transfer options: "Keep file details (metadata)", off unless you tick it. "Use this choice for new tasks" remembers it. Saved tasks stay as they are, and copies started without that window do not use it.
+• The QR code scanner is new and open source. Google's scanning library is gone and the app is about 2 MB smaller. The scanner uses the camera only, not the microphone or your photos.
