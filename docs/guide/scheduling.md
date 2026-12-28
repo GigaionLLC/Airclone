@@ -334,6 +334,17 @@ established**. The first two-way run matches both sides and cannot be undone, so
 it has to be started by hand, from a confirmation that shows which side wins.
 Once that has happened, the schedule behaves normally.
 
+The same goes for `airclone --run-task <id>`, which Windows uses for a daily or weekly
+schedule with "Also run while Airclone is closed". It runs nothing, touches no file on
+either side, ends with exit code 1, and writes this into the task's history:
+
+> Not run: this two-way task has not had its first run. Open Airclone and run it once,
+> where you choose which side wins.
+
+Earlier versions did run such a task from the command line, as a first run with the left
+side winning, every time. That could bring back deleted files and replace newer files on
+the right side. If you relied on that, open Airclone and run the task once from the list.
+
 ## Changing, pausing or removing a schedule
 
 - **Change it**: alarm button → adjust → `Save`. On Windows the background

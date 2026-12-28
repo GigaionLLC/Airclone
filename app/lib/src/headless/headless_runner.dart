@@ -19,6 +19,7 @@ import '../state/settings_controller.dart';
 import '../state/settings_file.dart';
 import '../state/task_kind.dart';
 import '../state/task_run_gate.dart';
+import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/transfer_service.dart';
@@ -502,6 +503,30 @@ Future<int> runSelected(
       return;
     }
     try {
+      // A two-way task without its first run is not run from here: that run is
+      // a resync, which brings deleted files back and lets one side overwrite
+      // the other, and only the user chooses which. The in-app scheduler,
+      // `--run-due` and the Assistant leave such a task alone too. Not stamped
+      // as run; said in its history, where someone with a schedule looks.
+      if (_needsFirstRun(t)) {
+        // Awaited: with nothing to run, the process ends right after this.
+        await tasksCtrl.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: kNeedsFirstRunRefusal,
+            duration: Duration.zero,
+          ),
+        );
+        results[t.id] = HeadlessTaskResult(
+          taskId: t.id,
+          name: t.name,
+          ok: false,
+          error: kNeedsFirstRunRefusal,
+        );
+        return;
+      }
       // Stamp lastRun before dispatch (mirrors SchedulerController.tick) so a
       // later --run-due can't treat this slot as still pending.
       tasksCtrl.update(t.copyWith(lastRun: now));
@@ -619,6 +644,18 @@ Future<int> runSelected(
     summary.add(r.summaryLine);
   }
   return exitCodeForRun([for (final r in ordered) r.ok], timedOut: timedOut);
+}
+
+/// Recorded instead of running a two-way task that has no baseline yet.
+const String kNeedsFirstRunRefusal =
+    'Not run: this two-way task has not had its first run. Open Airclone and '
+    'run it once, where you choose which side wins.';
+
+/// Whether [t] would run two-way without a baseline, as it is run here: a
+/// backup only copies, whatever is saved in it.
+bool _needsFirstRun(TransferTask t) {
+  final options = optionsToRun(t);
+  return options.mode == TransferMode.bisync && !options.baselineEstablished;
 }
 
 /// Whether a headless run of [t] must be refused because its source has

@@ -330,7 +330,7 @@ class TasksController extends Notifier<List<TransferTask>> {
   /// Prepends a run outcome to the task's [TransferTask.history] (newest first),
   /// caps it at the 10 most recent, and persists. No-op if [id] isn't found — the
   /// task may have been deleted while its run was still in flight.
-  void recordRun(String id, TaskRunRecord r) {
+  Future<void> recordRun(String id, TaskRunRecord r) {
     state = [
       for (final t in state)
         if (t.id == id)
@@ -343,7 +343,7 @@ class TasksController extends Notifier<List<TransferTask>> {
         else
           t,
     ];
-    _persist();
+    return _persist();
   }
 }
 

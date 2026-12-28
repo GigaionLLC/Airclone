@@ -1531,6 +1531,17 @@ class _ScheduleDialogState extends ConsumerState<_ScheduleDialog> {
                       if (_runWhileClosed) unawaited(_refreshBgPasswordGate());
                     },
                   ),
+                  if (_runWhileClosed &&
+                      widget.task.options.mode == TransferMode.bisync &&
+                      !widget.task.options.baselineEstablished)
+                    Padding(
+                      padding: const EdgeInsets.only(left: Space.x1),
+                      child: Text(
+                        'Needs first run — it will not run until you have run '
+                        'it once from this list.',
+                        style: TextStyle(color: c.warning, fontSize: 11),
+                      ),
+                    ),
                   if (_bgPasswordError != null)
                     Padding(
                       padding: const EdgeInsets.only(left: Space.x1),
