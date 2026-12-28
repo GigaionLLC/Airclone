@@ -11,6 +11,7 @@ What it does for an F-Droid build (after `flutter pub get`):
     a prebuilt archive from GitHub;
   * patches media_kit_libs_android_video so Gradle does not download the
     prebuilt libmpv jars; the recipe builds and copies them itself;
+  * turns off the dependency metadata block that Gradle adds to the APK;
   * removes the cloud service logo assets, which are trademarks of their
     owners and not under Airclone's license (the app falls back to its own
     cloud icon), and drops their entries from app/pubspec.yaml.
@@ -304,6 +305,27 @@ def strip_service_logos(app_dir: Path) -> None:
     print(f"fdroid_hooks: removed service_logos entries from {pubspec}")
 
 
+GRADLE_NO_DEPINFO = """
+// F-Droid: no Google "dependency metadata" signing block in the APK.
+android {
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+"""
+
+
+def disable_dependency_metadata(app_dir: Path) -> None:
+    path = app_dir / "android" / "app" / "build.gradle.kts"
+    text = path.read_text(encoding="utf-8")
+    if "dependenciesInfo" in text:
+        print(f"fdroid_hooks: {path} already sets dependenciesInfo")
+        return
+    path.write_text(text + GRADLE_NO_DEPINFO, encoding="utf-8")
+    print(f"fdroid_hooks: patched {path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["prepare"])
@@ -322,6 +344,7 @@ def main() -> None:
     patch_pdfium_hook(pub_cache, args.pdfium_so)
     patch_media_kit_gradle(pub_cache)
     strip_service_logos(app_dir)
+    disable_dependency_metadata(app_dir)
     if args.pdfium_dir:
         patch_pdfium_steps(Path(args.pdfium_dir))
     if args.libmpv_dir:
