@@ -170,6 +170,14 @@ dependencies:
   unorm_dart: ^0.3.4
 
   shared_preferences_platform_interface: any
+
+dependency_overrides:
+  # The iPhone half of the camera plugin, without its microphone code (Apple
+  # can ask for a purpose string for code that is only there). See
+  # ../packages/camera_avfoundation/README.md; test/no_microphone_test.dart.
+  camera_avfoundation:
+    path: ../packages/camera_avfoundation
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

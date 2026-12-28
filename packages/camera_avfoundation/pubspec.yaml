@@ -1,0 +1,28 @@
+# A copy of camera_avfoundation 0.11.1 (BSD-3-Clause, flutter.dev) without the
+# microphone. See README.md before changing anything.
+name: camera_avfoundation
+description: iOS implementation of the camera plugin.
+repository: https://github.com/flutter/packages/tree/main/packages/camera/camera_avfoundation
+issue_tracker: https://github.com/flutter/flutter/issues?q=is%3Aissue+is%3Aopen+label%3A%22p%3A+camera%22
+version: 0.11.1
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+flutter:
+  plugin:
+    implements: camera
+    platforms:
+      ios:
+        pluginClass: CameraPlugin
+        dartPluginClass: AVFoundationCamera
+        sharedDarwinSource: true
+
+dependencies:
+  camera_platform_interface: ^2.15.0
+  flutter:
+    sdk: flutter
+  meta: ^1.10.0
+  stream_transform: ^2.0.0

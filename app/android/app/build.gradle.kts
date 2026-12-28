@@ -123,8 +123,10 @@ dependencies {
     // empties the little artifact that class came from, so the app names Guava
     // itself. The camera plugin's version: nothing is added to the app.
     implementation("com.google.guava:guava:33.8.0-android")
-    // ML Kit used to bring this version of AppCompat. Without this line the
-    // fingerprint unlock's library would fall back to 1.2.0.
+    // Not needed to build. ML Kit used to bring this version of AppCompat into
+    // the app; without the line, androidx.biometric (the fingerprint unlock)
+    // gets the 1.2.0 it asks for, and its dialog on old Android would run on
+    // older code than every release so far has shipped.
     implementation("androidx.appcompat:appcompat:1.6.1")
 }
 

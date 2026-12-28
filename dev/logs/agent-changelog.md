@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 05:20] - iPhone: no microphone code
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/camera_avfoundation/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/no_microphone_test.dart` (new), `app/android/app/build.gradle.kts` (comment), `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** A copy of `camera_avfoundation` 0.11.1 without audio capture or the microphone permission replaces the published plugin through `dependency_overrides`; a test scans the iOS plugins and the copied camera packages for microphone code. Not compiled: no Mac.
+
 ## [2026-12-28 04:15] - Web build without the scanner's ready-built files
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
