@@ -13,7 +13,6 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
-<<<<<<< HEAD
 ## [2026-12-28 23:20] - The weekly CI run uses GitHub's Mac
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
@@ -23,7 +22,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** None
 
 **Summary:** The weekly `schedule` run of `ci.yml` asked for our Mac runner, which does not take that event and takes nothing else while such a job waits. The line now names the events that get it; the guard test fails when a workflow with another trigger does not; the triage playbook says what to do when Mac jobs stay queued.
-=======
+
 ## [2026-12-28 23:50] - Web UI: a move that would replace is refused
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
@@ -33,7 +32,6 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** None
 
 **Summary:** A move that sets the old file aside needs the list of what was set aside, which a browser does not keep, so a browser now fails such a move before anything is touched. It never started before: `LeftoverStore` read `dart:io`'s `pid` while being made. That number is now read at first use, which also ends the home screen's `pageerror: Error`.
->>>>>>> lane/webui-500
 
 ## [2026-12-28 21:00] - --run-task no longer resyncs by itself
 
@@ -711,7 +709,6 @@ then reports where the item ended up.
 
 **Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
 
-
 ## [2026-12-26 08:43] - Keep both when accents are written in different ways
 
 **Agent:** Codex (GPT-6)
@@ -721,7 +718,6 @@ then reports where the item ended up.
 **Database/API Changes:** None
 
 **Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
-
 
 ## [2026-12-26 08:40] - Check the agreed destination again before replacing
 
@@ -733,7 +729,6 @@ then reports where the item ended up.
 
 **Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
 
-
 ## [2026-12-26 08:32] - Check file operations with replayable random trees
 
 **Agent:** Codex (GPT-6)
@@ -743,7 +738,6 @@ then reports where the item ended up.
 **Database/API Changes:** None
 
 **Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
-
 
 ## [2026-12-26 08:25] - Make hidden signs in names visible
 
@@ -757,7 +751,6 @@ then reports where the item ended up.
 
 **Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
 
-
 ## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -765,7 +758,6 @@ then reports where the item ended up.
 **Files Modified:** new `app/lib/src/state/disk_links.dart`; `transfer_service.dart`, `file_ops.dart`, `set_aside.dart` and `archive_service.dart` next to it; `copy_links_test.dart`, `write_safety_test.dart`; the transfer guide and the file browser page.
 
 **Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
-
 
 ## [2026-12-26 09:00] - A wrong config password is asked for again
 
@@ -3078,7 +3070,6 @@ CI job-by-job rather than by run badge found a job that had been failing for fiv
    no default. Every call site now passes `with: { toolchain: stable }`, and Dependabot is told to
    leave that one alone, since it would resolve the pin backwards onto the tag.
 
-
 ## [2026-09-19] - Contributions become Gigaion's, and the actions beside our keys stop floating
 
 **Agent:** Claude Opus 5 - `main`
@@ -3117,7 +3108,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    required with no default, so the day someone moves the pin there, an unstated toolchain becomes
    an exit 1. The input says it out loud instead.
 
-
 ## [2026-09-19] - v0.13.8 sent to all three app stores
 
 **Agent:** Claude Opus 5 - `main`
@@ -3138,7 +3128,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    every store first (`asc-release` / `submit-msstore` / `publish-play` / `promote-play`). They read
    real state and write nothing.
 
-
 ## [2026-09-19] - v0.13.9: a remembered drive letter never survived a restart
 
 **Agent:** Claude Opus 5 - `main`
@@ -3156,7 +3145,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    it. The fix is the `TasksController.ready` pattern: writes wait for the load, and the one reader
    that acts on the answer re-checks once it lands. Check other build()-returns-empty stores with the
    same shape before trusting what they say in their first microtasks.
-
 
 ## [2026-09-15] - v0.13.8: a self-updater, and a crash that was never ours
 
@@ -3195,7 +3183,6 @@ Stores; issue #5 closed.
 
 **Still a person's job:** the release signing key (`dev/update/signing-key-setup.md`). Until it
 exists the updater refuses to install anything, which is the safe half of not having one.
-
 
 ## [2026-09-14] - v0.13.7: nobody could type on Linux, and how that was proved
 
@@ -3246,7 +3233,6 @@ update_trust, update_fetch), new `dev/linux/test-keyboard.sh` + `keycontrol_main
 on the reporter's box), mounting from a Flatpak with the host permission granted, and anything
 about mounting on macOS.
 
-
 ## [2026-09-13] - v0.13.6: mounting never worked on Linux, and the Flatpak can mount after all
 
 **Agent:** Claude Opus 5 - `main`
@@ -3289,7 +3275,6 @@ v0.13.4 shipped with no Linux downloads (see below); its and v0.13.5's notes now
 whether rclone unmounts it on exit - it checks `/proc/self/mountinfo` first, which may not see a host
 mount), the AppImage's spare `libGLESv2` on a machine that needs it, and anything about macOS mounting.
 
-
 ## [2026-09-12] - v0.13.2: two user-found bugs, and v0.13.2 to all three stores
 
 **Agent:** Claude Opus 5 - `main`
@@ -3322,7 +3307,6 @@ same as proving the RC accepts it over HTTP. The listing fix was re-verified by 
 **Also in this run:** issue #4 finished (preview operations reachable on every platform, not just a
 phone - they were absent entirely on iOS and in the Web UI), and
 `dev/plans/advanced-file-manager-research.md` written as RESEARCH ONLY.
-
 
 ## [2026-09-12] - v0.8.3 through v0.13.1: a browser, a security audit, and the disk you do not have
 
@@ -3381,7 +3365,6 @@ or the generic `key = value` rule mangles the header before it matches.
   that, which is the kind of thing you find out by seeing a build in testing you did not send.
 - `dev/plans/advanced-file-manager-research.md` is **research, not a task list** — bulk transfers,
   multi-user and federation, with the finding that transfers are already parallel and unbounded.
-
 
 ## [2026-09-09] - v0.8.0: backups, a scheduler you can find, and the runs nobody is watching
 
@@ -3623,7 +3606,6 @@ not the one that runs, and that tab is what people copy out and run by hand.
 release, which is what actually runs `flutter analyze` and `dart format --set-exit-if-changed`; the
 published v0.7.6 release carries all 11 artifacts.
 
-
 ## [2026-09-06] - 0.7.5 submitted to Apple from CI, and a documentation library brought back to the tree
 
 **Agent:** Claude Opus 5 - `main`
@@ -3672,7 +3654,6 @@ again and its diffs can be reviewed.
 
 **Verified:** 740 tests pass, `flutter analyze` clean, `dart format` clean, `check-docs.py` reports
 0 broken links across 114 docs.
-
 
 ## [2026-09-06] - v0.7.5, and the Apple release lanes stop minting a certificate per run
 

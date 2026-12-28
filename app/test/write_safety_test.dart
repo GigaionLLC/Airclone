@@ -18,6 +18,7 @@ import 'package:airclone/src/state/delete_service.dart';
 import 'package:airclone/src/state/disk_identity.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
+import 'package:airclone/src/state/in_browser.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/leftovers.dart';
 import 'package:airclone/src/state/name_conflict.dart';

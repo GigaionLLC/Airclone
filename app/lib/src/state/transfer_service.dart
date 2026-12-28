@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' show max;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
@@ -15,6 +14,7 @@ import 'file_undo.dart';
 import 'follows_links.dart';
 import 'file_ops.dart';
 import 'host_platform.dart';
+import 'in_browser.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
@@ -2376,9 +2376,6 @@ class _ReplacingFolder extends _Replacing {
     }
   }
 }
-
-/// Whether the app runs in a web page. A provider, so that tests can say so.
-final inBrowserProvider = Provider<bool>((_) => kIsWeb);
 
 final transferServiceProvider = Provider<TransferService>(
   (ref) => TransferService(ref),
