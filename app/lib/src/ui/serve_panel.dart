@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
+
 import '../rclone/models/remote.dart';
 import '../state/remotes_provider.dart';
 import '../state/serve_controller.dart';
@@ -352,6 +354,11 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
                 TextField(
                   controller: _pass,
                   obscureText: !_showPass,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  smartDashesType: SmartDashesType.disabled,
+                  smartQuotesType: SmartQuotesType.disabled,
+                  textCapitalization: TextCapitalization.none,
                   decoration:
                       _dec(
                         c,

@@ -1,5 +1,7 @@
 import 'package:file_selector/file_selector.dart';
+
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -608,6 +610,11 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
           controller: controller,
           obscureText: true,
           autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
+          textCapitalization: TextCapitalization.none,
           onSubmitted: (_) => _submitSecret(envelope),
           decoration: InputDecoration(
             isDense: true,

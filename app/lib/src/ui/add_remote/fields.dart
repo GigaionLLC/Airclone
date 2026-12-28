@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../../state/reconnect.dart';
 import '../../state/remote_setup_recipes.dart';
 import '../theme/tokens.dart';
 import '../overflow_name.dart';
@@ -54,6 +55,45 @@ class LabeledField extends StatelessWidget {
   }
 }
 
+/// How a field's keyboard should treat the text beyond hiding it.
+///
+/// Passwords, keys and tokens must arrive exactly as typed: no autocorrect,
+/// suggestions, smart dashes or quotes, and no capital at the start — also
+/// while the eye shows them. Mail addresses and user names must at least not
+/// be corrected, and the Apple ID gets the e-mail keyboard.
+enum TextEntryKind { ordinary, secret, email, userName }
+
+/// Classifies an rclone option name for its keyboard behaviour and hiding.
+///
+/// The Apple ID of a code sign-in backend is the single exception rclone marks
+/// `Sensitive` yet is not a credential: it is an e-mail address (or a phone
+/// number), so it is shown with the e-mail keyboard. Everything else rclone
+/// marks as a password or secret stays a secret even when its name contains
+/// `email` or `user`, so it can never be shown openly by name.
+TextEntryKind textEntryKindForOption(
+  String option, {
+  bool secret = false,
+  bool codeSignIn = false,
+  bool isPassword = false,
+}) {
+  final isCodeSignInAppleId =
+      codeSignIn && option == kICloudAppleIdOption && !isPassword;
+  if (isCodeSignInAppleId) return TextEntryKind.email;
+  if (secret) return TextEntryKind.secret;
+  final n = option.toLowerCase();
+  if (n.contains('email') || n.contains('e-mail')) {
+    return TextEntryKind.email;
+  }
+  if (n == 'user' ||
+      n == 'username' ||
+      n == 'user_name' ||
+      n.endsWith('_user') ||
+      n.contains('user')) {
+    return TextEntryKind.userName;
+  }
+  return TextEntryKind.ordinary;
+}
+
 /// A single-line text field. [obscure] hides what is typed, with a reveal.
 class TextEntry extends StatefulWidget {
   const TextEntry({
@@ -62,6 +102,7 @@ class TextEntry extends StatefulWidget {
     required this.onChanged,
     this.hint = '',
     this.obscure = false,
+    this.kind = TextEntryKind.ordinary,
     this.keyboardNumber = false,
     this.autofocus = false,
     this.onSubmitted,
@@ -71,6 +112,7 @@ class TextEntry extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final String hint;
   final bool obscure;
+  final TextEntryKind kind;
   final bool keyboardNumber;
   final bool autofocus;
   final VoidCallback? onSubmitted;
@@ -93,11 +135,31 @@ class _TextEntryState extends State<TextEntry> {
 
   @override
   Widget build(BuildContext context) {
+    // A secret is secret whether the eye is open or closed; the eye only
+    // changes `obscureText` below.
+    final kind = widget.kind == TextEntryKind.ordinary && widget.obscure
+        ? TextEntryKind.secret
+        : widget.kind;
+    final secret = kind == TextEntryKind.secret;
+    final quiet =
+        secret || kind == TextEntryKind.email || kind == TextEntryKind.userName;
+    final keyboard = widget.keyboardNumber
+        ? TextInputType.number
+        : kind == TextEntryKind.email
+        ? TextInputType.emailAddress
+        : null;
     return TextField(
       controller: _c,
       obscureText: _hidden,
       autofocus: widget.autofocus,
-      keyboardType: widget.keyboardNumber ? TextInputType.number : null,
+      keyboardType: keyboard,
+      autocorrect: !quiet,
+      enableSuggestions: !quiet,
+      // Every single-line field of these forms keeps its punctuation: a path,
+      // address or bucket name must arrive exactly as typed, secret or not.
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      textCapitalization: TextCapitalization.none,
       decoration: InputDecoration(
         isDense: true,
         hintText: widget.hint,
@@ -328,6 +390,7 @@ class RecipeFieldEntry extends StatelessWidget {
     required this.value,
     required this.remoteNames,
     required this.onChanged,
+    this.codeSignIn = false,
   });
 
   final RecipeField field;
@@ -339,15 +402,28 @@ class RecipeFieldEntry extends StatelessWidget {
   final List<String> remoteNames;
   final ValueChanged<String> onChanged;
 
+  /// Whether the backend is a verification-code sign-in (iCloud): its exact
+  /// Apple ID option may be shown; every other secret stays hidden.
+  final bool codeSignIn;
+
   @override
   Widget build(BuildContext context) {
     final Widget input = switch (field.kind) {
-      FieldKind.secret => TextEntry(
-        initial: value,
-        obscure: true,
-        hint: field.hint,
-        onChanged: onChanged,
-      ),
+      FieldKind.secret => () {
+        final kind = textEntryKindForOption(
+          field.option,
+          secret: true,
+          codeSignIn: codeSignIn,
+          isPassword: option?.isPassword ?? false,
+        );
+        return TextEntry(
+          initial: value,
+          kind: kind,
+          obscure: kind == TextEntryKind.secret,
+          hint: field.hint,
+          onChanged: onChanged,
+        );
+      }(),
       FieldKind.number => TextEntry(
         initial: value,
         keyboardNumber: true,
@@ -371,6 +447,11 @@ class RecipeFieldEntry extends StatelessWidget {
       ),
       FieldKind.text => TextEntry(
         initial: value,
+        kind: textEntryKindForOption(
+          field.option,
+          codeSignIn: codeSignIn,
+          isPassword: option?.isPassword ?? false,
+        ),
         hint: field.hint,
         onChanged: onChanged,
       ),

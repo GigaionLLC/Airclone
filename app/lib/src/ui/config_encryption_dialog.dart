@@ -378,6 +378,11 @@ Widget _passwordField(
   controller: ctrl,
   obscureText: true,
   autofocus: autofocus,
+  autocorrect: false,
+  enableSuggestions: false,
+  smartDashesType: SmartDashesType.disabled,
+  smartQuotesType: SmartQuotesType.disabled,
+  textCapitalization: TextCapitalization.none,
   style: TextStyle(color: c.text),
   decoration: InputDecoration(
     isDense: true,

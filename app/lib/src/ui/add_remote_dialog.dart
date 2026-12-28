@@ -269,7 +269,11 @@ class _AddRemoteDialogState extends ConsumerState<AddRemoteDialog> {
         // somewhere else. That is a screen, not a text box.
         if (q?.name == 'config_token') return AuthorizeHandoff(question: q!);
         if (q == null) return const Center(child: CircularProgressIndicator());
-        return GuidedQuestion(key: ValueKey(state.questionState), question: q);
+        return GuidedQuestion(
+          key: ValueKey(state.questionState),
+          question: q,
+          provider: state.provider,
+        );
 
       case AddPhase.setup:
         if (state.reconnect) return const SignInStart();

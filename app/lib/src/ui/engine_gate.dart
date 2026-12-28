@@ -331,6 +331,11 @@ class _PasswordGateState extends ConsumerState<_PasswordGate> {
                     controller: _c,
                     focusNode: _focus,
                     obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    smartDashesType: SmartDashesType.disabled,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    textCapitalization: TextCapitalization.none,
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: 'Config password',

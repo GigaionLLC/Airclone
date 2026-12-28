@@ -13,6 +13,48 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-27 23:57] - iCloud: review corrections
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/lib/src/ui/add_remote/{fields,guided_steps,advanced_form}.dart`,
+`app/lib/src/ui/add_remote_dialog.dart`, `app/lib/src/state/{reconnect,add_remote_controller}.dart`,
+`app/test/{icloud_signin_test,guided_setup_steps_test}.dart`, `wiki/features/feat-add-a-cloud.md`
+
+**Database/API Changes:** None
+
+**Summary:** Secret hiding now wins over `email`/`user` names in any option; only the exact
+`apple_id` option of a code sign-in backend (iCloud) may be shown, and passwords stay hidden even
+with that name. Audited all rclone 1.76.1 providers' options: the only hiding difference from
+v1.4.1 is `iclouddrive.apple_id`. Smart dashes and smart quotes are off for every single-line
+field of the add/edit/sign-in forms, ordinary fields included. `isAppleSignInRefused` now requires
+a code sign-in provider, so another cloud's "incorrect username or password" stays as it is.
+
+## [2026-12-27 23:53] - iCloud: Apple ID normalisation, exact-typing fields, refusal message
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `app/lib/src/state/{reconnect,add_remote_controller}.dart`
+- `app/lib/src/ui/add_remote/{fields,guided_steps,advanced_form}.dart`
+- `app/lib/src/ui/{config_encryption_dialog,config_export_dialog,config_import_dialog,encrypt_remote_dialog,engine_gate,external_backup_dialogs,quick_connect_dialog,serve_panel}.dart`
+- `app/test/{icloud_signin_test,quick_connect_ui_test,config_password_field_test}.dart`
+- `docs/guide/troubleshooting.md`, `wiki/features/feat-add-a-cloud.md`
+
+**Database/API Changes:** None
+
+**Summary:** The Apple ID of an iCloud remote (detected by provider options, not name) is trimmed
+on every outgoing path — add, edit, advanced and sign-in again, including the password retry — and
+lower-cased when it holds an `@`; a phone number only loses surrounding spaces. Password, key and
+token fields in the add/edit/sign-in dialogs, and the secret fields of the other dialogs that use
+raw `TextField`s, turn off autocorrect, suggestions, smart dashes/quotes and start-up capitals also
+while shown; mail/user fields turn off autocorrect and suggestions and the Apple ID gets the e-mail
+keyboard. Passwords are never changed. rclone's known 403 refusal (`authSRPComplete: sign in
+failed: incorrect username or password`) shows our own explanation instead of the redacted string
+and returns add/edit to the Apple ID and password form with values kept; status-coded answers
+(401/-20101, 400/-900007, 503) stay as they are with their code visible and secrets redacted.
+Redaction itself is unchanged.
+
 ## [2026-12-27 22:32] - v1.4.1, build 186
 
 **Agent:** Claude Code (Claude Opus 5.6)
