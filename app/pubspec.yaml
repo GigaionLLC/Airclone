@@ -94,6 +94,9 @@ dependencies:
   # exports and reports go through the system share sheet instead, which on iOS
   # offers Save to Files.
   share_plus: ^12.0.2
+  # The Web UI's downloads (browser_download_web.dart). Already here through
+  # file_selector; named because the code now uses it.
+  web: ^1.1.1
 
   # alpha.5: file previews (images/text use built-ins; these add markdown + PDF).
   flutter_markdown: ^0.7.4

@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 17:30] - Web UI: a download's link is revoked; the QR gzip is tested for real
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/browser_download{,_io,_web}.dart` (new), `app/lib/src/state/in_browser.dart`, `app/lib/src/state/offline_qr.dart`, `app/test/web_ui_config_test.dart`, `app/pubspec.yaml` and `.lock` (`web`, already in the lock, is now a direct dependency)
+
+**Database/API Changes:** None.
+
+**Summary:** Review of the export repair. `XFile.saveTo` never revokes its `blob:` link, so an exported config stayed readable through it until the tab closed: the download is now its own code, which removes the link element at once and revokes the link after 40 s, or at once if the click fails. The QR payload builders take their compressor as a seam, so a test sees which one they use, and gzip is now the pure Dart encoder on every platform.
+
 ## [2026-12-28 14:30] - Web UI: config export works, import is taken out
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

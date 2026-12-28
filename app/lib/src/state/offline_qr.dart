@@ -3,8 +3,8 @@ import 'dart:io' show gzip;
 import 'dart:math' show Random, min;
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart' show GZipEncoder;
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:archive/archive.dart' show GZipEncoderWeb;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'config_io.dart'
     show
@@ -102,12 +102,15 @@ bool isOfflineQrPayload(String raw) => raw.startsWith(kOfflineQrPrefix);
 String canonicalOfflineCode(String code) =>
     code.replaceAll(RegExp(r'[\s-]'), '');
 
-/// Builds the offline QR payload for [configText] under [code]:
-/// gzip, also in a browser: `dart:io` has no zlib there and throws.
+/// gzip in pure Dart, on every platform: a browser has no zlib in `dart:io`,
+/// which throws there. So the tests run the very encoder a browser runs.
 @visibleForTesting
-List<int> gzipBytes(List<int> data, {bool web = kIsWeb}) =>
-    web ? GZipEncoder().encodeBytes(data) : gzip.encode(data);
+List<int> gzipBytes(List<int> data) => const GZipEncoderWeb().encodeBytes(data);
 
+/// How a payload builder compresses. [gzipBytes], unless a test watches it.
+typedef Gzip = List<int> Function(List<int> data);
+
+/// Builds the offline QR payload for [configText] under [code]:
 /// `gzip(configText)` → [sealConfigEnvelopeBytes] → [base45Encode] → prefixed.
 /// [kdf] overrides the Argon2id cost (tests seal cheaply). Throws
 /// [OfflineQrTooLarge] when the result won't fit one scannable QR.
@@ -115,8 +118,9 @@ Future<String> buildOfflineQrPayload(
   String configText,
   String code, {
   Argon2Params? kdf,
+  @visibleForTesting Gzip compress = gzipBytes,
 }) async {
-  final compressed = gzipBytes(utf8.encode(configText));
+  final compressed = compress(utf8.encode(configText));
   // Seal at the heavier QR band by default; [kdf] override lets tests seal cheaply.
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
@@ -240,13 +244,14 @@ Future<List<String>> buildOfflineQrPayloads(
   String code, {
   Argon2Params? kdf,
   String? id,
+  @visibleForTesting Gzip compress = gzipBytes,
 }) async {
   // The 2-digit fixed-width index/total header can't encode >99 chunks.
   assert(
     kMaxOfflineQrChunks <= 99,
     'raise _qrNumLen before the chunk cap > 99',
   );
-  final compressed = gzipBytes(utf8.encode(configText));
+  final compressed = compress(utf8.encode(configText));
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
     canonicalOfflineCode(code),

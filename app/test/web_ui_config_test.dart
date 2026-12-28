@@ -48,10 +48,42 @@ class _Engine extends EngineController {
 }
 
 void main() {
-  test('gzip for a browser is read by the gzip of a phone', () {
+  // A browser has no zlib in `dart:io`, and the VM these tests run on does. The
+  // pure Dart encoder stamps the time in the header, zlib leaves it empty.
+  test('the gzip is pure Dart, and a phone reads it', () {
     final text = utf8.encode('[demo]\ntype = local\n' * 20);
-    expect(gzip.decode(gzipBytes(text, web: true)), text);
-    expect(gzip.decode(gzipBytes(text, web: false)), text);
+    final made = gzipBytes(text);
+    expect(gzip.decode(made), text);
+    expect(made.sublist(4, 8), isNot([0, 0, 0, 0]), reason: 'zlib made this');
+  });
+
+  // Each builder is given a compressor that packs a marked text: the payload must
+  // carry the mark, or the builder compressed by itself.
+  const cheap = Argon2Params(memory: 16, iterations: 1, parallelism: 1);
+  List<int> marked(List<int> data) =>
+      gzipBytes([...utf8.encode('marked '), ...data]);
+
+  test('the single payload is compressed only through the seam', () async {
+    final payload = await buildOfflineQrPayload(
+      'the config',
+      'CODE',
+      kdf: cheap,
+      compress: marked,
+    );
+    expect(await openOfflineQrPayload(payload, 'CODE'), 'marked the config');
+  });
+
+  test('the payloads of Export QR are compressed only through it', () async {
+    final payloads = await buildOfflineQrPayloads(
+      'the config',
+      'CODE',
+      kdf: cheap,
+      compress: marked,
+    );
+    expect(
+      await openOfflineQrPayload(payloads.single, 'CODE'),
+      'marked the config',
+    );
   });
 
   testWidgets('a plaintext export is a download, with no save dialog', (
