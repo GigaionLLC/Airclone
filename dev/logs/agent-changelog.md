@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 21:00] - --run-task no longer resyncs by itself
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/headless/headless_runner.dart`, `app/lib/src/state/tasks_controller.dart` (`recordRun` can be awaited), `app/lib/src/ui/tasks_panel.dart`, `app/test/headless_first_run_test.dart`, `docs/guide/scheduling.md`, `wiki/features/feat-scheduling.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** `--run-task` refuses a two-way task without a baseline (exit 1, a line in its history) instead of running `--resync` at every call, with the winner saved in the task (path1 unless changed), as it had since v0.3.3; a repeated refusal replaces itself in the history; the schedule editor says so when the closed-app box is ticked.
+
 ## [2026-12-28 19:00] - A first two-way run is marked when it worked
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
