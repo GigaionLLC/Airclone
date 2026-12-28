@@ -50,7 +50,6 @@ AssistantCommand assistantCommand({
   String? executable,
   Map<String, String>? environment,
   String? operatingSystem,
-  bool? windowsStore,
 }) {
   final environmentHere = environment ?? HostPlatform.environment;
   final os = operatingSystem ?? HostPlatform.operatingSystem;
@@ -58,13 +57,10 @@ AssistantCommand assistantCommand({
       executable ?? (HostPlatform.isWeb ? '' : Platform.resolvedExecutable);
 
   if (os == 'windows') {
-    final packaged = windowsStore ?? native.isWindowsPackagedApp();
-    if (packaged) {
-      return const AssistantCommand(
-        program: 'airclone-cli.exe',
-        arguments: ['--mcp'],
-      );
-    }
+    // The Store package has no airclone-cli.exe execution alias (the Store
+    // refuses a headless second Application and Windows allows one alias
+    // Extension per Application), so the full path beside airclone.exe is used
+    // for every Windows build.
     return AssistantCommand(
       program: _join(_dirOf(exe), 'airclone-cli.exe', exe),
       arguments: const ['--mcp'],
@@ -91,6 +87,19 @@ AssistantCommand assistantCommand({
     program: _join(_dirOf(exe), 'airclone-cli', exe),
     arguments: const ['--mcp'],
   );
+}
+
+/// A note for the Microsoft Store build on Windows: the path in the setup
+/// text is inside the versioned package folder, so it changes on each update.
+String? assistantStorePathNote({
+  String? operatingSystem,
+  bool? windowsStore,
+}) {
+  final os = operatingSystem ?? HostPlatform.operatingSystem;
+  final packaged = windowsStore ?? native.isWindowsPackagedApp();
+  if (os != 'windows' || !packaged) return null;
+  return 'On the Microsoft Store version this path is inside the app package; '
+      'copy the setup text again after an Airclone update.';
 }
 
 /// A JSON string, with every quote, backslash and control sign escaped.

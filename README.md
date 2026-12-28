@@ -78,7 +78,7 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.
-- **Use it from a terminal or from your own AI program**, on Windows, Linux and with the Mac download. [The command line](docs/guide/command-line.md) works even while Airclone is closed. Airclone has no AI in it, but [an AI program you already use](docs/guide/ai-assistants.md) can work with it: only in the places and with the rights you give it, and it asks you before deleting, replacing or syncing.
+- **Use it from a terminal or from your own AI program**, on Windows, Linux and with the Mac download. [The command line](docs/guide/command-line.md) works even while Airclone is closed (in the Microsoft Store version it is inside the app package, not on your PATH). Airclone has no AI in it, but [an AI program you already use](docs/guide/ai-assistants.md) can work with it: only in the places and with the rights you give it, and it asks you before deleting, replacing or syncing.
 
 ## A small tour
 

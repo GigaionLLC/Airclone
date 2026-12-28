@@ -13,6 +13,33 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 00:59] - MSIX: no headless application, no Store CLI alias
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:**
+- `tool/msix_cli_alias.py`, `tool/test_msix_cli_alias.py`
+- `.github/workflows/release.yml`, `.github/workflows/msix-alias.yml`
+- `app/lib/src/assistant/client_snippets.dart`, `app/lib/src/ui/assistant_section.dart`, `app/test/assistant_snippets_test.dart`
+- `docs/guide/command-line.md`, `docs/guide/platforms.md`, `docs/guide/ai-assistants.md`, `README.md`
+- `docs/store/README.md`, `docs/store/store-release-notes-windows.txt`, `docs/store/windows/listing-en-US.md`
+- `dev/windows-signing-and-store.md`
+
+**Database/API Changes:** None
+
+**Summary:** The Microsoft Store refused the 1.4.1 MSIX because `msix_cli_alias.py add` gave
+`airclone-cli.exe` its own Application with `AppListEntry="none"` (a headless app). The alias
+cannot be an extension of the main Application beside `airclone.exe`: one Extension has one
+`Executable` and current Windows 11 refuses a second `windows.appExecutionAlias` Extension on one
+Application (0x80080204). The Store package now keeps the single Application and its `airclone.exe`
+alias; `airclone-cli.exe` remains in the payload without an alias. `msix_cli_alias.py check`
+refuses any `AppListEntry="none"`, any second Application, any second alias Extension or alias to
+another program, and a missing `airclone.exe` alias; `verify` keeps file-list parity with
+`msix:create --store` and now also requires the same manifest. `msix-alias.yml` proves the manifest
+and package, plain and packaged CLI output/exit/piping/--help and no visible window. Settings →
+Assistant access on the Store build copies the full package path, with a note that a Store update
+changes it; the guide and Store texts no longer promise an `airclone-cli.exe` command on PATH.
+
 ## [2026-12-27 22:32] - v1.4.1, build 186
 
 **Agent:** Claude Code (Claude Opus 5.6)
