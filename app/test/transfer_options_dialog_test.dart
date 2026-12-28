@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:airclone/src/state/transfer_defaults.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/transfer_options_dialog.dart';
@@ -6,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 /// Pumps a host that opens the transfer-options dialog. [isRunNow] mirrors the
 /// ad-hoc browser flow (true, destructive confirms apply) vs task definition
@@ -14,6 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<void> _open(
   WidgetTester tester, {
   bool isRunNow = true,
+  bool editingExisting = false,
+  TransferOptions initial = const TransferOptions(),
   void Function(TransferOptions?)? onResult,
 }) async {
   // The dialog is 720x560; give it a window big enough to fully lay out.
@@ -28,17 +35,25 @@ Future<void> _open(
         home: Builder(
           builder: (ctx) => Scaffold(
             body: Center(
-              child: ElevatedButton(
-                onPressed: () async {
-                  final r = await showTransferOptionsDialog(
-                    ctx,
-                    fromLabel: 'gdrive:Work',
-                    toLabel: 's3:backup',
-                    isRunNow: isRunNow,
-                  );
-                  onResult?.call(r);
-                },
-                child: const Text('open'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton(
+                    onPressed: () async {
+                      final r = await showTransferOptionsDialog(
+                        ctx,
+                        fromLabel: 'gdrive:Work',
+                        toLabel: 's3:backup',
+                        isRunNow: isRunNow,
+                        editingExisting: editingExisting,
+                        initial: initial,
+                      );
+                      onResult?.call(r);
+                    },
+                    child: const Text('open'),
+                  ),
+                  const Text('screen below'),
+                ],
               ),
             ),
           ),
@@ -49,6 +64,39 @@ Future<void> _open(
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
 }
+
+Checkbox _boxFor(WidgetTester tester, String label) {
+  final row = find
+      .ancestor(of: find.text(label), matching: find.byType(InkWell))
+      .first;
+  return tester.widget<Checkbox>(
+    find.descendant(of: row, matching: find.byType(Checkbox)).first,
+  );
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  final list = find.byType(ListView).first;
+  for (var i = 0; i < 25 && target.hitTestable().evaluate().isEmpty; i++) {
+    await tester.drag(list, const Offset(0, -100), warnIfMissed: false);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _toTop(WidgetTester tester) async {
+  await tester.drag(
+    find.byType(ListView).first,
+    const Offset(0, 2000),
+    warnIfMissed: false,
+  );
+  await tester.pumpAndSettle();
+}
+
+const _keepLabel = 'Keep file details (metadata)';
+const _keepHelp =
+    "Same as rclone's --metadata. Permissions, owner, extra attributes and "
+    'cloud details; copied with the file, later changes to details alone are '
+    'not copied.';
+const _keepKey = 'transfer_keep_file_details_default';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -75,9 +123,12 @@ void main() {
     await tester.tap(find.text('Move'));
     await tester.pumpAndSettle();
     expect(find.textContaining('stays in the source'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('A move sends every file'), findsOneWidget);
+    final note = find.textContaining('A move sends every file');
+    for (var i = 0; i < 10 && note.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+      await tester.pumpAndSettle();
+    }
+    expect(note, findsOneWidget);
     expect(
       find.text('(default) — size + mod-time', skipOffstage: false),
       findsNothing,
@@ -93,7 +144,7 @@ void main() {
     final from = find.text('gdrive:Work').hitTestable();
     expect(from, findsOneWidget);
     final last = find.text('Parallel checkers').hitTestable();
-    for (var i = 0; i < 20 && last.evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && last.evaluate().isEmpty; i++) {
       await tester.dragFrom(const Offset(350, 150), const Offset(0, -60));
       await tester.pumpAndSettle();
     }
@@ -212,4 +263,369 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets('Keep file details is offered for every mode with its plain '
+      'help', (tester) async {
+    await _open(tester);
+    for (final mode in [null, 'Move', 'Sync', 'Two-way sync']) {
+      if (mode != null) {
+        await _toTop(tester);
+        await tester.tap(find.text(mode));
+        await tester.pumpAndSettle();
+      }
+      final keep = find.text(_keepLabel);
+      await _scrollTo(tester, keep);
+      expect(keep, findsOneWidget, reason: '$mode');
+      expect(find.text(_keepHelp), findsOneWidget, reason: '$mode');
+      expect(
+        find.textContaining("Same as rclone's --metadata."),
+        findsOneWidget,
+        reason: '$mode',
+      );
+      expect(
+        find.text('Use this choice for new tasks'),
+        findsOneWidget,
+        reason: '$mode',
+      );
+    }
+  });
+
+  testWidgets('a remembered default pre-ticks a new window, but editing an '
+      'existing task shows its own value', (tester) async {
+    SharedPreferences.setMockInitialValues({_keepKey: true});
+    await _open(tester);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await _open(
+      tester,
+      isRunNow: false,
+      editingExisting: true,
+      initial: const TransferOptions(keepFileDetails: false),
+    );
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // The other direction: remembered off, the task itself on.
+    SharedPreferences.setMockInitialValues({});
+    await _open(
+      tester,
+      isRunNow: false,
+      editingExisting: true,
+      initial: const TransferOptions(keepFileDetails: true),
+    );
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+  });
+
+  testWidgets('Use this choice saves on or off on confirm, and Cancel saves '
+      'nothing', (tester) async {
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isTrue);
+
+    // A new window starts from the saved choice.
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    // Choose off and remember that.
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isFalse);
+
+    // Tick both and cancel: nothing is saved.
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isFalse);
+  });
+
+  testWidgets('the Keep file details row fits a 320px phone and both choices '
+      'can be tapped', (tester) async {
+    await _open(tester);
+    tester.view.physicalSize = const Size(320, 750);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final keep = find.text(_keepLabel);
+    final remember = find.text('Use this choice for new tasks');
+    await _scrollTo(tester, keep);
+    expect(keep.hitTestable(), findsOneWidget);
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text(_keepHelp));
+    expect(find.text(_keepHelp).hitTestable(), findsOneWidget);
+    expect(find.textContaining("Same as rclone's --metadata."), findsOneWidget);
+    await _scrollTo(tester, remember);
+    expect(remember.hitTestable(), findsOneWidget);
+    await tester.tap(remember);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    expect(_boxFor(tester, 'Use this choice for new tasks').value, isTrue);
+  });
+
+  testWidgets('a confirmed window closes at once and saves while the store is '
+      'slow', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowWriteStore();
+    SharedPreferencesStorePlatform.instance = store;
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+
+    // The window is final and the result delivered before the store answers;
+    // there is no Cancel left to turn the confirmed window into a cancel.
+    expect(find.text(_keepLabel), findsNothing);
+    expect(result, isNotNull);
+    expect(result!.keepFileDetails, isTrue);
+    expect(store.wrote, isFalse);
+
+    store.writeGate.complete();
+    await tester.pumpAndSettle();
+    expect(store.wrote, isTrue);
+    expect(store.written, isTrue);
+  });
+
+  testWidgets('a failed remembered-default write does not lose the transfer', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowWriteStore(fail: true);
+    SharedPreferencesStorePlatform.instance = store;
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(find.text(_keepLabel), findsNothing);
+    expect(result?.keepFileDetails, isTrue);
+
+    store.writeGate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a late load updates the visible box while the window is open', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    await _open(tester, isRunNow: false);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Run before a load sends exactly the value shown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result, isNotNull);
+    expect(result!.keepFileDetails, isFalse);
+
+    // The saved on arrives after the window closed: the sent value stands.
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    expect(result!.keepFileDetails, isFalse);
+  });
+
+  testWidgets('Cancel and back with a pending load return nothing and leave '
+      'the screen below open', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    final results = <TransferOptions?>[];
+    await _open(tester, isRunNow: false, onResult: results.add);
+    expect(find.text('screen below', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(results, [null, null]);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    expect(results, [null, null]);
+    expect(find.text('screen below'), findsOneWidget);
+  });
+
+  testWidgets('double tapping Run confirms once and keeps the screen below '
+      'open', (tester) async {
+    final results = <TransferOptions?>[];
+    await _open(tester, isRunNow: false, onResult: results.add);
+    final run = find.widgetWithText(FilledButton, 'Run');
+    await tester.tap(run);
+    await tester.tap(run, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(results, hasLength(1));
+    expect(results.single!.keepFileDetails, isFalse);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed saved-default read opens a new window with off', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesStorePlatform.instance = _BrokenReadStore();
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result?.keepFileDetails, isFalse);
+  });
+
+  test(
+    'a choice made while the saved default is still loading is kept',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = _SlowReadStore({'flutter.$_keepKey': true});
+      SharedPreferencesStorePlatform.instance = store;
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(keepFileDetailsDefaultProvider.notifier);
+      // The saved "on" arrives late; an explicit "off" chosen meanwhile stands.
+      final saving = n.set(false);
+      store.loadGate.complete();
+      await saving;
+      await pumpEventQueue();
+      expect(c.read(keepFileDetailsDefaultProvider), isFalse);
+    },
+  );
+
+  test(
+    'remembered-default writes run in order so the newest choice wins',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = _FirstSlowWriteStore();
+      SharedPreferencesStorePlatform.instance = store;
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(keepFileDetailsDefaultProvider.notifier);
+      await pumpEventQueue();
+      final first = n.set(true);
+      await pumpEventQueue();
+      expect(store.calls, 1);
+      // Starts while the first write is still hanging in the store.
+      final second = n.set(false);
+      await pumpEventQueue();
+      store.firstWriteGate.complete();
+      await first;
+      await second;
+      final stored = await store.getAll();
+      expect(stored['flutter.$_keepKey'], isFalse);
+    },
+  );
+}
+
+class _SlowWriteStore extends InMemorySharedPreferencesStore {
+  _SlowWriteStore({this.fail = false}) : super.withData({});
+  final bool fail;
+  final writeGate = Completer<void>();
+  bool wrote = false;
+  Object? written;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await writeGate.future;
+    if (fail) throw StateError('write failed');
+    wrote = true;
+    written = value;
+    return super.setValue(valueType, key, value);
+  }
+}
+
+class _SlowReadStore extends InMemorySharedPreferencesStore {
+  _SlowReadStore(super.data) : super.withData();
+  final loadGate = Completer<void>();
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    await loadGate.future;
+    return super.getAll();
+  }
+}
+
+class _BrokenReadStore extends InMemorySharedPreferencesStore {
+  _BrokenReadStore() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAll() async => throw StateError('read failed');
+}
+
+class _FirstSlowWriteStore extends InMemorySharedPreferencesStore {
+  _FirstSlowWriteStore() : super.withData({});
+  final firstWriteGate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    calls += 1;
+    if (calls == 1) await firstWriteGate.future;
+    return super.setValue(valueType, key, value);
+  }
 }

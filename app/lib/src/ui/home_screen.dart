@@ -39,6 +39,7 @@ import '../state/scheduler_controller.dart';
 import '../state/serve_policy.dart';
 import '../state/settings_file.dart';
 import '../state/startup_browsing.dart';
+import '../state/transfer_defaults.dart';
 import '../state/window_tabs.dart';
 import '../state/windows_disks.dart';
 import 'add_remote_dialog.dart';
@@ -124,6 +125,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(bwScheduleControllerProvider);
       // Load persisted favorites so the command palette has them ready.
       ref.read(bookmarksProvider);
+      // Load the remembered transfer default once so new windows start from it.
+      ref.read(keepFileDetailsDefaultProvider);
       // Android: foreground service keeps transfers alive when backgrounded.
       ref.read(transferForegroundServiceProvider);
       // Android: keep WorkManager's periodic "run due tasks" wake in step with

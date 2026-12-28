@@ -64,6 +64,7 @@ class TransferOptions {
     this.compare,
     this.dryRun = false,
     this.keepReplaced = false,
+    this.keepFileDetails = false,
     this.transfers = 0,
     this.checkers = 0,
     this.orderBy = '',
@@ -102,6 +103,13 @@ class TransferOptions {
   /// rclone renames them in place with a `.replaced` suffix (`--suffix` +
   /// `--suffix-keep-extension`). Makes a sync/move recoverable.
   final bool keepReplaced;
+
+  /// Keep file details from the source with the copied file (`--metadata`):
+  /// permissions, owner, extra attributes and cloud details. One-time: later
+  /// changes to details alone are not copied. Off by default; a saved task
+  /// without this field reads as false and never picks up the remembered
+  /// dialog default.
+  final bool keepFileDetails;
 
   // ── Performance & safety (one-way copy/move/sync) ─────────────────────────
 
@@ -180,6 +188,7 @@ class TransferOptions {
     CompareMode? compare,
     bool? dryRun,
     bool? keepReplaced,
+    bool? keepFileDetails,
     int? transfers,
     int? checkers,
     String? orderBy,
@@ -206,6 +215,7 @@ class TransferOptions {
     compare: compare ?? this.compare,
     dryRun: dryRun ?? this.dryRun,
     keepReplaced: keepReplaced ?? this.keepReplaced,
+    keepFileDetails: keepFileDetails ?? this.keepFileDetails,
     transfers: transfers ?? this.transfers,
     checkers: checkers ?? this.checkers,
     orderBy: orderBy ?? this.orderBy,
@@ -234,6 +244,7 @@ class TransferOptions {
     'compare': compare?.name,
     'dryRun': dryRun,
     'keepReplaced': keepReplaced,
+    'keepFileDetails': keepFileDetails,
     // Performance: omit at default so legacy/simple task JSON is unchanged.
     if (transfers != 0) 'transfers': transfers,
     if (checkers != 0) 'checkers': checkers,
@@ -276,6 +287,7 @@ class TransferOptions {
             ),
       dryRun: j['dryRun'] == true,
       keepReplaced: j['keepReplaced'] == true,
+      keepFileDetails: j['keepFileDetails'] == true,
       transfers: (j['transfers'] as num?)?.toInt() ?? 0,
       checkers: (j['checkers'] as num?)?.toInt() ?? 0,
       orderBy: (j['orderBy'] as String?) ?? '',
@@ -337,6 +349,7 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
   }
   if (o.dryRun) parts.add('--dry-run');
   if (o.keepReplaced) parts.add('--suffix .replaced --suffix-keep-extension');
+  if (o.keepFileDetails) parts.add('--metadata');
   if (o.transfers > 0) parts.add('--transfers ${o.transfers}');
   if (o.checkers > 0) parts.add('--checkers ${o.checkers}');
   if (o.orderBy.isNotEmpty) parts.add('--order-by ${o.orderBy}');
@@ -386,6 +399,7 @@ String _bisyncCmdPreview(TransferOptions o, String p1, String p2) {
   if (o.checkAccess) parts.add('--check-access');
   if (o.createEmptySrcDirs) parts.add('--create-empty-src-dirs');
   if (o.dryRun) parts.add('--dry-run');
+  if (o.keepFileDetails) parts.add('--metadata');
   for (final p in o.includes) {
     if (p.trim().isEmpty) continue;
     parts.add('--include "${p.trim()}"');
@@ -418,8 +432,9 @@ List<String> _clean(List<String> patterns) => [
   String dstFs, {
   bool resync = false,
 }) {
-  // Two-way sync takes a different RC method + a top-level param shape (no
-  // _config), so branch out before assembling the one-way call.
+  // Two-way sync takes a different RC method + a top-level param shape (only
+  // an optional _config for global options such as Metadata), so branch out
+  // before assembling the one-way call.
   if (o.mode == TransferMode.bisync) {
     return _buildBisyncCall(o, srcFs, dstFs, resync: resync);
   }
@@ -439,6 +454,7 @@ List<String> _clean(List<String> patterns) => [
     config['Suffix'] = '.replaced';
     config['SuffixKeepExtension'] = true;
   }
+  if (o.keepFileDetails) config['Metadata'] = true;
   if (o.transfers > 0) config['Transfers'] = o.transfers;
   if (o.checkers > 0) config['Checkers'] = o.checkers;
   if (o.orderBy.isNotEmpty) config['OrderBy'] = o.orderBy;
@@ -518,9 +534,11 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   };
 }
 
-/// Builds the `sync/bisync` call. bisync params are TOP-LEVEL (not `_config`);
-/// only non-default values are sent. [resync] (the one-time baseline run) also
-/// sends [TransferOptions.resyncMode]. Verified against rclone `cmd/bisync/rc.go`.
+/// Builds the `sync/bisync` call. bisync params are TOP-LEVEL, not `_config`,
+/// except global rclone options like `Metadata` which ride in `_config` (proven
+/// against rclone 1.76.1 over RC). Only non-default values are sent. [resync]
+/// (the one-time baseline run) also sends [TransferOptions.resyncMode].
+/// Verified against rclone `cmd/bisync/rc.go`.
 ({String method, Map<String, dynamic> params}) _buildBisyncCall(
   TransferOptions o,
   String path1,
@@ -548,6 +566,10 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   if (o.checkAccess) params['checkAccess'] = true;
   if (o.createEmptySrcDirs) params['createEmptySrcDirs'] = true;
   if (o.dryRun) params['dryRun'] = true;
+
+  // Global rclone options travel in `_config`, which sync/bisync honours over
+  // RC; omit it entirely when off so an engine-wide flag still applies.
+  if (o.keepFileDetails) params['_config'] = {'Metadata': true};
 
   final filter = filterBlock(o);
   if (filter != null) params['_filter'] = filter;

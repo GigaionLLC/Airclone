@@ -1,0 +1,645 @@
+import AVFoundation
+import FlutterMacOS
+import QuartzCore
+
+// ImageStreamFFI lives in ImageStreamFFI.swift.
+
+/// Manages a single camera session, AVCaptureSession lifecycle, preview texture,
+/// and image streaming.
+///
+/// One CameraSession instance exists per active camera (identified by cameraId).
+class CameraSession: NSObject {
+    let cameraId: Int
+    private(set) var textureId: Int64 = -1
+
+    private let config: CameraConfig
+    private var captureSession: AVCaptureSession?
+    private var videoDevice: AVCaptureDevice?
+    private var videoOutput: AVCaptureVideoDataOutput?
+    private var texture: CameraTexture?
+    private weak var textureRegistry: FlutterTextureRegistry?
+    private weak var methodChannel: FlutterMethodChannel?
+
+    private let captureQueue = DispatchQueue(label: "com.hugocornellier.camera_desktop.capture")
+    private let sessionQueue = DispatchQueue(label: "com.hugocornellier.camera_desktop.session")
+    private let flagsLock = UnfairLock()
+
+    private var lastTextureNotification: CFTimeInterval = 0
+    private let textureNotificationInterval: CFTimeInterval = 1.0 / 120.0
+
+    private let imageStreamFFI = ImageStreamFFI()
+    private var _previewPaused = false
+    private var _imageStreaming = false
+    private var _isDisposed = false
+
+    private var previewPaused: Bool {
+        get { flagsLock.lock(); defer { flagsLock.unlock() }; return _previewPaused }
+        set { flagsLock.lock(); _previewPaused = newValue; flagsLock.unlock() }
+    }
+
+    private var imageStreaming: Bool {
+        get { flagsLock.lock(); defer { flagsLock.unlock() }; return _imageStreaming }
+        set { flagsLock.lock(); _imageStreaming = newValue; flagsLock.unlock() }
+    }
+
+    /// Pixel format of the video output, chosen by `initialize`'s
+    /// `imageFormatGroup` (BGRA unless `yuv420` is requested).
+    private var pixelFormat: OSType = kCVPixelFormatType_32BGRA
+
+    private var pixelFormatName: String {
+        pixelFormat == kCVPixelFormatType_32BGRA ? "BGRA" : "NV12"
+    }
+
+    private var firstFrameReceived = false
+
+    /// Pending initialization result callback, called when the first frame arrives.
+    private var pendingInitResult: FlutterResult?
+
+    /// Whether the app asked to hold the frame rate (`CameraDesktopSettings.fixedFrameRate`).
+    private var fixedFrameRateRequested = false
+    /// Whether the rate is held, checked at the first frame and reported to
+    /// Dart with it.
+    private var frameRateFixed = false
+    /// The capture format the app asked for (`CameraDesktopSettings.captureFormat`).
+    private var captureFormatRequest: CaptureFormatChooser.Request?
+
+    struct CameraConfig {
+        let deviceId: String
+        let resolutionPreset: Int
+        /// The frame rate the app asked for (`MediaSettings.fps`), or nil to
+        /// keep the camera's own. See `applyFrameRate`.
+        var requestedFps: Double? = nil
+    }
+
+    init(cameraId: Int, config: CameraConfig,
+         textureRegistry: FlutterTextureRegistry,
+         methodChannel: FlutterMethodChannel) {
+        self.cameraId = cameraId
+        self.config = config
+        self.textureRegistry = textureRegistry
+        self.methodChannel = methodChannel
+        super.init()
+    }
+
+    // MARK: - Texture Registration
+
+    /// Registers a FlutterTexture and returns the texture ID.
+    func registerTexture() -> Int64 {
+        let tex = CameraTexture()
+        texture = tex
+        guard let registry = textureRegistry else { return -1 }
+        textureId = registry.register(tex)
+        return textureId
+    }
+
+    // MARK: - Initialization
+
+    /// Maps a Dart `ImageFormatGroup` name to the video output's pixel format,
+    /// like `camera_avfoundation`: `yuv420` selects 4:2:0 bi-planar (NV12),
+    /// video range (`420v`, luma 16-235) unless [fullRange] (`420f`, luma
+    /// 0-255, from `CameraDesktopSettings.yuv420Range`); anything else,
+    /// including `unknown` and unsupported groups, selects BGRA.
+    static func pixelFormat(forImageFormatGroup group: String?, fullRange: Bool = false) -> OSType {
+        guard group == "yuv420" else { return kCVPixelFormatType_32BGRA }
+        return fullRange
+            ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    }
+
+    /// Initializes the AVCaptureSession. Responds asynchronously when the first frame arrives.
+    ///
+    /// With [fixedFrameRate] the camera may not slow down below its frame
+    /// rate in dim light (see `applyFrameRate`).
+    func initialize(pixelFormat: OSType = kCVPixelFormatType_32BGRA,
+                    fixedFrameRate: Bool = false,
+                    captureFormat: CaptureFormatChooser.Request? = nil,
+                    result: @escaping FlutterResult) {
+        self.pixelFormat = pixelFormat
+        self.fixedFrameRateRequested = fixedFrameRate
+        self.captureFormatRequest = captureFormat
+        AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+            guard let self = self else { return }
+            if !granted {
+                DispatchQueue.main.async {
+                    result(FlutterError(code: "permission_denied",
+                                        message: "Camera permission was denied",
+                                        details: nil))
+                }
+                return
+            }
+            self.sessionQueue.async {
+                self.setupSession(result: result)
+            }
+        }
+    }
+
+    private func setupSession(result: @escaping FlutterResult) {
+        let session = AVCaptureSession()
+
+        // Find the video device FIRST so we can validate preset support against it.
+        let devices = AVCaptureDevice.videoDevices()
+        let exactMatch = devices.first(where: { $0.uniqueID == config.deviceId })
+        if exactMatch == nil {
+        }
+        guard let device = exactMatch ?? devices.first else {
+            DispatchQueue.main.async {
+                result(FlutterError(code: "no_camera",
+                                    message: "No camera device found for ID: \(self.config.deviceId)",
+                                    details: nil))
+            }
+            return
+        }
+        videoDevice = device
+
+        // Select preset based on what the device actually supports.
+        let desiredPreset = DeviceEnumerator.sessionPreset(for: config.resolutionPreset)
+        let fallbackPresets: [AVCaptureSession.Preset] = [.hd1920x1080, .hd1280x720, .high, .medium]
+        var chosenPreset: AVCaptureSession.Preset = .medium
+        if device.supportsSessionPreset(desiredPreset) && session.canSetSessionPreset(desiredPreset) {
+            chosenPreset = desiredPreset
+        } else {
+            for fp in fallbackPresets {
+                if device.supportsSessionPreset(fp) && session.canSetSessionPreset(fp) {
+                    chosenPreset = fp
+                    break
+                }
+            }
+        }
+        session.sessionPreset = chosenPreset
+        // An explicit capture format replaces the preset's choice. A small
+        // preset such as .low can throttle a large format's frame rate, and
+        // .high limits none.
+        if captureFormatRequest != nil && session.canSetSessionPreset(.high) {
+            session.sessionPreset = .high
+        }
+
+        // Configure device.
+        do {
+            try device.lockForConfiguration()
+            if device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            device.unlockForConfiguration()
+        } catch {
+            // Non-fatal, continue with default settings.
+        }
+
+        // Add video input.
+        do {
+            let videoInput = try AVCaptureDeviceInput(device: device)
+            let canAdd = session.canAddInput(videoInput)
+            guard canAdd else {
+                DispatchQueue.main.async {
+                    result(FlutterError(code: "input_failed",
+                                        message: "canAddInput returned false for device=\(device.uniqueID) preset=\(chosenPreset.rawValue) format=\(self.pixelFormatName)",
+                                        details: nil))
+                }
+                return
+            }
+            session.addInput(videoInput)
+        } catch {
+            let message = error.localizedDescription
+            DispatchQueue.main.async {
+                result(FlutterError(code: "input_failed",
+                                    message: "Failed to create video input: \(message)",
+                                    details: nil))
+            }
+            return
+        }
+
+        // Add video output.
+        let vOutput = AVCaptureVideoDataOutput()
+        vOutput.alwaysDiscardsLateVideoFrames = true
+        vOutput.videoSettings = [
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
+        ]
+        vOutput.setSampleBufferDelegate(self, queue: captureQueue)
+        let canAddOutput = session.canAddOutput(vOutput)
+        guard canAddOutput else {
+            DispatchQueue.main.async {
+                result(FlutterError(code: "output_failed",
+                                    message: "canAddOutput returned false for device=\(device.uniqueID) preset=\(chosenPreset.rawValue) format=\(self.pixelFormatName)",
+                                    details: nil))
+            }
+            return
+        }
+        session.addOutput(vOutput)
+        videoOutput = vOutput
+
+        // macOS keeps the device's active format (1920x1080 on a MacBook Pro
+        // camera) whatever the session preset, and frames arrive at that size.
+        // Select the smallest landscape native format that covers the preset,
+        // and ask the output for the preset's exact size where none matches.
+        var heldForFormat = false
+        // The frame rate to run at: the request's, else MediaSettings.fps.
+        let frameRate = captureFormatRequest?.frameRate ?? config.requestedFps
+        if let request = captureFormatRequest {
+            // Exactly the requested format, delivered at its own size.
+            guard let i = CaptureFormatChooser.requestedFormat(
+                device.formats.map(CaptureFormatChooser.candidate), request,
+                frameRate: frameRate) else {
+                let encoding = (request.rawEncoding ?? request.encoding).map { " \($0)" } ?? ""
+                DispatchQueue.main.async {
+                    result(FlutterError(
+                        code: "capture_format_unavailable",
+                        message: "The camera has no \(request.width)x\(request.height)"
+                            + "\(encoding) capture format",
+                        details: nil))
+                }
+                return
+            }
+            do {
+                try device.lockForConfiguration()
+            } catch {
+                let message = error.localizedDescription
+                DispatchQueue.main.async {
+                    result(FlutterError(code: "capture_format_failed",
+                                        message: "Could not configure the camera: \(message)",
+                                        details: nil))
+                }
+                return
+            }
+            let format = device.formats[i]
+            device.activeFormat = format
+            heldForFormat = true
+            let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            vOutput.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
+                kCVPixelBufferWidthKey as String: Int(dims.width),
+                kCVPixelBufferHeightKey as String: Int(dims.height),
+            ]
+        } else if let target = DeviceEnumerator.targetDimensions(for: chosenPreset) {
+            let fitting = device.formats.filter {
+                let dims = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+                return dims.width >= dims.height && dims.width >= target.width && dims.height >= target.height
+            }
+            let area: (AVCaptureDevice.Format) -> Int32 = {
+                let dims = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+                return dims.width * dims.height
+            }
+            if let best = fitting.min(by: { area($0) < area($1) }),
+               (try? device.lockForConfiguration()) != nil {
+                device.activeFormat = best
+                heldForFormat = true
+            }
+            vOutput.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
+                kCVPixelBufferWidthKey as String: Int(target.width),
+                kCVPixelBufferHeightKey as String: Int(target.height),
+            ]
+        }
+
+        // Run the camera at the frame rate the app asked for, within the
+        // chosen format, and hold it there if asked. Like the format, it must
+        // be set with the lock held until the session starts.
+        if frameRate != nil || fixedFrameRateRequested,
+           heldForFormat || (try? device.lockForConfiguration()) != nil {
+            heldForFormat = true
+            CameraSession.applyFrameRate(frameRate, fixed: fixedFrameRateRequested,
+                                         to: device)
+        }
+
+        // Mirror at the capture source so all consumers get mirrored frames.
+        if let connection = vOutput.connection(with: .video) {
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = true
+            }
+        } else {
+        }
+
+        // Subscribe to runtime error and interruption notifications.
+        let nc = NotificationCenter.default
+        nc.addObserver(self,
+                       selector: #selector(sessionRuntimeError(_:)),
+                       name: .AVCaptureSessionRuntimeError,
+                       object: session)
+        nc.addObserver(self,
+                       selector: #selector(sessionWasInterrupted(_:)),
+                       name: .AVCaptureSessionWasInterrupted,
+                       object: session)
+        nc.addObserver(self,
+                       selector: #selector(sessionInterruptionEnded(_:)),
+                       name: .AVCaptureSessionInterruptionEnded,
+                       object: session)
+
+        captureSession = session
+        pendingInitResult = result
+        firstFrameReceived = false
+
+        // Start running, the first frame callback will respond to the pending result.
+        session.startRunning()
+        // Held until now: starting the session otherwise re-applies the preset's format.
+        if heldForFormat { device.unlockForConfiguration() }
+
+        // Timeout: if no frame arrives in 15 seconds, fail.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15.0) { [weak self] in
+            guard let self = self, let pending = self.pendingInitResult else { return }
+            self.pendingInitResult = nil
+            pending(FlutterError(code: "initialization_timeout",
+                                 message: "Camera initialization timed out, no frames received",
+                                 details: nil))
+        }
+    }
+
+    @objc private func sessionRuntimeError(_ notification: Notification) {
+        let error = notification.userInfo?[AVCaptureSessionErrorKey] as? Error
+        let message = error?.localizedDescription ?? "Unknown runtime error"
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.methodChannel?.invokeMethod("cameraError", arguments: [
+                "cameraId": self.cameraId,
+                "message": message,
+            ])
+        }
+    }
+
+    @objc private func sessionWasInterrupted(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.methodChannel?.invokeMethod("cameraError", arguments: [
+                "cameraId": self.cameraId,
+                "message": "Camera session interrupted",
+            ])
+        }
+    }
+
+    @objc private func sessionInterruptionEnded(_ notification: Notification) {
+    }
+
+    // MARK: - Image Streaming
+
+    func startImageStream() {
+        imageStreaming = true
+    }
+
+    /// Stops image streaming and reclaims the shared FFI buffers.
+    ///
+    /// `completion` is invoked (on the main queue) only AFTER the buffers have
+    /// actually been freed, so the Dart-side `await stopImageStream` resolves
+    /// only once the memory is gone. This is what closes the fast stop/restart
+    /// window: were the reply sent before the free ran, a freshly-started
+    /// poller could obtain — and then read — a buffer this stop is about to
+    /// deallocate (stale frame / use-after-free).
+    ///
+    /// The free is serialized onto the capture queue so it can never race an
+    /// in-flight writeFrame(): captureOutput() runs on this same serial queue,
+    /// and future callbacks observe imageStreaming == false and skip
+    /// writeFrame() entirely, so by the time this block runs no writer is
+    /// active and none will start.
+    func stopImageStream(completion: @escaping () -> Void) {
+        imageStreaming = false
+        captureQueue.async { [weak self] in
+            self?.imageStreamFFI.releaseBuffers()
+            DispatchQueue.main.async {
+                completion()
+            }
+        }
+    }
+
+    // MARK: - FFI Image Stream Access
+
+    func getImageStreamBufferPointer() -> UnsafeMutableRawPointer? {
+        return imageStreamFFI.getBufferPointer()
+    }
+
+    func registerImageStreamCallback(_ callback: @convention(c) (Int32) -> Void) {
+        imageStreamFFI.registerCallback(callback)
+    }
+
+    func unregisterImageStreamCallback() {
+        imageStreamFFI.unregisterCallback()
+    }
+
+    // MARK: - Preview Control
+
+    func pausePreview() {
+        previewPaused = true
+    }
+
+    func resumePreview() {
+        previewPaused = false
+    }
+
+    // MARK: - Mirror Control
+
+    /// Toggles horizontal mirroring on the live video output connection.
+    /// Can be called while the session is running, no restart needed.
+    func setMirror(mirrored: Bool) {
+        sessionQueue.async { [self] in
+            guard let connection = self.videoOutput?.connection(with: .video) else {
+                return
+            }
+            guard connection.isVideoMirroringSupported else {
+                return
+            }
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = mirrored
+        }
+    }
+
+    // MARK: - Disposal
+
+    /// Disposes the camera session. Safe to call multiple times (idempotent).
+    ///
+    /// Synchronously unregisters the FFI callback, stops image streaming, stops
+    /// the AVCaptureSession (which blocks until all in-flight delegate calls
+    /// complete), and tears down the session graph. After this method returns,
+    /// the capture queue will not invoke any more callbacks.
+    /// Texture unregistration and the cameraClosing event are dispatched to the
+    /// main queue as they require UI-thread access.
+    func dispose() {
+        // Idempotency guard, first caller wins.
+        flagsLock.lock()
+        if _isDisposed { flagsLock.unlock(); return }
+        _isDisposed = true
+        _imageStreaming = false
+        flagsLock.unlock()
+
+
+        // Null out the FFI callback under lock, guarantees no in-flight
+        // invocation reaches Dart after this returns.
+        imageStreamFFI.unregisterCallback()
+
+        // Remove notification observers before stopping the session.
+        NotificationCenter.default.removeObserver(self)
+
+        // stopRunning() blocks until all in-flight AVCaptureOutput delegate
+        // calls have returned, so after this line captureOutput() cannot fire.
+        captureSession?.stopRunning()
+        captureSession = nil
+        videoDevice = nil
+        videoOutput = nil
+
+        // UI cleanup must happen on the main thread.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if self.texture != nil, let registry = self.textureRegistry {
+                registry.unregisterTexture(self.textureId)
+            }
+            self.texture = nil
+            self.methodChannel?.invokeMethod("cameraClosing", arguments: ["cameraId": self.cameraId])
+        }
+    }
+}
+
+// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
+
+extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
+
+    func captureOutput(_ output: AVCaptureOutput,
+                       didOutput sampleBuffer: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+
+        // Video frame handling.
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+            return
+        }
+
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+
+        // Handle first-frame initialization response.
+        let isFirstFrame = !firstFrameReceived
+        if isFirstFrame {
+            firstFrameReceived = true
+            // Checked now: right after being set, the limits can still read
+            // as the format's (for example 30-15 fps) until the session runs.
+            if fixedFrameRateRequested, let device = videoDevice {
+                frameRateFixed = CameraSession.holdsFrameRate(
+                    isExternal: CameraSession.isExternal(device),
+                    minFrameDuration: device.activeVideoMinFrameDuration,
+                    maxFrameDuration: device.activeVideoMaxFrameDuration)
+            }
+            let frameRateFixed = self.frameRateFixed
+
+            var reply: [String: Any] = [
+                "previewWidth": Double(width),
+                "previewHeight": Double(height),
+                "frameRateFixed": frameRateFixed,
+            ]
+            if let device = videoDevice {
+                reply["captureFormat"] = CaptureFormatChooser.activeMap(device)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let pending = self.pendingInitResult else { return }
+                self.pendingInitResult = nil
+                pending(reply)
+            }
+        }
+
+        // Update the texture for Flutter preview.
+        if !previewPaused || isFirstFrame {
+            texture?.update(buffer: pixelBuffer)
+            let now = CACurrentMediaTime()
+            if isFirstFrame || (now - lastTextureNotification) >= textureNotificationInterval {
+                lastTextureNotification = now
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, let registry = self.textureRegistry else { return }
+                    registry.textureFrameAvailable(self.textureId)
+                }
+            }
+        }
+
+        // Send frame to Dart image stream if active. Only through the shared
+        // buffer, which holds one frame: with no reader there, it is dropped.
+        if imageStreaming && imageStreamFFI.hasCallback {
+            imageStreamFFI.writeFrame(pixelBuffer: pixelBuffer, cameraId: cameraId)
+        }
+    }
+}
+
+// MARK: - Frame rate
+
+extension CameraSession {
+    /// The supported frame rate to use for a [requested] one, and the index
+    /// of its range in [ranges]: the requested rate when a range contains it,
+    /// else the highest supported rate below it, else (when it is below every
+    /// range) the lowest supported rate. Nil when there are no ranges.
+    ///
+    /// Rates within 0.01 of a range count as inside it (29.97 and the like).
+    static func supportedFrameRate(
+        _ requested: Double,
+        in ranges: [(min: Double, max: Double)]
+    ) -> (rate: Double, range: Int)? {
+        if let i = ranges.firstIndex(where: {
+            requested >= $0.min - 0.01 && requested <= $0.max + 0.01
+        }) {
+            return (min(max(requested, ranges[i].min), ranges[i].max), i)
+        }
+        let below = ranges.indices.filter { ranges[$0].max < requested }
+        if let i = below.max(by: { ranges[$0].max < ranges[$1].max }) {
+            return (ranges[i].max, i)
+        }
+        if let i = ranges.indices.min(by: { ranges[$0].min < ranges[$1].min }) {
+            return (ranges[i].min, i)
+        }
+        return nil
+    }
+
+    /// Sets [device]'s frame rate (its configuration lock held) to the
+    /// supported rate for [requested] in its active format (see
+    /// `supportedFrameRate`), or keeps the format's rate when nil.
+    ///
+    /// The rate is the most the camera delivers: within a range such as
+    /// 15-30 fps the camera may still slow down in dim light, to expose
+    /// longer, unless [fixed], which sets the slowest rate to the same.
+    static func applyFrameRate(_ requested: Double?, fixed: Bool = false,
+                               to device: AVCaptureDevice) {
+        guard let requested = requested else {
+            if fixed {
+                let duration = device.activeVideoMinFrameDuration
+                device.activeVideoMaxFrameDuration = duration
+            }
+            return
+        }
+        let format = device.activeFormat
+        // Some cameras (an iPhone as Continuity Camera) keep the rate they last
+        // ran at, ignoring new durations, while their format stays the same.
+        // Switching to another format and back makes them take the new rate.
+        if let other = device.formats.first(where: { $0 != format }) {
+            device.activeFormat = other
+            device.activeFormat = format
+        }
+
+        let ranges = format.videoSupportedFrameRateRanges
+        guard let (rate, i) = supportedFrameRate(
+            requested, in: ranges.map { ($0.minFrameRate, $0.maxFrameRate) })
+        else { return }
+        let range = ranges[i]
+        // At a range's ends, use its own durations: some USB cameras report
+        // 60 fps as 1000000/60000240 s and throw (an Objective-C exception,
+        // which crashes the app) on a plain 1/60.
+        let duration: CMTime
+        if abs(range.maxFrameRate - rate) < 0.01 {
+            duration = range.minFrameDuration
+        } else if abs(range.minFrameRate - rate) < 0.01 {
+            duration = range.maxFrameDuration
+        } else {
+            duration = CMTime(value: 1000, timescale: CMTimeScale((rate * 1000).rounded()))
+        }
+        device.activeVideoMinFrameDuration = duration
+        device.activeVideoMaxFrameDuration = fixed ? duration : range.maxFrameDuration
+    }
+
+    /// Whether a camera holds its frame rate: its slowest rate equals its
+    /// fastest, and AVFoundation controls its exposure. An external (USB)
+    /// camera's own auto exposure can still lower its rate in dim light (the
+    /// UVC auto exposure priority control, which macOS does not expose).
+    static func holdsFrameRate(isExternal: Bool, minFrameDuration: CMTime,
+                               maxFrameDuration: CMTime) -> Bool {
+        !isExternal && minFrameDuration.isValid
+            && CMTimeCompare(minFrameDuration, maxFrameDuration) == 0
+    }
+
+    /// Whether [device] is an external camera (USB and the like).
+    static func isExternal(_ device: AVCaptureDevice) -> Bool {
+        if #available(macOS 14.0, *) {
+            return device.deviceType == .external
+        }
+        return device.deviceType == .externalUnknown
+    }
+}

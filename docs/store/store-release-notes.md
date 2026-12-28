@@ -25,11 +25,11 @@ The text lives in `store-release-notes.txt`, and three pipelines read it:
 
 When it is there, it is sent instead of the common text:
 
-| File | Store | For 1.3.0 because |
+| File | Store | For 1.5.0 because |
 |---|---|---|
-| `store-release-notes-ios.txt` | App Store, iPhone and iPad | the sides of Split stand one above the other |
-| `store-release-notes-mac.txt` | Mac App Store | macOS Style is new there, and Apple wants the big changes in this text (guideline 2.3.12) |
-| `store-release-notes-windows.txt` | Microsoft Store | people with scheduled tasks have to open Airclone once |
+| `store-release-notes-ios.txt` | App Store, iPhone and iPad | the common text names Android things |
+| `store-release-notes-mac.txt` | Mac App Store | that version has no QR scanner |
+| `store-release-notes-windows.txt` | Microsoft Store | Windows has no QR scanner |
 
 Google Play always gets the common text. Use a file of its own when the common text would be wrong
 in a store, or would leave out what matters there, and **delete it again when it is not needed**.

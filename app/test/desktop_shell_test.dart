@@ -16,6 +16,7 @@ import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/scheduler_controller.dart';
+import 'package:airclone/src/state/transfer_defaults.dart';
 import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/column_header.dart';
 import 'package:airclone/src/ui/file_row.dart';
@@ -830,6 +831,17 @@ void main() {
     expect(shell.container.exists(schedulerProvider), isTrue);
     expect(shell.container.exists(bwScheduleControllerProvider), isTrue);
     expect(shell.container.exists(bookmarksProvider), isTrue);
+    expect(shell.container.exists(keepFileDetailsDefaultProvider), isTrue);
+  }, variant: shellPlatform);
+
+  testWidgets('the remembered transfer default is loaded at startup', (
+    tester,
+  ) async {
+    final shell = await pumpShell(
+      tester,
+      prefs: const {'transfer_keep_file_details_default': true},
+    );
+    expect(shell.container.read(keepFileDetailsDefaultProvider), isTrue);
   }, variant: shellPlatform);
 
   testWidgets('a transfer that finishes lists both panes again', (

@@ -127,7 +127,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Transfers keep going when you switch to another app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ about 30 s |
 
 - **Copy, Move, Sync and Two-way sync** are in the transfer dialog, with filters and dry run. It is in
-  the desktop `Tools` menu and the phone's **⋯** sheet.
+  the desktop `Tools` menu and the phone's **⋯** sheet. `Keep file details (metadata)` and its
+  `Use this choice for new tasks` remember box are in the same dialog on every build.
 - **Engine flags** are given to rclone when Airclone starts it as a program of its own. The iPhone, iPad
   and Mac App Store builds run rclone inside the app, and the Web UI uses the engine of the computer that
   hosts it, so they do not have the setting.
@@ -200,7 +201,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Unlock with fingerprint or face | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
 | Choose where the config file lives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Export a config as a file or a QR code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Import a QR by scanning it with the camera | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
+| Import a QR by scanning it with the camera | ⏳ | ⏳ | ✅ | ❌ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
 | Keep an encrypted config backup that survives uninstalling | — | ❌ export first | — | ❌ export first | — | ❌ export first | ✅ | ✅ | ❌ |
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -209,8 +210,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and the console say so. See [The command console](console.md#two-engines-two-consoles).
 - **The console below the files** is there on computers and on tablets, in windows wide enough for it.
   Phones and TVs open the console in a tab of its own.
-- **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
-  picture file you pick instead.
+- **Where there is no camera scan** (Windows, Linux, the Mac App Store version and Android TV), move the
+  config as a file: `Export File Config` on the other device, then `Import File Config` here. An Android
+  TV needs a file manager for that, and many have none.
 - **The uninstall-proof backup** is not needed where the config lives outside the app and stays when you
   remove it (—). In the Microsoft Store version, a config that the app made itself lies in the app's own
   folder, and Windows deletes it when you uninstall; the Mac App Store version and the Flatpak can keep it in

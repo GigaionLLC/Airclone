@@ -9,6 +9,12 @@
          declared optional so the app still installs on camera-less devices. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- The camera plugin's own manifest asks for more than a scanner needs.
+         Without these two lines a phone would be told the app records sound,
+         and a device with no camera could not install it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required"/>
     <!-- ANDROID TV. Both declarations are required="false" DELIBERATELY, and
          changing either to "true" is the one edit here that breaks the shipped
          app: Play reads leanback:required="true" as "this is a TV-ONLY app" and
@@ -32,8 +38,10 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"/>
+    <!-- tools:replace: the camera plugin names this one too, up to 28; ours
+         stays. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29"/>
+        android:maxSdkVersion="29" tools:replace="android:maxSdkVersion"/>
     <!-- allowBackup=false: the app dir holds rclone.conf (cloud credentials,
          obscured not encrypted) — it must never ride along in ADB/cloud
          backups or device-to-device transfers. -->

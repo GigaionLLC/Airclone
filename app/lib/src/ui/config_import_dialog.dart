@@ -933,7 +933,7 @@ class _ConfigImportDialogState extends ConsumerState<_ConfigImportDialog> {
                   ],
                 ),
                 // The remote's endpoint (host/url/…) — surfaced so a swapped or
-                // poisoned import (a picked QR image is untrusted) can't silently
+                // poisoned import (a file or a QR is untrusted) can't silently
                 // re-point a remote at an attacker's target unseen (plan §5).
                 if (endpoint.isNotEmpty)
                   Padding(

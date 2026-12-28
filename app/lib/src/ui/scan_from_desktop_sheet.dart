@@ -4,7 +4,16 @@ import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:flutter_zxing/scanner.dart'
+    show
+        BarcodeCapture,
+        BarcodeFormat,
+        BarcodeScanner,
+        CameraPermissionException,
+        CameraResolution,
+        ScanWindow,
+        ScannerController,
+        ScannerException;
 
 import '../state/android_native.dart';
 import '../state/build_flavor.dart';
@@ -51,9 +60,27 @@ Future<void> showScanFromDesktopSheet(BuildContext context) => Navigator.of(
   context,
 ).push<void>(MaterialPageRoute(builder: (_) => const _ScanFromDesktopScreen()));
 
-/// A computer can't scan a QR (no camera / no camera plugin on desktop), so its
-/// "Import QR Config" explains that and points at the file-based flows instead.
-/// QR transfer is phone-camera only, by design.
+/// What to do instead, where "Import QR Config" has no scanner: Windows, Linux,
+/// the Mac App Store app, Android TV and the Web UI. A QR is only ever scanned
+/// live; no picture of one is read.
+///
+/// The Web UI has its own words because neither way works in a browser yet: an
+/// import needs a folder for its backup, and the QR export compresses with
+/// `dart:io`.
+String qrCameraUnavailableText({required bool web, required bool tv}) {
+  if (web) {
+    return 'The Web UI can\'t scan a QR, and it can\'t import a config file or '
+        'make a config QR yet. Add your remotes here one at a time, or move '
+        'the config in the Airclone app on the computer that runs this Web UI.';
+  }
+  return 'Airclone can\'t reach a camera on this device, so it can\'t scan a '
+      'QR. Use "Export File Config" on the other device, bring the file here '
+      'and use "Import File Config".'
+      '${tv ? ' A TV needs a file manager app for that, and many have none.' : ''}'
+      ' To send THIS device\'s config the other way, use "Export QR Config" '
+      'and scan it with a phone\'s camera (its "Import QR Config").';
+}
+
 Future<void> showQrCameraUnavailableDialog(BuildContext context) {
   final c = AircloneTheme.of(context);
   return showDialog<void>(
@@ -80,12 +107,10 @@ Future<void> showQrCameraUnavailableDialog(BuildContext context) {
       content: DialogBody(
         width: 420,
         child: Text(
-          'Airclone can\'t reach a camera on this device, so it can\'t scan a '
-          'QR live. It can still read one from a picture: use "Import File '
-          'Config" and choose "From QR image…", then pick a photo or screenshot '
-          'of the code. To send THIS device\'s config the other way, use '
-          '"Export QR Config" and scan it with a phone\'s camera (its "Import '
-          'QR Config").',
+          qrCameraUnavailableText(
+            web: HostPlatform.isWeb,
+            tv: androidIsTelevision,
+          ),
           style: TextStyle(color: c.textMuted, fontSize: 13, height: 1.4),
         ),
       ),
@@ -126,12 +151,16 @@ class _ScanFromDesktopScreenState
   /// collision rename before apply, exactly as the file-import wizard does.
   static final RegExp _validRemoteName = RegExp(r'^[A-Za-z0-9_.-]+$');
 
-  /// Only-scan-QRs, and ignore repeated reads of the same code. autoStart:false —
-  /// we drive start()/stop() ourselves so the camera is off on the code screen
-  /// and the permission prompt only appears when the user taps "Scan the QR".
-  final MobileScannerController _scanner = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.noDuplicates,
+  /// QR codes only, anywhere in the picture (the default is a window in the
+  /// middle), each code reported once while it stays in view. The camera runs
+  /// at full HD: a large config is a dense code. autoStart:false — we drive
+  /// start()/stop() ourselves so the camera is off on the code screen and the
+  /// permission prompt only appears when the user taps "Scan the QR". Nothing
+  /// here takes or keeps a picture.
+  final ScannerController _scanner = ScannerController(
+    formats: const {BarcodeFormat.qrCode},
+    scanWindow: const ScanWindow.full(),
+    resolution: CameraResolution.fullHd,
     autoStart: false,
   );
 
@@ -218,8 +247,8 @@ class _ScanFromDesktopScreenState
     if (_handledScan) return;
     String? raw;
     for (final b in capture.barcodes) {
-      if (b.rawValue != null && b.rawValue!.isNotEmpty) {
-        raw = b.rawValue;
+      if (b.text.isNotEmpty) {
+        raw = b.text;
         break;
       }
     }
@@ -601,12 +630,17 @@ class _ScanFromDesktopScreenState
   Widget _scanView(AircloneColors c) => Column(
     children: [
       Expanded(
-        child: MobileScanner(
+        // No template, so only the preview: none of the package's own buttons,
+        // result sheet or "read a picture".
+        child: BarcodeScanner(
           controller: _scanner,
           onDetect: _onDetect,
+          // Black while the camera opens.
+          placeholderBuilder: (context) =>
+              const ColoredBox(color: Colors.black),
           // Camera unavailable / permission denied: a clear message, never a
-          // crash. The permission is requested in-flow by mobile_scanner the
-          // first time the camera starts (never at launch).
+          // crash. The permission is requested in-flow by the camera plugin
+          // the first time the camera starts (never at launch).
           errorBuilder: (context, error) => _cameraError(c, error),
         ),
       ),
@@ -649,8 +683,8 @@ class _ScanFromDesktopScreenState
     ],
   );
 
-  Widget _cameraError(AircloneColors c, MobileScannerException error) {
-    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+  Widget _cameraError(AircloneColors c, ScannerException error) {
+    final denied = error is CameraPermissionException;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Space.x5),

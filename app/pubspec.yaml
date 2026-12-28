@@ -18,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.2+187
+version: 1.5.0+188
 
 environment:
   sdk: ^3.12.0
@@ -115,16 +115,22 @@ dependencies:
   # Its formats: a drag names all of its files in one list (ui/drag_out.dart).
   super_clipboard: ^0.9.1
 
-  # Scan an Offline QR with the phone camera to import a config (the camera
-  # counterpart to the desktop's image-decode). The permission is requested
-  # in-flow the first time the scanner opens, NOT at launch (Android CAMERA is in
-  # the manifest; iOS needs NSCameraUsageDescription in Info.plist). See
+  # Scan an Offline QR with the camera to import a config. The scanner is
+  # zxing-cpp, compiled from the package's own sources when the app is built:
+  # no Google library and no download. It asks for the camera in-flow the first
+  # time the scanner opens, NOT at launch (Android CAMERA is in the manifest;
+  # iOS needs NSCameraUsageDescription in Info.plist). Pinned: a new version is
+  # new C++ in the app, so it is chosen by hand. See
   # ui/scan_from_desktop_sheet.dart.
-  mobile_scanner: ^7.0.0
+  flutter_zxing: 4.2.0
+  # The camera of a Mac for the scanner: the macOS part of camera_desktop only
+  # (its README says why it is a copy).
+  camera_desktop:
+    path: ../packages/camera_desktop_macos
 
   # Renders the Offline QR for "Export QR Config" (the whole encrypted config is
   # IN the QR — no key, no URL travels separately). See ui/offline_qr_dialog.dart.
-  # QR IMPORT is phone-camera only (mobile_scanner); a computer can't scan, so
+  # QR IMPORT is camera only (flutter_zxing: phones and the direct macOS build), so
   # there is no desktop image-decode path — it points at Import/Export File Config.
   qr_flutter: ^4.1.0
 
@@ -164,9 +170,25 @@ dependencies:
   unorm_dart: ^0.3.4
 
   shared_preferences_platform_interface: any
+
+dependency_overrides:
+  # The iPhone half of the camera plugin, without its microphone code (Apple
+  # can ask for a purpose string for code that is only there). See
+  # ../packages/camera_avfoundation/README.md; test/no_microphone_test.dart.
+  camera_avfoundation:
+    path: ../packages/camera_avfoundation
+  # flutter_zxing imports image_picker for a gallery button Airclone does not
+  # show. This empty one keeps its platform code (the photo library on iOS) out.
+  # See ../packages/image_picker/README.md.
+  image_picker:
+    path: ../packages/image_picker
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # The fake camera of test/scan_sheet_camera_test.dart, and the codes it sees.
+  camera_platform_interface: ^2.10.0
+  qr: ^3.0.2
   # Drives the real app on a real simulator for App Store screenshots. Tapping
   # the Simulator window by coordinate is possible but brittle - device bezels,
   # window zoom and title-bar height all move the target. Driving from inside
@@ -203,6 +225,9 @@ flutter:
   # macOS, so they must be real assets. A few KB; mobile and web never load them.
   assets:
     - assets/tray/
+    # Licenses of the C and C++ libraries the QR scanner compiles into the app
+    # (ui/licenses.dart).
+    - assets/licenses/
     # The logos of the cloud services. They belong to their owners and are not
     # under Airclone's license: see assets/service_logos/README.md.
     - assets/service_logos/png/

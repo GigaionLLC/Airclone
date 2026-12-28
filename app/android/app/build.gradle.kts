@@ -118,6 +118,16 @@ dependencies {
     // -ktx artifact brings CoroutineWorker + setForeground(). 2.9+ is needed
     // for WorkInfo.nextScheduleTimeMillis, which Settings shows as "next poll".
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // WorkChannel.kt names WorkManager's ListenableFuture. The camera plugin
+    // of the QR scanner brings Guava, and with Guava anywhere in the app Gradle
+    // empties the little artifact that class came from, so the app names Guava
+    // itself. The camera plugin's version: nothing is added to the app.
+    implementation("com.google.guava:guava:33.8.0-android")
+    // Not needed to build. ML Kit used to bring this version of AppCompat into
+    // the app; without the line, androidx.biometric (the fingerprint unlock)
+    // gets the 1.2.0 it asks for, and its dialog on old Android would run on
+    // older code than every release so far has shipped.
+    implementation("androidx.appcompat:appcompat:1.6.1")
 }
 
 flutter {
