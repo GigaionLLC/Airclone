@@ -121,6 +121,100 @@ class Libmpv(Base):
                     self.quiet(fh.patch_libmpv_scripts, self.root, "arm64")
                 self.assertEqual(before, self.files())
 
+    def patched_then(self, name: str, change) -> None:
+        """Patches a clean tree, changes one file, and runs again: must stop."""
+        self.tree()
+        self.quiet(fh.patch_libmpv_scripts, self.root, "arm64")
+        path = self.root / "buildscripts" / name
+        path.write_text(change(path.read_text(encoding="utf-8")), encoding="utf-8")
+        before = self.files()
+        with self.assertRaises(SystemExit):
+            self.quiet(fh.patch_libmpv_scripts, self.root, "arm64")
+        self.assertEqual(before, self.files())
+
+    def test_a_download_restored_after_patching_stops_the_next_run(self):
+        for name, change in (
+            ("download.sh", lambda t: "./include/download-sdk.sh\n" + t),
+            ("include/download-deps.sh", lambda t: t + "git clone other\n"),
+            ("build.sh", lambda t: t + "sudo true\n"),
+            ("scripts/mpv.sh", lambda t: t.replace("-Dbuild-date=false ", "")),
+            ("bundle_default.sh", lambda t: t + "./include/download-sdk.sh\n"),
+        ):
+            with self.subTest(name):
+                self.patched_then(name, change)
+
+    def test_a_line_the_patch_does_not_touch_still_stops_it(self):
+        # every replacement matches; only the result check sees the second sudo
+        self.tree(
+            **{
+                "build.sh": "archs=(armv7l)\n\tsudo chmod +x $BUILDSCRIPT\nsudo apt-get x\n"
+            }
+        )
+        before = self.files()
+        with self.assertRaises(SystemExit):
+            self.quiet(fh.patch_libmpv_scripts, self.root, "arm64")
+        self.assertEqual(before, self.files())
+
+
+class OtherHooks(Base):
+    """A file patched earlier and changed since stops the next run."""
+
+    def rerun_fails(self, path: Path, change, call, *args):
+        self.quiet(call, *args)
+        self.quiet(call, *args)
+        path.write_text(change(path.read_text(encoding="utf-8")), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            self.quiet(call, *args)
+
+    def test_pdfium_hook(self):
+        path = self.put(
+            f"hosted/pub.dev/{fh.PDFIUM_DART}/hook/build.dart",
+            f"{fh.PDFIUM_MARK}\n  old();\n}}\n\n{fh.PDFIUM_NEXT}\n}}\n",
+        )
+        self.rerun_fails(
+            path,
+            lambda t: t.replace("if (await output.exists()) return;", "await fetch();"),
+            fh.patch_pdfium_hook, self.root, "/tmp/libpdfium.so",
+        )
+
+    def test_media_kit_gradle(self):
+        path = self.put(
+            f"hosted/pub.dev/{fh.MEDIA_KIT_LIBS}/android/build.gradle",
+            f"{fh.GRADLE_START}\n  fetch\n}}\n{fh.GRADLE_END}\n",
+        )
+        self.rerun_fails(
+            path,
+            lambda t: t + "new URL(u).openStream()\n",
+            fh.patch_media_kit_gradle, self.root,
+        )
+
+    def test_pdfium_steps(self):
+        self.put(
+            "steps/01-install.sh",
+            '  git clone "$DepotTools_URL" "$DepotTools_DIR"\n'
+            '    ANDROID_NDK_VERSION="r25c"\n'
+            '    echo "$PWD/x/prebuilt/linux-x86_64/bin" >> "$PATH_FILE"\n',
+        )
+        checkout = self.put(
+            "steps/02-checkout.sh",
+            '#!/bin/bash -eux\ngclient sync -r "origin/${PDFium_BRANCH:-main}" --no-history --shallow\n',
+        )
+        self.put("steps/04-install-extras.sh", "#!/bin/bash -eux\n")
+        self.put("steps/09-test.sh", "test\n")
+        self.rerun_fails(
+            checkout,
+            lambda t: t + "gclient sync -r origin/main\n",
+            fh.patch_pdfium_steps, self.root,
+        )
+
+    def test_dependency_metadata(self):
+        path = self.put("android/app/build.gradle.kts", "android {}\n")
+        self.rerun_fails(
+            path,
+            lambda t: t + "android { dependenciesInfo { includeInApk = true } }\n",
+            fh.disable_dependency_metadata, self.root,
+        )
+
 
 class ServiceLogos(Base):
     def tree(self, pubspec=PUBSPEC, folders=("png", "svg")):

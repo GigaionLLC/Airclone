@@ -121,6 +121,9 @@ def patch_pdfium_hook(pub_cache: Path, pdfium_so: str) -> None:
         fail("--pdfium-so must be an absolute path without quotes")
     if re.search(PDFIUM_LINE, text):
         text = sub(text, PDFIUM_LINE, f"final local = File(r'{pdfium_so}');", path)
+        # an earlier run patched it: the whole function must still be ours
+        if PDFIUM_REPLACEMENT.replace("@PDFIUM_SO@", pdfium_so) not in text:
+            fail(f"{path} was changed after it was patched; start from a clean cache")
     else:
         if text.count(PDFIUM_MARK) != 1 or text.count(PDFIUM_NEXT) != 1:
             fail(f"{path} does not have the expected {PDFIUM_DART} shape")
@@ -148,6 +151,9 @@ def patch_media_kit_gradle(pub_cache: Path) -> None:
             fail(f"{path} does not have the expected {MEDIA_KIT_LIBS} shape")
         text = text[:start] + GRADLE_REPLACEMENT + text[end + len(GRADLE_END):]
     forbid(text, r"downloadDependencies\b(?! removed)|libmpv-android-video-build/releases", path)
+    if text.count(GRADLE_REPLACEMENT) != 1:
+        fail(f"{path}: the line that replaced downloadDependencies is not there once")
+    forbid(text, r"\btype:\s*Exec\b|\bcommandLine\b|openStream", path)
     if not done:
         write_atomic(path, text)
     print(f"fdroid_hooks: patched {path}")
@@ -170,6 +176,31 @@ ABI_TO_PREFIX = {
 PDFIUM_COMMIT = "9e5d491ff73630b6a423689698290650050e7b3f"  # chromium/7811
 DEPOT_TOOLS_COMMIT = "f16280dcfa3b87960a46ddd57f019f0f6a66c683"
 PINNED_MARK = "# F-Droid: pinned"
+
+
+def require(text: str, line: str, path: Path) -> None:
+    """The result check: the line must be there exactly once."""
+    found = [x.strip() for x in text.splitlines()].count(line)
+    if found != 1:
+        fail(f"{path}: expected the line {line!r} once, found it {found} times")
+
+
+def check_pdfium_steps(install: str, checkout: str, extras: str, steps: Path) -> None:
+    path = steps / "01-install.sh"
+    forbid(install, r"^[ \t]*sudo |android-ndk-", path)
+    require(install, f'git -C "$DepotTools_DIR" checkout -q {DEPOT_TOOLS_COMMIT}', path)
+    require(install, '"$DepotTools_DIR/ensure_bootstrap"', path)
+    path = steps / "02-checkout.sh"
+    require(checkout, "export DEPOT_TOOLS_UPDATE=0", path)
+    require(checkout, f'gclient sync -r "{PDFIUM_COMMIT}" --no-history --shallow', path)
+    if len(re.findall(r"^[ \t]*gclient sync\b", checkout, flags=re.M)) != 1:
+        fail(f"{path}: there must be exactly one 'gclient sync'")
+    require(
+        checkout,
+        'sed -i "s|  sys.exit(main())|  sys.exit(0)|g" pdfium/build/install-build-deps.py',
+        path,
+    )
+    require(extras, "export DEPOT_TOOLS_UPDATE=0", steps / "04-install-extras.sh")
 
 
 def patch_pdfium_steps(pdfium_dir: Path) -> None:
@@ -199,7 +230,6 @@ def patch_pdfium_steps(pdfium_dir: Path) -> None:
             "",
             install,
         )
-    forbid(text, r"^[ \t]*sudo |android-ndk-", install)
     texts[install] = text
 
     for path in (checkout, extras):
@@ -224,9 +254,9 @@ def patch_pdfium_steps(pdfium_dir: Path) -> None:
                     "pdfium/build/install-build-deps.py\n"
                 )
         texts[path] = text
-    forbid(texts[checkout], r"gclient sync -r .origin/", checkout)
 
     texts[test] = ""
+    check_pdfium_steps(texts[install], texts[checkout], texts[extras], steps)
     for path, text in texts.items():
         write_atomic(path, text)
         print(f"fdroid_hooks: patched {path}")
@@ -309,6 +339,48 @@ def check_libmpv_versions(depinfo: Path) -> None:
             )
 
 
+LIBMPV_MARK = "# F-Droid: patched"
+LIBMPV_HEADER = f"#!/bin/bash\nset -e\n{LIBMPV_MARK}: keep deps and prefix, one ABI\n"
+
+
+def check_libmpv_result(texts: dict, scripts: Path, abi: str) -> None:
+    """What must hold in every patched libmpv file, on a first run and later."""
+    build_sh = scripts / "build.sh"
+    bundle_sh = scripts / "bundle_default.sh"
+    download_sh = scripts / "download.sh"
+    deps_sh = scripts / "include" / "download-deps.sh"
+    mpv_sh = scripts / "scripts" / "mpv.sh"
+    prefix = ABI_TO_PREFIX[abi]
+
+    text = texts[build_sh]
+    forbid(text, r"\bsudo\b|download-sdk", build_sh)
+    require(text, f"archs=({ABI_TO_LIBMPV[abi]})", build_sh)
+
+    text = texts[download_sh]
+    forbid(text, r"download-sdk|\bsudo\b|\bwget\b|\bcurl\b|sdkmanager", download_sh)
+    require(text, "./include/download-deps.sh", download_sh)
+
+    if texts[mpv_sh].count("-Dbuild-date=false") != 1:
+        fail(f"{mpv_sh}: -Dbuild-date=false is not there once")
+
+    if texts[deps_sh] != PINNED_DEPS:
+        fail(f"{deps_sh} is not the pinned list of sources")
+
+    text = texts[bundle_sh]
+    if not text.startswith(LIBMPV_HEADER):
+        fail(f"{bundle_sh}: the F-Droid header is not at the top")
+    forbid(
+        text,
+        r"\bsudo\b|llvm-strip|gradlew|\brm |download-sdk|\bwget\b|\bcurl\b|sdkmanager",
+        bundle_sh,
+    )
+    require(text, "gradle assembleRelease", bundle_sh)
+    copies = re.findall(r"^cp \.\./\.\./prefix/([^/]+)/", text, flags=re.M)
+    zips = re.findall(r"^zip -r default-(\S+)\.jar", text, flags=re.M)
+    if copies != [prefix] or zips != [prefix]:
+        fail(f"{bundle_sh}: copy and zip lines must be for {prefix} only")
+
+
 def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     if abi not in ABI_TO_LIBMPV:
         fail(f"unsupported ABI {abi}")
@@ -319,11 +391,13 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     deps_sh = scripts / "include" / "download-deps.sh"
     mpv_sh = scripts / "scripts" / "mpv.sh"
     texts = {p: read(p) for p in (build_sh, bundle_sh, download_sh, deps_sh, mpv_sh)}
-    mark = "# F-Droid: patched"
-    if mark in texts[bundle_sh]:
-        print(f"fdroid_hooks: {scripts} already patched")
-        return
     check_libmpv_versions(scripts / "include" / "depinfo.sh")
+    paths = (build_sh, download_sh, mpv_sh, deps_sh, bundle_sh)
+    if LIBMPV_MARK in texts[bundle_sh]:
+        # an earlier run patched it: every file must still hold its result
+        check_libmpv_result(texts, scripts, abi)
+        print(f"fdroid_hooks: {scripts} already patched and checked")
+        return
 
     text = sub(
         texts[build_sh],
@@ -348,7 +422,7 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     # upstream has no first "#!" line, and runs on after a failed command
     if texts[bundle_sh].startswith("#!"):
         fail(f"{bundle_sh} now has its own first line; check it and update the hook")
-    text = f"#!/bin/bash\nset -e\n{mark}: keep deps and prefix, one ABI\n" + texts[bundle_sh]
+    text = LIBMPV_HEADER + texts[bundle_sh]
     for name in ("deps", "prefix"):
         text = sub(
             text,
@@ -380,14 +454,12 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
         lines.append(line)
     if kept != {"cp": 1, "zip": 1}:
         fail(f"{bundle_sh}: copy and zip lines for {prefix} not found: {kept}")
-    text = "".join(lines)
-    forbid(text, r"\bsudo\b|llvm-strip|gradlew|\brm ", bundle_sh)
-    texts[bundle_sh] = text
-
+    texts[bundle_sh] = "".join(lines)
     texts[deps_sh] = PINNED_DEPS
+    check_libmpv_result(texts, scripts, abi)
 
     # bundle_default.sh carries the mark, so it is written last
-    for path in (build_sh, download_sh, mpv_sh, deps_sh, bundle_sh):
+    for path in paths:
         write_atomic(path, texts[path])
         print(f"fdroid_hooks: patched {path}")
 
@@ -443,7 +515,7 @@ android {
 def disable_dependency_metadata(app_dir: Path) -> None:
     path = app_dir / "android" / "app" / "build.gradle.kts"
     text = read(path)
-    if GRADLE_NO_DEPINFO in text:
+    if GRADLE_NO_DEPINFO in text and text.count("dependenciesInfo") == 1:
         print(f"fdroid_hooks: {path} already patched")
         return
     if "dependenciesInfo" in text:
