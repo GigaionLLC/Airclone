@@ -1094,8 +1094,8 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
             OutlinedButton.icon(
               // QR import is phone-camera only. A phone scans the QR live; a
               // Wherever a camera can actually be driven — phones, and a Mac,
-              // which has a built-in one and a mobile_scanner implementation to
-              // reach it. Windows and Linux have no implementation at all and
+              // which has a built-in one that the scanner reaches through the
+              // camera plugin. Windows and Linux are given no camera plugin and
               // keep the file-based flows; so does a television, which has no
               // camera, and offering it a scanner that cannot open is exactly
               // the dead end a TV review fails on. See qrCameraScanAvailableFor.

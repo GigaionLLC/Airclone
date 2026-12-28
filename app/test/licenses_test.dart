@@ -29,6 +29,10 @@ void main() {
     expect(find.text(kAppLegalese), findsOneWidget);
     expect(find.text('mpv and FFmpeg'), findsOneWidget);
     expect(find.text('Logos of cloud services'), findsOneWidget);
+    // The list is lazy: the scanner's libraries come last in it.
+    final entries = await t.runAsync(() => LicenseRegistry.licenses.toList());
+    final names = entries!.expand((e) => e.packages);
+    expect(names, containsAll(['zxing-cpp', 'zint and zueci', 'stb_image']));
     await t.tap(find.text('rclone'));
     await t.pumpAndSettle();
     expect(find.textContaining('Nick Craig-Wood'), findsOneWidget);

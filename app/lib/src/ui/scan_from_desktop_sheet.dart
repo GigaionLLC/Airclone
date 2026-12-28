@@ -4,7 +4,16 @@ import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:flutter_zxing/scanner.dart'
+    show
+        BarcodeCapture,
+        BarcodeFormat,
+        BarcodeScanner,
+        CameraPermissionException,
+        CameraResolution,
+        ScanWindow,
+        ScannerController,
+        ScannerException;
 
 import '../state/android_native.dart';
 import '../state/build_flavor.dart';
@@ -126,12 +135,16 @@ class _ScanFromDesktopScreenState
   /// collision rename before apply, exactly as the file-import wizard does.
   static final RegExp _validRemoteName = RegExp(r'^[A-Za-z0-9_.-]+$');
 
-  /// Only-scan-QRs, and ignore repeated reads of the same code. autoStart:false —
-  /// we drive start()/stop() ourselves so the camera is off on the code screen
-  /// and the permission prompt only appears when the user taps "Scan the QR".
-  final MobileScannerController _scanner = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.noDuplicates,
+  /// QR codes only, anywhere in the picture (the default is a window in the
+  /// middle), each code reported once while it stays in view. The camera runs
+  /// at full HD: a large config is a dense code. autoStart:false — we drive
+  /// start()/stop() ourselves so the camera is off on the code screen and the
+  /// permission prompt only appears when the user taps "Scan the QR". Nothing
+  /// here takes or keeps a picture.
+  final ScannerController _scanner = ScannerController(
+    formats: const {BarcodeFormat.qrCode},
+    scanWindow: const ScanWindow.full(),
+    resolution: CameraResolution.fullHd,
     autoStart: false,
   );
 
@@ -218,8 +231,8 @@ class _ScanFromDesktopScreenState
     if (_handledScan) return;
     String? raw;
     for (final b in capture.barcodes) {
-      if (b.rawValue != null && b.rawValue!.isNotEmpty) {
-        raw = b.rawValue;
+      if (b.text.isNotEmpty) {
+        raw = b.text;
         break;
       }
     }
@@ -601,12 +614,17 @@ class _ScanFromDesktopScreenState
   Widget _scanView(AircloneColors c) => Column(
     children: [
       Expanded(
-        child: MobileScanner(
+        // No template, so only the preview: none of the package's own buttons,
+        // result sheet or "read a picture".
+        child: BarcodeScanner(
           controller: _scanner,
           onDetect: _onDetect,
+          // Black while the camera opens.
+          placeholderBuilder: (context) =>
+              const ColoredBox(color: Colors.black),
           // Camera unavailable / permission denied: a clear message, never a
-          // crash. The permission is requested in-flow by mobile_scanner the
-          // first time the camera starts (never at launch).
+          // crash. The permission is requested in-flow by the camera plugin
+          // the first time the camera starts (never at launch).
           errorBuilder: (context, error) => _cameraError(c, error),
         ),
       ),
@@ -649,8 +667,8 @@ class _ScanFromDesktopScreenState
     ],
   );
 
-  Widget _cameraError(AircloneColors c, MobileScannerException error) {
-    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+  Widget _cameraError(AircloneColors c, ScannerException error) {
+    final denied = error is CameraPermissionException;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Space.x5),

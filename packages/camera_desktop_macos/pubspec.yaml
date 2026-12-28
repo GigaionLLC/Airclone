@@ -1,0 +1,26 @@
+# A copy of camera_desktop 2.5.0 (MIT, pub.dev) with the Linux and Windows
+# plugins left out. See README.md before changing anything.
+name: camera_desktop
+description: >-
+  The macOS half of camera_desktop: the camera of a Mac for the camera plugin.
+version: 2.5.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: '>=3.3.0'
+
+dependencies:
+  camera_platform_interface: ^2.7.0
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.0.2
+  stream_transform: ^2.1.0
+
+flutter:
+  plugin:
+    implements: camera
+    platforms:
+      macos:
+        dartPluginClass: CameraDesktopPlugin
+        pluginClass: CameraDesktopPlugin

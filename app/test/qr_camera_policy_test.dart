@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Which devices may offer a live QR scan, for importing a config by camera.
 ///
 /// This used to be "is it a desktop?", on the reasoning that a computer has no
-/// camera. A MacBook has one, and `mobile_scanner` ships a macOS implementation
-/// to drive it, so the rule is now about what can actually be reached rather
+/// camera. A MacBook has one, and the camera plugin has a macOS implementation
+/// to drive it (packages/camera_desktop_macos), so the rule is now about what can actually be reached rather
 /// than about form factor.
 ///
 /// The two exclusions are the interesting part, and both are easy to

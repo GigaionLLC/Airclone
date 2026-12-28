@@ -9,6 +9,12 @@
          declared optional so the app still installs on camera-less devices. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- The camera plugin's own manifest asks for more than a scanner needs.
+         Without these two lines a phone would be told the app records sound,
+         and a device with no camera could not install it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required"/>
     <!-- ANDROID TV. Both declarations are required="false" DELIBERATELY, and
          changing either to "true" is the one edit here that breaks the shipped
          app: Play reads leanback:required="true" as "this is a TV-ONLY app" and
