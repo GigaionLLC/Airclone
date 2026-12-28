@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 14:00] - QR hint: no picture reading
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/config_import_dialog.dart` and `app/lib/src/state/remote_summary.dart` (comments), `app/test/qr_camera_policy_test.dart`, `docs/guide/platforms.md`
+
+**Database/API Changes:** None
+
+**Summary:** The dialog shown without a camera no longer offers reading a QR from a picture, which does not exist; it names the config file way, and says in the Web UI that neither file import nor QR export works there yet (a bug, not fixed here).
+
 ## [2026-12-28 13:30] - v1.5.0: version, texts
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

@@ -2,7 +2,7 @@
 /// first location-ish key present (host, url, …), formatted `key: value`.
 ///
 /// Surfacing this in an import review is a config-portability plan §5 requirement:
-/// an import source can be swapped or poisoned (a picked QR image, or any file, is
+/// an import source can be swapped or poisoned (a scanned QR, or any file, is
 /// untrusted), and showing the endpoint means a remote silently re-pointed at an
 /// attacker's target is visible in the mandatory review before anything is
 /// written. The key list is deliberately location-only — it NEVER surfaces a

@@ -60,9 +60,27 @@ Future<void> showScanFromDesktopSheet(BuildContext context) => Navigator.of(
   context,
 ).push<void>(MaterialPageRoute(builder: (_) => const _ScanFromDesktopScreen()));
 
-/// A computer can't scan a QR (no camera / no camera plugin on desktop), so its
-/// "Import QR Config" explains that and points at the file-based flows instead.
-/// QR transfer is phone-camera only, by design.
+/// What to do instead, where "Import QR Config" has no scanner: Windows, Linux,
+/// the Mac App Store app, Android TV and the Web UI. A QR is only ever scanned
+/// live; no picture of one is read.
+///
+/// The Web UI has its own words because neither way works in a browser yet: an
+/// import needs a folder for its backup, and the QR export compresses with
+/// `dart:io`.
+String qrCameraUnavailableText({required bool web, required bool tv}) {
+  if (web) {
+    return 'The Web UI can\'t scan a QR, and it can\'t import a config file or '
+        'make a config QR yet. Add your remotes here one at a time, or move '
+        'the config in the Airclone app on the computer that runs this Web UI.';
+  }
+  return 'Airclone can\'t reach a camera on this device, so it can\'t scan a '
+      'QR. Use "Export File Config" on the other device, bring the file here '
+      'and use "Import File Config".'
+      '${tv ? ' A TV needs a file manager app for that, and many have none.' : ''}'
+      ' To send THIS device\'s config the other way, use "Export QR Config" '
+      'and scan it with a phone\'s camera (its "Import QR Config").';
+}
+
 Future<void> showQrCameraUnavailableDialog(BuildContext context) {
   final c = AircloneTheme.of(context);
   return showDialog<void>(
@@ -89,12 +107,10 @@ Future<void> showQrCameraUnavailableDialog(BuildContext context) {
       content: DialogBody(
         width: 420,
         child: Text(
-          'Airclone can\'t reach a camera on this device, so it can\'t scan a '
-          'QR live. It can still read one from a picture: use "Import File '
-          'Config" and choose "From QR image…", then pick a photo or screenshot '
-          'of the code. To send THIS device\'s config the other way, use '
-          '"Export QR Config" and scan it with a phone\'s camera (its "Import '
-          'QR Config").',
+          qrCameraUnavailableText(
+            web: HostPlatform.isWeb,
+            tv: androidIsTelevision,
+          ),
           style: TextStyle(color: c.textMuted, fontSize: 13, height: 1.4),
         ),
       ),
