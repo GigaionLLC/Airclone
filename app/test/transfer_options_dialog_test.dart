@@ -426,7 +426,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a new window waits for the saved default before it opens', (
+  testWidgets('a new window opens at once, and Run waits for the saved default', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -434,18 +434,48 @@ void main() {
     SharedPreferencesStorePlatform.instance = store;
     TransferOptions? result;
     await _open(tester, isRunNow: false, onResult: (r) => result = r);
-    // Until the read returns there is no window to confirm as "off".
-    expect(find.text('Run'), findsNothing);
+    // The window is there immediately while the saved default is still loading.
+    expect(find.text('Run'), findsOneWidget);
     expect(result, isNull);
 
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pump();
+    expect(result, isNull);
+    // A second Run tap while the first is waiting does not confirm twice.
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Run'),
+      warnIfMissed: false,
+    );
+    await tester.pump();
     store.loadGate.complete();
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.text(_keepLabel));
-    expect(_boxFor(tester, _keepLabel).value, isTrue);
-    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
-    await tester.pumpAndSettle();
     expect(result?.keepFileDetails, isTrue);
+    expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a stuck saved-default read falls back to off after a short wait',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = _SlowReadStore({'flutter.$_keepKey': true});
+      SharedPreferencesStorePlatform.instance = store;
+      addTearDown(() {
+        if (!store.loadGate.isCompleted) store.loadGate.complete();
+      });
+      TransferOptions? result;
+      await _open(tester, isRunNow: false, onResult: (r) => result = r);
+      expect(find.text('Run'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+      await tester.pump();
+      expect(result, isNull);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(result?.keepFileDetails, isFalse);
+      store.loadGate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a failed saved-default read opens a new window with off', (
     tester,

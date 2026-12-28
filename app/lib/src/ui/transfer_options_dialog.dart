@@ -32,24 +32,19 @@ Future<TransferOptions?> showTransferOptionsDialog(
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
   bool editingExisting = false,
-}) async {
-  if (!editingExisting) {
-    // A new window must not open on "off" while a saved "on" is still loading.
-    final container = ProviderScope.containerOf(context, listen: false);
-    await container.read(keepFileDetailsDefaultProvider.notifier).ready;
-    if (!context.mounted) return null;
-  }
-  return showDialog<TransferOptions>(
-    context: context,
-    builder: (_) => _TransferOptionsDialog(
-      fromLabel: fromLabel,
-      toLabel: toLabel,
-      initial: initial,
-      isRunNow: isRunNow,
-      editingExisting: editingExisting,
-    ),
-  );
-}
+}) => showDialog<TransferOptions>(
+  context: context,
+  builder: (_) => _TransferOptionsDialog(
+    fromLabel: fromLabel,
+    toLabel: toLabel,
+    initial: initial,
+    isRunNow: isRunNow,
+    editingExisting: editingExisting,
+  ),
+);
+
+/// A stuck remembered-default read falls back to off after this long.
+const Duration _kDefaultWait = Duration(milliseconds: 500);
 
 /// Outcome of the one-way Sync destructive confirm: [dryRun] previews first,
 /// [run] proceeds with the real (deleting) sync. Cancel returns `null`.
@@ -139,7 +134,10 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
 class _TransferOptionsDialogState
     extends ConsumerState<_TransferOptionsDialog> {
   late TransferOptions _o;
+  bool _keepTouched = false;
   bool _useForNew = false;
+  bool _busy = false;
+  ProviderSubscription<bool>? _defaultSub;
 
   late final TextEditingController _includes = TextEditingController(
     text: widget.initial.includes.join('\n'),
@@ -159,11 +157,22 @@ class _TransferOptionsDialogState
       if (ref.read(keepFileDetailsDefaultProvider)) {
         _o = _o.copyWith(keepFileDetails: true);
       }
+      // The saved value may still be loading; apply it when it arrives unless
+      // the person has already touched the checkbox.
+      _defaultSub = ref.listenManual<bool>(keepFileDetailsDefaultProvider, (
+        _,
+        next,
+      ) {
+        if (!_keepTouched && mounted) {
+          setState(() => _o = _o.copyWith(keepFileDetails: next));
+        }
+      });
     }
   }
 
   @override
   void dispose() {
+    _defaultSub?.close();
     _includes.dispose();
     _excludes.dispose();
     _filters.dispose();
@@ -182,7 +191,33 @@ class _TransferOptionsDialogState
       if (l.trim().isNotEmpty) l.trim(),
   ];
 
-  void _set(TransferOptions next) => setState(() => _o = next);
+  void _set(TransferOptions next) {
+    if (next.keepFileDetails != _o.keepFileDetails) _keepTouched = true;
+    setState(() => _o = next);
+  }
+
+  /// The options as they should be confirmed. If the person has not chosen
+  /// Keep file details yet, wait briefly for the saved default so a quick
+  /// confirm does not silently use "off"; a stuck read falls back to off.
+  Future<TransferOptions?> _settledOptions() async {
+    if (!widget.editingExisting && !_keepTouched) {
+      try {
+        await ref
+            .read(keepFileDetailsDefaultProvider.notifier)
+            .ready
+            .timeout(_kDefaultWait);
+      } catch (_) {
+        // Timed out or failed: off is the fallback, matching the field shown.
+      }
+    }
+    if (!mounted) return null;
+    final current = _current;
+    return !widget.editingExisting && !_keepTouched
+        ? current.copyWith(
+            keepFileDetails: ref.read(keepFileDetailsDefaultProvider),
+          )
+        : current;
+  }
 
   /// Closes the dialog as confirmed, then remembers the present Keep file
   /// details choice for new windows when "Use this choice for new tasks" is
@@ -207,20 +242,40 @@ class _TransferOptionsDialogState
   /// runs on save, and the "Dry run first" choice must never be persisted into
   /// a saved task (it would make every scheduled run a silent no-op).
   Future<void> _onRun() async {
-    final current = _current;
-    if (widget.isRunNow &&
-        current.mode == TransferMode.sync &&
-        !current.dryRun) {
-      final choice = await _showSyncConfirm(context);
-      if (!mounted || choice == null) return;
-      _confirm(
-        choice == _SyncRunChoice.dryRun
-            ? current.copyWith(dryRun: true)
-            : current,
-      );
-      return;
+    if (_busy) return;
+    _busy = true;
+    try {
+      final current = await _settledOptions();
+      if (current == null || !mounted) return;
+      if (widget.isRunNow &&
+          current.mode == TransferMode.sync &&
+          !current.dryRun) {
+        final choice = await _showSyncConfirm(context);
+        if (!mounted || choice == null) return;
+        _confirm(
+          choice == _SyncRunChoice.dryRun
+              ? current.copyWith(dryRun: true)
+              : current,
+        );
+        return;
+      }
+      _confirm(current);
+    } finally {
+      _busy = false;
     }
-    _confirm(current);
+  }
+
+  /// Dry run footer button: same saved-default wait as Run.
+  Future<void> _onDryRun() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final current = await _settledOptions();
+      if (current == null || !mounted) return;
+      _confirm(current.copyWith(dryRun: true));
+    } finally {
+      _busy = false;
+    }
   }
 
   @override
@@ -392,7 +447,7 @@ class _TransferOptionsDialogState
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
         OutlinedButton(
-          onPressed: () => _confirm(_current.copyWith(dryRun: true)),
+          onPressed: _onDryRun,
           style: OutlinedButton.styleFrom(
             foregroundColor: c.text,
             side: BorderSide(color: c.borderStrong),
