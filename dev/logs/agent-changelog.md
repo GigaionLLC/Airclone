@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 14:30] - Web UI: config export works, import is taken out
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/in_browser.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/config_export_dialog.dart`, `app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/commands/app_commands.dart`, `app/lib/src/ui/add_remote/provider_picker.dart`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/test/web_ui_config_test.dart` (new), `app/test/qr_camera_policy_test.dart`, `docs/guide/{config-and-devices,docker,web-ui}.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None. No Web UI server, allowlist or content policy change.
+
+**Summary:** Seen in the real Web UI: QR export threw (`_newZLibDeflateFilter`), file export threw (`_Namespace`), import could not read the picked file (content policy), Remove all failed without a word. Export now works (gzip in Dart, the file as a browser download); import, restore and Remove all, which need a backup on the host, are no longer offered there.
+
 ## [2026-12-28 14:00] - QR hint: no picture reading
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

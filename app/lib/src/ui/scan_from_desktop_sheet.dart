@@ -64,14 +64,16 @@ Future<void> showScanFromDesktopSheet(BuildContext context) => Navigator.of(
 /// the Mac App Store app, Android TV and the Web UI. A QR is only ever scanned
 /// live; no picture of one is read.
 ///
-/// The Web UI has its own words because neither way works in a browser yet: an
-/// import needs a folder for its backup, and the QR export compresses with
-/// `dart:io`.
+/// The Web UI has its own words: a browser cannot import a config file (the
+/// import first saves a backup on the computer that has the config).
 String qrCameraUnavailableText({required bool web, required bool tv}) {
   if (web) {
-    return 'The Web UI can\'t scan a QR, and it can\'t import a config file or '
-        'make a config QR yet. Add your remotes here one at a time, or move '
-        'the config in the Airclone app on the computer that runs this Web UI.';
+    return 'The Web UI can\'t scan a QR or import a config file. Add your '
+        'remotes here one at a time, or use "Import File Config" in the '
+        'Airclone app on the computer that runs this Web UI (with Docker, see '
+        'the Docker page of the guide). To send this config to a phone, use '
+        '"Export QR Config" and scan it with the phone\'s camera (its "Import '
+        'QR Config").';
   }
   return 'Airclone can\'t reach a camera on this device, so it can\'t scan a '
       'QR. Use "Export File Config" on the other device, bring the file here '

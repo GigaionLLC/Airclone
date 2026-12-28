@@ -3,6 +3,9 @@ import 'dart:io' show gzip;
 import 'dart:math' show Random, min;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show GZipEncoder;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+
 import 'config_io.dart'
     show
         Argon2Params,
@@ -100,6 +103,11 @@ String canonicalOfflineCode(String code) =>
     code.replaceAll(RegExp(r'[\s-]'), '');
 
 /// Builds the offline QR payload for [configText] under [code]:
+/// gzip, also in a browser: `dart:io` has no zlib there and throws.
+@visibleForTesting
+List<int> gzipBytes(List<int> data, {bool web = kIsWeb}) =>
+    web ? GZipEncoder().encodeBytes(data) : gzip.encode(data);
+
 /// `gzip(configText)` → [sealConfigEnvelopeBytes] → [base45Encode] → prefixed.
 /// [kdf] overrides the Argon2id cost (tests seal cheaply). Throws
 /// [OfflineQrTooLarge] when the result won't fit one scannable QR.
@@ -108,7 +116,7 @@ Future<String> buildOfflineQrPayload(
   String code, {
   Argon2Params? kdf,
 }) async {
-  final compressed = gzip.encode(utf8.encode(configText));
+  final compressed = gzipBytes(utf8.encode(configText));
   // Seal at the heavier QR band by default; [kdf] override lets tests seal cheaply.
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
@@ -238,7 +246,7 @@ Future<List<String>> buildOfflineQrPayloads(
     kMaxOfflineQrChunks <= 99,
     'raise _qrNumLen before the chunk cap > 99',
   );
-  final compressed = gzip.encode(utf8.encode(configText));
+  final compressed = gzipBytes(utf8.encode(configText));
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
     canonicalOfflineCode(code),

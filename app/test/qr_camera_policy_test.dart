@@ -77,10 +77,13 @@ void main() {
     }
     expect(computer, isNot(contains('TV')));
     expect(tv, contains('A TV needs a file manager app'));
-    // Neither file import nor QR export works in a browser.
-    expect(web, contains('can\'t import a config file or make a config QR'));
-    expect(web, isNot(contains('"Import File Config"')));
-    expect(web, isNot(contains('"Export QR Config"')));
+    // A browser cannot import: the way there is the app on the computer.
+    expect(web, contains('can\'t scan a QR or import a config file'));
+    expect(
+      web,
+      contains('"Import File Config" in the Airclone app on the computer'),
+    );
+    expect(web, contains('"Export QR Config"'));
   });
 
   // A narrow desktop window and a phone's browser on the Web UI get the phone
