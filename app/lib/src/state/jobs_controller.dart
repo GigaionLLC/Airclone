@@ -160,7 +160,8 @@ class JobsController extends Notifier<List<Job>> {
 
   /// The job [id] as it is when its present attempt is first over, or null when
   /// it is removed before that. Ask while it runs: the row can be cleared, or
-  /// reset for a retry, as soon as it has ended.
+  /// reset for a retry, as soon as it has ended. While it stays, it can still be
+  /// corrected ([wasDone]).
   Future<Job?> endOf(int id) {
     final job = jobOf(id);
     if (job == null || job.isFinished) return Future.value(job);

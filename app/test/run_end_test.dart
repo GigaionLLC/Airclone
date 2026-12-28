@@ -24,6 +24,10 @@ class _Done implements RcloneClient {
 
   /// Does not take the job: it ends before it has a number.
   bool refuses = false;
+
+  /// Sends some bytes first, and has done the job when asked the second time.
+  bool sendsFirst = false;
+  int _statuses = 0;
   final asked = Completer<void>();
   final numbers = Completer<void>();
 
@@ -33,6 +37,7 @@ class _Done implements RcloneClient {
     Map<String, dynamic>? params,
   ]) async {
     if (method == 'job/status') {
+      if (sendsFirst && ++_statuses == 1) return const {'finished': false};
       return {
         'finished': true,
         'success': success,
@@ -40,6 +45,7 @@ class _Done implements RcloneClient {
       };
     }
     if (method == 'core/stats') {
+      if (sendsFirst && _statuses == 1) return const {'bytes': 42};
       if (!asked.isCompleted) asked.complete();
       await numbers.future;
       return const {};
@@ -97,8 +103,12 @@ void main() {
     bool success = true,
     FutureOr<void> Function(ProviderContainer c, _Done engine)? then,
     String? error,
+    bool sendsFirst = false,
+    int? bytes,
   }) async {
-    final engine = _Done()..success = success;
+    final engine = _Done()
+      ..success = success
+      ..sendsFirst = sendsFirst;
     final c = ProviderContainer(
       overrides: [
         engineControllerProvider.overrideWith(() => _Engine(engine)),
@@ -144,6 +154,7 @@ void main() {
     expect(history(), hasLength(1));
     expect(history().single.ok, row == JobStatus.success);
     expect(history().single.error, error);
+    expect(history().single.bytes, bytes);
     if (!engine.numbers.isCompleted) engine.numbers.complete();
   }
 
@@ -244,6 +255,16 @@ void main() {
       twoWay,
       JobStatus.canceled,
       success: false,
+      then: (c, _) => c.read(jobsControllerProvider.notifier).stop(0),
+    );
+  });
+
+  test('a Stop that came too late does not take back a done run', () async {
+    await run(
+      twoWay,
+      JobStatus.success,
+      sendsFirst: true,
+      bytes: 42,
       then: (c, _) => c.read(jobsControllerProvider.notifier).stop(0),
     );
   });

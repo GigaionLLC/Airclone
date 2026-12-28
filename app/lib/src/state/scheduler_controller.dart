@@ -355,9 +355,11 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// run is over when its job is in a terminal [JobStatus], and only then. The
 /// engine is not asked from here: it has ended a job before the job row has.
 ///
-/// [over] is [JobsController.endOf] for this job: what it ended with, even when
-/// the row has been cleared or retried since. Returns the job the record was
-/// made from, or null when there is none to make.
+/// [over] is [JobsController.endOf] for this job: how the attempt first ended.
+/// It counts when the row has been cleared or retried since. A finished row of
+/// that same attempt is newer and wins: a Stop that came too late ends it as
+/// canceled, and it is then corrected to what was done. Returns the job the
+/// record was made from, or null when there is none to make.
 ///
 /// Kick off with `unawaited(...)`: the loop owns its error handling, always
 /// records exactly one [TaskRunRecord], and never leaks an unhandled rejection.
@@ -401,11 +403,14 @@ Future<Job?> recordRunOutcome({
   unawaited(over.then((job) => ended = job));
 
   Job? localJob() {
-    if (ended != null) return ended;
+    Job? row;
     for (final j in readJobs()) {
-      if (j.id == jobId) return j;
+      if (j.id == jobId) row = j;
     }
-    return null;
+    final first = ended;
+    if (first == null) return row;
+    final same = row != null && row.attempts == first.attempts;
+    return same && row.isFinished ? row : first;
   }
 
   void record({required bool ok, String? error, int? bytes}) {
