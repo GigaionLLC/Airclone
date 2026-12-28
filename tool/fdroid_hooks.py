@@ -172,7 +172,8 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     bundle_sh = scripts / "bundle_default.sh"
     download_sh = scripts / "download.sh"
     deps_sh = scripts / "include" / "download-deps.sh"
-    for path in (build_sh, bundle_sh, download_sh, deps_sh):
+    mpv_sh = scripts / "scripts" / "mpv.sh"
+    for path in (build_sh, bundle_sh, download_sh, deps_sh, mpv_sh):
         if not path.is_file():
             raise SystemExit(f"fdroid_hooks: missing {path}")
 
@@ -189,6 +190,15 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     text = download_sh.read_text(encoding="utf-8")
     text = text.replace("./include/download-sdk.sh\n", "")
     download_sh.write_text(text, encoding="utf-8")
+
+    # no compile time inside libmpv, so two builds give the same file
+    text = mpv_sh.read_text(encoding="utf-8")
+    if "-Dbuild-date=false" not in text:
+        if "-Dgpl=false" not in text:
+            raise SystemExit(f"fdroid_hooks: meson options not found in {mpv_sh}")
+        text = text.replace("-Dgpl=false", "-Dbuild-date=false -Dgpl=false", 1)
+        mpv_sh.write_text(text, encoding="utf-8")
+        print(f"fdroid_hooks: patched {mpv_sh}")
 
     prefix = ABI_TO_PREFIX[abi]
     text = bundle_sh.read_text(encoding="utf-8")
