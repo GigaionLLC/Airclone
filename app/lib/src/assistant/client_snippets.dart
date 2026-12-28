@@ -91,10 +91,7 @@ AssistantCommand assistantCommand({
 
 /// A note for the Microsoft Store build on Windows: the path in the setup
 /// text is inside the versioned package folder, so it changes on each update.
-String? assistantStorePathNote({
-  String? operatingSystem,
-  bool? windowsStore,
-}) {
+String? assistantStorePathNote({String? operatingSystem, bool? windowsStore}) {
   final os = operatingSystem ?? HostPlatform.operatingSystem;
   final packaged = windowsStore ?? native.isWindowsPackagedApp();
   if (os != 'windows' || !packaged) return null;
