@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 04:15] - Web build without the scanner's ready-built files
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/tool/web_fonts.dart`, `app/lib/src/ui/mobile_action_sheets.dart`, `app/test/web_fonts_test.dart`, `app/test/qr_camera_policy_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** `web_fonts.dart fetch` removes `flutter_zxing`'s `.wasm` files from a web build and `check` refuses a copy that has them; the phone layout's "Import QR Config" goes through the same camera gate as the other ways in, so a narrow window on a computer or the Web UI no longer opens a scanner.
+
 ## [2026-12-28 03:30] - QR scanner: zxing-cpp instead of Google's ML Kit
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

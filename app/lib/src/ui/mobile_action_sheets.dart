@@ -577,8 +577,10 @@ Future<void> showMobileAddRemoteSheet(BuildContext context) =>
             Icons.qr_code_scanner,
             'Import QR Config',
             // Phone-first on-ramp: pull remotes off a computer by scanning the
-            // Offline QR it shows (its Settings → "Export QR Config").
-            () => run(() => showScanFromDesktopSheet(context)),
+            // Offline QR it shows (its Settings → "Export QR Config"). Through
+            // the gate: a narrow window on a computer, or a phone's browser on
+            // the Web UI, has this sheet too.
+            () => run(() => importConfigByQr(context)),
           ),
         ],
       );
