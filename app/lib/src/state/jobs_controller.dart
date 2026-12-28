@@ -168,6 +168,21 @@ class JobsController extends Notifier<List<Job>> {
     return (_ends[id] ??= Completer<Job?>()).future;
   }
 
+  final _looks = <int, Future<void>>{};
+
+  /// A stopped job's row can still be corrected ([wasDone]) until [look] is over.
+  void lookingInto(int id, Future<void> look) {
+    _looks[id] = look;
+    unawaited(
+      look.whenComplete(() {
+        if (identical(_looks[id], look)) _looks.remove(id);
+      }),
+    );
+  }
+
+  /// Over when a Stop has nothing more to correct in the row of job [id].
+  Future<void> lookedInto(int id) => _looks[id] ?? Future.value();
+
   /// Jobs whose cancel hook is running.
   final Set<int> _stopping = {};
 

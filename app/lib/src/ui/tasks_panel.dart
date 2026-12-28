@@ -5,14 +5,12 @@ import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/cache_crypto.dart';
 import '../state/config_password_vault.dart';
 import '../state/engine_controller.dart';
 import '../state/host_platform.dart';
-import '../state/jobs_controller.dart';
 import '../state/scheduler_controller.dart';
 import '../state/poll_cadence.dart';
 import '../state/registration_policy.dart';
@@ -853,7 +851,7 @@ class _TaskRow extends ConsumerWidget {
 
   /// Runs the task. A two-way (bisync) task that hasn't established its baseline
   /// shows a guarded confirm first, then runs `--resync`; on a successful
-  /// (non-dry-run) baseline run it flips `baselineEstablished` so later runs are
+  /// (non-dry-run) baseline run [startBaselineRun] flips `baselineEstablished` so later runs are
   /// normal two-way syncs.
   ///
   /// [reestablish] forces that same guarded `--resync` confirm for a task whose
@@ -913,14 +911,11 @@ class _TaskRow extends ConsumerWidget {
           gate.release(task.id);
           return;
         }
-        final jobId = await startClaimedTask(
-          container.read,
+        await startBaselineRun(
+          container,
           task,
-          task.options.copyWith(
-            resyncMode: choice.resyncMode,
-            dryRun: choice.dryRun,
-          ),
-          forceResync: true,
+          resyncMode: choice.resyncMode,
+          dryRun: choice.dryRun,
         );
         messenger.showSnackBar(
           SnackBar(
@@ -931,49 +926,11 @@ class _TaskRow extends ConsumerWidget {
             ),
           ),
         );
-        // A dry-run proves nothing on disk, so it must NOT mark the baseline done.
-        if (!choice.dryRun) _flipBaselineOnSuccess(ref, jobId);
       }
     } catch (_) {
       gate.release(task.id);
       rethrow;
     }
-  }
-
-  /// Watches [jobId] to a terminal state; on success, records that this task's
-  /// two-way baseline is now established (so subsequent runs don't re-resync).
-  void _flipBaselineOnSuccess(WidgetRef ref, int jobId) {
-    late final ProviderSubscription<List<Job>> sub;
-    sub = ref.listenManual(jobsControllerProvider, (_, jobs) {
-      Job? job;
-      for (final j in jobs) {
-        if (j.id == jobId) {
-          job = j;
-          break;
-        }
-      }
-      if (job == null) return;
-      if (job.status == JobStatus.success) {
-        // Read the CURRENT task before flipping — the build-time `task` snapshot
-        // carries a stale history, and recordRunOutcome (which supervises the
-        // SAME job on its own poller) may have prepended this run's success
-        // record first. A full-replace from the snapshot would clobber that
-        // record (lost update); read-modify-write on the live task preserves it.
-        final notifier = ref.read(tasksProvider.notifier);
-        final cur =
-            ref.read(tasksProvider).where((t) => t.id == task.id).firstOrNull ??
-            task;
-        notifier.update(
-          cur.copyWith(
-            options: cur.options.copyWith(baselineEstablished: true),
-          ),
-        );
-        sub.close();
-      } else if (job.status == JobStatus.failed ||
-          job.status == JobStatus.canceled) {
-        sub.close();
-      }
-    });
   }
 
   /// The last-run outcome line: a status glyph + relative time (red "· failed"

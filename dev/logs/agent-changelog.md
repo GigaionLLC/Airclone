@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 19:00] - A first two-way run is marked when it worked
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/task_runner.dart`, `app/lib/src/state/jobs_controller.dart`, `app/lib/src/state/transfer_service.dart`, `app/lib/src/ui/tasks_panel.dart`, `app/test/baseline_run_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** The watch that marks a two-way baseline made moved from the task row's widget to `startBaselineRun`: it no longer ends with the Tasks dialog, waits out a Stop that came too late (`JobsController.lookedInto`) and leaves a task alone whose folders changed meanwhile.
+
 ## [2026-12-28 17:00] - A task's run ends when its job row does
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

@@ -1615,7 +1615,7 @@ class TransferService {
   ) async {
     final _Write(:jobId, :attempt) = write;
     write.tidies = true;
-    unawaited(() async {
+    Future<void> tidy() async {
       try {
         final halt = await _halt(client, sending);
         if (halt == _Halt.done || halt == _Halt.saysDone && !write.isFolder) {
@@ -1631,7 +1631,10 @@ class TransferService {
       } finally {
         write.tidies = false;
       }
-    }());
+    }
+
+    // Before the row says canceled: who reads that asks what is still to come.
+    jobs.lookingInto(jobId, tidy());
     jobs.markDone(jobId, JobStatus.canceled);
   }
 
