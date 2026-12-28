@@ -164,6 +164,83 @@ def patch_pdfium_steps(pdfium_dir: Path) -> None:
         print(f"fdroid_hooks: emptied {test}")
 
 
+# The sources libmpv is built from: folder, address, tag, commit. A tag that
+# moved fails the build. Sources the default flavour does not build are not
+# fetched at all.
+LIBMPV_SOURCES = (
+    ("mbedtls", "https://github.com/Mbed-TLS/mbedtls.git", "v3.4.0",
+     "1873d3bfc2da771672bd8e7e8f41f57e0af77f33"),
+    ("dav1d", "https://code.videolan.org/videolan/dav1d.git", "1.2.0",
+     "676a864a11af2c0522e1f992e770589543894686"),
+    ("libxml2", "https://gitlab.gnome.org/GNOME/libxml2.git", "v2.10.3",
+     "f507d167f1755b7eaea09fb1a44d29aab828b6d1"),
+    ("ffmpeg", "https://github.com/FFmpeg/FFmpeg.git", "n6.0",
+     "ea3d24bbe3c58b171e55fe2151fc7ffaca3ab3d2"),
+    ("freetype", "https://gitlab.freedesktop.org/freetype/freetype.git",
+     "VER-2-13-0", "de8b92dd7ec634e9e2b25ef534c54a3537555c11"),
+    ("fribidi", "https://github.com/fribidi/fribidi.git", "v1.0.12",
+     "6428d8469e536bcbb6e12c7b79ba6659371c435a"),
+    ("harfbuzz", "https://github.com/harfbuzz/harfbuzz.git", "7.2.0",
+     "a321c4fee56b15247c10f9aa3db7e7ccb3b8173b"),
+    ("libass", "https://github.com/libass/libass.git", "0.17.1",
+     "e8ad72accd3a84268275a9385beb701c9284e5b3"),
+)
+MPV_COMMIT = "78d43740f52db817d98bcf24fb30a76ab6fa13ff"
+HELPER_COMMIT = "42054e5d479f39ccbb0ae604862e2bcaf59b74c2"
+
+
+def pinned_deps() -> str:
+    lines = [
+        "#!/bin/bash -e",
+        "# F-Droid: written by Airclone's tool/fdroid_hooks.py",
+        "mkdir -p deps && cd deps",
+        'pin() { test "$(git -C "$1" rev-parse HEAD)" = "$2" || '
+        '{ echo "wrong commit in $1"; exit 1; }; }',
+    ]
+    for name, url, tag, commit in LIBMPV_SOURCES:
+        lines.append(
+            f"[ -d {name} ] || git clone --depth 1 --recursive "
+            f"--branch {tag} {url} {name}"
+        )
+        lines.append(f"pin {name} {commit}")
+    for name, url, commit in (
+        ("mpv", "https://github.com/mpv-player/mpv.git", MPV_COMMIT),
+        (
+            "media-kit-android-helper",
+            "https://github.com/media-kit/media-kit-android-helper.git",
+            HELPER_COMMIT,
+        ),
+    ):
+        lines.append(f"[ -d {name} ] || git clone {url} {name}")
+        lines.append(f"git -C {name} reset -q --hard {commit}")
+        lines.append(f"pin {name} {commit}")
+    lines += [
+        "mkdir -p shaderc  # shaderc's sources come with the NDK",
+        "# pin the helper NDK to the one installed for this build",
+        'sed -i -e "/compileSdk 35/a\\    ndkVersion \'25.2.9519653\'" '
+        "media-kit-android-helper/app/build.gradle",
+        "cd ..",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+PINNED_DEPS = pinned_deps()
+
+
+def check_libmpv_versions(depinfo: Path) -> None:
+    text = depinfo.read_text(encoding="utf-8")
+    for line in (
+        "v_mbedtls=3.4.0", "v_dav1d=1.2.0", "v_libxml2=2.10.3",
+        "v_ffmpeg=6.0", "v_freetype=2-13-0", "v_fribidi=1.0.12",
+        "v_harfbuzz=7.2.0", "v_libass=0.17.1", f"v_mpv={MPV_COMMIT}",
+    ):
+        if line not in text.split():
+            raise SystemExit(
+                f"fdroid_hooks: {depinfo} no longer says {line}; update the pins"
+            )
+
+
 def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
     if abi not in ABI_TO_LIBMPV:
         raise SystemExit(f"fdroid_hooks: unsupported ABI {abi}")
@@ -219,7 +296,9 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
             text,
             flags=re.S,
         )
-        text = text.replace("sudo chmod +x gradlew", "chmod +x gradlew")
+        # F-Droid's "gradle" downloads and checks the version the wrapper names
+        text = text.replace("sudo chmod +x gradlew", "true")
+        text = text.replace("./gradlew assembleRelease", "gradle assembleRelease")
         text = re.sub(
             r"\./sdk/android-sdk-linux/ndk/[^/]+/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip[^\n]*\n",
             "",
@@ -237,34 +316,9 @@ def patch_libmpv_scripts(libmpv_dir: Path, abi: str) -> None:
         bundle_sh.write_text(text, encoding="utf-8")
         print(f"fdroid_hooks: patched {bundle_sh} for {prefix}")
 
-    text = deps_sh.read_text(encoding="utf-8")
-    if "F-Droid:" not in text:
-        out = []
-        for line in text.splitlines(keepends=True):
-            if "fftools-ffi.git" in line or "alexmercerind/media_kit.git" in line:
-                continue
-            if line.strip() in ("# fftools_ffi", "# media_kit"):
-                continue
-            out.append(line)
-        text = "".join(out)
-        needle = (
-            "[ ! -d media-kit-android-helper ] && git clone --branch main "
-            "https://github.com/media-kit/media-kit-android-helper.git && "
-            "cd media-kit-android-helper && git reset --hard "
-            "42054e5d479f39ccbb0ae604862e2bcaf59b74c2 && cd ..\n"
-        )
-        if needle not in text:
-            raise SystemExit(f"fdroid_hooks: helper line not found in {deps_sh}")
-        text = text.replace(
-            needle,
-            needle
-            + "# F-Droid: pin the helper NDK to the one installed for this build\n"
-            + "sed -i -e \"/compileSdk 35/a\\    ndkVersion '25.2.9519653'\" "
-            + "media-kit-android-helper/app/build.gradle\n",
-        )
-        deps_sh.write_text(text, encoding="utf-8")
-        print(f"fdroid_hooks: patched {deps_sh}")
-
+    check_libmpv_versions(scripts / "include" / "depinfo.sh")
+    deps_sh.write_text(PINNED_DEPS, encoding="utf-8")
+    print(f"fdroid_hooks: wrote pinned {deps_sh}")
 
 
 def strip_service_logos(app_dir: Path) -> None:
