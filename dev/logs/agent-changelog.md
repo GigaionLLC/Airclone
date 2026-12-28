@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 23:20] - The weekly CI run uses GitHub's Mac
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `.github/workflows/ci.yml`, `tool/test_release_engine.py`, `dev/ci-triage-playbook.md`
+
+**Database/API Changes:** None
+
+**Summary:** The weekly `schedule` run of `ci.yml` asked for our Mac runner, which does not take that event and takes nothing else while such a job waits. The line now names the events that get it; the guard test fails when a workflow with another trigger does not; the triage playbook says what to do when Mac jobs stay queued.
+
 ## [2026-12-28 21:00] - --run-task no longer resyncs by itself
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
