@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../rclone/models/job.dart';
 import 'engine_controller.dart';
 import 'jobs_controller.dart';
@@ -70,4 +72,75 @@ Future<int> startClaimedTask(
     }),
   );
   return jobId;
+}
+
+/// The run that makes the two-way baseline of [task], which the caller has
+/// claimed. Only its own success marks the baseline made, and never that of a
+/// dry run: a wrong "made" is worse than another resync.
+///
+/// Watched through [app], as the run outlives the dialog it was started from.
+Future<void> startBaselineRun(
+  ProviderContainer app,
+  TransferTask task, {
+  required String resyncMode,
+  required bool dryRun,
+}) async {
+  final jobId = await startClaimedTask(
+    app.read,
+    task,
+    task.options.copyWith(resyncMode: resyncMode, dryRun: dryRun),
+    forceResync: true,
+  );
+  if (!dryRun) _markBaselineOnSuccess(app, task, jobId);
+}
+
+void _markBaselineOnSuccess(
+  ProviderContainer app,
+  TransferTask task,
+  int jobId,
+) {
+  final jobs = app.read(jobsControllerProvider.notifier);
+  ProviderSubscription<List<Job>>? watch;
+  var over = false;
+  void stop() {
+    over = true;
+    watch?.close();
+  }
+
+  void look() {
+    if (over) return;
+    // As it is now: listeners of a long list are told late.
+    final job = jobs.jobOf(jobId);
+    // Gone, or reset by a Retry.
+    if (job == null || job.attempts != 1) return stop();
+    switch (job.status) {
+      case JobStatus.success:
+        final now = app
+            .read(tasksProvider)
+            .where((t) => t.id == task.id)
+            .firstOrNull;
+        // The task may have been deleted, or given other folders, meanwhile.
+        if (now != null && now.srcFs == task.srcFs && now.dstFs == task.dstFs) {
+          app
+              .read(tasksProvider.notifier)
+              .update(
+                now.copyWith(
+                  options: now.options.copyWith(baselineEstablished: true),
+                ),
+              );
+        }
+        stop();
+      case JobStatus.failed:
+        stop();
+      case JobStatus.canceled:
+        // A Stop that came too late: the row is then corrected to success.
+        unawaited(jobs.lookedInto(jobId).then((_) => stop()));
+      case JobStatus.queued || JobStatus.running:
+        break;
+    }
+  }
+
+  watch = app.listen(jobsControllerProvider, (_, _) => look());
+  if (over) watch.close();
+  look();
 }
