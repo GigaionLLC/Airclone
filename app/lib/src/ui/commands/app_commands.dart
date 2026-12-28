@@ -27,6 +27,7 @@ import '../undo_action.dart';
 import '../../state/explorer_view.dart';
 import '../../state/archive_command.dart';
 import '../../state/host_platform.dart';
+import '../../state/in_browser.dart';
 import '../../state/layout_options.dart';
 import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
@@ -141,6 +142,8 @@ abstract final class AppCommands {
     id: 'importRemotes',
     label: (_) => 'Import remotes…',
     icon: (_) => Icons.file_download_outlined,
+    // An import needs a backup first, which the Web UI cannot make.
+    applies: (s) => !s.ref.read(inBrowserProvider),
     run: (s) => showConfigImportDialog(s.context),
   );
 

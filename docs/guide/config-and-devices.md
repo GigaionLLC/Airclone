@@ -97,7 +97,8 @@ already-unlocked device, not protection against someone who knows your device pa
 
 ## Exporting to a file
 
-**Settings → Config → Import & export → `Export File Config`**. Available on every platform.
+**Settings → Config → Import & export → `Export File Config`**. Available on every platform, and in
+the [Web UI](web-ui.md).
 
 **Step 1 — what to export.** `All remotes`, or `Choose remotes` and tick the ones you want. If you
 pick a crypt, alias, union or combine remote, the remote it is built on is added for you; the dialog
@@ -126,6 +127,10 @@ On a computer, `Export` asks where to save the file. A phone has no save dialog,
 the share sheet instead: on an iPhone or iPad pick **Save to Files**; on Android pick a files app,
 Drive, or wherever you want it.
 
+In the Web UI your browser downloads the file, onto the device you are sitting at. `Exact copy` is
+not offered there. Making the key from your passphrase can take half a minute or more in a browser,
+and the page does not react meanwhile.
+
 ## Folders for your clouds
 
 The folders that sort your clouds in the side bar ([how to make them](browsing.md#pinned-folders-and-the-order-of-the-side-bar))
@@ -144,8 +149,12 @@ the one inside it. Folders with nothing in them, the order, and what is folded s
 
 ## Importing from a file
 
-**Settings → Config → Import & export → `Import File Config`** → `Choose a file…`. Available on every
-platform.
+**Settings → Config → Import & export → `Import File Config`** → `Choose a file…`. Available in the
+app on every platform.
+
+**Not in the Web UI.** An import first saves a backup on the computer that has the config, which a
+browser cannot do, so restoring a backup and `Remove all remotes` are not there either. Use Airclone
+on that computer. With Docker, see [Your files](docker.md#your-files).
 
 Airclone works out what the file is rather than asking you. It accepts:
 
@@ -218,7 +227,9 @@ can be attacked at leisure.
 Airclone splits it across several codes, which then cycle on their own on the computer's screen.
 Point the phone at the square and leave it there; it collects them in any order and shows "Scanned X
 of Y codes". The arrows and the pause button let you hold one code still if you prefer. A config too
-large even for a batch (more than 40 codes) is refused — choose fewer remotes and try again.
+large even for a batch (more than 40 codes) is refused — choose fewer remotes and try again, or use
+`Export File Config`. The Web UI packs the codes with another compressor than the app, so a config
+close to the limit can be refused there while the app on the computer still takes it.
 
 ### Where QR works, and where it does not
 
@@ -230,6 +241,7 @@ large even for a batch (more than 40 codes) is refused — choose fewer remotes 
 | Android phone or tablet | Yes | Yes |
 | iPhone, iPad | Yes | Yes |
 | Android TV | Yes | No — a television has no camera |
+| Web UI, in a browser | Yes; it can take half a minute or more | No |
 
 Where a live scan is not available, `Import QR Config` does not fail silently: it opens a dialog
 titled `QR import needs a camera` that tells you so and points you at the file-based route instead.
@@ -245,7 +257,7 @@ You can take over the servers that you saved in another program. Open `Import Fi
 `New` menu or the command palette. `Add a remote` has a button for it at the end of its list too.
 
 **On a computer** Airclone shows a button for each of these programs that has servers, such as
-`FileZilla on this computer · 12 servers`. The App Store versions, phones and the Web UI can't look there. Choose the file:
+`FileZilla on this computer · 12 servers`. The App Store versions and phones can't look there. Choose the file:
 
 | Program | The file |
 | :--- | :--- |

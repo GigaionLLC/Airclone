@@ -30,6 +30,7 @@ import '../state/engine_flags.dart';
 import '../state/engine_mode.dart';
 import '../state/external_config_backup.dart';
 import '../state/host_platform.dart';
+import '../state/in_browser.dart';
 import '../state/folder_sizes.dart';
 import '../state/ios_background.dart';
 import '../state/install_source.dart';
@@ -864,7 +865,9 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
         //
         // [_ExternalBackupSection] is the opt-in way out of that, and owns the
         // copy for BOTH states so the two can never contradict each other.
-        if (!desktop) const _ExternalBackupSection(),
+        // Android's own; a browser is not a desktop either.
+        if (!desktop && !ref.watch(inBrowserProvider))
+          const _ExternalBackupSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x3),
           Row(
@@ -1053,16 +1056,29 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    final web = ref.watch(inBrowserProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: Space.x4),
-        const _SectionLabel(
+        _SectionLabel(
           'Import & export',
-          help:
-              'Move your remotes to another device, or roll back to an '
-              'automatic backup.',
+          help: web
+              ? 'Move your remotes to another device.'
+              : 'Move your remotes to another device, or roll back to an '
+                    'automatic backup.',
         ),
+        // Importing, removing all and restoring first save a backup on the
+        // computer that has the config, which a browser cannot do.
+        if (web) ...[
+          Text(
+            'To import a config file, restore a backup or remove all remotes, '
+            'use Airclone on the computer that runs this Web UI. With Docker, '
+            'see the Docker page of the guide.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: Space.x2),
+        ],
         // A Wrap (not a Row) so the buttons flow to a second line on a narrow
         // dialog rather than overflowing.
         Wrap(
@@ -1071,16 +1087,17 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
           children: [
             // Four config-transfer actions, the same set on desktop and mobile:
             // a specific config FILE, or the offline "data-in-the-QR" method.
-            OutlinedButton.icon(
-              onPressed: () => showConfigImportDialog(context),
-              icon: const Icon(Icons.file_download_outlined, size: 16),
-              label: const Text('Import File Config'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.text,
-                side: BorderSide(color: c.borderStrong),
-                visualDensity: VisualDensity.compact,
+            if (!web)
+              OutlinedButton.icon(
+                onPressed: () => showConfigImportDialog(context),
+                icon: const Icon(Icons.file_download_outlined, size: 16),
+                label: const Text('Import File Config'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.text,
+                  side: BorderSide(color: c.borderStrong),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
-            ),
             OutlinedButton.icon(
               onPressed: () => showConfigExportDialog(context),
               icon: const Icon(Icons.file_upload_outlined, size: 16),
@@ -1122,51 +1139,54 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
             // because the backup it takes first is what makes starting over
             // recoverable — but it is the only button here that removes
             // anything, so it must not look like its neighbours.
-            OutlinedButton.icon(
-              onPressed: () => showRemoveAllRemotesDialog(context, ref),
-              icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-              label: const Text('Remove all remotes'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.error,
-                side: BorderSide(color: c.error.withValues(alpha: 0.5)),
-                visualDensity: VisualDensity.compact,
+            if (!web)
+              OutlinedButton.icon(
+                onPressed: () => showRemoveAllRemotesDialog(context, ref),
+                icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                label: const Text('Remove all remotes'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.error,
+                  side: BorderSide(color: c.error.withValues(alpha: 0.5)),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: Space.x3),
-        InkWell(
-          onTap: _toggleBackups,
-          borderRadius: BorderRadius.circular(Radii.sm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.x1),
-            child: Row(
-              children: [
-                Icon(
-                  _showBackups ? Icons.expand_less : Icons.expand_more,
-                  size: 18,
-                  color: c.textMuted,
-                ),
-                const SizedBox(width: Space.x1),
-                Flexible(
-                  child: Text(
-                    'Restore a backup…',
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
+        if (!web) ...[
+          const SizedBox(height: Space.x3),
+          InkWell(
+            onTap: _toggleBackups,
+            borderRadius: BorderRadius.circular(Radii.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.x1),
+              child: Row(
+                children: [
+                  Icon(
+                    _showBackups ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: c.textMuted,
                   ),
-                ),
-                if (_restoring) ...[
-                  const SizedBox(width: Space.x2),
-                  const SizedBox(
-                    height: 12,
-                    width: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(width: Space.x1),
+                  Flexible(
+                    child: Text(
+                      'Restore a backup…',
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    ),
                   ),
+                  if (_restoring) ...[
+                    const SizedBox(width: Space.x2),
+                    const SizedBox(
+                      height: 12,
+                      width: 12,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        if (_showBackups) _backupsList(c),
+          if (_showBackups) _backupsList(c),
+        ],
         if (_message != null) ...[
           const SizedBox(height: Space.x2),
           Text(_message!, style: TextStyle(color: c.textFaint, fontSize: 12)),

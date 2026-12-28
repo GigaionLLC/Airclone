@@ -3,12 +3,15 @@ import 'dart:io' show gzip;
 import 'dart:math' show Random, min;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'config_io.dart'
     show
         Argon2Params,
         CorruptEnvelope,
         openConfigEnvelopeBytes,
         sealConfigEnvelopeBytes;
+import 'qr_gzip.dart';
 
 /// The OFFLINE, self-contained config QR (dev/archive-plans/config-portability-plan.md §5,
 /// user-requested 2026-07). Unlike the LAN pairing QR (`airclone-cfg:v3|url|salt|
@@ -99,6 +102,9 @@ bool isOfflineQrPayload(String raw) => raw.startsWith(kOfflineQrPrefix);
 String canonicalOfflineCode(String code) =>
     code.replaceAll(RegExp(r'[\s-]'), '');
 
+/// How a payload builder compresses: [gzipBytes], unless a test says.
+typedef Gzip = List<int> Function(List<int> data);
+
 /// Builds the offline QR payload for [configText] under [code]:
 /// `gzip(configText)` → [sealConfigEnvelopeBytes] → [base45Encode] → prefixed.
 /// [kdf] overrides the Argon2id cost (tests seal cheaply). Throws
@@ -107,8 +113,9 @@ Future<String> buildOfflineQrPayload(
   String configText,
   String code, {
   Argon2Params? kdf,
+  @visibleForTesting Gzip compress = gzipBytes,
 }) async {
-  final compressed = gzip.encode(utf8.encode(configText));
+  final compressed = compress(utf8.encode(configText));
   // Seal at the heavier QR band by default; [kdf] override lets tests seal cheaply.
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
@@ -232,13 +239,14 @@ Future<List<String>> buildOfflineQrPayloads(
   String code, {
   Argon2Params? kdf,
   String? id,
+  @visibleForTesting Gzip compress = gzipBytes,
 }) async {
   // The 2-digit fixed-width index/total header can't encode >99 chunks.
   assert(
     kMaxOfflineQrChunks <= 99,
     'raise _qrNumLen before the chunk cap > 99',
   );
-  final compressed = gzip.encode(utf8.encode(configText));
+  final compressed = compress(utf8.encode(configText));
   final sealed = await sealConfigEnvelopeBytes(
     compressed,
     canonicalOfflineCode(code),

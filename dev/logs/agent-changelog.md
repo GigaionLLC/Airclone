@@ -33,6 +33,36 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** `recordRunOutcome` no longer asks the engine for `job/status`: it waits for the job row, so a two-way or dry run is not recorded, and `ended` not sent, while the row still says running (the assistant's activity log showed such a good run as failed); `JobsController.endOf` hands it the row as the attempt ended, so a Clear, Dismiss or Retry right after loses nothing; a test of `read_file` no longer counts bytes in socket buffers.
 
+## [2026-12-28 19:00] - QR gzip: the pure Dart encoder for the browser only
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/qr_gzip{,_io,_web}.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/offline_qr_dialog.dart`, `app/test/web_ui_config_test.dart`, `docs/guide/config-and-devices.md`
+
+**Database/API Changes:** None.
+
+**Summary:** Review: the pure Dart gzip on every platform packed 8 % worse than zlib on long tokens, so a config that fit 39 QR codes in 1.4.2 was refused. Computers and phones compress with `dart:io` again, chosen by conditional import; only the browser takes the pure Dart encoder, which tries a 32 KB and a 1 KB window and keeps the shorter. The same case then takes 39 codes there too. The "too large" message now names Export File Config.
+
+## [2026-12-28 17:30] - Web UI: a download's link is revoked; the QR gzip is tested for real
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/browser_download{,_io,_web}.dart` (new), `app/lib/src/state/in_browser.dart`, `app/lib/src/state/offline_qr.dart`, `app/test/web_ui_config_test.dart`, `app/pubspec.yaml` and `.lock` (`web`, already in the lock, is now a direct dependency)
+
+**Database/API Changes:** None.
+
+**Summary:** Review of the export repair. `XFile.saveTo` never revokes its `blob:` link, so an exported config stayed readable through it until the tab closed: the download is now its own code, which removes the link element at once and revokes the link after 40 s, or at once if the click fails. The QR payload builders take their compressor as a seam, so a test sees which one they use, and gzip is now the pure Dart encoder on every platform.
+
+## [2026-12-28 14:30] - Web UI: config export works, import is taken out
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/in_browser.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/config_export_dialog.dart`, `app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/commands/app_commands.dart`, `app/lib/src/ui/add_remote/provider_picker.dart`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/test/web_ui_config_test.dart` (new), `app/test/qr_camera_policy_test.dart`, `docs/guide/{config-and-devices,docker,web-ui}.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None. No Web UI server, allowlist or content policy change.
+
+**Summary:** Seen in the real Web UI: QR export threw (`_newZLibDeflateFilter`), file export threw (`_Namespace`), import could not read the picked file (content policy), Remove all failed without a word. Export now works (gzip in Dart, the file as a browser download); import, restore and Remove all, which need a backup on the host, are no longer offered there.
+
 ## [2026-12-28 14:00] - QR hint: no picture reading
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

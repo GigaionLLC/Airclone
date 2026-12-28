@@ -77,8 +77,10 @@ have, so it is never left open.
   and certificate. Back this folder up; it is your whole setup.
 - **`/data`** is what Airclone shows as **Home**. Mount as many folders as you like under it, for
   example `- /mnt/photos:/data/photos` and `- /srv/backups:/data/backups`.
-- Already have an `rclone.conf`? Import it in Airclone (**Settings → Config → Import**) and you see
-  every remote before anything is saved.
+- Already have an `rclone.conf`? The Web UI cannot import a file. Stop the container, copy yours to
+  `settings/rclone/rclone.conf` inside the `/config` folder, and start it again. This replaces the
+  remotes that were there, and the file has to be readable by `PUID`. Or add your remotes one at a
+  time with **Add a remote**.
 
 ## Update
 

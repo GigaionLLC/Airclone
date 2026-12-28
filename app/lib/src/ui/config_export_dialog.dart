@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../state/display_name.dart';
 
@@ -10,6 +12,7 @@ import '../state/cache_crypto.dart';
 import '../state/config_io.dart';
 import '../state/config_transfer_controller.dart';
 import '../state/host_platform.dart';
+import '../state/in_browser.dart';
 import '../state/open_external.dart';
 import 'dialog_body.dart';
 import 'theme/tokens.dart';
@@ -146,16 +149,10 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
           return;
         }
         setState(() => _formError = null);
-        await _saveOut(
+        await _saveBytes(
           'airclone-remotes.airclone-config',
           'application/octet-stream',
-          (path) async {
-            final bytes = await _ctrl.sealExport(
-              _ctrl.scopedModel(full, scope),
-              _pass.text,
-            );
-            await File(path).writeAsBytes(bytes, flush: true);
-          },
+          () => _ctrl.sealExport(_ctrl.scopedModel(full, scope), _pass.text),
         );
       case _Envelope.plaintext:
         // Destructive: gate behind an explicit confirm before touching disk.
@@ -172,10 +169,37 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
   Future<void> _exportPlaintext() async {
     final full = _full ?? const {};
     final scope = _scope;
-    await _saveOut('rclone.conf', 'text/plain', (path) async {
-      final ini = serializeIni(_ctrl.scopedModel(full, scope));
-      await File(path).writeAsString(ini, flush: true);
-    });
+    await _saveBytes(
+      'rclone.conf',
+      'text/plain',
+      () async => utf8.encode(serializeIni(_ctrl.scopedModel(full, scope))),
+    );
+  }
+
+  /// Gets the bytes [make] returns to the user as a file. A browser has no
+  /// path to write to: there it is a download.
+  Future<void> _saveBytes(
+    String name,
+    String mime,
+    Future<List<int>> Function() make,
+  ) async {
+    if (!ref.read(inBrowserProvider)) {
+      return _saveOut(name, mime, (path) async {
+        await File(path).writeAsBytes(await make(), flush: true);
+      });
+    }
+    try {
+      setState(() => _step = _ExportStep.saving);
+      // One frame first: making the passphrase key holds the browser's only
+      // thread, and the spinner has to be on screen before that.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final bytes = Uint8List.fromList(await make());
+      if (!mounted) return;
+      await ref.read(browserDownloadProvider)(bytes, name, mime);
+      _done(null);
+    } catch (e) {
+      _fail(e);
+    }
   }
 
   /// Writes the export with [write] and gets it to the user. A desktop asks
@@ -295,7 +319,9 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
     // already rclone-natively encrypted (the copy stays encrypted). The held
     // config password is the live "encrypted?" signal (as in the Config section).
     final encrypted = ref.watch(cachePassphraseProvider) != null;
-    final exactCopyAvailable = _allScope && encrypted;
+    // An exact copy is a copy of the host's file, which a browser cannot read.
+    final exactCopyAvailable =
+        _allScope && encrypted && !ref.watch(inBrowserProvider);
     final auto = _allScope
         ? const <({String dependent, String base})>[]
         : _autoIncluded();
@@ -499,7 +525,12 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
     children: [
       _title(c, Icons.check_circle_outline, 'Exported'),
       const SizedBox(height: Space.x3),
-      if (_savedPath == null)
+      if (ref.watch(inBrowserProvider))
+        Text(
+          'Downloaded by your browser. Look in its downloads.',
+          style: TextStyle(color: c.textMuted, fontSize: 12),
+        )
+      else if (_savedPath == null)
         Text(
           HostPlatform.isIOS
               ? 'Sent to the share sheet. If you closed it without saving, '
