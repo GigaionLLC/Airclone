@@ -350,13 +350,10 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// outcome to the task's capped per-run history. Shared by the scheduler tick
 /// ([SchedulerController._runAndRecord]) and manual runs (`_TaskRow._run`).
 ///
-/// [jobId] is the LOCAL id returned by [TransferService.transferAdvancedRaw]. We
-/// resolve its rclone async jobid off [readJobs] once dispatch assigns it, then
-/// poll the engine's `job/status` — the same finished/success/error read
-/// [JobsController] performs — until the run terminates. If the local job settles
-/// into a terminal [JobStatus] before it ever received an rclone jobid (a
-/// dispatch failure, e.g. "Engine not ready"), the outcome is recorded from that
-/// instead.
+/// [jobId] is the LOCAL id returned by [TransferService.transferAdvancedRaw]. The
+/// run is over when its job in [readJobs] is in a terminal [JobStatus], and only
+/// then. The engine is not asked from here: it has ended a job before the job
+/// row has, and whoever hears of the outcome reads the row.
 ///
 /// Kick off with `unawaited(...)`: the loop owns its error handling, always
 /// records exactly one [TaskRunRecord], and never leaks an unhandled rejection.
@@ -420,18 +417,11 @@ Future<void> recordRunOutcome({
   }
 
   // Phase 1: wait for dispatch to assign the rclone jobid — or for the local job
-  // to settle (a pre-dispatch failure) before it ever got one. `late final`: the
-  // loop below assigns exactly once (assign → break), which the compiler can't
-  // prove for a plain final local.
-  late final int rcJobid;
+  // to settle (a pre-dispatch failure) before it ever got one.
   while (true) {
     final job = localJob();
     if (job == null) return; // cleared out from under us — nothing to record.
-    final id = job.jobid;
-    if (id != null) {
-      rcJobid = id;
-      break;
-    }
+    if (job.jobid != null) break;
     if (job.isFinished) {
       record(
         ok: job.status == JobStatus.success,
@@ -454,9 +444,7 @@ Future<void> recordRunOutcome({
     await Future<void>.delayed(pollInterval);
   }
 
-  // Phase 2: poll to completion. Prefer the jobs poller's own terminal signal
-  // when it beats us to it (it also carries bytes/error); otherwise ask the
-  // engine directly. The watchdog starts here, at the moment the job is really
+  // Phase 2: wait for the jobs poller to end the job. The watchdog starts here, at the moment the job is really
   // running: time spent queued is not a stall.
   var lastBytes = -1;
   var lastWork = -1;
@@ -481,8 +469,7 @@ Future<void> recordRunOutcome({
     // catch onDied promptly. The jobs poller can't advance the job past a dead
     // engine either, so record a failure (rather than returning silently, which
     // would let a caller fall back to a prior run's stale [OK]) and stop.
-    final client = readClient();
-    if (client == null) {
+    if (readClient() == null) {
       record(ok: false, error: 'the engine stopped before the run finished');
       return;
     }
@@ -508,22 +495,6 @@ Future<void> recordRunOutcome({
         bytes: job.bytes,
       );
       return;
-    }
-    try {
-      final status = await RcApi(client).job.status(rcJobid);
-      // Where something is left to do, the job itself says when it is over: what
-      // a move has set aside is put back only now.
-      if (status['finished'] == true && !(localJob()?.settles ?? false)) {
-        final err = status['error'];
-        record(
-          ok: status['success'] == true,
-          error: err is String ? err : null,
-          bytes: localJob()?.bytes,
-        );
-        return;
-      }
-    } catch (_) {
-      // Transient engine hiccup — retry next tick (mirrors JobsController._poll).
     }
     await Future<void>.delayed(pollInterval);
   }

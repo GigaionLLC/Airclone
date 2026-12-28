@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 17:00] - A task's run ends when its job row does
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/scheduler_controller.dart`, `app/lib/src/state/jobs_controller.dart`, `app/lib/src/rclone/models/job.dart` (the unused `Job.settles` is gone), `app/test/run_end_test.dart`, `app/test/assistant_actions_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** `recordRunOutcome` no longer asks the engine for `job/status`: it waits for the job row, so a two-way or dry run is not recorded, and `ended` not sent, while the row still says running (the assistant's activity log showed such a good run as failed); a test of `read_file` no longer counts bytes in socket buffers.
+
 ## [2026-12-28 14:00] - QR hint: no picture reading
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

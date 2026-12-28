@@ -208,7 +208,6 @@ class JobsController extends Notifier<List<Job>> {
   /// error, null after a success, and returns the one the job ends with.
   void onEnded(int jobId, Future<String?> Function(String? error) finish) {
     _finishing[jobId] = finish;
-    update(jobId, settles: true);
   }
 
   /// What to add when the engine goes away in the middle of job [jobId].
@@ -363,7 +362,6 @@ class JobsController extends Notifier<List<Job>> {
     List<TransferItem>? transferring,
     int? work,
     int? looked,
-    bool? settles,
   }) {
     final job = jobOf(id);
     if (job == null) return;
@@ -381,7 +379,6 @@ class JobsController extends Notifier<List<Job>> {
         transferring: transferring,
         work: work,
         looked: looked,
-        settles: settles,
       ),
     );
   }

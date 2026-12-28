@@ -35,7 +35,6 @@ class Job {
     this.transferring = const [],
     this.work = 0,
     this.looked = 0,
-    this.settles = false,
     this.attempts = 1,
     this.previousError,
     this.inBackground = false,
@@ -103,11 +102,6 @@ class Job {
   String? get lookingLabel => looked <= 0
       ? null
       : 'Looking for links, $looked ${looked == 1 ? 'folder' : 'folders'} done';
-
-  /// Whether there is something left to do or to check when the engine is done
-  /// with this attempt. The job then ends some time after the engine's, and may
-  /// end otherwise.
-  final bool settles;
 
   /// How many times this row has been dispatched. `1` for a first run; a Retry
   /// re-runs the SAME row (it does not add a new one) and bumps this, so a
@@ -187,7 +181,6 @@ class Job {
     List<TransferItem>? transferring,
     int? work,
     int? looked,
-    bool? settles,
     int? attempts,
     String? previousError,
   }) => Job(
@@ -207,7 +200,6 @@ class Job {
     transferring: transferring ?? this.transferring,
     work: work ?? this.work,
     looked: looked ?? this.looked,
-    settles: settles ?? this.settles,
     attempts: attempts ?? this.attempts,
     previousError: previousError ?? this.previousError,
     inBackground: inBackground,
