@@ -5,7 +5,7 @@ import QuartzCore
 // ImageStreamFFI lives in ImageStreamFFI.swift.
 
 /// Manages a single camera session, AVCaptureSession lifecycle, preview texture,
-/// photo capture, video recording, and image streaming.
+/// and image streaming.
 ///
 /// One CameraSession instance exists per active camera (identified by cameraId).
 class CameraSession: NSObject {
@@ -16,26 +16,21 @@ class CameraSession: NSObject {
     private var captureSession: AVCaptureSession?
     private var videoDevice: AVCaptureDevice?
     private var videoOutput: AVCaptureVideoDataOutput?
-    private var audioOutput: AVCaptureAudioDataOutput?
     private var texture: CameraTexture?
     private weak var textureRegistry: FlutterTextureRegistry?
     private weak var methodChannel: FlutterMethodChannel?
 
     private let captureQueue = DispatchQueue(label: "com.hugocornellier.camera_desktop.capture")
-    private let audioQueue = DispatchQueue(label: "com.hugocornellier.camera_desktop.audio")
     private let sessionQueue = DispatchQueue(label: "com.hugocornellier.camera_desktop.session")
-    private let bufferLock = UnfairLock()
     private let flagsLock = UnfairLock()
 
     private var lastTextureNotification: CFTimeInterval = 0
     private let textureNotificationInterval: CFTimeInterval = 1.0 / 120.0
 
-    private var recordHandler = RecordHandler()
     private let imageStreamFFI = ImageStreamFFI()
     private var _previewPaused = false
     private var _imageStreaming = false
     private var _isDisposed = false
-    private var latestBuffer: CVPixelBuffer?
 
     private var previewPaused: Bool {
         get { flagsLock.lock(); defer { flagsLock.unlock() }; return _previewPaused }
@@ -55,8 +50,6 @@ class CameraSession: NSObject {
         pixelFormat == kCVPixelFormatType_32BGRA ? "BGRA" : "NV12"
     }
 
-    private var actualWidth: Int = 0
-    private var actualHeight: Int = 0
     private var firstFrameReceived = false
 
     /// Pending initialization result callback, called when the first frame arrives.
@@ -73,10 +66,6 @@ class CameraSession: NSObject {
     struct CameraConfig {
         let deviceId: String
         let resolutionPreset: Int
-        let enableAudio: Bool
-        let targetFps: Int
-        let targetBitrate: Int
-        let audioBitrate: Int
         /// The frame rate the app asked for (`MediaSettings.fps`), or nil to
         /// keep the camera's own. See `applyFrameRate`.
         var requestedFps: Double? = nil
@@ -148,7 +137,7 @@ class CameraSession: NSObject {
         let session = AVCaptureSession()
 
         // Find the video device FIRST so we can validate preset support against it.
-        let devices = AVCaptureDevice.captureDevices(mediaType: .video)
+        let devices = AVCaptureDevice.videoDevices()
         let exactMatch = devices.first(where: { $0.uniqueID == config.deviceId })
         if exactMatch == nil {
         }
@@ -219,22 +208,6 @@ class CameraSession: NSObject {
                                     details: nil))
             }
             return
-        }
-
-        // Add audio input if enabled.
-        if config.enableAudio {
-            let audioDevices = AVCaptureDevice.captureDevices(mediaType: .audio)
-            let audioDevice = audioDevices.first
-            if let audioDevice = audioDevice {
-                do {
-                    let audioInput = try AVCaptureDeviceInput(device: audioDevice)
-                    if session.canAddInput(audioInput) {
-                        session.addInput(audioInput)
-                    }
-                } catch {
-                    // Non-fatal, continue without audio.
-                }
-            }
         }
 
         // Add video output.
@@ -338,16 +311,6 @@ class CameraSession: NSObject {
         } else {
         }
 
-        // Add audio output if enabled.
-        if config.enableAudio {
-            let aOutput = AVCaptureAudioDataOutput()
-            aOutput.setSampleBufferDelegate(self, queue: audioQueue)
-            if session.canAddOutput(aOutput) {
-                session.addOutput(aOutput)
-            }
-            audioOutput = aOutput
-        }
-
         // Subscribe to runtime error and interruption notifications.
         let nc = NotificationCenter.default
         nc.addObserver(self,
@@ -405,83 +368,6 @@ class CameraSession: NSObject {
     }
 
     @objc private func sessionInterruptionEnded(_ notification: Notification) {
-    }
-
-    // MARK: - Photo Capture
-
-    func takePicture(result: @escaping FlutterResult) {
-        bufferLock.lock()
-        let buffer = latestBuffer
-        bufferLock.unlock()
-
-        guard let buffer = buffer else {
-            result(FlutterError(code: "no_frame",
-                                message: "No frame available for capture",
-                                details: nil))
-            return
-        }
-
-        let path = PhotoHandler.generatePath(cameraId: cameraId)
-        sessionQueue.async {
-            let success = PhotoHandler.takePicture(from: buffer, outputPath: path)
-            DispatchQueue.main.async {
-                if success {
-                    result(path)
-                } else {
-                    result(FlutterError(code: "capture_failed",
-                                        message: "Failed to write JPEG to disk",
-                                        details: nil))
-                }
-            }
-        }
-    }
-
-    // MARK: - Video Recording
-
-    func startVideoRecording(result: @escaping FlutterResult) {
-        let enableAudio = config.enableAudio
-
-        sessionQueue.async { [self] in
-            do {
-                _ = try self.recordHandler.startRecording(
-                    width: self.actualWidth,
-                    height: self.actualHeight,
-                    targetFps: self.config.targetFps,
-                    targetBitrate: self.config.targetBitrate,
-                    audioBitrate: self.config.audioBitrate,
-                    enableAudio: enableAudio
-                )
-                DispatchQueue.main.async { result(nil) }
-            } catch {
-                let message = error.localizedDescription
-                DispatchQueue.main.async {
-                    result(FlutterError(code: "recording_failed",
-                                        message: "Failed to start recording: \(message)",
-                                        details: nil))
-                }
-            }
-        }
-    }
-
-    func stopVideoRecording(result: @escaping FlutterResult) {
-        guard recordHandler.isRecording else {
-            result(FlutterError(code: "not_recording",
-                                message: "No recording in progress",
-                                details: nil))
-            return
-        }
-
-        recordHandler.stopRecording { path in
-            DispatchQueue.main.async {
-                if let path = path {
-                    result(path)
-                } else {
-                    result(FlutterError(code: "recording_failed",
-                                        message: "Failed to finalize recording",
-                                        details: nil))
-                }
-            }
-        }
     }
 
     // MARK: - Image Streaming
@@ -583,12 +469,10 @@ class CameraSession: NSObject {
 
         // stopRunning() blocks until all in-flight AVCaptureOutput delegate
         // calls have returned, so after this line captureOutput() cannot fire.
-        recordHandler.stopRecording { _ in }
         captureSession?.stopRunning()
         captureSession = nil
         videoDevice = nil
         videoOutput = nil
-        audioOutput = nil
 
         // UI cleanup must happen on the main thread.
         DispatchQueue.main.async { [weak self] in
@@ -602,20 +486,13 @@ class CameraSession: NSObject {
     }
 }
 
-// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate & AVCaptureAudioDataOutputSampleBufferDelegate
+// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
 
-extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate,
-                          AVCaptureAudioDataOutputSampleBufferDelegate {
+extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
 
     func captureOutput(_ output: AVCaptureOutput,
                        didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-
-        // Route audio buffers to the record handler.
-        if output == audioOutput {
-            recordHandler.appendAudioBuffer(sampleBuffer)
-            return
-        }
 
         // Video frame handling.
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
@@ -624,11 +501,6 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate,
 
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
-
-        // Store the latest buffer for photo capture.
-        bufferLock.lock()
-        latestBuffer = pixelBuffer
-        bufferLock.unlock()
 
         // Handle first-frame initialization response.
         let isFirstFrame = !firstFrameReceived
@@ -643,8 +515,6 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate,
                     maxFrameDuration: device.activeVideoMaxFrameDuration)
             }
             let frameRateFixed = self.frameRateFixed
-            actualWidth = width
-            actualHeight = height
 
             var reply: [String: Any] = [
                 "previewWidth": Double(width),
@@ -674,57 +544,10 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate,
             }
         }
 
-        // Append to recording if active.
-        recordHandler.appendVideoBuffer(sampleBuffer)
-
-        // Send frame to Dart image stream if active.
-        if imageStreaming {
-            if imageStreamFFI.hasCallback {
-                imageStreamFFI.writeFrame(pixelBuffer: pixelBuffer, cameraId: cameraId)
-            } else {
-                sendFrameOverMethodChannel(pixelBuffer, width: width, height: height)
-            }
-        }
-    }
-
-    /// Image stream fallback when the FFI fast path is unavailable: copies the
-    /// frame into a MethodChannel message. Packed (BGRA) frames send one
-    /// `bytes`/`bytesPerRow` pair; planar (NV12) frames send `formatCode` and a
-    /// `planes` list, like `camera_avfoundation`. Internal (not private) so
-    /// the example's RunnerTests can check the message.
-    func sendFrameOverMethodChannel(_ pixelBuffer: CVPixelBuffer, width: Int, height: Int) {
-        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
-        var arguments: [String: Any] = [
-            "cameraId": cameraId,
-            "width": width,
-            "height": height,
-        ]
-        if CVPixelBufferIsPlanar(pixelBuffer) {
-            var planes: [[String: Any]] = []
-            for i in 0..<CVPixelBufferGetPlaneCount(pixelBuffer) {
-                guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, i) else { return }
-                let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, i)
-                let planeHeight = CVPixelBufferGetHeightOfPlane(pixelBuffer, i)
-                planes.append([
-                    "bytes": FlutterStandardTypedData(
-                        bytes: Data(bytes: base, count: bytesPerRow * planeHeight)),
-                    "bytesPerRow": bytesPerRow,
-                    "width": CVPixelBufferGetWidthOfPlane(pixelBuffer, i),
-                    "height": planeHeight,
-                ])
-            }
-            arguments["formatCode"] = Int(CVPixelBufferGetPixelFormatType(pixelBuffer))
-            arguments["planes"] = planes
-        } else {
-            guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else { return }
-            let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
-            arguments["bytesPerRow"] = bytesPerRow
-            arguments["bytes"] = FlutterStandardTypedData(
-                bytes: Data(bytes: baseAddress, count: bytesPerRow * height))
-        }
-        DispatchQueue.main.async { [weak self] in
-            self?.methodChannel?.invokeMethod("imageStreamFrame", arguments: arguments)
+        // Send frame to Dart image stream if active. Only through the shared
+        // buffer, which holds one frame: with no reader there, it is dropped.
+        if imageStreaming && imageStreamFFI.hasCallback {
+            imageStreamFFI.writeFrame(pixelBuffer: pixelBuffer, cameraId: cameraId)
         }
     }
 }

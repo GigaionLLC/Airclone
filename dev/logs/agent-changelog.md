@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 03:30] - QR scanner: zxing-cpp instead of Google's ML Kit
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/licenses.dart`, `app/assets/licenses/` (new), `app/android/app/src/main/AndroidManifest.xml`, `app/android/app/build.gradle.kts`, `packages/camera_desktop_macos/` (new), `app/test/`, `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** The setup-QR scanner uses `flutter_zxing` 4.2.0 (zxing-cpp, built from source), so no ML Kit, Play services, Firebase or datatransport is in the Android build; macOS uses a trimmed, vendored `camera_desktop`. Not tried on a real phone or iPhone; the macOS part is not compiled.
+
 ## [2026-12-28 01:20] - v1.4.2: version, texts
 
 **Agent:** DeepSeek V4.1 Flash 1214

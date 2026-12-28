@@ -76,12 +76,6 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
             handleCreate(call: call, result: result)
         case "initialize":
             handleInitialize(call: call, result: result)
-        case "takePicture":
-            handleTakePicture(call: call, result: result)
-        case "startVideoRecording":
-            handleStartVideoRecording(call: call, result: result)
-        case "stopVideoRecording":
-            handleStopVideoRecording(call: call, result: result)
         case "startImageStream":
             handleStartImageStream(call: call, result: result)
         case "stopImageStream":
@@ -105,7 +99,6 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
         result([
             "supportsMirrorControl": true,
             "supportsVideoFpsControl": true,
-            "supportsVideoBitrateControl": true,
         ])
     }
 
@@ -137,7 +130,7 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            let device = AVCaptureDevice.captureDevices(mediaType: .video)
+            let device = AVCaptureDevice.videoDevices()
                 .first(where: { $0.uniqueID == deviceId })
             let formats = device?.formats
                 .map { CaptureFormatChooser.map(CaptureFormatChooser.candidate($0)) }
@@ -163,44 +156,9 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
             return
         }
 
-        let enableAudio = args["enableAudio"] as? Bool ?? false
         // The camera's frame rate, if the app asked for one (unclamped: the
         // session falls back to a rate the camera supports).
-        // targetFps below is the recording encoder's rate.
         let requestedFps = (args["fps"] as? NSNumber).map(\.doubleValue).flatMap { $0 > 0 ? $0 : nil }
-        var targetFps = 30
-        if let fps = args["fps"] as? Int {
-            targetFps = fps
-        } else if let fps = args["fps"] as? Double {
-            targetFps = Int(fps)
-        }
-        let rawFps = targetFps
-        if targetFps < 5 { targetFps = 5 }
-        if targetFps > 60 { targetFps = 60 }
-        if targetFps != rawFps {
-        }
-
-        var targetBitrate = 0
-        if let bitrate = args["videoBitrate"] as? Int {
-            targetBitrate = bitrate
-        } else if let bitrate = args["videoBitrate"] as? Double {
-            targetBitrate = Int(bitrate)
-        }
-        let rawBitrate = targetBitrate
-        if targetBitrate < 0 { targetBitrate = 0 }
-        if targetBitrate != rawBitrate {
-        }
-
-        var targetAudioBitrate = 0
-        if let bitrate = args["audioBitrate"] as? Int {
-            targetAudioBitrate = bitrate
-        } else if let bitrate = args["audioBitrate"] as? Double {
-            targetAudioBitrate = Int(bitrate)
-        }
-        let rawAudioBitrate = targetAudioBitrate
-        if targetAudioBitrate < 0 { targetAudioBitrate = 0 }
-        if targetAudioBitrate != rawAudioBitrate {
-        }
 
         // Extract device ID from camera name: "Friendly Name (deviceId)"
         guard let deviceId = DeviceEnumerator.extractDeviceId(from: cameraName) else {
@@ -217,10 +175,6 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
         let config = CameraSession.CameraConfig(
             deviceId: deviceId,
             resolutionPreset: resolutionPreset,
-            enableAudio: enableAudio,
-            targetFps: targetFps,
-            targetBitrate: targetBitrate,
-            audioBitrate: targetAudioBitrate,
             requestedFps: requestedFps
         )
 
@@ -269,21 +223,6 @@ public class CameraDesktopPlugin: NSObject, FlutterPlugin, NSApplicationDelegate
                            fixedFrameRate: args?["fixedFrameRate"] as? Bool ?? false,
                            captureFormat: captureFormat,
                            result: result)
-    }
-
-    private func handleTakePicture(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        guard let session = findSession(call: call, result: result) else { return }
-        session.takePicture(result: result)
-    }
-
-    private func handleStartVideoRecording(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        guard let session = findSession(call: call, result: result) else { return }
-        session.startVideoRecording(result: result)
-    }
-
-    private func handleStopVideoRecording(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        guard let session = findSession(call: call, result: result) else { return }
-        session.stopVideoRecording(result: result)
     }
 
     private func handleStartImageStream(call: FlutterMethodCall, result: @escaping FlutterResult) {

@@ -10,7 +10,7 @@ struct DeviceInfo {
 class DeviceEnumerator {
     /// Enumerates available video capture devices.
     static func enumerateDevices() -> [DeviceInfo] {
-        let devices = AVCaptureDevice.captureDevices(mediaType: .video)
+        let devices = AVCaptureDevice.videoDevices()
         let infos = devices.map { device -> (AVCaptureDevice, DeviceInfo) in
             let lensDirection: Int
             switch device.position {

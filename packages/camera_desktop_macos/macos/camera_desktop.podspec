@@ -3,8 +3,8 @@ Pod::Spec.new do |s|
   s.version          = '1.2.2'
   s.summary          = 'Flutter camera plugin for macOS using AVFoundation.'
   s.description      = <<-DESC
-A Flutter camera plugin for desktop platforms. On macOS, uses AVFoundation
-for camera capture, preview, photo capture, and video recording.
+The camera of a Mac, through AVFoundation: preview and frames. No sound,
+photos or recording (see ../README.md).
                        DESC
   s.homepage         = 'https://github.com/hugocornellier/camera_desktop'
   s.license          = { :type => 'MIT', :file => '../LICENSE' }

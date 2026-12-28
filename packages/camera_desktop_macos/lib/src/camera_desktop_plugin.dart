@@ -92,10 +92,6 @@ class CameraDesktopPlugin extends CameraPlatform {
   /// initialization.
   final Map<int, String> _cameraNames = {};
 
-  /// Cameras initialized to stream full-range `yuv420` frames: their
-  /// fallback frames are `'420f'`, everyone else's `'420v'`.
-  final Set<int> _fullRangeCameras = {};
-
   /// Whether each initialized camera holds its frame rate.
   final Map<int, bool> _frameRateFixed = {};
 
@@ -177,16 +173,7 @@ class CameraDesktopPlugin extends CameraPlatform {
   final StreamController<CameraEvent> _eventStreamController =
       StreamController<CameraEvent>.broadcast();
 
-  /// Per-camera image stream controllers for [onStreamedFrameAvailable].
-  ///
-  /// Only populated when [ImageStreamFfi] is unavailable and the fallback
-  /// MethodChannel path is used for frame delivery. When FFI is active,
-  /// frames bypass this map entirely and `_handleNativeCall`'s
-  /// `imageStreamFrame` branch is a no-op for that camera.
-  final Map<int, StreamController<CameraImageData>> _imageStreamControllers =
-      {};
-
-  /// Active image streams (FFI or fallback) keyed by cameraId.
+  /// Active image streams keyed by cameraId.
   ///
   /// Lets [dispose] tear down a stream whose subscription was never cancelled —
   /// e.g. when an app disposes its `CameraController` without first calling
@@ -200,10 +187,16 @@ class CameraDesktopPlugin extends CameraPlatform {
   ImageStreamPoller? Function(int streamHandle) imageStreamPollerFactory =
       ImageStreamFfi.tryCreate;
 
+  /// Whether the shared-buffer frame path is there. It is the only one: with
+  /// no frames to give, no camera is opened.
+  @visibleForTesting
+  bool Function() imageStreamAvailable = () =>
+      ImageStreamFfi.tryCreate(0) != null;
+
   /// Handles method calls from the native side (events pushed to Dart).
   ///
-  /// Dispatches `cameraError`, `cameraClosing`, and `imageStreamFrame`
-  /// events from native code into the appropriate Dart stream controllers.
+  /// Dispatches `cameraError` and `cameraClosing` events from native code into
+  /// the event stream.
   Future<dynamic> _handleNativeCall(MethodCall call) async {
     final args = call.arguments as Map<Object?, Object?>?;
     switch (call.method) {
@@ -214,77 +207,7 @@ class CameraDesktopPlugin extends CameraPlatform {
       case 'cameraClosing':
         final cameraId = args!['cameraId']! as int;
         _eventStreamController.add(CameraClosingEvent(cameraId));
-      case 'imageStreamFrame':
-        final cameraId = args!['cameraId']! as int;
-        final controller = _imageStreamControllers[cameraId];
-        if (controller != null && !controller.isClosed) {
-          final width = args['width']! as int;
-          final height = args['height']! as int;
-          final planes = args['planes'] as List<Object?>?;
-          if (planes != null) {
-            final frame = _planarFrame(
-              args,
-              width,
-              height,
-              planes,
-              fullRange: _fullRangeCameras.contains(cameraId),
-            );
-            if (frame != null) controller.add(frame);
-            return;
-          }
-          final bytesPerRow = args['bytesPerRow'] as int? ?? (width * 4);
-          final bytes = args['bytes']! as Uint8List;
-          controller.add(
-            CameraImageData(
-              format: const CameraImageFormat(
-                ImageFormatGroup.bgra8888,
-                raw: 'BGRA',
-              ),
-              width: width,
-              height: height,
-              planes: [
-                CameraImagePlane(
-                  bytes: bytes,
-                  bytesPerRow: bytesPerRow,
-                  bytesPerPixel: 4,
-                  width: width,
-                  height: height,
-                ),
-              ],
-            ),
-          );
-        }
     }
-  }
-
-  /// Builds an NV12 MethodChannel fallback frame (`formatCode` + two
-  /// `planes`, sent by every platform for `ImageFormatGroup.yuv420`), or
-  /// returns null for any other planar layout. A [fullRange] camera sends
-  /// `'420f'` frames, others `'420v'`.
-  static CameraImageData? _planarFrame(
-    Map<Object?, Object?> args,
-    int width,
-    int height,
-    List<Object?> planes, {
-    required bool fullRange,
-  }) {
-    final expected = fullRange
-        ? nv12FullRangeFormatCode
-        : nv12VideoRangeFormatCode;
-    if (args['formatCode'] != expected || planes.length != 2) {
-      return null;
-    }
-    final y = planes[0]! as Map<Object?, Object?>;
-    final cbcr = planes[1]! as Map<Object?, Object?>;
-    return nv12CameraImage(
-      width: width,
-      height: height,
-      fullRange: fullRange,
-      yBytes: y['bytes']! as Uint8List,
-      yBytesPerRow: y['bytesPerRow']! as int,
-      cbcrBytes: cbcr['bytes']! as Uint8List,
-      cbcrBytesPerRow: cbcr['bytesPerRow']! as int,
-    );
   }
 
   /// Filters the global event stream to events for a specific [cameraId].
@@ -322,46 +245,26 @@ class CameraDesktopPlugin extends CameraPlatform {
     );
   }
 
-  /// Creates a camera with the given [mediaSettings].
-  ///
-  /// The `videoBitrate` and `audioBitrate` fields are accessed via dynamic
-  /// dispatch with try/catch because older versions of
-  /// `camera_platform_interface` may not expose them.
+  /// Creates a camera with the given [mediaSettings]. No sound: the settings
+  /// that ask for it are not passed on.
   @override
   Future<int> createCameraWithSettings(
     CameraDescription cameraDescription,
     MediaSettings mediaSettings,
   ) async {
+    if (!imageStreamAvailable()) {
+      throw CameraException(
+        'image_stream_unavailable',
+        'This build cannot read frames from the camera',
+      );
+    }
     _ensureNativeCallHandler();
-    int? videoBitrate;
-    try {
-      final dynamic dynamicSettings = mediaSettings;
-      final dynamic value = dynamicSettings.videoBitrate;
-      if (value is int) {
-        videoBitrate = value;
-      } else if (value is num) {
-        videoBitrate = value.toInt();
-      }
-    } catch (_) {}
-    int? audioBitrate;
-    try {
-      final dynamic dynamicSettings = mediaSettings;
-      final dynamic value = dynamicSettings.audioBitrate;
-      if (value is int) {
-        audioBitrate = value;
-      } else if (value is num) {
-        audioBitrate = value.toInt();
-      }
-    } catch (_) {}
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>('create', {
         'cameraName': cameraDescription.name,
         'resolutionPreset':
             mediaSettings.resolutionPreset?.index ?? ResolutionPreset.max.index,
-        'enableAudio': mediaSettings.enableAudio,
         'fps': mediaSettings.fps,
-        'videoBitrate': ?videoBitrate,
-        'audioBitrate': ?audioBitrate,
       });
       final cameraId = result!['cameraId'] as int;
       final textureId = result['textureId'] as int;
@@ -412,11 +315,6 @@ class CameraDesktopPlugin extends CameraPlatform {
       }
       // Platforms that can't hold the rate don't report it.
       _frameRateFixed[cameraId] = result?['frameRateFixed'] == true;
-      if (fullRange && imageFormatGroup == ImageFormatGroup.yuv420) {
-        _fullRangeCameras.add(cameraId);
-      } else {
-        _fullRangeCameras.remove(cameraId);
-      }
       _eventStreamController.add(
         CameraInitializedEvent(
           cameraId,
@@ -457,13 +355,8 @@ class CameraDesktopPlugin extends CameraPlatform {
     } finally {
       _textureIds.remove(cameraId);
       _cameraNames.remove(cameraId);
-      _fullRangeCameras.remove(cameraId);
       _frameRateFixed.remove(cameraId);
       _activeCaptureFormats.remove(cameraId);
-      final imageController = _imageStreamControllers.remove(cameraId);
-      if (imageController != null && !imageController.isClosed) {
-        imageController.close();
-      }
       if (active != null) {
         active.ffi?.dispose();
         if (!active.controller.isClosed) {
@@ -489,10 +382,6 @@ class CameraDesktopPlugin extends CameraPlatform {
   @override
   Stream<CameraErrorEvent> onCameraError(int cameraId) =>
       _cameraEvents(cameraId).whereType<CameraErrorEvent>();
-
-  @override
-  Stream<VideoRecordedEvent> onVideoRecordedEvent(int cameraId) =>
-      _cameraEvents(cameraId).whereType<VideoRecordedEvent>();
 
   @override
   Stream<DeviceOrientationChangedEvent> onDeviceOrientationChanged() =>
@@ -569,16 +458,8 @@ class CameraDesktopPlugin extends CameraPlatform {
   @override
   bool supportsImageStreaming() => true;
 
-  /// Returns a stream of [CameraImageData] frames from the camera.
-  ///
-  /// Image delivery uses a two-path architecture:
-  /// 1. **FFI path** (preferred): reads directly from a native shared buffer
-  ///    via `dart:ffi` for minimal copies (1 per frame). When active, frames
-  ///    bypass [_imageStreamControllers] entirely, so `_handleNativeCall`'s
-  ///    `imageStreamFrame` branch is a no-op for that camera.
-  /// 2. **MethodChannel fallback**: if FFI setup fails (symbols not found),
-  ///    frames are delivered through `_handleNativeCall` and stored in
-  ///    [_imageStreamControllers].
+  /// Returns a stream of [CameraImageData] frames from the camera, read with
+  /// `dart:ffi` from a native buffer that holds one frame.
   ///
   /// The stream handle returned by native `startImageStream` may be an int
   /// directly or a map containing a `streamHandle` key. Falls back to
@@ -644,10 +525,11 @@ class CameraDesktopPlugin extends CameraPlatform {
         ffi = imageStreamPollerFactory(handle);
         current.ffi = ffi;
         if (ffi == null) {
-          _imageStreamControllers[cameraId] = controller;
-        } else {
-          ffi!.start(controller);
+          // No other way to the frames (the camera would not have opened).
+          await stopNativeStream(handle);
+          return;
         }
+        ffi!.start(controller);
       },
       onCancel: () async {
         cancelled = true;
@@ -672,9 +554,6 @@ class CameraDesktopPlugin extends CameraPlatform {
 
         // Unregister the native callback first so no new frames are dispatched.
         ffi?.stop();
-        if (identical(_imageStreamControllers[cameraId], controller)) {
-          _imageStreamControllers.remove(cameraId);
-        }
         await stopNativeStream(handle);
         // Native has stopped, safe to release FFI resources.
         ffi?.dispose();
@@ -684,89 +563,6 @@ class CameraDesktopPlugin extends CameraPlatform {
     );
 
     return controller.stream;
-  }
-
-  @override
-  Future<XFile> takePicture(int cameraId) async {
-    try {
-      final path = await _channel.invokeMethod<String>('takePicture', {
-        'cameraId': cameraId,
-      });
-      return XFile(path!);
-    } on PlatformException catch (e) {
-      throw CameraException(e.code, e.message);
-    }
-  }
-
-  /// No-op on desktop, no preparation needed before recording.
-  @override
-  Future<void> prepareForVideoRecording() async {}
-
-  @override
-  Future<void> startVideoCapturing(VideoCaptureOptions options) async {
-    if (options.streamCallback != null) {
-      throw CameraException(
-        'startVideoCapturing',
-        'Simultaneous recording and streaming via streamCallback is not yet supported on desktop. Use onStreamedFrameAvailable() and startVideoRecording() separately.',
-      );
-    }
-    await startVideoRecording(options.cameraId);
-  }
-
-  @override
-  Future<void> startVideoRecording(
-    int cameraId, {
-    Duration? maxVideoDuration,
-  }) async {
-    try {
-      await _channel.invokeMethod<void>('startVideoRecording', {
-        'cameraId': cameraId,
-        if (maxVideoDuration != null)
-          'maxVideoDuration': maxVideoDuration.inMilliseconds,
-      });
-    } on PlatformException catch (e) {
-      throw CameraException(e.code, e.message);
-    }
-  }
-
-  @override
-  Future<XFile> stopVideoRecording(int cameraId) async {
-    try {
-      final dynamic value = await _channel.invokeMethod<dynamic>(
-        'stopVideoRecording',
-        {'cameraId': cameraId},
-      );
-      if (value is String) {
-        return XFile(value);
-      }
-      final map = value as Map<dynamic, dynamic>;
-      final path = map['path'] as String?;
-      if (path == null || path.isEmpty) {
-        throw CameraException(
-          'stopVideoRecording',
-          'Native stopVideoRecording returned no output path.',
-        );
-      }
-      return XFile(path);
-    } on PlatformException catch (e) {
-      throw CameraException(e.code, e.message);
-    }
-  }
-
-  @override
-  Future<void> pauseVideoRecording(int cameraId) async {
-    throw CameraException(
-      'pauseVideoRecording',
-      'Pausing video recording is not supported on desktop.',
-    );
-  }
-
-  @override
-  Future<void> resumeVideoRecording(int cameraId) async {
-    throw CameraException(
-      'resumeVideoRecording',
-      'Resuming video recording is not supported on desktop.',
-    );
   }
 
   /// No-op for [FlashMode.off]; desktop cameras typically lack flash hardware.
@@ -855,16 +651,6 @@ class CameraDesktopPlugin extends CameraPlatform {
   /// No-op on desktop, orientation locking is not applicable.
   @override
   Future<void> unlockCaptureOrientation(int cameraId) async {}
-
-  @override
-  Future<void> setDescriptionWhileRecording(
-    CameraDescription description,
-  ) async {
-    throw CameraException(
-      'setDescriptionWhileRecording',
-      'Switching camera during recording is not supported on desktop.',
-    );
-  }
 }
 
 /// Tracks a single active image stream so [CameraDesktopPlugin.dispose] can tear
@@ -875,7 +661,7 @@ class _ActiveImageStream {
   /// The controller backing the camera's image stream.
   final StreamController<CameraImageData> controller;
 
-  /// The FFI poller, if the FFI fast path is active (null on the fallback path).
+  /// The FFI poller (null until the native stream has started).
   ImageStreamPoller? ffi;
 
   /// Set once [CameraDesktopPlugin.dispose] has taken over teardown, so

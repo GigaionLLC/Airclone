@@ -2,6 +2,7 @@ import 'package:airclone/src/state/app_info.dart';
 import 'package:airclone/src/ui/licenses.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,12 +30,27 @@ void main() {
     expect(find.text(kAppLegalese), findsOneWidget);
     expect(find.text('mpv and FFmpeg'), findsOneWidget);
     expect(find.text('Logos of cloud services'), findsOneWidget);
-    // The list is lazy: the scanner's libraries come last in it.
-    final entries = await t.runAsync(() => LicenseRegistry.licenses.toList());
-    final names = entries!.expand((e) => e.packages);
-    expect(names, containsAll(['zxing-cpp', 'zint and zueci', 'stb_image']));
     await t.tap(find.text('rclone'));
     await t.pumpAndSettle();
     expect(find.textContaining('Nick Craig-Wood'), findsOneWidget);
+  });
+
+  // Apart from the page: they are read from the app's assets, in real time.
+  test('the scanner\'s C and C++ libraries are listed, with texts', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    // A text the page above loaded would be a future of its fake clock.
+    rootBundle.clear();
+    LicenseRegistry.reset();
+    registerAppLicenses();
+    final entries = await LicenseRegistry.licenses.toList();
+    String textOf(String name) => entries
+        .singleWhere((e) => e.packages.contains(name))
+        .paragraphs
+        .map((p) => p.text)
+        .join('\n');
+    expect(textOf('zxing-cpp'), contains('Apache License'));
+    expect(textOf('zint and zueci'), contains('Robin Stuart'));
+    expect(textOf('zint and zueci'), contains('Redistribution and use'));
+    expect(textOf('stb_image'), contains('Sean Barrett'));
   });
 }

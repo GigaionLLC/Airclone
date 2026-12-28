@@ -110,8 +110,8 @@ abstract interface class ImageStreamPoller {
 /// (3 copies per frame), this reads directly from a native shared buffer
 /// via dart:ffi (1 copy per frame, into a Dart-owned Uint8List).
 ///
-/// If FFI setup fails (symbols not found, library not loadable), returns
-/// null from [tryCreate] and the caller falls back to MethodChannel.
+/// If FFI setup fails (symbols not found, library not loadable), [tryCreate]
+/// returns null and there are no frames.
 class ImageStreamFfi implements ImageStreamPoller {
   ImageStreamFfi._(
     this._streamHandle,
@@ -178,8 +178,7 @@ class ImageStreamFfi implements ImageStreamPoller {
 
   /// Attempts to set up the FFI image stream.
   ///
-  /// Returns null if the native library or required symbols cannot be found,
-  /// allowing the caller to fall back to MethodChannel frame delivery.
+  /// Returns null if the native library or required symbols cannot be found.
   static ImageStreamFfi? tryCreate(int streamHandle) {
     try {
       final lib = _loadNativeLibrary();

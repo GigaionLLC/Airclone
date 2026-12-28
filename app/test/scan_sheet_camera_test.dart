@@ -1,15 +1,25 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:airclone/src/state/config_io.dart'
+    show Argon2Params, ConfigModel;
+import 'package:airclone/src/state/config_transfer_controller.dart';
+import 'package:airclone/src/state/offline_qr.dart';
 import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_zxing/core.dart' show warmUpBarcodeEngine;
+import 'package:qr/qr.dart';
 
-/// What the scan screen asks of the camera: nothing until "Scan the QR", a
-/// message when the user refuses or there is no camera, and the camera closed
-/// again on leaving.
+/// What the scan screen asks of the camera and does with what it sees: nothing
+/// until "Scan the QR"; a message when the user refuses or there is no camera;
+/// a code goes through the real decoder to the import preview or its error; the
+/// camera is closed after a code, on leaving and in the background.
+///
+/// The camera is a fake; the frames it sends are pictures of real codes.
 class _FakeCamera extends CameraPlatform {
   _FakeCamera({this.refuse = false, this.none = false});
 
@@ -18,6 +28,8 @@ class _FakeCamera extends CameraPlatform {
   final List<String> calls = [];
   bool? audio;
   final _frames = StreamController<CameraImageData>.broadcast();
+  // Open for good, as a plugin's is: the controller waits for its first event.
+  final _errors = StreamController<CameraErrorEvent>.broadcast();
 
   @override
   Future<List<CameraDescription>> availableCameras() async {
@@ -65,8 +77,7 @@ class _FakeCamera extends CameraPlatform {
       );
 
   @override
-  Stream<CameraErrorEvent> onCameraError(int cameraId) =>
-      const Stream<CameraErrorEvent>.empty();
+  Stream<CameraErrorEvent> onCameraError(int cameraId) => _errors.stream;
 
   @override
   Stream<DeviceOrientationChangedEvent> onDeviceOrientationChanged() =>
@@ -92,9 +103,78 @@ class _FakeCamera extends CameraPlatform {
 
   @override
   Future<void> dispose(int cameraId) async => calls.add('dispose');
+
+  void show(CameraImageData frame) => _frames.add(frame);
+
+  bool get open => calls.contains('create') && !calls.contains('dispose');
 }
 
+/// One camera frame with [text] as a QR in the middle: the brightness plane of
+/// a 1280x720 picture.
+CameraImageData _picture(String text) {
+  const width = 1280;
+  const height = 720;
+  final code = QrImage(
+    QrCode.fromData(data: text, errorCorrectLevel: QrErrorCorrectLevel.M),
+  );
+  final n = code.moduleCount;
+  final scale = 640 ~/ (n + 8);
+  final left = (width - n * scale) ~/ 2;
+  final top = (height - n * scale) ~/ 2;
+  final luma = Uint8List(width * height)..fillRange(0, width * height, 255);
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      if (!code.isDark(y, x)) continue;
+      for (var dy = 0; dy < scale; dy++) {
+        final row = (top + y * scale + dy) * width + left + x * scale;
+        luma.fillRange(row, row + scale, 0);
+      }
+    }
+  }
+  return CameraImageData(
+    format: const CameraImageFormat(ImageFormatGroup.yuv420, raw: 35),
+    width: width,
+    height: height,
+    planes: [
+      CameraImagePlane(
+        bytes: luma,
+        bytesPerRow: width,
+        bytesPerPixel: 1,
+        width: width,
+        height: height,
+      ),
+    ],
+  );
+}
+
+/// No engine here: the device has no remotes yet.
+class _NoRemotes extends ConfigTransferController {
+  _NoRemotes(super.ref);
+
+  @override
+  Future<ConfigModel> activeConfigModel() async => {};
+}
+
+const _cheap = Argon2Params(memory: 16, iterations: 1, parallelism: 1);
+
 void main() {
+  // The decoder runs in an isolate of its own, started here in real time.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await warmUpBarcodeEngine();
+  });
+
+  /// Lets the camera's turns run. Opening and closing wait on streams, which
+  /// a fake clock alone does not move.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   Future<void> open(WidgetTester t, _FakeCamera camera) async {
     CameraPlatform.instance = camera;
     t.view.physicalSize = const Size(800, 1600);
@@ -102,7 +182,11 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(
       ProviderScope(
+        overrides: [
+          configTransferControllerProvider.overrideWith(_NoRemotes.new),
+        ],
         child: MaterialApp(
+          theme: AppTheme.light(),
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () => showScanFromDesktopSheet(context),
@@ -120,10 +204,7 @@ void main() {
   Future<void> scan(WidgetTester t) async {
     await t.ensureVisible(find.text('Scan the QR'));
     await t.tap(find.text('Scan the QR'));
-    // The camera opens over several turns of the event loop.
-    for (var i = 0; i < 10; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    await settle(t);
   }
 
   testWidgets('leaving the screen closes the camera; no sound is asked for', (
@@ -137,9 +218,7 @@ void main() {
     expect(camera.audio, isFalse);
 
     await t.tap(find.byIcon(Icons.close));
-    for (var i = 0; i < 10; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    await settle(t);
     expect(camera.calls, contains('dispose'));
   });
 
@@ -157,5 +236,125 @@ void main() {
     await scan(t);
     expect(find.text("Couldn't start the camera"), findsOneWidget);
     expect(camera.calls, isNot(contains('create')));
+  });
+
+  /// Shows [text] to the camera until [done], giving the decoder real time.
+  Future<void> show(
+    WidgetTester t,
+    _FakeCamera camera,
+    String text,
+    Finder done,
+  ) async {
+    final picture = _picture(text);
+    for (var i = 0; i < 200 && done.evaluate().isEmpty; i++) {
+      camera.show(picture);
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(done, findsWidgets);
+    // What was started on the way (closing the camera) runs out.
+    await settle(t);
+  }
+
+  /// The one-time code the screen shows, which the computer would type.
+  String unlockCode(WidgetTester t) => t
+      .widgetList<Text>(find.byType(Text))
+      .map((w) => w.data ?? '')
+      .singleWhere(RegExp(r'^[0-9A-Z]{4}-[0-9A-Z]{4}$').hasMatch);
+
+  testWidgets('a config in one code reaches the preview; the camera stops', (
+    t,
+  ) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    final code = unlockCode(t);
+    final payload = await t.runAsync(
+      () => buildOfflineQrPayload(
+        '[scannedone]\ntype = local\n',
+        code,
+        kdf: _cheap,
+      ),
+    );
+    await scan(t);
+    expect(camera.open, isTrue);
+
+    await show(t, camera, payload!, find.text('Review before importing'));
+    expect(find.textContaining('scannedone'), findsWidgets);
+    expect(camera.calls, contains('dispose'));
+  });
+
+  testWidgets('a config in several codes reaches the preview; then it stops', (
+    t,
+  ) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    final code = unlockCode(t);
+    // Values that do not compress away, so that one code cannot hold them.
+    final config = [
+      for (var i = 0; i < 40; i++)
+        '[part$i]\ntype = s3\nsecret_access_key = '
+            '${i * 2654435761 % 1000000}Zx${i}Qw${i * 7}\n',
+    ].join();
+    final parts = await t.runAsync(
+      () => buildOfflineQrPayloads(config, code, kdf: _cheap, id: 'AB12'),
+    );
+    expect(parts!.length, greaterThan(1));
+    await scan(t);
+
+    for (var i = 0; i < parts.length - 1; i++) {
+      await show(
+        t,
+        camera,
+        parts[i],
+        find.textContaining('Scanned ${i + 1} of ${parts.length} codes'),
+      );
+      expect(camera.open, isTrue, reason: 'codes are still missing');
+    }
+    await show(t, camera, parts.last, find.text('Review before importing'));
+    expect(camera.calls, contains('dispose'));
+  });
+
+  testWidgets('a foreign code is said; the camera stops', (t) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    await scan(t);
+
+    await show(
+      t,
+      camera,
+      'https://example.com/not-a-config',
+      find.textContaining("isn't an Airclone config QR"),
+    );
+    expect(camera.calls, contains('dispose'));
+  });
+
+  testWidgets('the camera closes when the app goes to the background', (
+    t,
+  ) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    await scan(t);
+    expect(camera.open, isTrue);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(t);
+    expect(camera.calls, contains('dispose'));
+
+    // Back again, for the tests that follow.
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.tap(find.byIcon(Icons.close));
+    await settle(t);
   });
 }

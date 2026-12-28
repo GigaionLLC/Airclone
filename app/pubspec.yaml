@@ -173,8 +173,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # The fake camera of test/scan_sheet_camera_test.dart.
+  # The fake camera of test/scan_sheet_camera_test.dart, and the codes it sees.
   camera_platform_interface: ^2.10.0
+  qr: ^3.0.2
   # Drives the real app on a real simulator for App Store screenshots. Tapping
   # the Simulator window by coordinate is possible but brittle - device bezels,
   # window zoom and title-bar height all move the target. Driving from inside

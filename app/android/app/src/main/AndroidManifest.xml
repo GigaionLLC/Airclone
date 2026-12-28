@@ -38,8 +38,10 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"/>
+    <!-- tools:replace: the camera plugin names this one too, up to 28; ours
+         stays. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29"/>
+        android:maxSdkVersion="29" tools:replace="android:maxSdkVersion"/>
     <!-- allowBackup=false: the app dir holds rclone.conf (cloud credentials,
          obscured not encrypted) — it must never ride along in ADB/cloud
          backups or device-to-device transfers. -->
@@ -114,6 +116,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- image_picker (it comes with the scanner package) declares this to
+             have Google Play services install a photo picker module. The
+             scanner reads the live camera and picks no images. -->
+        <service android:name="com.google.android.gms.metadata.ModuleDependencies"
+            tools:node="remove"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

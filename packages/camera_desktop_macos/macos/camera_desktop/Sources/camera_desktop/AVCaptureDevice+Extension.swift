@@ -1,27 +1,19 @@
 import AVFoundation
 
 extension AVCaptureDevice {
-    /// Returns all capture devices matching the given media type.
+    /// Returns the video capture devices.
     /// Uses DiscoverySession on macOS 10.15+.
-    static func captureDevices(mediaType: AVMediaType) -> [AVCaptureDevice] {
+    static func videoDevices() -> [AVCaptureDevice] {
         let deviceTypes: [AVCaptureDevice.DeviceType]
-        if mediaType == .video {
-            if #available(macOS 14.0, *) {
-                deviceTypes = [.builtInWideAngleCamera, .external]
-            } else {
-                deviceTypes = [.builtInWideAngleCamera, .externalUnknown]
-            }
+        if #available(macOS 14.0, *) {
+            deviceTypes = [.builtInWideAngleCamera, .external]
         } else {
-            if #available(macOS 14.0, *) {
-                deviceTypes = [.microphone]
-            } else {
-                deviceTypes = [.builtInMicrophone]
-            }
+            deviceTypes = [.builtInWideAngleCamera, .externalUnknown]
         }
 
         let session = AVCaptureDevice.DiscoverySession(
             deviceTypes: deviceTypes,
-            mediaType: mediaType,
+            mediaType: .video,
             position: .unspecified
         )
         return session.devices
