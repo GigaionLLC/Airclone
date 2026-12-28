@@ -120,6 +120,17 @@
        app/pubspec.yaml (test/linux_metainfo_test.dart), and its date must be the
        day of the release: a date in the future fails validation. -->
   <releases>
+    <release version="1.4.2" date="2026-12-28">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.2</url>
+      <description>
+        <p>
+          Airclone trims spaces around the iCloud Apple ID and lower-cases an e-mail
+          Apple ID. Password fields no longer change a password while it is shown.
+          When Apple refuses an iCloud sign-in, a clear message says so; Apple can
+          refuse a correct password too.
+        </p>
+      </description>
+    </release>
     <release version="1.4.1" date="2026-12-27">
       <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.1</url>
       <description>

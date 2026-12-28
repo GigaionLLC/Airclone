@@ -73,7 +73,7 @@ class BridgeClient {
     required this.mode,
     this.only,
     this.clientName = 'airclone-cli',
-    this.clientVersion = '1.4.1',
+    this.clientVersion = '1.4.2',
     this.spawnHost,
     this.retryWindow = const Duration(seconds: 15),
     this.retryDelay = const Duration(milliseconds: 100),

@@ -14,7 +14,7 @@ import 'parse.dart';
 import 'terminal.dart';
 import 'text_format.dart';
 
-const String aircloneWireVersion = '1.4.1';
+const String aircloneWireVersion = '1.4.2';
 
 class CliEnvironment {
   final BridgeEndpoint? endpoint;
