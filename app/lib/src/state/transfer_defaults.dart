@@ -11,18 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 class KeepFileDetailsDefault extends Notifier<bool> {
   static const _key = 'transfer_keep_file_details_default';
 
-  late Future<void> _ready;
   bool _chosen = false;
 
   @override
   bool build() {
-    _ready = _load();
+    _load();
     return false;
   }
-
-  /// Completes once the saved value has been read. A failed read leaves it
-  /// off rather than keeping a new window waiting.
-  Future<void> get ready => _ready;
 
   Future<void> _load() async {
     try {

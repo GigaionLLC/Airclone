@@ -35,19 +35,25 @@ Future<void> _open(
         home: Builder(
           builder: (ctx) => Scaffold(
             body: Center(
-              child: ElevatedButton(
-                onPressed: () async {
-                  final r = await showTransferOptionsDialog(
-                    ctx,
-                    fromLabel: 'gdrive:Work',
-                    toLabel: 's3:backup',
-                    isRunNow: isRunNow,
-                    editingExisting: editingExisting,
-                    initial: initial,
-                  );
-                  onResult?.call(r);
-                },
-                child: const Text('open'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton(
+                    onPressed: () async {
+                      final r = await showTransferOptionsDialog(
+                        ctx,
+                        fromLabel: 'gdrive:Work',
+                        toLabel: 's3:backup',
+                        isRunNow: isRunNow,
+                        editingExisting: editingExisting,
+                        initial: initial,
+                      );
+                      onResult?.call(r);
+                    },
+                    child: const Text('open'),
+                  ),
+                  const Text('screen below'),
+                ],
               ),
             ),
           ),
@@ -426,56 +432,95 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a new window opens at once, and Run waits for the saved default', (
+  testWidgets('a late load updates the visible box while the window is open', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     final store = _SlowReadStore({'flutter.$_keepKey': true});
     SharedPreferencesStorePlatform.instance = store;
-    TransferOptions? result;
-    await _open(tester, isRunNow: false, onResult: (r) => result = r);
-    // The window is there immediately while the saved default is still loading.
-    expect(find.text('Run'), findsOneWidget);
-    expect(result, isNull);
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    await _open(tester, isRunNow: false);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
-    await tester.pump();
-    expect(result, isNull);
-    // A second Run tap while the first is waiting does not confirm twice.
-    await tester.tap(
-      find.widgetWithText(FilledButton, 'Run'),
-      warnIfMissed: false,
-    );
-    await tester.pump();
     store.loadGate.complete();
     await tester.pumpAndSettle();
-    expect(result?.keepFileDetails, isTrue);
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'a stuck saved-default read falls back to off after a short wait',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final store = _SlowReadStore({'flutter.$_keepKey': true});
-      SharedPreferencesStorePlatform.instance = store;
-      addTearDown(() {
-        if (!store.loadGate.isCompleted) store.loadGate.complete();
-      });
-      TransferOptions? result;
-      await _open(tester, isRunNow: false, onResult: (r) => result = r);
-      expect(find.text('Run'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Run'));
-      await tester.pump();
-      expect(result, isNull);
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-      expect(result?.keepFileDetails, isFalse);
-      store.loadGate.complete();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('Run before a load sends exactly the value shown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result, isNotNull);
+    expect(result!.keepFileDetails, isFalse);
+
+    // The saved on arrives after the window closed: the sent value stands.
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    expect(result!.keepFileDetails, isFalse);
+  });
+
+  testWidgets('Cancel and back with a pending load return nothing and leave '
+      'the screen below open', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    addTearDown(() {
+      if (!store.loadGate.isCompleted) store.loadGate.complete();
+    });
+    final results = <TransferOptions?>[];
+    await _open(tester, isRunNow: false, onResult: results.add);
+    expect(find.text('screen below', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(results, [null, null]);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    expect(results, [null, null]);
+    expect(find.text('screen below'), findsOneWidget);
+  });
+
+  testWidgets('double tapping Run confirms once and keeps the screen below '
+      'open', (tester) async {
+    final results = <TransferOptions?>[];
+    await _open(tester, isRunNow: false, onResult: results.add);
+    final run = find.widgetWithText(FilledButton, 'Run');
+    await tester.tap(run);
+    await tester.tap(run, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(results, hasLength(1));
+    expect(results.single!.keepFileDetails, isFalse);
+    expect(find.text('screen below'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a failed saved-default read opens a new window with off', (
     tester,
@@ -518,7 +563,7 @@ void main() {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final n = c.read(keepFileDetailsDefaultProvider.notifier);
-      await n.ready;
+      await pumpEventQueue();
       final first = n.set(true);
       await pumpEventQueue();
       expect(store.calls, 1);

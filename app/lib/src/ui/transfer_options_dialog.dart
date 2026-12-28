@@ -43,9 +43,6 @@ Future<TransferOptions?> showTransferOptionsDialog(
   ),
 );
 
-/// A stuck remembered-default read falls back to off after this long.
-const Duration _kDefaultWait = Duration(milliseconds: 500);
-
 /// Outcome of the one-way Sync destructive confirm: [dryRun] previews first,
 /// [run] proceeds with the real (deleting) sync. Cancel returns `null`.
 enum _SyncRunChoice { dryRun, run }
@@ -136,7 +133,7 @@ class _TransferOptionsDialogState
   late TransferOptions _o;
   bool _keepTouched = false;
   bool _useForNew = false;
-  bool _busy = false;
+  bool _closed = false;
   ProviderSubscription<bool>? _defaultSub;
 
   late final TextEditingController _includes = TextEditingController(
@@ -163,7 +160,7 @@ class _TransferOptionsDialogState
         _,
         next,
       ) {
-        if (!_keepTouched && mounted) {
+        if (!_closed && !_keepTouched && mounted) {
           setState(() => _o = _o.copyWith(keepFileDetails: next));
         }
       });
@@ -196,34 +193,13 @@ class _TransferOptionsDialogState
     setState(() => _o = next);
   }
 
-  /// The options as they should be confirmed. If the person has not chosen
-  /// Keep file details yet, wait briefly for the saved default so a quick
-  /// confirm does not silently use "off"; a stuck read falls back to off.
-  Future<TransferOptions?> _settledOptions() async {
-    if (!widget.editingExisting && !_keepTouched) {
-      try {
-        await ref
-            .read(keepFileDetailsDefaultProvider.notifier)
-            .ready
-            .timeout(_kDefaultWait);
-      } catch (_) {
-        // Timed out or failed: off is the fallback, matching the field shown.
-      }
-    }
-    if (!mounted) return null;
-    final current = _current;
-    return !widget.editingExisting && !_keepTouched
-        ? current.copyWith(
-            keepFileDetails: ref.read(keepFileDetailsDefaultProvider),
-          )
-        : current;
-  }
-
   /// Closes the dialog as confirmed, then remembers the present Keep file
   /// details choice for new windows when "Use this choice for new tasks" is
   /// ticked. The route is final before the write starts, so Cancel and every
   /// other way out are gone and a slow or failed write cannot lose the result.
   void _confirm(TransferOptions result) {
+    if (_closed) return;
+    _closed = true;
     final remember = _useForNew
         ? ref.read(keepFileDetailsDefaultProvider.notifier)
         : null;
@@ -242,66 +218,51 @@ class _TransferOptionsDialogState
   /// runs on save, and the "Dry run first" choice must never be persisted into
   /// a saved task (it would make every scheduled run a silent no-op).
   Future<void> _onRun() async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      final current = await _settledOptions();
-      if (current == null || !mounted) return;
-      if (widget.isRunNow &&
-          current.mode == TransferMode.sync &&
-          !current.dryRun) {
-        final choice = await _showSyncConfirm(context);
-        if (!mounted || choice == null) return;
-        _confirm(
-          choice == _SyncRunChoice.dryRun
-              ? current.copyWith(dryRun: true)
-              : current,
-        );
-        return;
-      }
-      _confirm(current);
-    } finally {
-      _busy = false;
+    final current = _current;
+    if (widget.isRunNow &&
+        current.mode == TransferMode.sync &&
+        !current.dryRun) {
+      final choice = await _showSyncConfirm(context);
+      if (!mounted || _closed || choice == null) return;
+      _confirm(
+        choice == _SyncRunChoice.dryRun
+            ? current.copyWith(dryRun: true)
+            : current,
+      );
+      return;
     }
-  }
-
-  /// Dry run footer button: same saved-default wait as Run.
-  Future<void> _onDryRun() async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      final current = await _settledOptions();
-      if (current == null || !mounted) return;
-      _confirm(current.copyWith(dryRun: true));
-    } finally {
-      _busy = false;
-    }
+    _confirm(current);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    return Dialog(
-      backgroundColor: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      // DialogBody, not SizedBox: 720 is the DESKTOP width, and this dialog is
-      // reachable from the shared browser pane on a phone too. Raw, it
-      // overflowed by 170px on a 320px screen. DialogBody clamps against the
-      // live MediaQuery, so it also follows a folding device across a resize.
-      child: DialogBody(
-        width: 720,
-        height: _height,
-        child: DefaultTabController(
-          length: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _body(c)),
-              Divider(height: 1, color: c.border),
-              _footer(c),
-            ],
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _closed = true;
+      },
+      child: Dialog(
+        backgroundColor: c.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
+        // DialogBody, not SizedBox: 720 is the DESKTOP width, and this dialog is
+        // reachable from the shared browser pane on a phone too. Raw, it
+        // overflowed by 170px on a 320px screen. DialogBody clamps against the
+        // live MediaQuery, so it also follows a folding device across a resize.
+        child: DialogBody(
+          width: 720,
+          height: _height,
+          child: DefaultTabController(
+            length: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _body(c)),
+                Divider(height: 1, color: c.border),
+                _footer(c),
+              ],
+            ),
           ),
         ),
       ),
@@ -443,11 +404,14 @@ class _TransferOptionsDialogState
       runSpacing: Space.x2,
       children: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            _closed = true;
+            Navigator.of(context).pop();
+          },
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
         OutlinedButton(
-          onPressed: _onDryRun,
+          onPressed: () => _confirm(_current.copyWith(dryRun: true)),
           style: OutlinedButton.styleFrom(
             foregroundColor: c.text,
             side: BorderSide(color: c.borderStrong),
