@@ -123,9 +123,12 @@ void main() {
     await tester.tap(find.text('Move'));
     await tester.pumpAndSettle();
     expect(find.textContaining('stays in the source'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('A move sends every file'), findsOneWidget);
+    final note = find.textContaining('A move sends every file');
+    for (var i = 0; i < 10 && note.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+      await tester.pumpAndSettle();
+    }
+    expect(note, findsOneWidget);
     expect(
       find.text('(default) — size + mod-time', skipOffstage: false),
       findsNothing,
@@ -141,7 +144,7 @@ void main() {
     final from = find.text('gdrive:Work').hitTestable();
     expect(from, findsOneWidget);
     final last = find.text('Parallel checkers').hitTestable();
-    for (var i = 0; i < 20 && last.evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && last.evaluate().isEmpty; i++) {
       await tester.dragFrom(const Offset(350, 150), const Offset(0, -60));
       await tester.pumpAndSettle();
     }

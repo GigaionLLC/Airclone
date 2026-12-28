@@ -488,6 +488,7 @@ class _SettingsTab extends ConsumerWidget {
       options.keepReplaced,
       (v) => onChanged(options.copyWith(keepReplaced: v)),
     ),
+    _keepFileDetails(c),
     _check(
       c,
       'Dry run',
@@ -578,7 +579,6 @@ class _SettingsTab extends ConsumerWidget {
       options.immutable,
       (v) => onChanged(options.copyWith(immutable: v)),
     ),
-    _keepFileDetails(c),
   ];
 
   Widget _intField(
