@@ -1,12 +1,14 @@
 import 'dart:math' show min;
 
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dialog_body.dart';
 import '../state/advanced_mode.dart';
+import '../state/transfer_defaults.dart';
 import '../state/transfer_options.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
@@ -28,6 +30,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
   required String toLabel,
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
+  bool editingExisting = false,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -35,6 +38,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
     toLabel: toLabel,
     initial: initial,
     isRunNow: isRunNow,
+    editingExisting: editingExisting,
   ),
 );
 
@@ -103,25 +107,32 @@ Future<_SyncRunChoice?> _showSyncConfirm(BuildContext context) =>
       },
     );
 
-class _TransferOptionsDialog extends StatefulWidget {
+class _TransferOptionsDialog extends ConsumerStatefulWidget {
   const _TransferOptionsDialog({
     required this.fromLabel,
     required this.toLabel,
     required this.initial,
     required this.isRunNow,
+    required this.editingExisting,
   });
 
   final String fromLabel;
   final String toLabel;
   final TransferOptions initial;
   final bool isRunNow;
+  final bool editingExisting;
 
   @override
-  State<_TransferOptionsDialog> createState() => _TransferOptionsDialogState();
+  ConsumerState<_TransferOptionsDialog> createState() =>
+      _TransferOptionsDialogState();
 }
 
-class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
-  late TransferOptions _o = widget.initial;
+class _TransferOptionsDialogState
+    extends ConsumerState<_TransferOptionsDialog> {
+  late TransferOptions _o;
+  bool _keepTouched = false;
+  bool _useForNew = false;
+  ProviderSubscription<bool>? _defaultSub;
 
   late final TextEditingController _includes = TextEditingController(
     text: widget.initial.includes.join('\n'),
@@ -134,7 +145,29 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _o = widget.initial;
+    if (!widget.editingExisting) {
+      if (ref.read(keepFileDetailsDefaultProvider)) {
+        _o = _o.copyWith(keepFileDetails: true);
+      }
+      // The remembered value loads asynchronously; apply it if it arrives
+      // before the person has touched the Keep file details checkbox.
+      _defaultSub = ref.listenManual<bool>(keepFileDetailsDefaultProvider, (
+        _,
+        next,
+      ) {
+        if (!_keepTouched && mounted) {
+          setState(() => _o = _o.copyWith(keepFileDetails: next));
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    _defaultSub?.close();
     _includes.dispose();
     _excludes.dispose();
     _filters.dispose();
@@ -153,7 +186,22 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
       if (l.trim().isNotEmpty) l.trim(),
   ];
 
-  void _set(TransferOptions next) => setState(() => _o = next);
+  void _set(TransferOptions next) {
+    if (next.keepFileDetails != _o.keepFileDetails) _keepTouched = true;
+    setState(() => _o = next);
+  }
+
+  /// Closes the dialog as confirmed, remembering the present Keep file details
+  /// choice for new windows when "Use this choice for new tasks" is ticked.
+  Future<void> _confirm(TransferOptions result) async {
+    if (_useForNew) {
+      await ref
+          .read(keepFileDetailsDefaultProvider.notifier)
+          .set(result.keepFileDetails);
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(result);
+  }
 
   /// Run button. A real (non-dry) one-way Sync permanently deletes every file
   /// that exists only on the destination, so make the user acknowledge that —
@@ -170,14 +218,14 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
         !current.dryRun) {
       final choice = await _showSyncConfirm(context);
       if (!mounted || choice == null) return;
-      Navigator.of(context).pop(
+      await _confirm(
         choice == _SyncRunChoice.dryRun
             ? current.copyWith(dryRun: true)
             : current,
       );
       return;
     }
-    Navigator.of(context).pop(current);
+    await _confirm(current);
   }
 
   @override
@@ -217,7 +265,12 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
   Widget _body(AircloneColors c) {
     final tabs = TabBarView(
       children: [
-        _SettingsTab(options: _o, onChanged: _set),
+        _SettingsTab(
+          options: _o,
+          onChanged: _set,
+          useForNew: _useForNew,
+          onUseForNew: (v) => setState(() => _useForNew = v),
+        ),
         _FiltersTab(
           includes: _includes,
           excludes: _excludes,
@@ -344,8 +397,7 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
         OutlinedButton(
-          onPressed: () =>
-              Navigator.of(context).pop(_current.copyWith(dryRun: true)),
+          onPressed: () => _confirm(_current.copyWith(dryRun: true)),
           style: OutlinedButton.styleFrom(
             foregroundColor: c.text,
             side: BorderSide(color: c.borderStrong),
@@ -361,10 +413,17 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
 // ── Settings tab ──────────────────────────────────────────────────────────────
 
 class _SettingsTab extends ConsumerWidget {
-  const _SettingsTab({required this.options, required this.onChanged});
+  const _SettingsTab({
+    required this.options,
+    required this.onChanged,
+    required this.useForNew,
+    required this.onUseForNew,
+  });
 
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
+  final bool useForNew;
+  final ValueChanged<bool> onUseForNew;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -505,6 +564,7 @@ class _SettingsTab extends ConsumerWidget {
       options.immutable,
       (v) => onChanged(options.copyWith(immutable: v)),
     ),
+    _keepFileDetails(c),
   ];
 
   Widget _intField(
@@ -683,6 +743,7 @@ class _SettingsTab extends ConsumerWidget {
       options.dryRun,
       (v) => onChanged(options.copyWith(dryRun: v)),
     ),
+    _keepFileDetails(c),
   ];
 
   Widget _strDropdown(
@@ -822,6 +883,43 @@ class _SettingsTab extends ConsumerWidget {
         ],
       ),
     ),
+  );
+
+  /// "Keep file details" for every mode, with the optional remember choice
+  /// beside it on a wide dialog and below it on a phone.
+  Widget _keepFileDetails(AircloneColors c) => LayoutBuilder(
+    builder: (context, constraints) {
+      final keep = _check(
+        c,
+        'Keep file details (metadata)',
+        "Same as rclone's --metadata. Permissions, owner, extra attributes and "
+            'cloud details; copied with the file, later changes to details '
+            'alone are not copied.',
+        options.keepFileDetails,
+        (v) => onChanged(options.copyWith(keepFileDetails: v)),
+      );
+      final remember = _check(
+        c,
+        'Use this choice for new tasks',
+        '',
+        useForNew,
+        onUseForNew,
+      );
+      if (constraints.maxWidth >= 460) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: keep),
+            const SizedBox(width: Space.x3),
+            Expanded(flex: 2, child: remember),
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [keep, remember],
+      );
+    },
   );
 
   Widget _compareDropdown(AircloneColors c) {

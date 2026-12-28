@@ -14,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<void> _open(
   WidgetTester tester, {
   bool isRunNow = true,
+  bool editingExisting = false,
+  TransferOptions initial = const TransferOptions(),
   void Function(TransferOptions?)? onResult,
 }) async {
   // The dialog is 720x560; give it a window big enough to fully lay out.
@@ -35,6 +37,8 @@ Future<void> _open(
                     fromLabel: 'gdrive:Work',
                     toLabel: 's3:backup',
                     isRunNow: isRunNow,
+                    editingExisting: editingExisting,
+                    initial: initial,
                   );
                   onResult?.call(r);
                 },
@@ -49,6 +53,39 @@ Future<void> _open(
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
 }
+
+Checkbox _boxFor(WidgetTester tester, String label) {
+  final row = find
+      .ancestor(of: find.text(label), matching: find.byType(InkWell))
+      .first;
+  return tester.widget<Checkbox>(
+    find.descendant(of: row, matching: find.byType(Checkbox)).first,
+  );
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  final list = find.byType(ListView).first;
+  for (var i = 0; i < 25 && target.hitTestable().evaluate().isEmpty; i++) {
+    await tester.drag(list, const Offset(0, -100), warnIfMissed: false);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _toTop(WidgetTester tester) async {
+  await tester.drag(
+    find.byType(ListView).first,
+    const Offset(0, 2000),
+    warnIfMissed: false,
+  );
+  await tester.pumpAndSettle();
+}
+
+const _keepLabel = 'Keep file details (metadata)';
+const _keepHelp =
+    "Same as rclone's --metadata. Permissions, owner, extra attributes and "
+    'cloud details; copied with the file, later changes to details alone are '
+    'not copied.';
+const _keepKey = 'transfer_keep_file_details_default';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -211,5 +248,127 @@ void main() {
       (clip.first.arguments['text'] as String).startsWith('rclone copy'),
       isTrue,
     );
+  });
+
+  testWidgets('Keep file details is offered for every mode with its plain '
+      'help', (tester) async {
+    await _open(tester);
+    for (final mode in [null, 'Move', 'Sync', 'Two-way sync']) {
+      if (mode != null) {
+        await _toTop(tester);
+        await tester.tap(find.text(mode));
+        await tester.pumpAndSettle();
+      }
+      final keep = find.text(_keepLabel);
+      await _scrollTo(tester, keep);
+      expect(keep, findsOneWidget, reason: '$mode');
+      expect(find.text(_keepHelp), findsOneWidget, reason: '$mode');
+      expect(
+        find.textContaining("Same as rclone's --metadata."),
+        findsOneWidget,
+        reason: '$mode',
+      );
+      expect(
+        find.text('Use this choice for new tasks'),
+        findsOneWidget,
+        reason: '$mode',
+      );
+    }
+  });
+
+  testWidgets('a remembered default pre-ticks a new window, but editing an '
+      'existing task shows its own value', (tester) async {
+    SharedPreferences.setMockInitialValues({_keepKey: true});
+    await _open(tester);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await _open(
+      tester,
+      isRunNow: false,
+      editingExisting: true,
+      initial: const TransferOptions(keepFileDetails: false),
+    );
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // The other direction: remembered off, the task itself on.
+    SharedPreferences.setMockInitialValues({});
+    await _open(
+      tester,
+      isRunNow: false,
+      editingExisting: true,
+      initial: const TransferOptions(keepFileDetails: true),
+    );
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+  });
+
+  testWidgets('Use this choice saves on or off on confirm, and Cancel saves '
+      'nothing', (tester) async {
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isTrue);
+
+    // A new window starts from the saved choice.
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    // Choose off and remember that.
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isFalse);
+
+    // Tick both and cancel: nothing is saved.
+    await _open(tester);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(_keepKey), isFalse);
+  });
+
+  testWidgets('the Keep file details row fits a 320px phone and both choices '
+      'can be tapped', (tester) async {
+    await _open(tester);
+    tester.view.physicalSize = const Size(320, 750);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final keep = find.text(_keepLabel);
+    final remember = find.text('Use this choice for new tasks');
+    await _scrollTo(tester, keep);
+    expect(keep.hitTestable(), findsOneWidget);
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text(_keepHelp));
+    expect(find.text(_keepHelp).hitTestable(), findsOneWidget);
+    expect(find.textContaining("Same as rclone's --metadata."), findsOneWidget);
+    await _scrollTo(tester, remember);
+    expect(remember.hitTestable(), findsOneWidget);
+    await tester.tap(remember);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    expect(_boxFor(tester, 'Use this choice for new tasks').value, isTrue);
   });
 }
