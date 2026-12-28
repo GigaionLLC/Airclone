@@ -1,74 +1,74 @@
 {
- "version": "1.4.1",
- "date": "2026-12-27",
+ "version": "1.4.2",
+ "date": "2026-12-28",
  "files": {
   "Airclone-aarch64.AppImage": {
-   "bytes": 205855240,
-   "sha256": "40536462e6faf15503e2a9212be8015acbba69cf92f2ab1e80acf8a96e99dae5"
+   "bytes": 205859336,
+   "sha256": "451c13d5ab65a8ee4f88379e767c1f151d8c28326359ac7cfc35849476ea241c"
   },
   "airclone-aarch64.flatpak": {
-   "bytes": 90640016,
-   "sha256": "bf653709adde710dd27dd62af84d7b4e346bd9e681a375f1bb68d2e6288c7c92"
+   "bytes": 91640016,
+   "sha256": "588e5356e1b74b8d40a305ab21de5696dfee8d8c0f0dd4b094a8ea083222bed4"
   },
   "airclone-android-arm64-v8a.apk": {
-   "bytes": 56603019,
-   "sha256": "4dd21fdc4d796eb0cd67a0c792de85ea3097e99efa9eb884ec5d4f705337058e"
+   "bytes": 56605579,
+   "sha256": "f6eaa75f1336682a3f7dc285ec879db052f94766664161cf374c2be5700a8c2e"
   },
   "airclone-android-armeabi-v7a.apk": {
-   "bytes": 56901909,
-   "sha256": "b54f3610615a986f0979c483c66a206db45cd19a56c68d7cf845a9a790231238"
+   "bytes": 56906905,
+   "sha256": "960760a4452689513e0f014b70b5e9dfd88079b4bcbf522c92d9db7e673ea652"
   },
   "airclone-android-universal.apk": {
-   "bytes": 175115468,
-   "sha256": "7462ce55e46c8ced6509aa38708d08d717dba0ed4e9587eb41693dda774ac7f7"
+   "bytes": 175125816,
+   "sha256": "04874f999e1fcbc6ea46b2909a559dc1054848c4e5200e2bd0dc2c4028dbdf64"
   },
   "airclone-android-x86_64.apk": {
-   "bytes": 68923440,
-   "sha256": "14ddd24c97e70a2fe99635fcbe608fcacce3351cca8b2804a310edac35dc8c5a"
+   "bytes": 68926232,
+   "sha256": "9aa2d43433a393c07e9cabe68ab344b3871a7507007cb9c8ee72b5bf5b914f85"
   },
   "airclone-ios-unsigned.ipa": {
-   "bytes": 46972069,
-   "sha256": "b448bca5d6996ef738755eca421be2cc1f6c1b121c6bba950f2b5bba55eee9fb"
+   "bytes": 46966805,
+   "sha256": "091af68b9284e6930cfbc4553fbbc58dd3b4e8c89f88aa4e4086991533e60ffb"
   },
   "airclone-linux-arm64.tar.gz": {
-   "bytes": 122690269,
-   "sha256": "3e0403467c6d1845a68a94e47ca4998784aef8aaaed5af535b38e88388d438f0"
+   "bytes": 122691620,
+   "sha256": "3d6b01d667c9ce6d62146b60d10553e2753f46fca044b436ee7658fd041b06e1"
   },
   "airclone-linux-x64.tar.gz": {
-   "bytes": 129330161,
-   "sha256": "b222d554fc831b5f1cc52ca5b720673ea1eca211b0c621d852c20f4382a72708"
+   "bytes": 129338648,
+   "sha256": "80595c4306c9217a44577ce4489afa99481516c098a7ba7daf909bfba221cef0"
   },
   "airclone-macos.dmg": {
-   "bytes": 255445660,
-   "sha256": "1e7078162f4e7ca28ede4d1ea399fd6f31f4f84ec06d462566f08a63f60369fb"
+   "bytes": 256550252,
+   "sha256": "95b592a23208a0ad177d15f98fd8e847e5e8ed858786ec1d9dde1dee1f9cfb02"
   },
   "airclone-macos.zip": {
-   "bytes": 224029233,
-   "sha256": "e6b79708b374277f1dc4251d96a3dff90750f2c8816c5d09e18c30a97d9c54f0"
+   "bytes": 224038818,
+   "sha256": "0d76809d07b6475e0835c1a7373edc0e72afa6d40b01d6c1e30dbf2fda799016"
   },
   "airclone-playstore.aab": {
-   "bytes": 224286903,
-   "sha256": "79008437bb6f02fae2ffffeb0f282db3cafadaebd2065bfcfb074fbca498d457"
+   "bytes": 224307418,
+   "sha256": "3cedb236266f39853422d6e40b01f55bcbef33107f0db11bcf4ce5808cc2e4cd"
   },
   "airclone-setup-x64.exe": {
-   "bytes": 107240680,
-   "sha256": "379aadc3dd997e01defb46df5ffc3b4e4cae8131701238ab7ec514d244743f15"
+   "bytes": 107247800,
+   "sha256": "cc3c77ad2314848343de23ef5c4e87c35e294d2680c52d787a270326fd34332d"
   },
   "airclone-windows-x64.zip": {
-   "bytes": 146129182,
-   "sha256": "201484e3e019d0c88bce0622553a8fb94c0ff71fe40a75b58d5c1ce613f48925"
+   "bytes": 146134483,
+   "sha256": "dee22156ac35943a60cc70e07e280c6ecb827b9729665181adb5397f349e5863"
   },
   "Airclone-x86_64.AppImage": {
-   "bytes": 218905080,
-   "sha256": "1a2099e7731925fc636af85b7e29653c42f4a48c8d7dc032f51f39d38a467ad3"
+   "bytes": 218909176,
+   "sha256": "3b2305e2a59875c7ac0b4617359593f777444d21598c62096fe45bc18b84d49c"
   },
   "airclone.flatpak": {
-   "bytes": 99199376,
-   "sha256": "c68355de4cc96aedd5242a164276bf3efb15b5be23251d66772b433deb52de19"
+   "bytes": 100042040,
+   "sha256": "e3fafc672df494a2177a18eaca26ad459016f0974d0c6da13acb859f1138e0dc"
   },
   "airclone.msix": {
-   "bytes": 148562613,
-   "sha256": "cd578514cb9a866ca62b00d9b3f5c8d1778e7d1f033953660ef9834a842fc2e6"
+   "bytes": 148565065,
+   "sha256": "bbe4dd3b33c52ca7bedea0983f631b0c87eaeab78f6bde185deafb495c20b4b0"
   }
  }
 }
