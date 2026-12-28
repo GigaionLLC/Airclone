@@ -38,4 +38,5 @@ Photos, the image stream and video recording (without sound) are unchanged.
 **Updating.** Download the new archive from pub.dev, check its SHA-256 against
 the one pub.dev publishes, replace `lib/` and `darwin/`, make the changes above
 again, and change the version and checksum. The override hides a newer version,
-so look when `camera` is upgraded.
+so look when `camera` is upgraded. All three stand-in packages:
+`wiki/core/10-external-integrations.md` §5.2.

@@ -29,4 +29,5 @@ the macOS part is taken.
 
 **Updating.** Download the new archive from pub.dev, check its SHA-256 against
 the one pub.dev publishes, replace `lib/` and `macos/`, make the changes above
-again, and change the version and checksum. Stay on a version that `flutter_zxing` supports.
+again, and change the version and checksum. Stay on a version that `flutter_zxing` supports. All
+three stand-in packages: `wiki/core/10-external-integrations.md` §5.2.

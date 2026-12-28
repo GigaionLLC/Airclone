@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 06:30] - image_picker: an empty stand-in
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/image_picker/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/image_picker_stub_test.dart` (new), `app/test/no_microphone_test.dart`, `app/android/app/src/main/AndroidManifest.xml`, `wiki/core/10-external-integrations.md`, the copies' READMEs
+
+**Database/API Changes:** None
+
+**Summary:** `flutter_zxing`'s `image_picker` import is served by an empty package through `dependency_overrides`, so no `image_picker_*` platform part ships and the iPhone app holds no photo library code; the Android photo-picker service removal is gone with its cause.
+
 ## [2026-12-28 05:20] - iPhone: no microphone code
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

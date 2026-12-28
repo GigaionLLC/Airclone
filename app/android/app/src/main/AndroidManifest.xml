@@ -116,11 +116,6 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-        <!-- image_picker (it comes with the scanner package) declares this to
-             have Google Play services install a photo picker module. The
-             scanner reads the live camera and picks no images. -->
-        <service android:name="com.google.android.gms.metadata.ModuleDependencies"
-            tools:node="remove"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

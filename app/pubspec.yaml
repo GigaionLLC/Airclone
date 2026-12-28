@@ -177,6 +177,11 @@ dependency_overrides:
   # ../packages/camera_avfoundation/README.md; test/no_microphone_test.dart.
   camera_avfoundation:
     path: ../packages/camera_avfoundation
+  # flutter_zxing imports image_picker for a gallery button Airclone does not
+  # show. This empty one keeps its platform code (the photo library on iOS) out.
+  # See ../packages/image_picker/README.md.
+  image_picker:
+    path: ../packages/image_picker
 
 dev_dependencies:
   flutter_test:

@@ -463,7 +463,7 @@ Release/packaging mechanics — signing, notarization, Store submission — belo
 | **Android foreground service** | `dataSync` service declared in the manifest, driven by the channel, holding the app **and its engine child** alive while transfers run. | [`TransferService.kt`](../../app/android/app/src/main/kotlin/app/airclone/airclone/TransferService.kt) |
 | **Windows background execution** | `schtasks /Create /XML … /F` registers *this exe's own* `--run-due` / `--run-task` invocation (`/F` doubles as the update on an edited schedule); `/Delete … /F` removes one and `/Query /FO CSV /NH` lists them — there is no "query one folder" form. The definition must be in the Task Scheduler **v1.2 namespace** and is written **UTF-16** to a temp file, because `schtasks /XML` reads a file and not stdin. | [`windows_task_scheduler.dart`](../../app/lib/src/state/windows_task_scheduler.dart) |
 | **Android background execution** | One WorkManager periodic request under the unique name `airclone.run-due`, driven over `airclone/work`; the worker boots a second Flutter engine and talks back over `airclone/work_bg` (§3.3). Needs three manifest/Gradle pieces: `android:name=".AircloneApplication"`, a `tools:node="merge"` `foregroundServiceType` on `androidx.work.impl.foreground.SystemForegroundService` (Android 14+ wants the type on *that* service, not only ours), and `androidx.work:work-runtime-ktx`. | [`android_work_channel.dart`](../../app/lib/src/state/android_work_channel.dart) · [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
-| **Camera** | `flutter_zxing` (zxing-cpp, compiled from the package's sources; no Google library) over the `camera` plugin, for scanning an Offline-QR config. On macOS the camera comes from [`packages/camera_desktop_macos`](../../packages/camera_desktop_macos/README.md), on iOS from [`packages/camera_avfoundation`](../../packages/camera_avfoundation/README.md); both are copies without any microphone code, and `app/test/no_microphone_test.dart` keeps it that way. Permission requested in-flow on first open, never at launch; no sound is asked for and no picture is taken; `uses-feature` declared optional so camera-less devices can still install. | [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
+| **Camera** | `flutter_zxing` (zxing-cpp, compiled from the package's sources; no Google library) over the `camera` plugin, for scanning an Offline-QR config. On macOS the camera comes from [`packages/camera_desktop_macos`](../../packages/camera_desktop_macos/README.md), on iOS from [`packages/camera_avfoundation`](../../packages/camera_avfoundation/README.md); both are copies without any microphone code, and `app/test/no_microphone_test.dart` keeps it that way. `image_picker`, which `flutter_zxing` imports, is an empty stand-in ([`packages/image_picker`](../../packages/image_picker/README.md)): no picture is picked and no photo library code ships (§5.2). Permission requested in-flow on first open, never at launch; no sound is asked for and no picture is taken; `uses-feature` declared optional so camera-less devices can still install. | [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
 | **Extra desktop windows** | `desktop_multi_window` — pop-out image viewers, each its own `FlutterEngine` in the same process. Desktop only; every call is `Platform`-guarded. | [`popout_image_app.dart`](../../app/lib/src/ui/popout_image_app.dart) |
 | **Update channel** | Detects how this copy was installed and routes "Check for updates" to the owning store — MSIX via `GetCurrentPackageFullName`/`…FamilyName`, Android via `installerPackage`, macOS via a `_MASReceipt` in the bundle, Linux via `FLATPAK_ID`/`SNAP`. See §5.1. | [`install_source.dart`](../../app/lib/src/state/install_source.dart) |
 
@@ -500,6 +500,16 @@ fall through to rendering "Open release".
 > "Check for updates" offered an **Open release** button that led to the GitHub releases page.
 > Google Play and the App Store enforce the same rule. Never add an out-of-store download link
 > behind a code path a store build can reach.
+
+### 5.2 Upgrading `flutter_zxing` or `camera`: three stand-in packages
+
+`camera_avfoundation`, `camera_desktop` (macOS only) and `image_picker` come from `packages/`, not as published.
+
+1. An override beats every version constraint without a word: compare what the new `camera` / `flutter_zxing` asks for in their `pubspec.yaml`.
+2. Camera copies: take the new archive, check its SHA-256, make the changes in the copy's `README.md` again.
+3. `image_picker`: add any new name `flutter_zxing` imports, failing with `UnsupportedError`; raise its version if asked.
+4. Run `no_microphone_test`, `image_picker_stub_test`, `camera_desktop_test`, `scan_sheet_camera_test`; build iOS and macOS in CI.
+5. Scan a real code on a phone and on a Mac.
 
 ### Three features have no RC method and run as real subprocesses
 
