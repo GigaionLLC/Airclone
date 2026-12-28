@@ -116,30 +116,45 @@ class Workflows(unittest.TestCase):
         self.assertRegex(text, r"(?m)^ +flutter test test/engine_program_test\.dart$")
         self.assertIn("--dart-define=AIRCLONE_MAS=true", text)
 
-    def test_a_pull_request_gets_our_mac_only_when_it_is_ours(self):
-        """Every workflow that a pull request can start, and that wants a Mac.
+    def test_our_mac_is_asked_for_only_by_what_it_takes(self):
+        """Our Mac takes a push, a run by hand and a pull request of our own.
 
-        A branch of Dependabot is in this repository too, but what it brings is
-        from others."""
-        own = ("(github.event_name != 'pull_request' || github.event.pull_request"
-               ".head.repo.full_name == github.repository && github.event"
-               ".pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER")
+        A fork's code must not run on it, nor Dependabot's: its branch is in
+        this repository, but what it brings is from others. And while a job of
+        any other event waits for it, it takes no job at all."""
+        ours = ("github.event.pull_request.head.repo.full_name == github.repository"
+                " && github.event.pull_request.user.login != 'dependabot[bot]')"
+                " && vars.MAC_RUNNER")
+        unless_pull = "(github.event_name != 'pull_request' || " + ours
+        only = ("(github.event_name == 'push' || github.event_name == "
+                "'workflow_dispatch' || github.event_name == 'pull_request' && " + ours)
         folder = os.path.join(HERE, "..", ".github", "workflows")
         found = []
         for name in sorted(os.listdir(folder)):
-            if not name.endswith(".yml"):
+            if not name.endswith((".yml", ".yaml")):
                 continue
             text = workflow(name)
             uses = [line for line in text.split("\n")
                     if ("vars.MAC_RUNNER" in line or "vars.IOS_RUNNER" in line)
-                    and "runs-on:" in line]
-            if uses and re.search(r"(?m)^  pull_request:", text):
+                    and not line.lstrip().startswith("#")]
+            if not uses:
+                continue
+            block = re.search(r"(?m)^on:[ \t]*\n((?:(?:[ \t#].*)?\n)+)", text)
+            self.assertIsNotNone(block, f"{name}: write `on:` as a block")
+            events = set(re.findall(r"(?m)^  ([a-z_]+):", block.group(1)))
+            self.assertTrue(events, name)
+            other = events - {"push", "pull_request", "workflow_dispatch"}
+            if "pull_request" in events or other:
                 found.append(name)
-                for line in uses:
-                    self.assertIn(own, line, name)
-            else:
-                for line in uses:
-                    self.assertRegex(line, r"github\.event_name != 'pull_request'")
+            for line in uses:
+                self.assertIn("runs-on:", line, name)
+                if other:
+                    # Named one by one: "not a pull request" lets these through.
+                    self.assertIn(only, line, f"{name} can start on {other}")
+                elif "pull_request" in events:
+                    self.assertTrue(only in line or unless_pull in line, name)
+                else:
+                    self.assertIn("github.event_name != 'pull_request'", line, name)
         self.assertEqual(found, ["ci.yml", "macos-runner.yml"])
 
 

@@ -138,16 +138,21 @@ jobs:
     # tested only on Linux says nothing about any of that, and Airclone ships
     # on all three.
     #
-    # The Mac is ours when MAC_RUNNER names it, also for a pull request from this
-    # repository: GitHub often has none, and cancels the job after 15 minutes. For
-    # a pull request from a fork this line asks for GitHub's, and for one of
-    # Dependabot, whose branch is here but whose code nobody has read yet.
-    # AGENT.md rule 19: code from outside does not run on our machines.
+    # The Mac is ours when MAC_RUNNER names it: for a push, a run started by hand
+    # and a pull request from this repository (GitHub often has none, and cancels
+    # the job after 15 minutes). For a pull request from a fork this line asks for
+    # GitHub's, and for one of Dependabot, whose branch is here but whose code
+    # nobody has read yet. AGENT.md rule 19: code from outside does not run on our
+    # machines.
+    #
+    # Every other event gets GitHub's too, the weekly run among them. Our runner
+    # takes only those three, and while a job of another event waits for it, it
+    # takes no job at all.
     #
     # This line alone does not keep it away: a fork can change it in its own pull
     # request. What does is our "yes" before such a run starts, and the runner,
     # which refuses jobs from forks (dev/coordinator-playbook.md, section 5).
-    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
