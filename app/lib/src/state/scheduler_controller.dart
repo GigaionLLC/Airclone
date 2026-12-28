@@ -252,6 +252,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
       readJobs: () => ref.read(jobsControllerProvider),
       taskId: t.id,
       jobId: jobId,
+      over: ref.read(jobsControllerProvider.notifier).endOf(jobId),
       stopJob: (id) => ref.read(jobsControllerProvider.notifier).stop(id),
       onOutcome: ({required bool ok, String? error}) {
         if (ok || !isDeleteCapError(error)) return;
@@ -351,9 +352,12 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// ([SchedulerController._runAndRecord]) and manual runs (`_TaskRow._run`).
 ///
 /// [jobId] is the LOCAL id returned by [TransferService.transferAdvancedRaw]. The
-/// run is over when its job in [readJobs] is in a terminal [JobStatus], and only
-/// then. The engine is not asked from here: it has ended a job before the job
-/// row has, and whoever hears of the outcome reads the row.
+/// run is over when its job is in a terminal [JobStatus], and only then. The
+/// engine is not asked from here: it has ended a job before the job row has.
+///
+/// [over] is [JobsController.endOf] for this job: what it ended with, even when
+/// the row has been cleared or retried since. Returns the job the record was
+/// made from, or null when there is none to make.
 ///
 /// Kick off with `unawaited(...)`: the loop owns its error handling, always
 /// records exactly one [TaskRunRecord], and never leaks an unhandled rejection.
@@ -368,12 +372,13 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// through [stopJob] and a failure naming the stall is recorded. [maxSupervise]
 /// is the outer cap over both phases and stops the job the same way. [now] is
 /// the clock both read, injectable so a test can drive hours in milliseconds.
-Future<void> recordRunOutcome({
+Future<Job?> recordRunOutcome({
   required RcloneClient? Function() readClient,
   required TasksController tasks,
   required List<Job> Function() readJobs,
   required String taskId,
   required int jobId,
+  required Future<Job?> over,
   Duration pollInterval = kOutcomePollInterval,
   Duration maxSupervise = kMaxSuperviseDuration,
   Duration stallWindow = kStallWindow,
@@ -392,7 +397,11 @@ Future<void> recordRunOutcome({
     }
   }
 
+  Job? ended;
+  unawaited(over.then((job) => ended = job));
+
   Job? localJob() {
+    if (ended != null) return ended;
     for (final j in readJobs()) {
       if (j.id == jobId) return j;
     }
@@ -420,7 +429,7 @@ Future<void> recordRunOutcome({
   // to settle (a pre-dispatch failure) before it ever got one.
   while (true) {
     final job = localJob();
-    if (job == null) return; // cleared out from under us — nothing to record.
+    if (job == null) return null;
     if (job.jobid != null) break;
     if (job.isFinished) {
       record(
@@ -428,7 +437,7 @@ Future<void> recordRunOutcome({
         error: job.error,
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // A paused queue can leave a job `queued` with no jobid indefinitely; the
     // wall-clock cap stops this phase from spinning for the app's lifetime.
@@ -439,7 +448,7 @@ Future<void> recordRunOutcome({
         ok: false,
         error: 'run did not start within ${_span(maxSupervise)}',
       );
-      return;
+      return localJob();
     }
     await Future<void>.delayed(pollInterval);
   }
@@ -451,7 +460,7 @@ Future<void> recordRunOutcome({
   var lastProgress = now();
   while (true) {
     final job = localJob();
-    if (job == null) return;
+    if (job == null) return null;
     if (job.bytes != lastBytes || job.work != lastWork) {
       lastBytes = job.bytes;
       lastWork = job.work;
@@ -463,7 +472,7 @@ Future<void> recordRunOutcome({
         error: job.error,
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // Engine vanished after dispatch (crash/quit): re-read the LIVE client so we
     // catch onDied promptly. The jobs poller can't advance the job past a dead
@@ -471,7 +480,7 @@ Future<void> recordRunOutcome({
     // would let a caller fall back to a prior run's stale [OK]) and stop.
     if (readClient() == null) {
       record(ok: false, error: 'the engine stopped before the run finished');
-      return;
+      return localJob();
     }
     // A job that has moved nothing for the whole window is stuck: stop it, so
     // the slot is free for the next run, and say why in its history.
@@ -484,7 +493,7 @@ Future<void> recordRunOutcome({
             'and no files checked)',
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // The outer cap, for a run that creeps but never finishes.
     if (now().isAfter(deadline)) {
@@ -494,7 +503,7 @@ Future<void> recordRunOutcome({
         error: 'stopped: run did not finish within ${_span(maxSupervise)}',
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     await Future<void>.delayed(pollInterval);
   }

@@ -10,6 +10,7 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/task_runner.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
+import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -20,6 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// and the row ends only after that, so the test says when.
 class _Done implements RcloneClient {
   bool success = true;
+
+  /// Does not take the job: it ends before it has a number.
+  bool refuses = false;
   final asked = Completer<void>();
   final numbers = Completer<void>();
 
@@ -39,6 +43,11 @@ class _Done implements RcloneClient {
       if (!asked.isCompleted) asked.complete();
       await numbers.future;
       return const {};
+    }
+    if (refuses && method.startsWith('sync/')) {
+      // Like a real answer, it comes after the call has returned.
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      throw RcloneException(method, 'boom');
     }
     return const {'jobid': 7};
   }
@@ -110,8 +119,8 @@ void main() {
       read,
       _task,
       options,
-      ended: (id) {
-        heard.add(c.read(jobsControllerProvider).single.status);
+      ended: (job) {
+        heard.add(job.status);
         over.complete();
       },
     );
@@ -137,6 +146,86 @@ void main() {
     expect(history().single.error, error);
     if (!engine.numbers.isCompleted) engine.numbers.complete();
   }
+
+  /// Runs the task and does [then] to its row as soon as that has ended, before
+  /// anybody who reads it on a timer can have looked. The first attempt's own
+  /// end must still be recorded and told, once.
+  Future<void> meddle(
+    TransferOptions options,
+    FutureOr<void> Function(ProviderContainer c, _Done engine) then, {
+    bool success = false,
+    bool refuses = false,
+  }) async {
+    final engine = _Done()
+      ..success = success
+      ..refuses = refuses
+      ..numbers.complete();
+    final c = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => _Engine(engine)),
+        tasksProvider.overrideWith(_Tasks.new),
+      ],
+    );
+    addTearDown(c.dispose);
+    final first = Completer<Job>();
+    c.listen(jobsControllerProvider, (_, jobs) {
+      if (first.isCompleted || jobs.isEmpty || !jobs.single.isFinished) return;
+      first.complete(jobs.single);
+      scheduleMicrotask(() => then(c, engine));
+    });
+    final heard = <Job>[];
+    final over = Completer<void>();
+    await startClaimedTask(
+      c.read,
+      _task,
+      options,
+      ended: (job) {
+        heard.add(job);
+        over.complete();
+      },
+    );
+    final end = await first.future;
+    await over.future;
+    // A retried row ends a second time, and nothing comes of that.
+    bool going() => c.read(jobsControllerProvider).any((j) => j.isActive);
+    while (going()) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final history = c.read(tasksProvider).single.history;
+    expect(history, hasLength(1));
+    expect(history.single.ok, success);
+    expect(history.single.error, end.error);
+    if (!success) expect(end.error, contains('boom'));
+    expect(heard, hasLength(1));
+    expect(
+      (heard.single.status, heard.single.error, heard.single.attempts),
+      (end.status, end.error, 1),
+    );
+  }
+
+  final meddlings = <String, FutureOr<void> Function(ProviderContainer, _Done)>{
+    'Clear': (c, _) => c.read(jobsControllerProvider.notifier).clearFinished(),
+    'Dismiss': (c, _) => c.read(jobsControllerProvider.notifier).remove(0),
+    'Retry': (c, engine) {
+      engine
+        ..success = true
+        ..refuses = false;
+      return c.read(transferServiceProvider).retry(0);
+    },
+  };
+  for (final MapEntry(key: what, value: then) in meddlings.entries) {
+    test('$what at once: a two-way run', () => meddle(twoWay, then));
+    test('$what at once: a dry run', () => meddle(dry, then));
+    test('$what at once: a copy', () => meddle(const TransferOptions(), then));
+    test(
+      '$what at once: one the engine did not take',
+      () => meddle(twoWay, then, refuses: true),
+    );
+  }
+  test(
+    'Clear at once: a run that worked',
+    () => meddle(const TransferOptions(), meddlings['Clear']!, success: true),
+  );
 
   test('two-way: the end is told when the row has it', () async {
     await run(twoWay, JobStatus.success);

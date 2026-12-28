@@ -21,7 +21,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Database/API Changes:** None
 
-**Summary:** `recordRunOutcome` no longer asks the engine for `job/status`: it waits for the job row, so a two-way or dry run is not recorded, and `ended` not sent, while the row still says running (the assistant's activity log showed such a good run as failed); a test of `read_file` no longer counts bytes in socket buffers.
+**Summary:** `recordRunOutcome` no longer asks the engine for `job/status`: it waits for the job row, so a two-way or dry run is not recorded, and `ended` not sent, while the row still says running (the assistant's activity log showed such a good run as failed); `JobsController.endOf` hands it the row as the attempt ended, so a Clear, Dismiss or Retry right after loses nothing; a test of `read_file` no longer counts bytes in socket buffers.
 
 ## [2026-12-28 14:00] - QR hint: no picture reading
 

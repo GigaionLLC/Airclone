@@ -83,6 +83,7 @@ class JobsController extends Notifier<List<Job>> {
     if (_holdsSlot(_jobs[at])) _slots--;
     if (_holdsSlot(job)) _slots++;
     _jobs[at] = job;
+    if (job.isFinished) _ends.remove(job.id)?.complete(job);
     _changed();
   }
 
@@ -153,6 +154,18 @@ class JobsController extends Notifier<List<Job>> {
   /// Runs once when the initial attempt reaches the transfers list as finished.
   void whenTerminal(int id, void Function(Job) finished) =>
       _terminal[id] = finished;
+
+  /// Who waits for a job to be over, by its id. See [endOf].
+  final _ends = <int, Completer<Job?>>{};
+
+  /// The job [id] as it is when its present attempt is first over, or null when
+  /// it is removed before that. Ask while it runs: the row can be cleared, or
+  /// reset for a retry, as soon as it has ended.
+  Future<Job?> endOf(int id) {
+    final job = jobOf(id);
+    if (job == null || job.isFinished) return Future.value(job);
+    return (_ends[id] ??= Completer<Job?>()).future;
+  }
 
   /// Jobs whose cancel hook is running.
   final Set<int> _stopping = {};
@@ -415,6 +428,7 @@ class JobsController extends Notifier<List<Job>> {
 
   /// Drops a single job from the list (also un-queues it if pending).
   void remove(int id) {
+    _ends.remove(id)?.complete(null);
     _finishing.remove(id);
     _runs.remove(id);
     _sent.remove(id);

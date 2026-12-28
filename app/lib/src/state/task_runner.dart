@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../rclone/models/job.dart';
 import 'engine_controller.dart';
 import 'jobs_controller.dart';
 import 'paste_flow.dart' show Reader;
@@ -27,7 +28,7 @@ Future<int> startClaimedTask(
   TransferTask task,
   TransferOptions options, {
   bool forceResync = false,
-  void Function(int jobId)? ended,
+  void Function(Job job)? ended,
   Future<bool> Function()? mayStart,
 }) async {
   final gate = read(taskRunGateProvider.notifier);
@@ -62,8 +63,11 @@ Future<int> startClaimedTask(
       readJobs: () => read(jobsControllerProvider),
       taskId: task.id,
       jobId: jobId,
+      over: read(jobsControllerProvider.notifier).endOf(jobId),
       stopJob: (id) => read(jobsControllerProvider.notifier).stop(id),
-    ).whenComplete(() => ended?.call(jobId)),
+    ).then((job) {
+      if (job != null) ended?.call(job);
+    }),
   );
   return jobId;
 }

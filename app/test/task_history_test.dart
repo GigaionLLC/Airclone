@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -251,6 +252,7 @@ void main() {
         readJobs: () => c.read(jobsControllerProvider),
         taskId: 't1',
         jobId: jobId,
+        over: c.read(jobsControllerProvider.notifier).endOf(jobId),
         pollInterval: const Duration(milliseconds: 1),
       );
 
@@ -286,6 +288,7 @@ void main() {
         readJobs: () => c.read(jobsControllerProvider),
         taskId: 't2',
         jobId: jobId,
+        over: c.read(jobsControllerProvider.notifier).endOf(jobId),
         pollInterval: const Duration(milliseconds: 1),
       );
 
@@ -329,6 +332,7 @@ void main() {
         },
         taskId: 't1',
         jobId: 1,
+        over: Completer<Job?>().future,
         pollInterval: Duration.zero,
         now: () => clock,
         stopJob: (id) async => stopped.add(id),
