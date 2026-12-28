@@ -9,7 +9,6 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
-import '../state/jobs_controller.dart';
 import '../state/name_conflict.dart';
 import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
@@ -223,12 +222,7 @@ Future<Found> runTask(
       task,
       options,
       mayStart: () => orNot(still),
-      ended: (id) {
-        final job = read(
-          jobsControllerProvider,
-        ).where((j) => j.id == id).firstOrNull;
-        if (job != null) ended(call, job);
-      },
+      ended: (job) => ended(call, job),
     );
     started(call.caller, job);
     if (forcedDry) dryStarted?.call(job);

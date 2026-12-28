@@ -907,6 +907,7 @@ void main() {
         readJobs: () => c.read(jobsControllerProvider),
         taskId: 't',
         jobId: id,
+        over: c.read(jobsControllerProvider.notifier).endOf(id),
         pollInterval: const Duration(milliseconds: 5),
       );
       expect(disk.files, {'a/1': 'new', 'b/1': 'old 1'});

@@ -555,6 +555,7 @@ Future<int> runSelected(
         readJobs: () => container.read(jobsControllerProvider),
         taskId: t.id,
         jobId: jobId,
+        over: container.read(jobsControllerProvider.notifier).endOf(jobId),
         maxSupervise: request.timeout,
         stopJob: (id) =>
             container.read(jobsControllerProvider.notifier).stop(id),

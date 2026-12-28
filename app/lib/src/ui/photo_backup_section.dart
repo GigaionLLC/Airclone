@@ -358,6 +358,7 @@ class _PhotoBackupCard extends ConsumerWidget {
         readJobs: () => container.read(jobsControllerProvider),
         taskId: live.id,
         jobId: jobId,
+        over: container.read(jobsControllerProvider.notifier).endOf(jobId),
         stopJob: (id) =>
             container.read(jobsControllerProvider.notifier).stop(id),
       ),
