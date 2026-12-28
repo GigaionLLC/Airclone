@@ -36,11 +36,9 @@ Commands that need a question cannot show the question window there, so Airclone
 
 ## Where the program is
 
-The program is not added to `PATH` on any system: run it by its full path, or from the folder it
-is in. In the Microsoft Store version `airclone-cli.exe` is inside the app package, beside
-`airclone.exe`, and there is no `airclone-cli.exe` command on your command line: the Store package
-has only its `airclone.exe` alias, because the Store refuses a headless second application and
-Windows allows only one app execution alias per application.
+Only Homebrew on a Mac adds the program to `PATH`. Everywhere else, run it by its full path, or
+from the folder it is in. In the Microsoft Store version, `airclone-cli.exe` is
+inside the app package, beside `airclone.exe`.
 
 | System and download | Where it is | How to run it |
 | :--- | :--- | :--- |
@@ -48,6 +46,7 @@ Windows allows only one app execution alias per application.
 | Windows portable zip | `airclone-cli.exe` in the folder you extracted, beside `airclone.exe` | `.\airclone-cli.exe places` from that folder |
 | Windows Microsoft Store | Inside the Store package under `C:\Program Files\WindowsApps`, beside `airclone.exe`, as `airclone-cli.exe`. It is not added to your command line; run it by its full path in the package folder. | `& "<package folder>\airclone-cli.exe" places` |
 | macOS direct download | `/Applications/Airclone.app/Contents/MacOS/airclone-cli` (or wherever `Airclone.app` is), beside `Airclone` | `/Applications/Airclone.app/Contents/MacOS/airclone-cli places`, or `/Applications/Airclone.app/Contents/MacOS/Airclone places` |
+| macOS with Homebrew | The same place. Homebrew also puts the command `airclone-cli` on your command line. | `airclone-cli places` |
 | Linux AppImage | Inside the AppImage. Run the AppImage file itself; `airclone-cli` as the first word works too. | `./Airclone-x86_64.AppImage places` |
 | Linux tar.gz | In the folder you extract: `airclone-cli` beside `airclone` | `./airclone-cli places`, or `./airclone places` |
 | Linux Flatpak | At `/app/bin/airclone-cli` inside the Flatpak | `flatpak run --command=airclone-cli com.gigaionllc.airclone places`, or `flatpak run com.gigaionllc.airclone places` |

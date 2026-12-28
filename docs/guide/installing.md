@@ -47,7 +47,8 @@ only get final versions.
 brew install --cask gigaionllc/tap/airclone
 ```
 
-This installs the same app as the direct download. `brew update` and then `brew upgrade --cask airclone` bring
+This installs the same app as the direct download, and puts the command
+[`airclone-cli`](command-line.md) on your command line. `brew update` and then `brew upgrade --cask airclone` bring
 it up to date, and `brew uninstall --cask airclone` removes it. The list that Homebrew reads is
 [GigaionLLC/homebrew-tap](https://github.com/GigaionLLC/homebrew-tap).
 
