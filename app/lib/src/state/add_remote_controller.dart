@@ -562,11 +562,38 @@ class AddRemoteController extends Notifier<AddRemoteState> {
 
   /// The values to send: what the user filled in, plus the sticky ephemeral
   /// answers that rclone forgets between calls.
-  Map<String, dynamic> _parameters() => <String, dynamic>{
-    for (final e in state.values.entries)
-      if (e.value.isNotEmpty) e.key: e.value,
-    ...state.sticky,
-  };
+  ///
+  /// The Apple ID of an iCloud remote is normalised on the way out (spaces cut,
+  /// e-mail lower-cased) — rclone uses it verbatim inside the SRP proof, while
+  /// Apple compares it case-insensitively. Every other value, a password above
+  /// all, is sent exactly as typed.
+  Map<String, dynamic> _parameters() {
+    final appleId = appleIdOptionFor(state.provider);
+    final out = <String, dynamic>{};
+    for (final e in state.values.entries) {
+      if (e.value.isEmpty) continue;
+      if (e.key == appleId) {
+        final normalized = normalizeAppleId(e.value);
+        if (normalized.isNotEmpty) out[e.key] = normalized;
+        continue;
+      }
+      out[e.key] = e.value;
+    }
+    out.addAll(state.sticky);
+    return out;
+  }
+
+  /// The saved Apple ID to send on a reconnect, normalised. Reconnect otherwise
+  /// sends no saved values (only the token/sign-in changes), but rclone signs
+  /// in with the Apple ID from the config — so the normalised one is sent along.
+  Map<String, dynamic> _reconnectAppleIdParameters() {
+    final appleId = appleIdOptionFor(state.provider);
+    if (appleId == null) return const <String, dynamic>{};
+    final normalized = normalizeAppleId(state.values[appleId] ?? '');
+    return normalized.isEmpty
+        ? const <String, dynamic>{}
+        : <String, dynamic>{appleId: normalized};
+  }
 
   /// Every sticky key must be one rclone treats as ephemeral.
   ///
@@ -933,7 +960,30 @@ class AddRemoteController extends Notifier<AddRemoteState> {
     final p = state.provider;
     final msg = _explain(raw);
     if (p != null && providerUsesCodeSignIn(p)) {
-      if (_looksLikeApplePasswordProblem(raw)) {
+      if (isAppleSignInRefused(raw, p)) {
+        if (state.reconnect) {
+          // A reconnect has the saved Apple ID and no form; let the person type
+          // the password Apple is asking for, with the same plain explanation.
+          state = state.copyWith(
+            phase: AddPhase.question,
+            question: _applePasswordQuestion,
+            questionState: '',
+            questionError: kAppleSignInRefusedMessage,
+            error: null,
+            authUrl: null,
+          );
+          return;
+        }
+        // On add and edit, go back to the form with the Apple ID and password
+        // (and every other value) kept, instead of a dead end or "Start over".
+        _fail(kAppleSignInRefusedMessage, phase: AddPhase.setup);
+        return;
+      }
+      // A status-coded refusal (401 with a service code, 400 with -900007,
+      // 503) stays verbatim except for the ordinary redaction, so the code is
+      // visible to whoever has to diagnose it.
+      final statusCoded = _hasAppleStatusFailure(raw);
+      if (!statusCoded && _looksLikeApplePasswordProblem(raw)) {
         final retryingPassword =
             _askedQuestion?.name == kICloudPasswordQuestion;
         state = state.copyWith(
@@ -965,6 +1015,12 @@ class AddRemoteController extends Notifier<AddRemoteState> {
       }
     }
     _fail(msg);
+  }
+
+  static bool _hasAppleStatusFailure(String raw) {
+    final m = raw.toLowerCase();
+    return RegExp(r'sign in failed:\s*\d{3}\b').hasMatch(m) ||
+        RegExp(r'\bhttp error \d{3}\b').hasMatch(m);
   }
 
   static bool _looksLikeApplePasswordProblem(String raw) {
@@ -1072,6 +1128,7 @@ class AddRemoteController extends Notifier<AddRemoteState> {
     _askedState = askedState;
     final parameters = <String, dynamic>{
       if (!state.reconnect) ..._parameters(),
+      if (state.reconnect) ..._reconnectAppleIdParameters(),
       'password': password,
     };
     try {
@@ -1238,6 +1295,10 @@ class AddRemoteController extends Notifier<AddRemoteState> {
         // Never surface an obscured password token; blank => keep current.
         values[k] = pwKeys.contains(k) ? '' : (v?.toString() ?? '');
       });
+      final appleId = appleIdOptionFor(p);
+      if (appleId != null && values.containsKey(appleId)) {
+        values[appleId] = normalizeAppleId(values[appleId]!);
+      }
       state = AddRemoteState(
         phase: AddPhase.setup,
         mode: AddMode.advanced,
@@ -1340,6 +1401,10 @@ class AddRemoteController extends Notifier<AddRemoteState> {
               (!codeSignIn || (e.key != 'cookies' && e.key != 'trust_token')))
             e.key: '${e.value ?? ''}',
       };
+      final appleId = appleIdOptionFor(p);
+      if (appleId != null && values.containsKey(appleId)) {
+        values[appleId] = normalizeAppleId(values[appleId]!);
+      }
       state = AddRemoteState(
         phase: AddPhase.setup,
         mode: AddMode.guided,
@@ -1386,7 +1451,10 @@ class AddRemoteController extends Notifier<AddRemoteState> {
       method: 'config/update',
       body: {
         'name': name,
-        'parameters': <String, dynamic>{...state.sticky},
+        'parameters': <String, dynamic>{
+          ...state.sticky,
+          ...(codeSignIn ? _reconnectAppleIdParameters() : const {}),
+        },
         'opt': {'nonInteractive': true, 'obscure': true},
       },
     );

@@ -131,8 +131,11 @@ the list and where their server list lives:
 The program and arguments are the full path of `airclone-cli` (or `airclone-cli.exe` on Windows) with
 `--mcp` after it. For the Linux AppImage the program is the AppImage file itself. For the Flatpak it
 is `flatpak` with `run --command=airclone-cli com.gigaionllc.airclone --mcp`. The Windows Store
-version uses the command name `airclone-cli.exe`. The Copy button copies the whole text for the
-program you chose, with quotes and escapes in the form that program expects.
+version uses the full path of `airclone-cli.exe` inside the app package, because the Store package
+has no command on your command line. That package folder name changes with each Store update, so
+after an update open Settings → Assistant access and copy the setup text again. The Copy button
+copies the whole text for the program you chose, with quotes and escapes in the form that program
+expects.
 
 If Assistant access is off, the program's connection is refused with a message that says so. If a
 call needs a question and no window can be shown, the call fails and nothing is done.

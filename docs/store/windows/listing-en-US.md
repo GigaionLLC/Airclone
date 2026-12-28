@@ -18,6 +18,12 @@ fenced block after its heading; do not rename the headings. "What's new" comes f
 and privacy policy addresses. Change them by hand in Partner Center → **Properties**.
 Also by hand: "Developed by", the system requirements and the two store logos.
 
+> ⚠️ **No `airclone-cli.exe` command on the command line in the Store package.** The
+> Store refuses a headless second Application and Windows allows only one
+> `windows.appExecutionAlias` Extension per Application, so the one Application keeps
+> its `airclone.exe` alias and `airclone-cli.exe` stays in the package without one.
+> Neither this listing nor any Store text may promise a terminal command on PATH.
+
 > **DO NOT reorder the first two lines of the Description.** Store policy
 > **10.2.4** wants a dependency on non-integrated software disclosed *at the beginning
 > of the description* (until 2026 it was 10.2.4.1 and said "within the first two lines"),

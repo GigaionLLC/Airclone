@@ -289,6 +289,20 @@ void main() {
     expect(shell.container.read(quickConnectionsProvider), isEmpty);
   }, variant: shellPlatform);
 
+  testWidgets('password and user fields type exactly as entered', (t) async {
+    await pump(t, AppLayout.explorer);
+    await openWindow(t);
+    final pass = t.widget<TextField>(_field('password'));
+    expect(pass.autocorrect, isFalse);
+    expect(pass.enableSuggestions, isFalse);
+    expect(pass.smartDashesType, SmartDashesType.disabled);
+    expect(pass.smartQuotesType, SmartQuotesType.disabled);
+    expect(pass.textCapitalization, TextCapitalization.none);
+    final user = t.widget<TextField>(_field('user'));
+    expect(user.autocorrect, isFalse);
+    expect(user.enableSuggestions, isFalse);
+  }, variant: shellPlatform);
+
   testWidgets('the services with keys and the other kinds fit too', (t) async {
     await pump(
       t,

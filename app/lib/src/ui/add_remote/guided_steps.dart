@@ -101,6 +101,7 @@ class GuidedSetup extends ConsumerWidget {
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
     final recipe = recipeFor(state.provider?.name ?? '');
     final fields = guidedFields(state);
+    final codeSignIn = providerUsesCodeSignIn(state.provider);
     final remoteNames = [
       for (final r in savedOnly(ref.watch(remotesProvider).valueOrNull))
         if (!r.isLocal) r.name,
@@ -145,6 +146,7 @@ class GuidedSetup extends ConsumerWidget {
                   option: option,
                   value: state.values[field.option] ?? '',
                   remoteNames: remoteNames,
+                  codeSignIn: codeSignIn,
                   onChanged: (v) => ctrl.setValue(field.option, v),
                 ),
               if (state.error != null) ...[
@@ -179,9 +181,10 @@ class GuidedSetup extends ConsumerWidget {
 /// which is why choosing a Shared Drive meant typing a drive ID by hand. When
 /// rclone supplies `Examples` there is a list to pick from, so show the list.
 class GuidedQuestion extends ConsumerStatefulWidget {
-  const GuidedQuestion({super.key, required this.question});
+  const GuidedQuestion({super.key, required this.question, this.provider});
 
   final ProviderOption question;
+  final RcloneProvider? provider;
 
   @override
   ConsumerState<GuidedQuestion> createState() => _GuidedQuestionState();
@@ -229,13 +232,26 @@ class _GuidedQuestionState extends ConsumerState<GuidedQuestion> {
                           exclusive: q.exclusive,
                           onChanged: (v) => setState(() => _value = v),
                         )
-                      : TextEntry(
-                          initial: _value,
-                          obscure: looksSecret(q),
-                          keyboardNumber: q.isInt,
-                          hint: q.defaultStr,
-                          onChanged: (v) => setState(() => _value = v),
-                          onSubmitted: () => ctrl.answer(_value),
+                      : Builder(
+                          builder: (context) {
+                            final kind = textEntryKindForOption(
+                              q.name,
+                              secret: looksSecret(q),
+                              codeSignIn: providerUsesCodeSignIn(
+                                widget.provider,
+                              ),
+                              isPassword: q.isPassword,
+                            );
+                            return TextEntry(
+                              initial: _value,
+                              kind: kind,
+                              obscure: kind == TextEntryKind.secret,
+                              keyboardNumber: q.isInt,
+                              hint: q.defaultStr,
+                              onChanged: (v) => setState(() => _value = v),
+                              onSubmitted: () => ctrl.answer(_value),
+                            );
+                          },
                         ),
                 ),
             ],

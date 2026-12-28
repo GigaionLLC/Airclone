@@ -232,8 +232,10 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
   `flatpak run --command=airclone-cli com.gigaionllc.airclone`. It is not added to `PATH`. On
   Linux and macOS the app's own program also hands a command word (or `--mcp`) over to it, including
   the AppImage and the Flatpak app. See [The command line](command-line.md).
-- **On the Microsoft Store version** the command is `airclone-cli.exe`; the package puts that name
-  on your command line.
+- **On the Microsoft Store version** the program is inside the app package and is not added to
+  your command line: the package keeps only its `airclone.exe` alias for scheduled tasks, because
+  the Store refuses a headless second application and Windows allows one app execution alias per
+  application. Run `airclone-cli.exe` by its full path in the package folder.
 - **AI assistants** are programs of your own; Airclone has no AI in it. They use **Settings → Assistant access**. The switch **Let commands in a terminal use
   Airclone** is the second switch on that page and is on the same builds. See
   [AI assistants](ai-assistants.md).
@@ -295,7 +297,10 @@ download from the Releases page.** It is the same app without the sandbox.
 
 **The Microsoft Store build is a packaged (MSIX) app.** Windows checks that a packaged app's files
 match what the Store signed, so it cannot replace its own rclone engine or update itself. Both
-arrive with Store updates instead. Windows also keeps the config that this version makes in the app's own
+arrive with Store updates instead. The package declares one app execution alias, `airclone.exe`,
+which its scheduled tasks use; Windows allows only one per application and the Store refuses a
+headless second application, so `airclone-cli.exe` is in the package but not on your command line
+(run it by its full path in the package folder). Windows also keeps the config that this version makes in the app's own
 folder and deletes it when you uninstall, so
 [export it first](config-and-devices.md#before-you-uninstall-on-a-computer). Everything else is the same as
 the installer.

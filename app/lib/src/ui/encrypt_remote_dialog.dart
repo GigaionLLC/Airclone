@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../state/display_name.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/encrypt_remote_controller.dart';
@@ -218,6 +220,11 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
           TextField(
             controller: _pass,
             obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            textCapitalization: TextCapitalization.none,
             decoration: _dec(c, ''),
             style: TextStyle(color: c.text, fontSize: 13),
           ),
@@ -228,6 +235,11 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
           TextField(
             controller: _confirm,
             obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            textCapitalization: TextCapitalization.none,
             decoration: _dec(c, ''),
             style: TextStyle(color: c.text, fontSize: 13),
           ),
@@ -308,6 +320,11 @@ class _EncryptRemoteDialogState extends ConsumerState<_EncryptRemoteDialog> {
             TextField(
               controller: _salt,
               obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              smartDashesType: SmartDashesType.disabled,
+              smartQuotesType: SmartQuotesType.disabled,
+              textCapitalization: TextCapitalization.none,
               decoration: _dec(c, 'Different from the password'),
               style: TextStyle(color: c.text, fontSize: 13),
             ),

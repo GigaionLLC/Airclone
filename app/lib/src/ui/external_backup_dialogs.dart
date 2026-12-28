@@ -10,6 +10,7 @@
 library;
 
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -135,6 +136,11 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
         controller: _passphrase,
         obscureText: true,
         autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        smartDashesType: SmartDashesType.disabled,
+        smartQuotesType: SmartQuotesType.disabled,
+        textCapitalization: TextCapitalization.none,
         decoration: _field(c, 'Passphrase'),
         style: TextStyle(color: c.text, fontSize: 13),
       ),
@@ -142,6 +148,11 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       TextField(
         controller: _confirm,
         obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        smartDashesType: SmartDashesType.disabled,
+        smartQuotesType: SmartQuotesType.disabled,
+        textCapitalization: TextCapitalization.none,
         onSubmitted: (_) => _enableEncrypted(),
         decoration: _field(c, 'Confirm passphrase'),
         style: TextStyle(color: c.text, fontSize: 13),

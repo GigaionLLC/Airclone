@@ -353,6 +353,7 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
 
   Widget _connect(AircloneColors c) {
     final command = assistantCommand();
+    final storeNote = assistantStorePathNote();
     final os = HostPlatform.operatingSystem;
     final snippets = assistantSnippets(command, operatingSystem: os);
     final selected = snippets.where((s) => s.id == _program).firstOrNull;
@@ -411,6 +412,14 @@ class _AssistantSectionState extends ConsumerState<AssistantSection>
             key: const ValueKey('assistant.howTo'),
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
+        if (storeNote != null) ...[
+          const SizedBox(height: Space.x1),
+          Text(
+            storeNote,
+            key: const ValueKey('assistant.storeNote'),
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        ],
         const SizedBox(height: Space.x2),
         Container(
           padding: const EdgeInsets.all(Space.x3),

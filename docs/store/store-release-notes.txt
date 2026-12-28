@@ -1,8 +1,5 @@
-Airclone 1.4.1
+Airclone 1.4.2
 
-• iCloud: "Sign in again" renews a sign-in that Apple has ended.
-• Undo a rename or a move from the menu of the folder.
-• See how big folders are: "Calculate size" in the menu of a folder.
-• Hidden characters in file names are shown as marks.
-• Before a file is replaced, Airclone checks once more that it has not changed.
-• The setting that opens your folders and tabs from last time is now called "Continue where I left off".
+• iCloud: Airclone removes spaces around the Apple ID and writes an e-mail Apple ID in lower case.
+• The keyboard no longer changes a password while it is shown.
+• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.

@@ -1,13 +1,15 @@
-Airclone 1.4.1
+Airclone 1.4.2
 
-• A command line: airclone-cli.exe uses your clouds and saved tasks from a terminal, also while Airclone is closed.
-• Works with your own AI program: Airclone has no AI in it. If you use a program such as Claude Desktop, Cursor or VS Code, you can let it use Airclone in Settings, Assistant access. It gets only the places and rights you tick, and deleting, replacing and syncing always ask you in an Airclone window. Off until you turn it on.
-• iCloud: "Sign in again" renews a sign-in that Apple has ended.
+• A command line program, airclone-cli.exe, is in the app package: it uses your clouds and saved tasks, also while Airclone is closed. It is not added to your command line; run it by its full path in the package folder.
+• Works with your own AI program: Airclone has no AI in it. Assistant access in Settings lets a program such as Claude Desktop or VS Code use it only in the places and with the rights you tick. Deleting, replacing and syncing always ask in an Airclone window. Off until you turn it on. Settings shows the full path to copy.
+• iCloud: "Sign in again" renews an ended sign-in. Spaces around the Apple ID are removed and an e-mail Apple ID is in lower case.
+• The keyboard no longer changes a password while it is shown.
+• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
 • Undo a rename or a move, with Ctrl+Z or from the menu of the folder.
-• Folder sizes in the list: choose "Calculate size" in the menu of a folder. Smaller folders on your own disks are counted by themselves.
+• Folder sizes: "Calculate size" in a folder's menu. Smaller folders on your own disks count by themselves.
 • Airclone opens faster and needs less memory after very big folders.
-• Hidden characters in file names, which can make a program look like a picture, are shown as marks.
-• Before a file is replaced, Airclone checks once more that it has not changed.
-• The side bar stays as you left it, also after a restart. "From Explorer" and This PC start closed.
-• "Continue where I left off" opens your folders, tabs and split views from last time. It is the new name of "Restore tabs when Airclone starts", in Settings under Appearance.
+• Hidden characters in file names are shown as marks.
+• Before a file is replaced, Airclone checks again that it has not changed.
+• The side bar stays as you left it. "From Explorer" and This PC start closed.
+• "Continue where I left off" (was "Restore tabs when Airclone starts") opens your last folders and tabs.
 • New in Settings under Appearance: "Show the open folder in the side bar".

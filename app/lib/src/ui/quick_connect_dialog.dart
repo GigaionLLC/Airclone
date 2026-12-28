@@ -3,6 +3,7 @@
 library;
 
 import '../state/display_name.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -458,6 +459,9 @@ class _QuickConnectDialogState extends ConsumerState<QuickConnectDialog> {
           obscureText: !_showPassword,
           autocorrect: false,
           enableSuggestions: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
+          textCapitalization: TextCapitalization.none,
           onChanged: typed,
           onSubmitted: (_) => _connect(),
           decoration: InputDecoration(

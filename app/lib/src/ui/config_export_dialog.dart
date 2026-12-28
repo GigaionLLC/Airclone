@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../state/display_name.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -675,6 +676,11 @@ class _ConfigExportDialogState extends ConsumerState<_ConfigExportDialog> {
   ) => TextField(
     controller: controller,
     obscureText: true,
+    autocorrect: false,
+    enableSuggestions: false,
+    smartDashesType: SmartDashesType.disabled,
+    smartQuotesType: SmartQuotesType.disabled,
+    textCapitalization: TextCapitalization.none,
     decoration: InputDecoration(
       isDense: true,
       hintText: hint,

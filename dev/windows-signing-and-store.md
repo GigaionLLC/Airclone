@@ -482,9 +482,12 @@ the listing, the tester notes and the capability justification true for the buil
    a clean machine). The build step is a hard gate, so this is a re-check, not the gate.
 3. Then open the MSIX itself — as a zip, or `makeappx unpack` (§2c) — and confirm what the
    submission is about to promise a reviewer: `AppxManifest.xml` carries the reserved identity and
-   not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), `rclone.exe` and the
-   three MSVC DLLs are inside the package, and `librclone.dll` too: step D2 names those files to
-   the reviewer. Since 1.3.0 the workflow makes no package without both engines.
+   not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), has exactly one
+   Application, no `AppListEntry="none"` and only its `airclone.exe` execution alias (`airclone-cli.exe`
+   is in the package without an alias; the Store refuses a headless app and Windows allows one
+   app execution alias Extension per Application), `rclone.exe` and the three MSVC DLLs are inside
+   the package, and `librclone.dll` too: step D2 names those files to the reviewer. Since 1.3.0 the
+   workflow makes no package without both engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged
@@ -720,8 +723,10 @@ Process notes for the next round:
 
 ## What's already done (no account needed)
 - `airclone.iss` (Inno Setup) → `airclone-setup-x64.exe` installer, on every release.
-- `msix_config` + `dart run msix:create --store` → `airclone.msix`, on every release
-  (non-fatal). **Unsigned by design** — Partner Center signs the package — and it carries the REAL
+- `msix_config` + `msix:build` + `tool/msix_cli_alias.py check` + `msix:pack` → `airclone.msix`,
+  on every release (non-fatal), with the same payload and manifest as `msix:create --store` would
+  make (and no headless or second Application). **Unsigned by design** — Partner Center signs the
+  package — and it carries the REAL
   Partner Center identity, injected by `release.yml` from the `MSIX_*` repo variables (§2c). A local
   build — or a CI build with any `MSIX_*` variable unset, which only emits a `::warning::` (§2c) —
   keeps the `PLACEHOLDER.*` identity from pubspec, and such a package is deliberately not
