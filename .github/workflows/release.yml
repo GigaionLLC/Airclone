@@ -582,10 +582,12 @@ jobs:
           if (-not (Test-Path "$rel/rclone.exe")) {
             throw "rclone.exe was not bundled into $rel (bundle step failed) — refusing to build an engine-less Store MSIX."
           }
-          # The helper lies beside the app in the package too; its console
-          # alias is added to AppxManifest.xml between msix:build and
-          # msix:pack (the msix 3.18.0 manifest writer has only one Application
-          # and one uap3 alias).
+          # The console program lies beside the app in the package, but the
+          # Store package gives it no execution alias. The Store refuses a
+          # headless second Application (AppListEntry="none") and current
+          # Windows refuses a second windows.appExecutionAlias Extension on the
+          # one Application, which already has the airclone.exe alias its
+          # scheduled tasks use. The msix tool's manifest is kept unchanged.
           if (-not (Test-Path "$rel/airclone-cli.exe")) {
             throw "airclone-cli.exe was not built into $rel — refusing to build a Store MSIX without the console program."
           }
@@ -611,10 +613,8 @@ jobs:
           }
           dart run msix:build --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
           if ($LASTEXITCODE -ne 0) { throw "msix:build failed ($LASTEXITCODE)" }
-          python ../tool/msix_cli_alias.py add build/windows/x64/runner/Release/AppxManifest.xml
-          if ($LASTEXITCODE -ne 0) { throw "could not add the airclone-cli.exe alias to AppxManifest.xml" }
           python ../tool/msix_cli_alias.py check build/windows/x64/runner/Release/AppxManifest.xml
-          if ($LASTEXITCODE -ne 0) { throw "the generated AppxManifest.xml has no valid airclone-cli.exe alias" }
+          if ($LASTEXITCODE -ne 0) { throw "the generated AppxManifest.xml is refused by the Store (headless or second Application)" }
           dart run msix:pack --store --version "$ver.0" --build-windows false --output-path . --output-name airclone @identity
           if ($LASTEXITCODE -ne 0) { Remove-Item airclone.msix -ErrorAction SilentlyContinue; throw "msix:pack failed ($LASTEXITCODE)" }
           python ../tool/release_engine.py airclone.msix
@@ -625,11 +625,13 @@ jobs:
             Remove-Item airclone.msix -ErrorAction SilentlyContinue
             throw "The MSIX was not made, or lacks the engine or airclone-cli.exe, so there is none."
           }
-      # msix:build writes the manifest, msix_cli_alias.py adds the second
-      # Application (AppListEntry="none", desktop4:Subsystem="console", uap5
-      # execution alias for airclone-cli.exe), then msix:pack packs the same
-      # folder msix:create --store used to pack. The payload and every other
-      # part of the manifest stay what msix:create made.
+      # msix:build writes the manifest with one Application and its airclone.exe
+      # alias; msix_cli_alias.py check refuses any AppListEntry="none", any
+      # second Application and any second execution alias Extension (the Store
+      # and current Windows refuse those), then msix:pack packs the same folder
+      # msix:create --store used to pack. The payload and every part of the
+      # manifest stay what msix:create made; airclone-cli.exe is in the payload
+      # without an execution alias.
       - name: The MSIX holds airclone-cli.exe beside airclone.exe and it answers --help
         if: hashFiles('app/airclone.msix') != ''
         shell: pwsh
@@ -647,7 +649,7 @@ jobs:
             if (-not (Test-Path (Join-Path $dir $exe))) { throw "$exe is not inside airclone.msix" }
           }
           python ../tool/msix_cli_alias.py check (Join-Path $dir 'AppxManifest.xml')
-          if ($LASTEXITCODE -ne 0) { throw "airclone.msix has no valid airclone-cli.exe console alias" }
+          if ($LASTEXITCODE -ne 0) { throw "airclone.msix has an invalid Store manifest (headless or second Application)" }
           $help = & (Join-Path $dir 'airclone-cli.exe') --help
           if ($LASTEXITCODE -ne 0) { throw "airclone-cli.exe from the MSIX --help exited $LASTEXITCODE" }
           if (-not (($help | Out-String) -match 'Airclone command line\.')) {
