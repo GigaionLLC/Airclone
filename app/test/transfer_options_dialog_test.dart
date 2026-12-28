@@ -478,6 +478,30 @@ void main() {
       expect(c.read(keepFileDetailsDefaultProvider), isFalse);
     },
   );
+
+  test(
+    'remembered-default writes run in order so the newest choice wins',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = _FirstSlowWriteStore();
+      SharedPreferencesStorePlatform.instance = store;
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(keepFileDetailsDefaultProvider.notifier);
+      await n.ready;
+      final first = n.set(true);
+      await pumpEventQueue();
+      expect(store.calls, 1);
+      // Starts while the first write is still hanging in the store.
+      final second = n.set(false);
+      await pumpEventQueue();
+      store.firstWriteGate.complete();
+      await first;
+      await second;
+      final stored = await store.getAll();
+      expect(stored['flutter.$_keepKey'], isFalse);
+    },
+  );
 }
 
 class _SlowWriteStore extends InMemorySharedPreferencesStore {
@@ -513,4 +537,17 @@ class _BrokenReadStore extends InMemorySharedPreferencesStore {
 
   @override
   Future<Map<String, Object>> getAll() async => throw StateError('read failed');
+}
+
+class _FirstSlowWriteStore extends InMemorySharedPreferencesStore {
+  _FirstSlowWriteStore() : super.withData({});
+  final firstWriteGate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    calls += 1;
+    if (calls == 1) await firstWriteGate.future;
+    return super.setValue(valueType, key, value);
+  }
 }

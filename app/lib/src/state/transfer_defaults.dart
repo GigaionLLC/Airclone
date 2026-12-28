@@ -35,15 +35,23 @@ class KeepFileDetailsDefault extends Notifier<bool> {
     }
   }
 
-  Future<void> set(bool value) async {
+  Future<void> _writes = Future<void>.value();
+
+  Future<void> set(bool value) {
     _chosen = true;
     state = value;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_key, value);
-    } catch (_) {
-      // Best-effort: the in-memory value still applies for this session.
-    }
+    // Chain disk writes so a slower earlier write cannot land after a newer
+    // one; a failed write is caught and still lets the next one run.
+    final next = _writes.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_key, value);
+      } catch (_) {
+        // Best-effort: the in-memory value still applies for this session.
+      }
+    });
+    _writes = next;
+    return next;
   }
 }
 
