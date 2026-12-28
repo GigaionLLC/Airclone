@@ -600,7 +600,7 @@ class _SlowWriteStore extends InMemorySharedPreferencesStore {
 }
 
 class _SlowReadStore extends InMemorySharedPreferencesStore {
-  _SlowReadStore(Map<String, Object> data) : super.withData(data);
+  _SlowReadStore(super.data) : super.withData();
   final loadGate = Completer<void>();
 
   @override
