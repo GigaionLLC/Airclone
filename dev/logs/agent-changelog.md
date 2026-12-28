@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 01:20] - v1.4.2: version, texts
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/pubspec.yaml`, `packages/airclone_wire/lib/src/bridge/bridge_client.dart`, `packages/airclone_wire/lib/src/cli/runner.dart`, `dev/releases/v1.4.2.md` (new), `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `docs/store/store-release-notes.txt`, `docs/store/store-release-notes-windows.txt`, `docs/store/store-release-notes-mac.txt` (deleted), `docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`
+
+**Database/API Changes:** None
+
+**Summary:** Version 1.4.2+187 and wire 1.4.2. Short release note, MetaInfo release for 2026-12-28, store texts for the iCloud Apple ID, keyboard and refusal-message changes; Microsoft Store notes carry the news since 1.3.0; Apple review notes NEW IN 1.4.2; the Mac-only notes file is gone because the common text fits.
+
 ## [2026-12-27 23:57] - iCloud: review corrections
 
 **Agent:** DeepSeek V4.1 Flash 1214
