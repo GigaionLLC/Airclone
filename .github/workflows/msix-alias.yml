@@ -1,12 +1,15 @@
 name: MSIX console alias and Windows end to end
 
-# Proves the two Windows questions of the 1.4.0 CLI packaging:
-#   * the Store package's manifest has the airclone-cli.exe console alias and
-#     the same payload as msix:create --store would have made;
-#   * airclone-cli places starts the hidden app and gets its answer, both from
-#     the plain Release folder and from the registered MSIX.
+# Proves the Windows Store packaging questions:
+#   * the Store package has one Application, no AppListEntry="none", no second
+#     Application or execution alias Extension, and the same payload and
+#     manifest as msix:create --store would have made;
+#   * airclone-cli.exe stays in the package without an execution alias, prints
+#     --help, answers places (starting the hidden app), gives a nonzero exit
+#     code on a bad command, pipes its output, and opens no window, both from
+#     the plain Release folder and from the registered MSIX package.
 #
-# Runs on main and by workflow_dispatch, only for the MSIX alias script, the
+# Runs on main and by workflow_dispatch, only for the MSIX check script, the
 # Windows app and this workflow itself. No secrets: dummy package identity,
 # unsigned --store packages, local developer registration.
 
@@ -186,6 +189,15 @@ jobs:
           Write-Output "plain places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
           if ($places.Code -ne 0) { throw "plain airclone-cli places exited $($places.Code)" }
           if ($places.Text -notmatch 'TestPlace') { throw "plain airclone-cli places did not answer with TestPlace" }
+          $bad = Invoke-Capture $cli @('definitely-not-a-command')
+          if ($bad.Code -eq 0) { throw "plain airclone-cli with a bad command exited 0" }
+          $piped = & $cli --help | Select-String -SimpleMatch 'Airclone command line.'
+          if ($LASTEXITCODE -ne 0 -or -not $piped) { throw "plain airclone-cli --help did not pipe to a consumer" }
+          $visible = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $exe = [string]$_.ExecutablePath
+            $exe -and $exe.StartsWith($rel, [System.StringComparison]::OrdinalIgnoreCase)
+          } | ForEach-Object { Get-Process -Id ([int]$_.ProcessId) -ErrorAction SilentlyContinue } | Where-Object { $_ -and $_.MainWindowHandle -ne [IntPtr]::Zero })
+          if ($visible.Count -gt 0) { throw "plain airclone-cli opened a visible window" }
           Stop-TestProcesses -Roots @($rel) -ConfigPaths @($conf)
       - name: Build the same MSIX two ways and compare files and manifests
         shell: pwsh
@@ -204,14 +216,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "msix:create baseline failed ($LASTEXITCODE)" }
           dart run msix:build @common --output-name airclone
           if ($LASTEXITCODE -ne 0) { throw "msix:build failed ($LASTEXITCODE)" }
-          python ../tool/msix_cli_alias.py add build/windows/x64/runner/Release/AppxManifest.xml
-          if ($LASTEXITCODE -ne 0) { throw "msix_cli_alias.py add failed" }
           python ../tool/msix_cli_alias.py check build/windows/x64/runner/Release/AppxManifest.xml
-          if ($LASTEXITCODE -ne 0) { throw "added manifest failed check" }
+          if ($LASTEXITCODE -ne 0) { throw "msix:build manifest failed check" }
           dart run msix:pack @common --output-name airclone
           if ($LASTEXITCODE -ne 0) { throw "msix:pack failed ($LASTEXITCODE)" }
           python ../tool/msix_cli_alias.py verify airclone-baseline.msix airclone.msix
-          if ($LASTEXITCODE -ne 0) { throw "the two MSIX packages differ beyond the added alias" }
+          if ($LASTEXITCODE -ne 0) { throw "the two MSIX packages differ in files or manifest" }
           $zip = Join-Path $env:RUNNER_TEMP 'airclone-msix.zip'
           $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
           if (Test-Path $unpacked) { Remove-Item -Recurse -Force $unpacked }
@@ -231,11 +241,23 @@ jobs:
           Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue | Remove-AppxPackage
           Add-AppxPackage -Register (Join-Path $unpacked 'AppxManifest.xml')
           $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
-          $alias = Join-Path $realLocal 'Microsoft\WindowsApps\airclone-cli.exe'
-          for ($i = 0; $i -lt 60 -and -not (Test-Path $alias); $i++) { Start-Sleep -Seconds 1 }
-          if (-not (Test-Path $alias)) { throw "the airclone-cli.exe execution alias did not appear ($alias)" }
-          Write-Output "alias registered at $alias"
-      - name: Packaged alias - --help by bare name is byte-exact, and places starts the packaged app
+          $pkg = Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue
+          if (-not $pkg) { throw "the test package did not register" }
+          $family = $pkg.PackageFamilyName
+          $baseAliases = @(
+            (Join-Path $realLocal "Microsoft\WindowsApps\$family\airclone.exe"),
+            (Join-Path $realLocal 'Microsoft\WindowsApps\airclone.exe')
+          )
+          for ($i = 0; $i -lt 60 -and -not ($baseAliases | Where-Object { Test-Path $_ }); $i++) { Start-Sleep -Seconds 1 }
+          $found = $baseAliases | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) { throw "the airclone.exe execution alias did not appear ($($baseAliases -join ', '))" }
+          $cliAliases = @(
+            (Join-Path $realLocal "Microsoft\WindowsApps\$family\airclone-cli.exe"),
+            (Join-Path $realLocal 'Microsoft\WindowsApps\airclone-cli.exe')
+          ) | Where-Object { Test-Path $_ }
+          if ($cliAliases) { throw "airclone-cli.exe execution alias must not exist: $($cliAliases -join ', ')" }
+          Write-Output "airclone.exe alias registered at $found; no airclone-cli.exe alias exists"
+      - name: Packaged CLI - no alias, --help byte-exact, places starts the packaged app, bad command fails, piping works, no window
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -298,9 +320,10 @@ jobs:
               Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
             }
           }
-          $realLocal = [Environment]::GetFolderPath('LocalApplicationData')
-          $aliasDir = Join-Path $realLocal 'Microsoft\WindowsApps'
-          $pathWithAlias = "$aliasDir;$($env:PATH)"
+          $pkg = Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue
+          if (-not $pkg) { throw "the test package is not installed" }
+          $installedCli = Join-Path $pkg.InstallLocation 'airclone-cli.exe'
+          if (-not (Test-Path $installedCli)) { throw "airclone-cli.exe is not in the installed package ($installedCli)" }
           $tmp = Join-Path $env:RUNNER_TEMP 'packaged-cli-test'
           if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
           New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -318,12 +341,14 @@ jobs:
           }
           $conf = Join-Path $tmp 'rclone.conf'
           [System.IO.File]::WriteAllText($conf, "[TestPlace]`ntype = local`n", $utf8)
-          $envMapPath = @{ 'PATH' = $pathWithAlias }
+          # The Store package has no airclone-cli.exe execution alias: the
+          # command is not on PATH and the program is run from the package.
+          $alias = Get-Command 'airclone-cli.exe' -ErrorAction SilentlyContinue
+          if ($alias) { throw "airclone-cli.exe must not be on PATH: $($alias.Source)" }
 
-          # Bare name, through the app execution alias, stdout captured as bytes.
-          $help = Invoke-Capture 'cmd.exe' @('/d', '/c', 'airclone-cli.exe --help') $envMapPath
+          $help = Invoke-Capture $installedCli @('--help')
           $plainHelp = [System.IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP 'plain-airclone-cli-help.bin'))
-          Write-Output "packaged alias --help exit=$($help.Code) bytes=$($help.Bytes.Length) stderr=[$($help.Err)]"
+          Write-Output "packaged airclone-cli.exe --help exit=$($help.Code) bytes=$($help.Bytes.Length) stderr=[$($help.Err)]"
           if ($help.Code -ne 0) { throw "packaged airclone-cli.exe --help exited $($help.Code): $($help.Err)" }
           if ($help.Bytes.Length -ne $plainHelp.Length) {
             throw "packaged --help is $($help.Bytes.Length) bytes, plain Release was $($plainHelp.Length)"
@@ -332,21 +357,34 @@ jobs:
             if ($help.Bytes[$i] -ne $plainHelp[$i]) { throw "packaged --help differs from plain at byte $i" }
           }
           if ($help.Text -notmatch 'Airclone command line\.') { throw "packaged --help did not print the help" }
+          $piped = & $installedCli --help | Select-String -SimpleMatch 'Airclone command line.'
+          if ($LASTEXITCODE -ne 0 -or -not $piped) { throw "packaged airclone-cli.exe --help did not pipe to a consumer" }
+          $bad = Invoke-Capture $installedCli @('definitely-not-a-command')
+          if ($bad.Code -eq 0) { throw "packaged airclone-cli.exe with a bad command exited 0" }
 
           $envMap = @{
-            'PATH' = $pathWithAlias
             'APPDATA' = $roaming
             'LOCALAPPDATA' = $local
             'RCLONE_CONFIG' = $conf
           }
-          $places = Invoke-Capture 'cmd.exe' @('/d', '/c', 'airclone-cli.exe places') $envMap
-          Write-Output "packaged places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
+          $places = Invoke-Capture $installedCli @('places') $envMap
+          Write-Output "packaged airclone-cli.exe places exit=$($places.Code) stdout=[$($places.Text)] stderr=[$($places.Err)]"
           if ($places.Code -ne 0) { throw "packaged airclone-cli.exe places exited $($places.Code): $($places.Err)" }
           if ($places.Text -notmatch 'TestPlace') { throw "packaged airclone-cli.exe places did not answer with TestPlace" }
-          $pkg = Get-AppxPackage -Name 'Airclone.AliasTest' -ErrorAction SilentlyContinue
           $unpacked = Join-Path $env:RUNNER_TEMP 'airclone-msix-unpacked'
           $roots = @($unpacked)
-          if ($pkg -and $pkg.InstallLocation) { $roots += $pkg.InstallLocation }
+          if ($pkg.InstallLocation) { $roots += $pkg.InstallLocation }
+          $visible = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $exe = [string]$_.ExecutablePath
+            $hit = $false
+            if ($exe) {
+              foreach ($root in $roots) {
+                if ($exe.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
+              }
+            }
+            $hit
+          } | ForEach-Object { Get-Process -Id ([int]$_.ProcessId) -ErrorAction SilentlyContinue } | Where-Object { $_ -and $_.MainWindowHandle -ne [IntPtr]::Zero })
+          if ($visible.Count -gt 0) { throw "packaged airclone-cli.exe opened a visible window" }
           Stop-TestProcesses -Roots $roots -ConfigPaths @($conf)
       - name: Remove the test package
         if: always()

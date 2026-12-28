@@ -75,21 +75,37 @@ void main() {
         executable: r'C:\Program Files\Airclone\airclone.exe',
         environment: const {},
         operatingSystem: 'windows',
-        windowsStore: false,
       );
       expect(c.program, r'C:\Program Files\Airclone\airclone-cli.exe');
       expect(c.arguments, ['--mcp']);
     });
 
-    test('Windows Store: the bare alias name, no package path', () {
+    test('Windows Store: full path beside the packaged program, no alias', () {
       final c = assistantCommand(
         executable: r'C:\Program Files\WindowsApps\Airclone\airclone.exe',
         environment: const {},
         operatingSystem: 'windows',
-        windowsStore: true,
       );
-      expect(c.program, 'airclone-cli.exe');
+      expect(
+        c.program,
+        r'C:\Program Files\WindowsApps\Airclone\airclone-cli.exe',
+      );
       expect(c.arguments, ['--mcp']);
+    });
+
+    test('the Store path note is only for a packaged Windows build', () {
+      expect(
+        assistantStorePathNote(operatingSystem: 'windows', windowsStore: true),
+        contains('Microsoft Store'),
+      );
+      expect(
+        assistantStorePathNote(operatingSystem: 'windows', windowsStore: false),
+        isNull,
+      );
+      expect(
+        assistantStorePathNote(operatingSystem: 'linux', windowsStore: true),
+        isNull,
+      );
     });
   });
 

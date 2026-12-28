@@ -32,6 +32,8 @@ a code sign-in provider, so another cloud's "incorrect username or password" sta
 
 ## [2026-12-27 23:53] - iCloud: Apple ID normalisation, exact-typing fields, refusal message
 
+## [2026-12-28 00:59] - MSIX: no headless application, no Store CLI alias
+
 **Agent:** DeepSeek V4.1 Flash 1214
 
 **Files Modified:**
@@ -54,6 +56,28 @@ failed: incorrect username or password`) shows our own explanation instead of th
 and returns add/edit to the Apple ID and password form with values kept; status-coded answers
 (401/-20101, 400/-900007, 503) stay as they are with their code visible and secrets redacted.
 Redaction itself is unchanged.
+
+- `tool/msix_cli_alias.py`, `tool/test_msix_cli_alias.py`
+- `.github/workflows/release.yml`, `.github/workflows/msix-alias.yml`
+- `app/lib/src/assistant/client_snippets.dart`, `app/lib/src/ui/assistant_section.dart`, `app/test/assistant_snippets_test.dart`
+- `docs/guide/command-line.md`, `docs/guide/platforms.md`, `docs/guide/ai-assistants.md`, `README.md`
+- `docs/store/README.md`, `docs/store/store-release-notes-windows.txt`, `docs/store/windows/listing-en-US.md`
+- `dev/windows-signing-and-store.md`
+
+**Database/API Changes:** None
+
+**Summary:** The Microsoft Store refused the 1.4.1 MSIX because `msix_cli_alias.py add` gave
+`airclone-cli.exe` its own Application with `AppListEntry="none"` (a headless app). The alias
+cannot be an extension of the main Application beside `airclone.exe`: one Extension has one
+`Executable` and current Windows 11 refuses a second `windows.appExecutionAlias` Extension on one
+Application (0x80080204). The Store package now keeps the single Application and its `airclone.exe`
+alias; `airclone-cli.exe` remains in the payload without an alias. `msix_cli_alias.py check`
+refuses any `AppListEntry="none"`, any second Application, any second alias Extension or alias to
+another program, and a missing `airclone.exe` alias; `verify` keeps file-list parity with
+`msix:create --store` and now also requires the same manifest. `msix-alias.yml` proves the manifest
+and package, plain and packaged CLI output/exit/piping/--help and no visible window. Settings →
+Assistant access on the Store build copies the full package path, with a note that a Store update
+changes it; the guide and Store texts no longer promise an `airclone-cli.exe` command on PATH.
 
 ## [2026-12-27 22:32] - v1.4.1, build 186
 

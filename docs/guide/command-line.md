@@ -36,15 +36,17 @@ Commands that need a question cannot show the question window there, so Airclone
 
 ## Where the program is
 
-For the installer, portable zip, macOS and Linux files, the program is not added to `PATH`: run it
-by its full path, or from the folder it is in. The Microsoft Store version puts the command
-`airclone-cli.exe` on your command line.
+The program is not added to `PATH` on any system: run it by its full path, or from the folder it
+is in. In the Microsoft Store version `airclone-cli.exe` is inside the app package, beside
+`airclone.exe`, and there is no `airclone-cli.exe` command on your command line: the Store package
+has only its `airclone.exe` alias, because the Store refuses a headless second application and
+Windows allows only one app execution alias per application.
 
 | System and download | Where it is | How to run it |
 | :--- | :--- | :--- |
 | Windows installer | `%LOCALAPPDATA%\Programs\Airclone\airclone-cli.exe` for the usual per-user install, or `%ProgramFiles%\Airclone\airclone-cli.exe` if installed for all users. It is beside `airclone.exe`. | `& "$env:LOCALAPPDATA\Programs\Airclone\airclone-cli.exe" places` in PowerShell |
 | Windows portable zip | `airclone-cli.exe` in the folder you extracted, beside `airclone.exe` | `.\airclone-cli.exe places` from that folder |
-| Windows Microsoft Store | Inside the Store package, beside `airclone.exe`, as `airclone-cli.exe`. The Store version puts the command `airclone-cli.exe` on your command line. | `airclone-cli.exe places` |
+| Windows Microsoft Store | Inside the Store package under `C:\Program Files\WindowsApps`, beside `airclone.exe`, as `airclone-cli.exe`. It is not added to your command line; run it by its full path in the package folder. | `& "<package folder>\airclone-cli.exe" places` |
 | macOS direct download | `/Applications/Airclone.app/Contents/MacOS/airclone-cli` (or wherever `Airclone.app` is), beside `Airclone` | `/Applications/Airclone.app/Contents/MacOS/airclone-cli places`, or `/Applications/Airclone.app/Contents/MacOS/Airclone places` |
 | Linux AppImage | Inside the AppImage. Run the AppImage file itself; `airclone-cli` as the first word works too. | `./Airclone-x86_64.AppImage places` |
 | Linux tar.gz | In the folder you extract: `airclone-cli` beside `airclone` | `./airclone-cli places`, or `./airclone places` |
@@ -53,7 +55,7 @@ by its full path, or from the folder it is in. The Microsoft Store version puts 
 On Linux and macOS the Airclone program itself hands a command word (or `--mcp`) over to
 `airclone-cli`, so `airclone places` works wherever the app's program is used, including the
 AppImage file and the Flatpak app. On Windows, use `airclone-cli.exe`; the Microsoft Store version
-puts that command on your command line.
+has no command on your command line, so run it by its full path in the app package.
 
 The Linux files come for `x86_64` and for ARM64 (`aarch64` in the AppImage and ARM64 in the
 tarball).
