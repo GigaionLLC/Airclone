@@ -210,6 +210,9 @@ still be used, and edited, from the browser, as long as that setting itself is l
 - **It cannot import a config file.** [Exporting](config-and-devices.md#exporting-to-a-file) works, as
   a download or a QR code. Importing, restoring a backup and removing all remotes are done in Airclone
   on the computer itself.
+- **It cannot replace files by moving them.** A move replaces nothing until the old file is safe, and a
+  closed tab would lose track of it. On storage that can move files itself, Airclone says so and
+  moves nothing. Copy them there and delete the originals, or move them in the app on the computer.
 - **Uploads do not resume.** A dropped connection means starting the file again.
 - **Downloads are one file at a time.** There is no "download this folder as a zip" yet.
 - **You cannot host the Web UI from a phone.** Android and iOS builds do not include it — a phone is

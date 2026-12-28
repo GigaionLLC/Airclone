@@ -123,15 +123,23 @@ class Leftover {
 /// one, and the system lets go of it when the run ends in whatever way. Only
 /// what belongs to a run that is over is ever handed out.
 class LeftoverStore {
-  LeftoverStore({Future<Directory> Function()? baseDir, TaskRunLocks? locks})
-    : _baseDir = baseDir ?? getApplicationSupportDirectory,
-      _locks = locks ?? TaskRunLocks(baseDir: baseDir);
+  LeftoverStore({
+    Future<Directory> Function()? baseDir,
+    TaskRunLocks? locks,
+    @visibleForTesting int Function()? processId,
+  }) : _baseDir = baseDir ?? getApplicationSupportDirectory,
+       _locks = locks ?? TaskRunLocks(baseDir: baseDir),
+       _processId = processId ?? (() => pid);
 
   final Future<Directory> Function() _baseDir;
   final TaskRunLocks _locks;
 
-  final _session =
-      'leftovers-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$pid';
+  final int Function() _processId;
+
+  /// Made at first use: a browser has no process number, and asking there
+  /// throws. Every way to it returns before that in a browser.
+  late final _session =
+      'leftovers-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_processId()}';
   Future<bool>? _mine;
 
   /// Runs that are over, whose list this one has taken over.

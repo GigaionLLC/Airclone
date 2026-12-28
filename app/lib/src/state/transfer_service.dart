@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
@@ -39,6 +40,13 @@ class MayNotStart implements Exception {
 /// to exactly this transfer. The rclone `{jobid}` from the kick-off response is
 /// stored back on the job.
 class TransferService {
+  /// A move that replaces sets the old file aside until the new one is there. A
+  /// closed tab or a lost engine would leave it there with no list of it in a
+  /// browser, so a browser does not do such a move.
+  static const _browserKeepsNothing =
+      'Nothing was moved: the Web UI cannot replace files in a move. Copy them, '
+      'then delete the originals, or use Airclone on the computer.';
+
   TransferService(this._ref);
 
   final Ref _ref;
@@ -250,6 +258,11 @@ class TransferService {
           isMove &&
           (linked != null ||
               await _movesByItself(client, srcRemote, dstRemote));
+      // Before anything is touched: see [_browserKeepsNothing].
+      if (keepsOld && _ref.read(inBrowserProvider)) {
+        jobs.markDone(job.id, JobStatus.failed, error: _browserKeepsNothing);
+        return;
+      }
       // The engine sets only a file aside, and only for another file.
       if (approval != null && !await approval.stillApproved(client)) {
         jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
@@ -1986,6 +1999,14 @@ class TransferService {
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&
             await _holdsFiles(client, dstFs)) {
+          if (_ref.read(inBrowserProvider)) {
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error: _browserKeepsNothing,
+            );
+            return;
+          }
           final aside = SetAside.folderFor('', tag);
           old = _ReplacingFolder(
             _ref.read(fileOpsProvider),
@@ -2355,6 +2376,9 @@ class _ReplacingFolder extends _Replacing {
     }
   }
 }
+
+/// Whether the app runs in a web page. A provider, so that tests can say so.
+final inBrowserProvider = Provider<bool>((_) => kIsWeb);
 
 final transferServiceProvider = Provider<TransferService>(
   (ref) => TransferService(ref),
