@@ -7,7 +7,7 @@ AIRCLONE_FDROID=1 and never call it, so nothing here changes them.
 
 What it does for an F-Droid build (after `flutter pub get`):
   * patches the pub-cache copy of pdfium_dart so its build hook copies the
-    locally built libpdfium.so (AIRCLONE_PDFIUM_SO) instead of downloading
+    locally built libpdfium.so (--pdfium-so) instead of downloading
     a prebuilt archive from GitHub;
   * patches media_kit_libs_android_video so Gradle does not download the
     prebuilt libmpv jars; the recipe builds and copies them itself;
@@ -16,7 +16,7 @@ What it does for an F-Droid build (after `flutter pub get`):
     cloud icon), and drops their entries from app/pubspec.yaml.
 
 Usage (from anywhere, with AIRCLONE_FDROID=1):
-  python3 tool/fdroid_hooks.py prepare --pub-cache /path/to/.pub-cache
+  python3 tool/fdroid_hooks.py prepare --pub-cache /path/to/.pub-cache --pdfium-so /path/libpdfium.so
 
 Only the Python standard library is used.
 """
@@ -42,11 +42,11 @@ PDFIUM_REPLACEMENT = '''Future<void> _downloadPdfium({
   final output = File.fromUri(outputFile);
   if (await output.exists()) return;
   // F-Droid: copy the PDFium library built from source instead of downloading.
-  final local = File(Platform.environment['AIRCLONE_PDFIUM_SO'] ?? '');
-  if (local.path.isEmpty || !local.existsSync()) {
-    throw Exception(
-      'AIRCLONE_PDFIUM_SO must point at a libpdfium.so built from source',
-    );
+  // The path is written here because Flutter runs build hooks with a filtered
+  // environment, so a variable would not arrive.
+  final local = File(r'@PDFIUM_SO@');
+  if (!local.existsSync()) {
+    throw Exception('PDFium built from source not found: ${local.path}');
   }
   await output.parent.create(recursive: true);
   await output.writeAsBytes(await local.readAsBytes());
@@ -70,13 +70,20 @@ def require_fdroid_build() -> None:
         sys.exit(0)
 
 
-def patch_pdfium_hook(pub_cache: Path) -> None:
+PDFIUM_LINE = re.compile(r"final local = File\(r'[^']*'\);")
+
+
+def patch_pdfium_hook(pub_cache: Path, pdfium_so: str) -> None:
     path = pub_cache / "hosted" / "pub.dev" / PDFIUM_DART / "hook" / "build.dart"
     if not path.is_file():
         raise SystemExit(f"fdroid_hooks: missing {path}")
     text = path.read_text(encoding="utf-8")
-    if "AIRCLONE_PDFIUM_SO" in text:
-        print(f"fdroid_hooks: {path} already patched")
+    if not os.path.isabs(pdfium_so) or "'" in pdfium_so:
+        raise SystemExit("fdroid_hooks: --pdfium-so must be an absolute path")
+    line = f"final local = File(r'{pdfium_so}');"
+    if PDFIUM_LINE.search(text):
+        path.write_text(PDFIUM_LINE.sub(lambda _: line, text), encoding="utf-8")
+        print(f"fdroid_hooks: {path} already patched, library path set")
         return
     start = text.find(PDFIUM_MARK)
     end = text.find(PDFIUM_NEXT)
@@ -85,7 +92,8 @@ def patch_pdfium_hook(pub_cache: Path) -> None:
             f"fdroid_hooks: {path} does not have the expected "
             f"{PDFIUM_DART} shape; update the hook and its pin"
         )
-    text = text[:start] + PDFIUM_REPLACEMENT + text[end:]
+    replacement = PDFIUM_REPLACEMENT.replace("@PDFIUM_SO@", pdfium_so)
+    text = text[:start] + replacement + text[end:]
     path.write_text(text, encoding="utf-8")
     print(f"fdroid_hooks: patched {path}")
 
@@ -301,6 +309,8 @@ def main() -> None:
     parser.add_argument("action", choices=["prepare"])
     parser.add_argument("--pub-cache", required=True)
     parser.add_argument("--app-dir", default="")
+    parser.add_argument("--pdfium-so", required=True,
+                        help="libpdfium.so built from source (may not exist yet)")
     parser.add_argument("--pdfium-dir", default="")
     parser.add_argument("--libmpv-dir", default="")
     parser.add_argument("--abi", default="")
@@ -309,7 +319,7 @@ def main() -> None:
     root = Path(__file__).resolve().parent.parent
     app_dir = Path(args.app_dir) if args.app_dir else root / "app"
     pub_cache = Path(args.pub_cache)
-    patch_pdfium_hook(pub_cache)
+    patch_pdfium_hook(pub_cache, args.pdfium_so)
     patch_media_kit_gradle(pub_cache)
     strip_service_logos(app_dir)
     if args.pdfium_dir:
