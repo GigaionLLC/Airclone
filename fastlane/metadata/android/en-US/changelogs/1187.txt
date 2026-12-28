@@ -1,5 +1,0 @@
-Airclone 1.4.2
-
-• iCloud: Airclone removes spaces around the Apple ID and writes an e-mail Apple ID in lower case.
-• The keyboard no longer changes a password while it is shown.
-• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
