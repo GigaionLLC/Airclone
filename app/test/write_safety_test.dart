@@ -448,6 +448,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  // A browser has no process number, and a move that replaces makes the list
+  // before it starts: asking for the number there stopped the move.
+  test('making the list of what was set aside asks for no process number', () {
+    expect(
+      () => LeftoverStore(processId: () => throw UnsupportedError('pid')),
+      returnsNormally,
+    );
+  });
+
   group('a move that replaces, inside one remote', () {
     test('a file: the old one is back when the new one stays away', () async {
       final disk = _Disk({'a/f': 'new', 'b/f': 'old one'})..locked.add('a/f');

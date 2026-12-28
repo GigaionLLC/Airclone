@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 22:40] - Web UI: a replacing move now runs
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/leftovers.dart`, `app/test/write_safety_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** `LeftoverStore` read `dart:io`'s `pid` while being made, which throws in a browser. A replacing move that sets the old file aside makes it before the transfer's error handling, so the job stayed listed and nothing moved; the home screen logged `pageerror: Error` from the same read. The number is now read at first use, which no browser path reaches.
+
 ## [2026-12-28 21:00] - --run-task no longer resyncs by itself
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
