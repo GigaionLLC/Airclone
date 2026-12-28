@@ -127,6 +127,28 @@ void main() {
       });
     }
 
+    test(
+      'refused again and again, it takes one place in the history',
+      () async {
+        final old = [
+          for (var i = 10; i > 0; i--)
+            TaskRunRecord(at: DateTime(2026, 1, i), ok: true, bytes: i),
+        ];
+        await save(task(_twoWay).copyWith(history: old));
+        final times = <DateTime>[];
+        for (var i = 0; i < 3; i++) {
+          await runTask(_Asked());
+          times.add((await saved()).history.first.at);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        final history = (await saved()).history;
+        expect(history.first.error, kNeedsFirstRunRefusal);
+        expect(history.skip(1), old.take(9));
+        // The latest time.
+        expect(times[2].isAfter(times[0]), true);
+      },
+    );
+
     // A task that goes on to be run reaches the engine.
     for (final (what, t) in [
       ('a two-way task with its first run', () => task(_made)),
@@ -194,7 +216,7 @@ void main() {
       expect((await runTask(await engine())).code, kExitFailed);
       expect(files('a'), before.$1);
       expect(files('b'), before.$2);
-      expect((await saved()).history, hasLength(2));
+      expect((await saved()).history, hasLength(1));
     });
 
     test('after its first run it works both ways', () async {

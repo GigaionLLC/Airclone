@@ -341,9 +341,10 @@ either side, ends with exit code 1, and writes this into the task's history:
 > Not run: this two-way task has not had its first run. Open Airclone and run it once,
 > where you choose which side wins.
 
-Earlier versions did run such a task from the command line, as a first run with the left
-side winning, every time. That could bring back deleted files and replace newer files on
-the right side. If you relied on that, open Airclone and run the task once from the list.
+Earlier versions did run such a task from the command line, as a first run at every run,
+with the winner saved in the task as **First-run baseline winner** (the left side unless
+you changed it). That could bring back deleted files and replace newer files on the other
+side. If you relied on that, open Airclone and run the task once from the list.
 
 ## Changing, pausing or removing a schedule
 

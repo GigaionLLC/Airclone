@@ -330,14 +330,19 @@ class TasksController extends Notifier<List<TransferTask>> {
   /// Prepends a run outcome to the task's [TransferTask.history] (newest first),
   /// caps it at the 10 most recent, and persists. No-op if [id] isn't found — the
   /// task may have been deleted while its run was still in flight.
-  Future<void> recordRun(String id, TaskRunRecord r) {
+  ///
+  /// With [onlyOnce], [r] takes the place of a newest record with the same
+  /// error: what is said again and again must not push the runs out.
+  Future<void> recordRun(String id, TaskRunRecord r, {bool onlyOnce = false}) {
     state = [
       for (final t in state)
         if (t.id == id)
           t.copyWith(
             history: [
               r,
-              ...t.history,
+              ...t.history.skip(
+                onlyOnce && t.history.firstOrNull?.error == r.error ? 1 : 0,
+              ),
             ].take(TransferTask._historyCap).toList(growable: false),
           )
         else

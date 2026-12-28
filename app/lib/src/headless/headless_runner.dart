@@ -518,6 +518,8 @@ Future<int> runSelected(
             error: kNeedsFirstRunRefusal,
             duration: Duration.zero,
           ),
+          // A schedule comes back to it every time.
+          onlyOnce: true,
         );
         results[t.id] = HeadlessTaskResult(
           taskId: t.id,

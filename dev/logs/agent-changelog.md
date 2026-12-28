@@ -21,7 +21,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Database/API Changes:** None
 
-**Summary:** `--run-task` refuses a two-way task without a baseline (exit 1, a line in its history) instead of running `--resync` with path1 winning at every call, as it had since v0.3.3; the schedule editor says so when the closed-app box is ticked.
+**Summary:** `--run-task` refuses a two-way task without a baseline (exit 1, a line in its history) instead of running `--resync` at every call, with the winner saved in the task (path1 unless changed), as it had since v0.3.3; a repeated refusal replaces itself in the history; the schedule editor says so when the closed-app box is ticked.
 
 ## [2026-12-28 19:00] - A first two-way run is marked when it worked
 
