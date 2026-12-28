@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
 import '../state/display_name.dart';
@@ -31,16 +32,24 @@ Future<TransferOptions?> showTransferOptionsDialog(
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
   bool editingExisting = false,
-}) => showDialog<TransferOptions>(
-  context: context,
-  builder: (_) => _TransferOptionsDialog(
-    fromLabel: fromLabel,
-    toLabel: toLabel,
-    initial: initial,
-    isRunNow: isRunNow,
-    editingExisting: editingExisting,
-  ),
-);
+}) async {
+  if (!editingExisting) {
+    // A new window must not open on "off" while a saved "on" is still loading.
+    final container = ProviderScope.containerOf(context, listen: false);
+    await container.read(keepFileDetailsDefaultProvider.notifier).ready;
+    if (!context.mounted) return null;
+  }
+  return showDialog<TransferOptions>(
+    context: context,
+    builder: (_) => _TransferOptionsDialog(
+      fromLabel: fromLabel,
+      toLabel: toLabel,
+      initial: initial,
+      isRunNow: isRunNow,
+      editingExisting: editingExisting,
+    ),
+  );
+}
 
 /// Outcome of the one-way Sync destructive confirm: [dryRun] previews first,
 /// [run] proceeds with the real (deleting) sync. Cancel returns `null`.
@@ -130,9 +139,7 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
 class _TransferOptionsDialogState
     extends ConsumerState<_TransferOptionsDialog> {
   late TransferOptions _o;
-  bool _keepTouched = false;
   bool _useForNew = false;
-  ProviderSubscription<bool>? _defaultSub;
 
   late final TextEditingController _includes = TextEditingController(
     text: widget.initial.includes.join('\n'),
@@ -152,22 +159,11 @@ class _TransferOptionsDialogState
       if (ref.read(keepFileDetailsDefaultProvider)) {
         _o = _o.copyWith(keepFileDetails: true);
       }
-      // The remembered value loads asynchronously; apply it if it arrives
-      // before the person has touched the Keep file details checkbox.
-      _defaultSub = ref.listenManual<bool>(keepFileDetailsDefaultProvider, (
-        _,
-        next,
-      ) {
-        if (!_keepTouched && mounted) {
-          setState(() => _o = _o.copyWith(keepFileDetails: next));
-        }
-      });
     }
   }
 
   @override
   void dispose() {
-    _defaultSub?.close();
     _includes.dispose();
     _excludes.dispose();
     _filters.dispose();
@@ -186,21 +182,20 @@ class _TransferOptionsDialogState
       if (l.trim().isNotEmpty) l.trim(),
   ];
 
-  void _set(TransferOptions next) {
-    if (next.keepFileDetails != _o.keepFileDetails) _keepTouched = true;
-    setState(() => _o = next);
-  }
+  void _set(TransferOptions next) => setState(() => _o = next);
 
-  /// Closes the dialog as confirmed, remembering the present Keep file details
-  /// choice for new windows when "Use this choice for new tasks" is ticked.
-  Future<void> _confirm(TransferOptions result) async {
-    if (_useForNew) {
-      await ref
-          .read(keepFileDetailsDefaultProvider.notifier)
-          .set(result.keepFileDetails);
-    }
-    if (!mounted) return;
+  /// Closes the dialog as confirmed, then remembers the present Keep file
+  /// details choice for new windows when "Use this choice for new tasks" is
+  /// ticked. The route is final before the write starts, so Cancel and every
+  /// other way out are gone and a slow or failed write cannot lose the result.
+  void _confirm(TransferOptions result) {
+    final remember = _useForNew
+        ? ref.read(keepFileDetailsDefaultProvider.notifier)
+        : null;
     Navigator.of(context).pop(result);
+    if (remember != null) {
+      unawaited(remember.set(result.keepFileDetails));
+    }
   }
 
   /// Run button. A real (non-dry) one-way Sync permanently deletes every file
@@ -218,14 +213,14 @@ class _TransferOptionsDialogState
         !current.dryRun) {
       final choice = await _showSyncConfirm(context);
       if (!mounted || choice == null) return;
-      await _confirm(
+      _confirm(
         choice == _SyncRunChoice.dryRun
             ? current.copyWith(dryRun: true)
             : current,
       );
       return;
     }
-    await _confirm(current);
+    _confirm(current);
   }
 
   @override

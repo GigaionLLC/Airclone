@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:airclone/src/state/transfer_defaults.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/transfer_options_dialog.dart';
@@ -6,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 /// Pumps a host that opens the transfer-options dialog. [isRunNow] mirrors the
 /// ad-hoc browser flow (true, destructive confirms apply) vs task definition
@@ -371,4 +376,141 @@ void main() {
     expect(_boxFor(tester, _keepLabel).value, isTrue);
     expect(_boxFor(tester, 'Use this choice for new tasks').value, isTrue);
   });
+
+  testWidgets('a confirmed window closes at once and saves while the store is '
+      'slow', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowWriteStore();
+    SharedPreferencesStorePlatform.instance = store;
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+
+    // The window is final and the result delivered before the store answers;
+    // there is no Cancel left to turn the confirmed window into a cancel.
+    expect(find.text(_keepLabel), findsNothing);
+    expect(result, isNotNull);
+    expect(result!.keepFileDetails, isTrue);
+    expect(store.wrote, isFalse);
+
+    store.writeGate.complete();
+    await tester.pumpAndSettle();
+    expect(store.wrote, isTrue);
+    expect(store.written, isTrue);
+  });
+
+  testWidgets('a failed remembered-default write does not lose the transfer', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowWriteStore(fail: true);
+    SharedPreferencesStorePlatform.instance = store;
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text('Use this choice for new tasks'));
+    await tester.tap(find.text(_keepLabel));
+    await tester.tap(find.text('Use this choice for new tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(find.text(_keepLabel), findsNothing);
+    expect(result?.keepFileDetails, isTrue);
+
+    store.writeGate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new window waits for the saved default before it opens', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowReadStore({'flutter.$_keepKey': true});
+    SharedPreferencesStorePlatform.instance = store;
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    // Until the read returns there is no window to confirm as "off".
+    expect(find.text('Run'), findsNothing);
+    expect(result, isNull);
+
+    store.loadGate.complete();
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result?.keepFileDetails, isTrue);
+  });
+
+  testWidgets('a failed saved-default read opens a new window with off', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesStorePlatform.instance = _BrokenReadStore();
+    TransferOptions? result;
+    await _open(tester, isRunNow: false, onResult: (r) => result = r);
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(_boxFor(tester, _keepLabel).value, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result?.keepFileDetails, isFalse);
+  });
+
+  test(
+    'a choice made while the saved default is still loading is kept',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = _SlowReadStore({'flutter.$_keepKey': true});
+      SharedPreferencesStorePlatform.instance = store;
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(keepFileDetailsDefaultProvider.notifier);
+      // The saved "on" arrives late; an explicit "off" chosen meanwhile stands.
+      final saving = n.set(false);
+      store.loadGate.complete();
+      await saving;
+      await pumpEventQueue();
+      expect(c.read(keepFileDetailsDefaultProvider), isFalse);
+    },
+  );
+}
+
+class _SlowWriteStore extends InMemorySharedPreferencesStore {
+  _SlowWriteStore({this.fail = false}) : super.withData({});
+  final bool fail;
+  final writeGate = Completer<void>();
+  bool wrote = false;
+  Object? written;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await writeGate.future;
+    if (fail) throw StateError('write failed');
+    wrote = true;
+    written = value;
+    return super.setValue(valueType, key, value);
+  }
+}
+
+class _SlowReadStore extends InMemorySharedPreferencesStore {
+  _SlowReadStore(Map<String, Object> data) : super.withData(data);
+  final loadGate = Completer<void>();
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    await loadGate.future;
+    return super.getAll();
+  }
+}
+
+class _BrokenReadStore extends InMemorySharedPreferencesStore {
+  _BrokenReadStore() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAll() async => throw StateError('read failed');
 }
