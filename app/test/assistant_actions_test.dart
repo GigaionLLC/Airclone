@@ -79,8 +79,6 @@ void main() {
       'maxBytes': ?most,
     }, stop: stop);
 
-    var sent = 0;
-
     /// Sends [part] again and again, until nobody listens.
     Future<void> Function(HttpResponse) endless(List<int> part) => (to) async {
       var gone = false;
@@ -89,11 +87,21 @@ void main() {
       );
       while (!gone) {
         to.add(part);
-        sent += part.length;
         await to.flush();
         await Future<void>.delayed(Duration.zero);
       }
     };
+
+    /// Sends [parts], then no more, and does not end the answer. Who waits for
+    /// more of it waits for good.
+    Future<void> Function(HttpResponse) thenNothing(List<List<int>> parts) =>
+        (to) async {
+          for (final part in parts) {
+            to.add(part);
+            await to.flush();
+          }
+          await Completer<void>().future;
+        };
 
     test('the text, and in the list only how much it was', () async {
       final answer = await read();
@@ -120,19 +128,18 @@ void main() {
 
     test('what is not text ends it at once', () async {
       size = 1 << 40;
-      sent = 0;
-      give = endless([0x25, 0x50, 0x44, 0x46, 0x00]);
+      // Nothing comes after what no text has, so an answer means that no more
+      // was waited for: not for the 256 KiB that were asked for either.
+      give = thenNothing([
+        [0x25, 0x50, 0x44, 0x46, 0x00],
+      ]);
       await expectLater(read(), refused(AssistantCode.notText));
       // Also far behind the start.
-      give = (to) async {
-        to.add(List.filled(40000, 0x41));
-        await to.flush();
-        await endless([1])(to);
-      };
+      give = thenNothing([
+        List.filled(40000, 0x41),
+        [1],
+      ]);
       await expectLater(read(), refused(AssistantCode.notText));
-      // Not only when all that was asked for is there, which is 256 KiB. Some is
-      // on its way before the server sees that nobody reads any more.
-      expect(sent, lessThan(100000));
     });
 
     test('does not cut a letter in two', () async {
