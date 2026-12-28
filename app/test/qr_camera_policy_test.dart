@@ -1,5 +1,6 @@
 import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/ui/mobile_action_sheets.dart';
+import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +63,26 @@ void main() {
     );
   });
 
+  test('without a camera the hint names the file way, never a picture', () {
+    final computer = qrCameraUnavailableText(web: false, tv: false);
+    final tv = qrCameraUnavailableText(web: false, tv: true);
+    final web = qrCameraUnavailableText(web: true, tv: false);
+    for (final text in [computer, tv, web]) {
+      expect(text, isNot(matches(RegExp('picture|image|photo|screenshot'))));
+    }
+    for (final text in [computer, tv]) {
+      expect(text, contains('"Export File Config" on the other device'));
+      expect(text, contains('use "Import File Config"'));
+      expect(text, contains('"Export QR Config"'));
+    }
+    expect(computer, isNot(contains('TV')));
+    expect(tv, contains('A TV needs a file manager app'));
+    // Neither file import nor QR export works in a browser.
+    expect(web, contains('can\'t import a config file or make a config QR'));
+    expect(web, isNot(contains('"Import File Config"')));
+    expect(web, isNot(contains('"Export QR Config"')));
+  });
+
   // A narrow desktop window and a phone's browser on the Web UI get the phone
   // layout, so its Cloud "+" must ask the same question as the other ways in.
   testWidgets('the phone layout\'s "+" opens no scanner on a computer', (
@@ -90,6 +111,10 @@ void main() {
     await t.tap(find.text('Import QR Config'));
     await t.pumpAndSettle();
     expect(find.text('QR import needs a camera'), findsOneWidget);
+    expect(
+      find.text(qrCameraUnavailableText(web: false, tv: false)),
+      findsOneWidget,
+    );
     expect(find.text('Scan the QR'), findsNothing);
   });
 }

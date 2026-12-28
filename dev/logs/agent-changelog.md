@@ -13,6 +13,26 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 14:00] - QR hint: no picture reading
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/config_import_dialog.dart` and `app/lib/src/state/remote_summary.dart` (comments), `app/test/qr_camera_policy_test.dart`, `docs/guide/platforms.md`
+
+**Database/API Changes:** None
+
+**Summary:** The dialog shown without a camera no longer offers reading a QR from a picture, which does not exist; it names the config file way, and says in the Web UI that neither file import nor QR export works there yet (a bug, not fixed here).
+
+## [2026-12-28 13:30] - v1.5.0: version, texts
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `packages/airclone_wire/lib/src/bridge/bridge_client.dart`, `packages/airclone_wire/lib/src/cli/runner.dart`, `dev/releases/v1.5.0.md` (new), `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `docs/store/store-release-notes.txt`, `docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes-mac.txt` (new), `docs/store/store-release-notes-windows.txt`, `docs/store/store-release-notes.md`, `docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`
+
+**Database/API Changes:** None
+
+**Summary:** Version 1.5.0+188 and wire 1.5.0, release note, MetaInfo release (date to be set on the release day), a What's new text per store and Apple review notes NEW IN 1.5.0 for Keep file details and the new QR scanner. Local only: nothing pushed or sent to a store.
+
 ## [2026-12-28 07:45] - Keep file details in the transfer dialog
 
 **Agent:** DeepSeek V4.1 Flash 1214

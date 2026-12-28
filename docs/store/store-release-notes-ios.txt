@@ -1,0 +1,5 @@
+Airclone 1.5.0
+
+• Keep file details (metadata): a new box in Transfer options, off unless you tick it. Permissions, owner, extra attributes and cloud details are copied with the file, where both sides support them.
+• "Use this choice for new tasks" remembers it. Saved tasks stay as they are, and copies started without that window do not use it.
+• A new open-source QR code scanner. It uses the camera only, not the microphone or your photos.
