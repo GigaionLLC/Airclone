@@ -124,6 +124,7 @@ For Copy, Move and Sync:
 | `Skip newer files` | Leaves a destination file alone when it is newer than the source. With `Move`, a file that is already in the destination is not replaced and stays in the source, whichever is newer. |
 | `Skip existing files` | Leaves anything that already exists untouched. |
 | `Keep replaced files` | Renames a file that would be overwritten or deleted with a `.replaced` suffix instead of losing it. This is what makes a Move or Sync recoverable. |
+| `Keep file details (metadata)` | Same as rclone's `--metadata`: copies permissions, owner, extra attributes and cloud details from the source with the file. A later change to details alone is not copied; they travel only when the file itself is copied. Off unless you tick it. Works for Copy, Move, Sync and Two-way sync. |
 | `Dry run` | Reports what would happen and changes nothing. |
 | `Abort if more than N files would be deleted` | Sync only. Leave it empty for no cap. |
 | `Compare by` | `(default) — size + mod-time`, `Size only`, or `Checksum`. Checksum is slower and certain. Not for `Move`, which sends every file: one that only looks the same would be deleted from the source. |
@@ -131,6 +132,11 @@ For Copy, Move and Sync:
 | `Sort order` | Default order, name, size or modification time, ascending or descending. |
 | `Track renames` | Detects a file that was only renamed instead of transferring it again. |
 | `Immutable` | Aborts rather than modify any file that already exists. |
+
+Beside `Keep file details (metadata)`, `Use this choice for new tasks` remembers the present
+state — ticked or not — as the default for new transfer windows when you confirm
+the dialog. `Cancel` saves nothing. Editing a saved task shows that task's own
+value, and tasks saved before this option existed still have it off.
 
 The delete cap deserves a note. It is a safety guard, not a tuning knob: it aborts
 the whole run rather than exceed the number you set, so a source that has gone
@@ -269,7 +275,8 @@ Two settings decide who wins:
 
 There is also a `Max delete` percentage slider — a run that would delete more than
 that share of files aborts — plus `Check access first` (requires marker files on
-both sides before running) and `Create empty directories`.
+both sides before running) and `Create empty directories`. `Keep file details (metadata)`
+works here too.
 
 If a two-way sync later fails complaining about a prior listing, its baseline has
 been lost. The transfers list recognises that error and says so, pointing at

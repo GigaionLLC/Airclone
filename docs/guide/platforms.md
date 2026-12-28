@@ -127,7 +127,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Transfers keep going when you switch to another app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ about 30 s |
 
 - **Copy, Move, Sync and Two-way sync** are in the transfer dialog, with filters and dry run. It is in
-  the desktop `Tools` menu and the phone's **⋯** sheet.
+  the desktop `Tools` menu and the phone's **⋯** sheet. `Keep file details (metadata)` and its
+  `Use this choice for new tasks` remember box are in the same dialog on every build.
 - **Engine flags** are given to rclone when Airclone starts it as a program of its own. The iPhone, iPad
   and Mac App Store builds run rclone inside the app, and the Web UI uses the engine of the computer that
   hosts it, so they do not have the setting.

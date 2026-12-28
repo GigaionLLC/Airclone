@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -325,6 +326,9 @@ Future<void> editTask(
     fromLabel: srcLabel,
     toLabel: dstLabel,
     initial: task.options,
+    // An existing task shows its own Keep file details value, never the
+    // remembered default for new windows.
+    editingExisting: true,
   );
   if (options == null || !context.mounted) return;
   final name = await promptTaskName(context, task.name);

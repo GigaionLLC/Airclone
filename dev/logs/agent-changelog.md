@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-28 07:45] - Keep file details in the transfer dialog
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/lib/src/state/transfer_options.dart`, `app/lib/src/state/transfer_defaults.dart` (new), `app/lib/src/ui/transfer_options_dialog.dart`, `app/lib/src/ui/tasks_panel.dart`, `app/test/{transfer_options_build_test,transfer_options_dialog_test,keep_file_details_engine_test,webui_param_guards_test}.dart`, `docs/guide/transferring.md`, `docs/guide/platforms.md`, `wiki/core/07-state-context.md`, `dev/archive-plans/keep-file-details-plan.md`
+
+**Database/API Changes:** None
+
+**Summary:** `TransferOptions.keepFileDetails` (default false; old JSON reads false) sends `Metadata: true` in RC `_config` only when on, for `sync/copy`, `sync/move`, `sync/sync` and `sync/bisync`; the command preview shows `--metadata`. The transfer dialog offers `Keep file details (metadata)` for every mode with plain-worded help naming rclone's `--metadata` and `Use this choice for new tasks`, which saves the present state to SharedPreferences only on confirm (Cancel saves nothing; editing a task shows its own value). The remembered default loads once at app start (never awaited or fatal); a new window opens at once and Run/Dry run send the shown box value, a late load may still update an untouched open box, and once Run, Dry run, Cancel or back is pressed nothing changes; the window closes with its result before the write starts, so a slow or failed write cannot lose the transfer; a late read never overwrites a choice already made; remembered-default writes are chained so the newest choice is written last and a failed write does not block the next. The engine-wide flag still works when off because no `_config` key is sent.
+
 ## [2026-12-28 01:20] - v1.4.2: version, texts
 
 **Agent:** DeepSeek V4.1 Flash 1214
