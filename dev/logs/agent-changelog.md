@@ -22,6 +22,45 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** None
 
 **Summary:** `TransferOptions.keepFileDetails` (default false; old JSON reads false) sends `Metadata: true` in RC `_config` only when on, for `sync/copy`, `sync/move`, `sync/sync` and `sync/bisync`; the command preview shows `--metadata`. The transfer dialog offers `Keep file details (metadata)` for every mode with plain-worded help naming rclone's `--metadata` and `Use this choice for new tasks`, which saves the present state to SharedPreferences only on confirm (Cancel saves nothing; editing a task shows its own value). The remembered default loads once at app start (never awaited or fatal); a new window opens at once and Run/Dry run send the shown box value, a late load may still update an untouched open box, and once Run, Dry run, Cancel or back is pressed nothing changes; the window closes with its result before the write starts, so a slow or failed write cannot lose the transfer; a late read never overwrites a choice already made; remembered-default writes are chained so the newest choice is written last and a failed write does not block the next. The engine-wide flag still works when off because no `_config` key is sent.
+## [2026-12-28 06:30] - image_picker: an empty stand-in
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/image_picker/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/image_picker_stub_test.dart` (new), `app/test/no_microphone_test.dart`, `app/android/app/src/main/AndroidManifest.xml`, `wiki/core/10-external-integrations.md`, the copies' READMEs
+
+**Database/API Changes:** None
+
+**Summary:** `flutter_zxing`'s `image_picker` import is served by an empty package through `dependency_overrides`, so no `image_picker_*` platform part ships and the iPhone app holds no photo library code; the Android photo-picker service removal is gone with its cause.
+
+## [2026-12-28 05:20] - iPhone: no microphone code
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/camera_avfoundation/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/no_microphone_test.dart` (new), `app/android/app/build.gradle.kts` (comment), `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** A copy of `camera_avfoundation` 0.11.1 without audio capture or the microphone permission replaces the published plugin through `dependency_overrides`; a test scans the iOS plugins and the copied camera packages for microphone code. Not compiled: no Mac.
+
+## [2026-12-28 04:15] - Web build without the scanner's ready-built files
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/tool/web_fonts.dart`, `app/lib/src/ui/mobile_action_sheets.dart`, `app/test/web_fonts_test.dart`, `app/test/qr_camera_policy_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** `web_fonts.dart fetch` removes `flutter_zxing`'s `.wasm` files from a web build and `check` refuses a copy that has them; the phone layout's "Import QR Config" goes through the same camera gate as the other ways in, so a narrow window on a computer or the Web UI no longer opens a scanner.
+
+## [2026-12-28 03:30] - QR scanner: zxing-cpp instead of Google's ML Kit
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/licenses.dart`, `app/assets/licenses/` (new), `app/android/app/src/main/AndroidManifest.xml`, `app/android/app/build.gradle.kts`, `packages/camera_desktop_macos/` (new), `app/test/`, `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** The setup-QR scanner uses `flutter_zxing` 4.2.0 (zxing-cpp, built from source), so no ML Kit, Play services, Firebase or datatransport is in the Android build; macOS uses a trimmed, vendored `camera_desktop`. Not tried on a real phone or iPhone; the macOS part is not compiled.
 
 ## [2026-12-28 01:20] - v1.4.2: version, texts
 

@@ -1,11 +1,15 @@
 import 'package:airclone/src/state/build_flavor.dart';
+import 'package:airclone/src/ui/mobile_action_sheets.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Which devices may offer a live QR scan, for importing a config by camera.
 ///
 /// This used to be "is it a desktop?", on the reasoning that a computer has no
-/// camera. A MacBook has one, and `mobile_scanner` ships a macOS implementation
-/// to drive it, so the rule is now about what can actually be reached rather
+/// camera. A MacBook has one, and the camera plugin has a macOS implementation
+/// to drive it (packages/camera_desktop_macos), so the rule is now about what can actually be reached rather
 /// than about form factor.
 ///
 /// The two exclusions are the interesting part, and both are easy to
@@ -56,5 +60,36 @@ void main() {
       isFalse,
       reason: 'a television has no camera whatever else is true of it',
     );
+  });
+
+  // A narrow desktop window and a phone's browser on the Web UI get the phone
+  // layout, so its Cloud "+" must ask the same question as the other ways in.
+  testWidgets('the phone layout\'s "+" opens no scanner on a computer', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(600, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showMobileAddRemoteSheet(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Import QR Config'));
+    await t.pumpAndSettle();
+    expect(find.text('QR import needs a camera'), findsOneWidget);
+    expect(find.text('Scan the QR'), findsNothing);
   });
 }

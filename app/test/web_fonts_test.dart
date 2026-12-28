@@ -58,6 +58,23 @@ void main() {
       expect(kWebUiFontsDirName, webFontsDir);
     });
 
+    test('the scanner\'s ready-built files are taken out of a web build', () {
+      final web = Directory('${tmp.path}/web');
+      final scanner = File(
+        '${web.path}/assets/packages/flutter_zxing/assets/web/fzx.wasm',
+      )..createSync(recursive: true);
+      final other = File('${web.path}/assets/packages/pdfrx/assets/pdfium.wasm')
+        ..createSync(recursive: true);
+      const problem = 'not to be shipped: assets/packages/flutter_zxing';
+      expect(problemsIn(web, const {}), contains(problem));
+
+      removeUnused(web);
+      expect(scanner.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+      expect(problemsIn(web, const {}), isNot(contains(problem)));
+      removeUnused(web); // nothing there: nothing to do
+    });
+
     test('every workflow that builds the web files adds and checks them', () {
       var builds = 0;
       for (final f in Directory('../.github/workflows').listSync()) {

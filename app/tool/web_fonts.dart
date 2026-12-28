@@ -3,7 +3,9 @@
 /// In a browser an app cannot use the fonts of the system. Flutter's web engine
 /// fetches one for each script it meets (Chinese, Arabic, emoji, ...), and would
 /// ask fonts.gstatic.com. web/flutter_bootstrap.js points it at [webFontsDir]
-/// inside our own files instead, and this puts the fonts there:
+/// inside our own files instead, and this puts the fonts there. It also takes
+/// out what a package puts into the build that no browser of ours loads
+/// ([webUnusedDirs]).
 ///
 ///     cd app
 ///     flutter build web --release --no-web-resources-cdn
@@ -28,6 +30,12 @@ import 'package:crypto/crypto.dart';
 /// Inside the web files. web/flutter_bootstrap.js and webui_assets.dart name it too.
 const webFontsDir = 'fallback-fonts';
 const webFontsLicense = 'OFL.txt';
+
+/// Inside a web build, and not to be shipped. flutter_zxing adds its scanner
+/// ready-built (.wasm) to every web build. The web version offers no scanner,
+/// and a binary that nobody here built keeps a package out of F-Droid and
+/// Flathub.
+const webUnusedDirs = ['assets/packages/flutter_zxing'];
 
 /// Where the engine would look. The only host this ever talks to.
 final googleFonts = Uri.parse('https://fonts.gstatic.com/s/');
@@ -136,6 +144,11 @@ List<String> problemsIn(Directory webDir, Map<String, String> sums) {
       license.readAsStringSync(),
     )) {
       problems.add('no copyright line in $webFontsLicense for $f');
+    }
+  }
+  for (final path in webUnusedDirs) {
+    if (Directory('${webDir.path}/$path').existsSync()) {
+      problems.add('not to be shipped: $path');
     }
   }
   if (sums.isEmpty) problems.add('web_fonts.sha256 lists nothing');
@@ -279,6 +292,14 @@ Map<String, File> localFonts(Directory source, Map<String, String> sums) {
   return got;
 }
 
+/// Removes [webUnusedDirs] from the build in [webDir].
+void removeUnused(Directory webDir) {
+  for (final path in webUnusedDirs) {
+    final dir = Directory('${webDir.path}/$path');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  }
+}
+
 /// Puts [fonts] into [webDir] and removes the ones of an earlier Flutter.
 void placeFonts(Map<String, File> fonts, Directory webDir) {
   final dir = Directory('${webDir.path}/$webFontsDir');
@@ -324,9 +345,9 @@ Future<void> main(List<String> args) async {
     final problems = problemsIn(dir, sums);
     if (problems.isNotEmpty) {
       throw WebFontsError(
-        'The web fonts in ${dir.path} are not complete (${problems.length}): '
+        'The web files in ${dir.path} are not right (${problems.length}): '
         '${problems.take(5).join('; ')}. '
-        'Put them there: cd app && dart tool/web_fonts.dart fetch',
+        'Put them right: cd app && dart tool/web_fonts.dart fetch',
       );
     }
     stdout.writeln('Web fonts complete: ${sums.length} files in ${dir.path}');
@@ -373,6 +394,7 @@ Future<void> main(List<String> args) async {
           placeFonts(await fetcher.fetch(sums.keys, sums), web);
           stdout.writeln('Web fonts: ${fetcher.downloaded} downloaded.');
         }
+        removeUnused(web);
         check(web);
       case ['check', final dir]:
         check(Directory(dir));

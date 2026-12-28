@@ -174,11 +174,12 @@ bool servePossibleFor({required bool macAppStore, required bool mobile}) =>
 /// Pure and parameterised so the rule is unit-testable off-device, like every
 /// other policy in this file.
 ///
-/// The scanner is `mobile_scanner`, which ships Android, iOS **and macOS**
-/// implementations but none for Windows or Linux. Those two therefore have no
-/// camera path at all and keep the file-based flows (including decoding a QR
-/// from a picture) — not because a PC never has a webcam, but because nothing
-/// in the dependency tree can drive one.
+/// The scanner is `flutter_zxing`, which reaches a camera through the `camera`
+/// plugin: Android and iOS by itself, **macOS** through the copy of
+/// `camera_desktop` in `packages/camera_desktop_macos`. That copy leaves out
+/// Windows and Linux on purpose (GStreamer), so those two have no camera path
+/// at all and keep the file-based flows — not because a PC never has a webcam,
+/// but because nothing in the dependency tree can drive one.
 ///
 /// Two deliberate exclusions:
 ///  - **Android TV**: a television has no camera, and offering a scanner that

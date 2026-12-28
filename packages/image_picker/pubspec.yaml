@@ -1,0 +1,13 @@
+# Not the image_picker of pub.dev: the few names flutter_zxing imports from it,
+# with nothing behind them. See README.md before changing anything.
+name: image_picker
+description: Airclone's empty stand-in for image_picker. It picks nothing.
+# The published version this one stands in for.
+version: 1.2.4
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  cross_file: ^0.3.5
