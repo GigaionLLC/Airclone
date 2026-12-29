@@ -326,13 +326,30 @@ String _modeVerb(TransferMode m) => switch (m) {
 bool leavesExisting(TransferOptions o) =>
     o.skipExisting || o.skipNewer && o.mode == TransferMode.move;
 
+/// [o] for the one file [name] of a folder. The engine takes folders alone, so a
+/// selected file goes as its folder with everything else left out. Sync is a
+/// copy then: beside one file there is nothing to delete.
+TransferOptions oneFileOnly(TransferOptions o, String name) => o.copyWith(
+  mode: o.mode == TransferMode.sync ? TransferMode.copy : o.mode,
+  includes: const [],
+  excludes: const [],
+  filters: [
+    // Said outright: the engine copies into a folder inside this one only when
+    // the rules show that it never goes there.
+    '- /*/**',
+    // A regexp: a name may hold anything a pattern reads, and end in a space.
+    '+ /{{${RegExp.escape(name)}}}',
+    '- **',
+  ],
+);
+
 /// Builds the read-only command shown on the preview tab.
 ///
 /// Mirrors what [buildRcCall] sends, in CLI form — purely for display.
 String rcloneCmdPreview(TransferOptions o, String src, String dst) {
   if (o.mode == TransferMode.bisync) return _bisyncCmdPreview(o, src, dst);
 
-  final parts = <String>['rclone', _modeVerb(o.mode), '"$src"', '"$dst"'];
+  final parts = <String>['rclone', _modeVerb(o.mode), _word(src), _word(dst)];
 
   final moves = o.mode == TransferMode.move;
   if (o.skipNewer && !moves) parts.add('--update');
@@ -365,15 +382,15 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
 
   for (final p in o.includes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--include "${p.trim()}"');
+    parts.add('--include ${_word(p.trim())}');
   }
   for (final p in o.excludes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--exclude "${p.trim()}"');
+    parts.add('--exclude ${_word(p.trim())}');
   }
   for (final p in o.filters) {
     if (p.trim().isEmpty) continue;
-    parts.add('--filter "${p.trim()}"');
+    parts.add('--filter ${_word(p.trim())}');
   }
   return parts.join(' ');
 }
@@ -381,7 +398,7 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
 /// CLI preview for a two-way (bisync) run. Shows `--resync` while the baseline
 /// hasn't been established yet.
 String _bisyncCmdPreview(TransferOptions o, String p1, String p2) {
-  final parts = <String>['rclone', 'bisync', '"$p1"', '"$p2"'];
+  final parts = <String>['rclone', 'bisync', _word(p1), _word(p2)];
   if (!o.baselineEstablished) {
     parts.add('--resync');
     if (o.resyncMode != 'path1') parts.add('--resync-mode ${o.resyncMode}');
@@ -402,18 +419,24 @@ String _bisyncCmdPreview(TransferOptions o, String p1, String p2) {
   if (o.keepFileDetails) parts.add('--metadata');
   for (final p in o.includes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--include "${p.trim()}"');
+    parts.add('--include ${_word(p.trim())}');
   }
   for (final p in o.excludes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--exclude "${p.trim()}"');
+    parts.add('--exclude ${_word(p.trim())}');
   }
   for (final p in o.filters) {
     if (p.trim().isEmpty) continue;
-    parts.add('--filter "${p.trim()}"');
+    parts.add('--filter ${_word(p.trim())}');
   }
   return parts.join(' ');
 }
+
+/// [s] as one word of a command line. In double quotes, which a Windows command
+/// line reads too, unless a shell would still change something inside them.
+String _word(String s) => RegExp(r'["$`]|\\\\').hasMatch(s)
+    ? "'${s.replaceAll("'", r"'\''")}'"
+    : '"$s"';
 
 /// Drops blank lines and trims each entry.
 List<String> _clean(List<String> patterns) => [

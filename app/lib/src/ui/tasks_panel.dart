@@ -255,6 +255,11 @@ class _TasksDialog extends ConsumerWidget {
       context,
       fromLabel: srcLabel,
       toLabel: dstLabel,
+      command: (o) => rcloneCmdPreview(
+        o,
+        '${picked.src.remote.fs}${picked.src.path}',
+        '${picked.dst.remote.fs}${picked.dst.path}',
+      ),
     );
     if (options == null || !context.mounted) return;
     final name = await _promptName(context, '$srcLabel → $dstLabel');
@@ -324,6 +329,11 @@ Future<void> editTask(
     fromLabel: srcLabel,
     toLabel: dstLabel,
     initial: task.options,
+    command: (o) => rcloneCmdPreview(
+      o,
+      '${picked.src.remote.fs}${picked.src.path}',
+      '${picked.dst.remote.fs}${picked.dst.path}',
+    ),
     // An existing task shows its own Keep file details value, never the
     // remembered default for new windows.
     editingExisting: true,

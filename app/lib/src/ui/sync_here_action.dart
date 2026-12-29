@@ -101,6 +101,7 @@ Future<void> runMarkedSyncInto(
       // its destructive-Sync confirm fires from isRunNow.
       initial: const TransferOptions(mode: TransferMode.sync),
       isRunNow: true,
+      command: (o) => rcloneCmdPreview(o, src.fs, dstFs),
     );
     if (options == null || !context.mounted) return;
 

@@ -1867,13 +1867,90 @@ class TransferService {
     required Remote dstRemote,
     required String dstPath,
     required TransferOptions options,
-  }) => transferAdvancedRaw(
-    srcFs: '${srcRemote.fs}$srcPath',
-    dstFs: '${dstRemote.fs}$dstPath',
-    srcLabel: '${srcRemote.name}:$srcPath',
-    dstLabel: '${dstRemote.name}:$dstPath',
-    options: options,
-  );
+    bool isFile = false,
+  }) => isFile
+      ? _advancedFile(
+          srcRemote: srcRemote,
+          srcPath: srcPath,
+          dstRemote: dstRemote,
+          dstPath: dstPath,
+          options: options,
+        )
+      : transferAdvancedRaw(
+          srcFs: '${srcRemote.fs}$srcPath',
+          dstFs: '${dstRemote.fs}$dstPath',
+          srcLabel: '${srcRemote.name}:$srcPath',
+          dstLabel: '${dstRemote.name}:$dstPath',
+          options: options,
+        );
+
+  /// [transferAdvanced] for one file, to the name it has already (see
+  /// [oneFileOnly]). A file that is not there, or that the filters leave out,
+  /// is said: the engine would end with success and nothing done.
+  Future<int> _advancedFile({
+    required Remote srcRemote,
+    required String srcPath,
+    required Remote dstRemote,
+    required String dstPath,
+    required TransferOptions options,
+  }) async {
+    String folderOf(String path) =>
+        path.substring(0, path.contains('/') ? path.lastIndexOf('/') : 0);
+    final name = srcPath.substring(srcPath.lastIndexOf('/') + 1);
+    final folder = folderOf(srcPath);
+    var srcFs = '${srcRemote.fs}$folder';
+    final client = _ref.read(engineControllerProvider).client;
+    String? why;
+    if (client != null) {
+      try {
+        final api = RcApi(client);
+        final item = await api.operations.stat(srcRemote.fs, srcPath);
+        final link = await _linkedAt(client, srcRemote, srcPath, item);
+        if (link != null && !link.isDir) {
+          if (options.mode == TransferMode.move) {
+            why = await _orLink(client, srcRemote, srcPath, 'object not found');
+          } else {
+            srcFs = '${srcRemote.listFs}$folder';
+          }
+        } else if (item == null || item.isDir) {
+          why = 'object not found';
+        }
+        final filter = filterBlock(options);
+        if (why == null && filter != null) {
+          final listed = await client.rpc('operations/list', {
+            'fs': srcFs,
+            'remote': '',
+            'opt': Remote.namesOpt,
+            '_filter': filter,
+          });
+          final names = RcOperations.parseList(listed) ?? const [];
+          if (!names.any((f) => f.name == name)) {
+            why = 'Nothing was done: your filters leave "$name" out.';
+          }
+        }
+      } on RcloneException catch (e) {
+        why = e.message;
+      }
+    }
+    if (why != null) {
+      final jobs = _ref.read(jobsControllerProvider.notifier);
+      final job = jobs.add(
+        type: options.mode == TransferMode.move ? JobType.move : JobType.copy,
+        source: '${srcRemote.name}:$srcPath',
+        dest: '${dstRemote.name}:$dstPath',
+        status: JobStatus.queued,
+      );
+      jobs.markDone(job.id, JobStatus.failed, error: why);
+      return job.id;
+    }
+    return transferAdvancedRaw(
+      srcFs: srcFs,
+      dstFs: '${dstRemote.fs}${folderOf(dstPath)}',
+      srcLabel: '${srcRemote.name}:$srcPath',
+      dstLabel: '${dstRemote.name}:$dstPath',
+      options: oneFileOnly(options, name),
+    );
+  }
 
   /// Advanced transfer from full `fs<path>` strings (used by saved tasks).
   /// [srcLabel]/[dstLabel] are human-readable for the job row.

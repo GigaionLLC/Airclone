@@ -32,6 +32,11 @@ Future<TransferOptions?> showTransferOptionsDialog(
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
   bool editingExisting = false,
+  // What the command tab shows, from the paths the engine is given; the labels
+  // are for reading and need not be paths.
+  String Function(TransferOptions)? command,
+  // Single files are transferred: a Sync of them deletes nothing.
+  bool filesOnly = false,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -40,6 +45,8 @@ Future<TransferOptions?> showTransferOptionsDialog(
     initial: initial,
     isRunNow: isRunNow,
     editingExisting: editingExisting,
+    command: command,
+    filesOnly: filesOnly,
   ),
 );
 
@@ -115,8 +122,12 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.initial,
     required this.isRunNow,
     required this.editingExisting,
+    required this.command,
+    required this.filesOnly,
   });
 
+  final String Function(TransferOptions)? command;
+  final bool filesOnly;
   final String fromLabel;
   final String toLabel;
   final TransferOptions initial;
@@ -221,7 +232,8 @@ class _TransferOptionsDialogState
     final current = _current;
     if (widget.isRunNow &&
         current.mode == TransferMode.sync &&
-        !current.dryRun) {
+        !current.dryRun &&
+        !widget.filesOnly) {
       final choice = await _showSyncConfirm(context);
       if (!mounted || _closed || choice == null) return;
       _confirm(
@@ -289,7 +301,9 @@ class _TransferOptionsDialogState
           onChanged: () => setState(() {}),
         ),
         _CmdTab(
-          cmd: rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
+          cmd:
+              widget.command?.call(_current) ??
+              rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
         ),
       ],
     );

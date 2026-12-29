@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 22:45] - A selected file in "Copy / Move / Sync selection…" is transferred as a file
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `transfer_options.dart`, `transfer_options_dialog.dart`, `file_actions.dart`, `tasks_panel.dart`, `sync_here_action.dart`, `selected_file_transfer_engine_test.dart` (new), `transfer_options_dialog_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Since alpha.15 each selected file went to `sync/*` as a folder and failed. It now goes as its folder with filters that leave only that name (Sync runs as Copy). The "rclone cmd" tab shows commands made of the engine's paths.
+
 ## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

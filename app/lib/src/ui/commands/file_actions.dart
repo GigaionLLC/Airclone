@@ -902,6 +902,32 @@ Future<void> runAdvancedTransfer(
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
     isRunNow: true,
+    filesOnly: !whole && selected.every((s) => !s.file.isDir),
+    // One command for each thing that Run sends.
+    command: (o) {
+      String at(Remote r, String path) => '${r.fs}$path';
+      if (whole || o.mode == TransferMode.bisync) {
+        return rcloneCmdPreview(
+          o,
+          at(from.remote!, from.openFolder),
+          at(dstRemote, dstPath),
+        );
+      }
+      return [
+        for (final s in selected)
+          s.file.isDir
+              ? rcloneCmdPreview(
+                  o,
+                  at(from.remote!, joinPath(s.parent, s.file.name)),
+                  at(dstRemote, joinPath(dstPath, s.file.name)),
+                )
+              : rcloneCmdPreview(
+                  oneFileOnly(o, s.file.name),
+                  at(from.remote!, s.parent),
+                  at(dstRemote, dstPath),
+                ),
+      ].join('\n');
+    },
   );
   if (options == null) return;
   final svc = ref.read(transferServiceProvider);
@@ -946,6 +972,7 @@ Future<void> runAdvancedTransfer(
         dstRemote: dstRemote,
         dstPath: joinPath(dstPath, s.file.name),
         options: options,
+        isFile: !s.file.isDir,
       );
     }
     done();

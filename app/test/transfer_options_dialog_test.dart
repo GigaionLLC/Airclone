@@ -20,6 +20,7 @@ Future<void> _open(
   WidgetTester tester, {
   bool isRunNow = true,
   bool editingExisting = false,
+  bool filesOnly = false,
   TransferOptions initial = const TransferOptions(),
   void Function(TransferOptions?)? onResult,
 }) async {
@@ -46,6 +47,7 @@ Future<void> _open(
                         toLabel: 's3:backup',
                         isRunNow: isRunNow,
                         editingExisting: editingExisting,
+                        filesOnly: filesOnly,
                         initial: initial,
                       );
                       onResult?.call(r);
@@ -203,6 +205,20 @@ void main() {
       findsOneWidget,
     );
     expect(find.widgetWithText(FilledButton, 'Run sync'), findsOneWidget);
+  });
+
+  testWidgets('a Sync of single files warns of no deletions', (tester) async {
+    TransferOptions? result;
+    await _open(
+      tester,
+      filesOnly: true,
+      initial: const TransferOptions(mode: TransferMode.sync),
+      onResult: (r) => result = r,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sync deletes destination files'), findsNothing);
+    expect(result?.mode, TransferMode.sync);
   });
 
   testWidgets('Run on Copy does NOT show the sync confirm', (tester) async {
