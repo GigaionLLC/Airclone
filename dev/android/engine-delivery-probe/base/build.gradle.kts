@@ -12,6 +12,14 @@ android {
     }
     dynamicFeatures += setOf(":engine1735")
     packaging.jniLibs.useLegacyPackaging = true
+    buildTypes {
+        // Minified, to measure what the Play library adds to a release. Debug key.
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies {

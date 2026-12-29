@@ -38,6 +38,7 @@ public final class ProbeActivity extends Activity {
         view.setPadding(24, 24, 24, 24);
         setContentView(view);
         new Thread(this::checkHelper, "helper-probe").start();
+        new Thread(this::checkOwnLibraries, "own-probe").start();
         SplitInstallManager manager = SplitInstallManagerFactory.create(this);
         Set<String> installed = manager.getInstalledModules();
         line("installed-before=" + installed);
@@ -69,9 +70,29 @@ public final class ProbeActivity extends Activity {
                 if (found != null) binary = new File(found);
             }
             line("split-binary-exists=" + binary.exists() + " canExecute=" + binary.canExecute());
-            new Thread(() -> startAndAskVersion("split", binary), "split-probe").start();
+            final File found = binary;
+            new Thread(() -> startAndAskVersion("split", found), "split-probe").start();
         } catch (Exception e) {
             line("split-error=" + e);
+        }
+    }
+
+    /**
+     * The app's own library folder as the system names it now: where the files of
+     * a split that Android itself installed are. A running process can hold an
+     * older name of it.
+     */
+    private void checkOwnLibraries() {
+        try {
+            String held = getApplicationInfo().nativeLibraryDir;
+            String now = getPackageManager().getApplicationInfo(getPackageName(), 0).nativeLibraryDir;
+            line("own-nativeLibraryDir-held=" + held);
+            line("own-nativeLibraryDir-now=" + now);
+            File binary = new File(now, BINARY);
+            line("own-binary-exists=" + binary.exists() + " canExecute=" + binary.canExecute());
+            startAndAskVersion("own", binary);
+        } catch (Exception e) {
+            line("own-error=" + e);
         }
     }
 

@@ -25,11 +25,11 @@ Build with JDK 17, Android SDK platform 36 and build-tools, Gradle 8.14.3,
 and Android Gradle Plugin 8.11.1. From this directory:
 
 ```sh
-gradle --offline :base:bundleDebug :helper:assembleDebug
+gradle --offline :base:bundleDebug :base:bundleRelease :baseline:assembleRelease :helper:assembleRelease
 java -jar /path/to/bundletool.jar build-apks --bundle=base/build/outputs/bundle/debug/base-debug.aab \
   --output=build/probe.apks --local-testing
 java -jar /path/to/bundletool.jar install-apks --apks=build/probe.apks
-adb install helper/build/outputs/apk/debug/helper-debug.apk
+adb install helper/build/outputs/apk/release/helper-x86_64-release.apk
 adb shell am start -n com.gigaionllc.engineprobe/.ProbeActivity
 adb logcat -d -s EngineDeliveryProbe:I
 ```
@@ -39,3 +39,15 @@ keystore, install it, and confirm `helper-signature-match=false`. Run on API 36
 and API 26; inspect `split-nativeLibraryDir`, `helper-nativeLibraryDir`,
 `*-exec-error`, and `*-core-version` in logcat. Native executable size is
 measured on the built AAB, split APKs, and helper APK, not inferred from source.
+
+## Sizes
+
+Release builds are shrunk and signed with the debug key. `baseline` is the same
+app shape without the Play library, so `bundletool get-size total` of the base
+module minus the baseline APK is what the library and the probe code cost.
+Measured 2026-12-29 with rclone v1.73.5 built from its tag (NDK 28.2.13676358,
+Go 1.27.2): engine module download 24.9 MB (arm64-v8a), 26.1 MB (armeabi-v7a),
+34.6 MB (x86_64); library plus probe code about 76 KB.
+
+`com.google.android.play:feature-delivery:2.1.0` is under the Play Core SDK
+terms, not a free licence, so it must not reach the F-Droid build.
