@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +26,29 @@ Future<void> initAndroidIsTelevision() async {
   } catch (_) {
     // An old build without the method, or a channel failure. Staying false
     // means a TV renders the existing touch shell - degraded, not broken.
+  }
+}
+
+const _rotations = EventChannel('airclone/display_rotation');
+
+/// Asked of Flutter rather than the host, so a widget test can be a phone.
+bool get _onAndroid =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// One event each time the screen has turned, while listened to (see
+/// DisplayRotation.kt). Nothing off Android.
+Stream<Object?> androidDisplayRotations() => _onAndroid
+    ? _rotations.receiveBroadcastStream()
+    : const Stream<Object?>.empty();
+
+/// Whether asking for the camera again would show Android's question. False off
+/// Android: iOS asks once only.
+Future<bool> androidCanAskForCamera() async {
+  if (!_onAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('canAskForCamera') ?? false;
+  } catch (_) {
+    return false;
   }
 }
 

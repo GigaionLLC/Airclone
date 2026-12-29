@@ -62,6 +62,9 @@ class MainActivity : FlutterActivity() {
     private var native: NativeChannel? = null
     private var keeping = false
 
+    /// Whether the engine is one an earlier Activity configured.
+    private var reused = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         if (kept == null) endLeftoverEngines()
         alive++
@@ -82,6 +85,7 @@ class MainActivity : FlutterActivity() {
         kept = null
         keptNative?.dispose()
         keptNative = null
+        reused = engine != null
         return engine
     }
 
@@ -127,6 +131,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         native = NativeChannel.register(messenger, applicationContext) { this }
+        // Once for each engine: a second handler would not get the `listen`
+        // Dart has already sent, nor could its `cancel` reach the first.
+        if (!reused) DisplayRotation.register(flutterEngine, applicationContext)
         WorkChannel.register(messenger, applicationContext)
     }
 }

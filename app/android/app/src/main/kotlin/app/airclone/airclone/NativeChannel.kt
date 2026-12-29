@@ -103,6 +103,15 @@ class NativeChannel private constructor(
             // signal distinguishes a TV from a tablet: both are large,
             // landscape and Android.
             "isTelevision" -> result.success(isTelevision())
+            // Whether Android would still put its camera question to the user:
+            // true after one "Don't allow", false once it is refused for good.
+            // The QR scanner offers "Try again" only then.
+            "canAskForCamera" ->
+                result.success(
+                    activity()?.shouldShowRequestPermissionRationale(
+                        android.Manifest.permission.CAMERA
+                    ) == true
+                )
             // Which app installed us — Play Store, Amazon, F-Droid, or null/the
             // package installer for a sideloaded APK. Dart maps this to an
             // update channel so a store install is never shown an out-of-store

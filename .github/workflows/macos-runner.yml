@@ -22,6 +22,9 @@ on:
     paths:
       - 'app/macos/**'
       - 'app/test/write_safety_test.dart'
+      - 'app/integration_test/qr_scanner_test.dart'
+      - 'app/lib/src/ui/scan_from_desktop_sheet.dart'
+      - 'packages/camera_desktop_macos/**'
       - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
@@ -32,6 +35,9 @@ on:
     paths:
       - 'app/macos/**'
       - 'app/test/write_safety_test.dart'
+      - 'app/integration_test/qr_scanner_test.dart'
+      - 'app/lib/src/ui/scan_from_desktop_sheet.dart'
+      - 'packages/camera_desktop_macos/**'
       - 'app/lib/src/state/name_conflict.dart'
       - 'app/lib/main.dart'
       - 'app/lib/src/headless/**'
@@ -74,6 +80,8 @@ jobs:
         working-directory: app
       - run: flutter build macos --release
         working-directory: app
+      - name: The built app asks for the camera only
+        run: bash dev/macos/check-camera-app.sh app/build/macos/Build/Products/Release/Airclone.app
       - name: Build airclone-cli into the app
         working-directory: app
         run: dart ../tool/build_cli.dart --out build/macos/Build/Products/Release/Airclone.app/Contents/MacOS
@@ -235,3 +243,11 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: app
         run: flutter test integration_test/recycle_bin_test.dart -d macos
+
+      - name: The QR scanner, with the decoder linked into the app
+        # A stand-in camera feeds it; on a Mac without a camera the real plugin
+        # is asked too.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        working-directory: app
+        run: flutter test integration_test/qr_scanner_test.dart -d macos

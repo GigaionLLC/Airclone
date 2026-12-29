@@ -44,6 +44,10 @@ on:
       - 'app/ios/**'
       - 'dev/ios/**'
       - 'app/integration_test/sign_in_mechanism_test.dart'
+      - 'app/integration_test/qr_scanner_test.dart'
+      - 'app/lib/src/ui/scan_from_desktop_sheet.dart'
+      - 'packages/camera_avfoundation/**'
+      - 'dev/macos/check-camera-app.sh'
       - 'packages/airclone_rc/lib/src/oauth_flow.dart'
       - '.github/workflows/ios-verify.yml'
 
@@ -258,6 +262,31 @@ jobs:
           else
             echo "::error::the sign-in mechanism FAILED on the iOS simulator (exit $CODE) - adding a cloud would not work on iOS"
             exit 1
+          fi
+
+      - name: The built app asks for the camera only
+        run: bash dev/macos/check-camera-app.sh "app/$APP_DIR"
+
+      - name: The QR scanner on the simulator
+        # The decoder that is linked in, fed by a stand-in camera; the real
+        # plugin where there is no camera, which is what a simulator is.
+        # simctl may not know "camera": then the runs that need it are left out.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        working-directory: app
+        run: |
+          set -uo pipefail
+          qr() { flutter test integration_test/qr_scanner_test.dart -d "$UDID" "$@"; }
+          if ! xcrun simctl privacy "$UDID" grant camera com.gigaionllc.airclone; then
+            echo "::notice::simctl cannot grant the camera here"
+          fi
+          qr || exit 1
+          if xcrun simctl privacy "$UDID" revoke camera com.gigaionllc.airclone; then
+            qr --dart-define=CAMERA_PERMISSION=revoked || exit 1
+          else
+            echo "::notice::simctl cannot refuse the camera here: not shown on a real plugin"
           fi
 
       - name: Report
