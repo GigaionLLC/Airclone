@@ -381,6 +381,7 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
+          python3 tool/engine_versions.py check
           yml=$(grep -oP 'RCLONE_VERSION: \Kv[0-9.]+' .github/workflows/release.yml | head -1)
           ps1=$(grep -oP "RcloneVersion = '\Kv[0-9.]+" dev/android/build-rclone.ps1 | head -1)
           # Desktop in-process engine pins (dual-engine): must match the Android pin.

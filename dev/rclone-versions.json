@@ -1,0 +1,52 @@
+{
+  "current": {
+    "version": "v1.76.1",
+    "released": "2026-12-09",
+    "sha256": {
+      "windows-amd64": "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8",
+      "windows-arm64": "66b5f01604aa913284689a6b0c1111523c4d8317d47650232cf995a9fe50f805",
+      "osx-amd64": "e87e6578a46f1f4fc6c47f06cc998b738c6ef4499ead8409f1a85fef63386213",
+      "osx-arm64": "f8a11796fca19cf93e8f2ea9975c63ce976b48975af3f3ccf734441479eac292",
+      "linux-amd64": "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31",
+      "linux-arm64": "3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698"
+    }
+  },
+  "older": [
+    {
+      "version": "v1.75.2",
+      "released": "2026-10-09",
+      "sha256": {
+        "windows-amd64": "8a9db2bad1dc79a65b3348fd857069598e2aab7cf4d118b77b1df23055aff818",
+        "windows-arm64": "7eb9844c9e5b723b9ef28821891caa17f6d9d1a375c49365cbe04114cec8dcd9",
+        "osx-amd64": "574e1f31cf1c464e5fb0325cb66fcbdeaf1efa1802bd9b17f13c256fd74b6561",
+        "osx-arm64": "610ab7d48615135dfc60b763858b11a426a0d3d1160c1bb76fb0ae6011b02edd",
+        "linux-amd64": "349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702",
+        "linux-arm64": "7e1e8d69654941b7b7df84ee74c5f7fb09cce7d5496947fb7bf16b55ff427d10"
+      }
+    },
+    {
+      "version": "v1.74.4",
+      "released": "2026-07-08",
+      "sha256": {
+        "windows-amd64": "ef097ef9de37a57feb7d9f9c7afb34148ad3c65be8025f1d8f7f521554a701ea",
+        "windows-arm64": "72194ad0aaf210d7a55808801191fecc7e175444dab7be7491b7a63074521f3a",
+        "osx-amd64": "4188aa84043d7a6240912923f47639a9d2da21f3b40a521c065c8d92e66563f6",
+        "osx-arm64": "c2100e2d4a4b3be04c55cd45380cafe7647e1ad772bb055f52f00876ed701167",
+        "linux-amd64": "fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d",
+        "linux-arm64": "97685285c9ad6a0cf17d5844115d2a67245af6444db672187074bd9c358de419"
+      }
+    },
+    {
+      "version": "v1.73.5",
+      "released": "2026-04-19",
+      "sha256": {
+        "windows-amd64": "201567c54304935112b06dfac4ad754786287fb5acfad8889feca8d1cdeba92b",
+        "windows-arm64": "8805406a984115e7cfe3b021a20a983b7060a70f198484cf373d687b6f625923",
+        "osx-amd64": "19c709563e455d8f8e343d5521e741afa7a77e37c6552ad8f7b03034f8bc214b",
+        "osx-arm64": "b9e265eb7a098743d0726c05c73fe207d355950fb8481e0b226c0c00173da1e8",
+        "linux-amd64": "932cf4b7484de74d82b4875488e0009469fd21f9904673385184520fe11a1bf0",
+        "linux-arm64": "8d465c921d95b2f54c5f2e79b24c97742ebc2082a0b8709a686361bed5ba7932"
+      }
+    }
+  ]
+}
