@@ -14,8 +14,6 @@ import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 class EngineStoreImpl(context: Context) : EngineStore {
     private val manager = SplitInstallManagerFactory.create(context)
 
-    override val delivers = true
-
     override fun install(
         series: String,
         activity: Activity?,
@@ -76,13 +74,5 @@ class EngineStoreImpl(context: Context) : EngineStore {
         SplitInstallErrorCode.PLAY_STORE_NOT_FOUND,
         SplitInstallErrorCode.APP_NOT_OWNED -> "unavailable"
         else -> "failed"
-    }
-
-    override fun removeOthers(keep: String?) {
-        val gone = manager.installedModules.filter {
-            it.startsWith("engine") && it != "engine$keep"
-        }
-        // Removed later, when the app is not in use.
-        if (gone.isNotEmpty()) manager.deferredUninstall(gone)
     }
 }

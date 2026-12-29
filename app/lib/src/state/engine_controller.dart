@@ -450,6 +450,12 @@ class EngineController extends Notifier<EngineUi> {
     // override may have been set (Settings) since the last bootstrap without a
     // restart, leaving `_rclonePath` null — re-resolve it here rather than
     // silently no-opping, so a post-config-op restart actually comes back up.
+    // On Android installing an engine module moves the app's library folder.
+    if (HostPlatform.isAndroid &&
+        _rclonePath != null &&
+        !File(_rclonePath!).existsSync()) {
+      _rclonePath = null;
+    }
     if (_resolvedMode != EngineMode.inProcess && _rclonePath == null) {
       _rclonePath = await _findEngine();
       if (_rclonePath == null) return;

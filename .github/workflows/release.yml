@@ -1809,7 +1809,7 @@ jobs:
           } >> "$GITHUB_ENV"
       # Split per ABI: rclone is ~76 MB per ABI, so per-ABI APKs keep the download
       # small. Virtually every modern phone wants arm64-v8a.
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --split-per-abi --dart-define=AIRCLONE_OLDER_ENGINES=true
       - name: Rename APKs
         run: |
           cd build/app/outputs/flutter-apk
@@ -1824,7 +1824,7 @@ jobs:
       # is the convenience artifact for single-APK channels. Runs after the split
       # build (both reuse the compiled native libs); its output is app-release.apk,
       # which doesn't collide with the already-renamed per-ABI files.
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=AIRCLONE_OLDER_ENGINES=true
       - name: Rename universal APK
         run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/airclone-android-universal.apk
       # Google Play upload artifact: Play only accepts App Bundles (.aab) for
@@ -1836,7 +1836,7 @@ jobs:
       # to a download elsewhere (state/build_flavor.dart). Never on the APKs.
       # AIRCLONE_PLAY_BUNDLE (read by Gradle): the older engines become
       # on-demand modules, and only this build has the Play library.
-      - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true
+      - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true --dart-define=AIRCLONE_OLDER_ENGINES=true
         env:
           AIRCLONE_PLAY_BUNDLE: 'true'
       - name: The engine is in every one of them

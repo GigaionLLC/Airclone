@@ -124,12 +124,7 @@ class NativeChannel private constructor(
                     .nativeLibraryDir
             )
             // ── Older engines from Google Play (see EngineStore.kt) ──
-            "engineStoreDelivers" -> result.success(engineStore.delivers)
             "installEngine" -> installEngine(call, result)
-            "removeOtherEngines" -> {
-                engineStore.removeOthers(call.argument<String>("keep"))
-                result.success(null)
-            }
             "externalStorageDir" ->
                 result.success(Environment.getExternalStorageDirectory().absolutePath)
             "hasAllFilesAccess" ->

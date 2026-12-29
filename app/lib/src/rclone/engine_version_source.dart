@@ -2,7 +2,10 @@
 /// store-delivered implementation without changing the choice or safety rules.
 library;
 
+import '../state/build_flavor.dart';
+import 'android_engine_source.dart';
 import 'engine_versions.dart';
+import '../state/host_platform.dart';
 
 enum EngineDelivery { download, insideApp, store }
 
@@ -20,4 +23,7 @@ abstract interface class EngineVersionSource {
 /// `BetaEngines` does itself: Android, where the older engines come inside the
 /// APK or from the store. Null for none. A function, because the headless and
 /// background entry points must find it too, without anything set up first.
-EngineVersionSource? deliveredEngineSource() => null;
+EngineVersionSource? deliveredEngineSource() =>
+    HostPlatform.isAndroid && kOlderEnginesBuild
+    ? const AndroidEngineSource(fromStore: kPlayBuild)
+    : null;

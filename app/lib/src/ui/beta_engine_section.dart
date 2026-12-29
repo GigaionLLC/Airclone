@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
+import '../rclone/android_engine_source.dart' show kEngineDownloadSize;
 import '../rclone/beta_engine.dart';
+import '../rclone/engine_version_source.dart' show EngineDelivery;
 import '../rclone/engine_versions.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
@@ -57,6 +59,7 @@ Future<bool> confirmOlderEngine(
   PinnedEngineVersion pin,
   List<String> unavailable, {
   required bool downloads,
+  bool fromStore = false,
 }) async =>
     await showDialog<bool>(
       context: context,
@@ -72,6 +75,7 @@ Future<bool> confirmOlderEngine(
             'are unavailable while it runs. Some newer clouds may not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
+            '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'
             '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
           ),
           actions: [
@@ -225,6 +229,8 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
             pin,
             unavailable,
             downloads: !delivered,
+            fromStore:
+                BetaEngines.platformSource()?.delivery == EngineDelivery.store,
           ),
         )) {
       return _say();

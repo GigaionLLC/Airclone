@@ -42,6 +42,12 @@ const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 /// for a download. The APKs on the Releases page must not carry this mark.
 const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
 
+/// An Android build that comes with the older rclone engines, inside the APK or
+/// as Google Play modules: the release builds after
+/// tool/build_android_engines.py. F-Droid and a plain build from source have the
+/// current engine only and offer no choice.
+const bool kOlderEnginesBuild = bool.fromEnvironment('AIRCLONE_OLDER_ENGINES');
+
 /// True only in the Web UI files that the Mac App Store app has inside it
 /// (`flutter build web --dart-define=AIRCLONE_MAS_WEB=true`).
 ///
