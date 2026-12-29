@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 05:45] - QR scanner: the screen-turn listener no longer outlives its Activity (Android)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `DisplayRotation.kt`, `MainActivity.kt`
+
+**Database/API Changes:** none
+
+**Summary:** With the engine kept across a new Activity, the old `DisplayListener` stayed registered and held the dead Activity (`setStreamHandler(null)` calls no `onCancel`). The stream is now built on the application context, registered once for each engine, and dropped when the engine is destroyed.
+
 ## [2026-12-29 03:10] - QR scanner: the camera opens again after the screen turns (Android)
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
