@@ -15,6 +15,7 @@ import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListene
 import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
@@ -88,7 +89,7 @@ public final class ProbeActivity extends Activity {
             String now = getPackageManager().getApplicationInfo(getPackageName(), 0).nativeLibraryDir;
             line("own-nativeLibraryDir-held=" + held);
             line("own-nativeLibraryDir-now=" + now);
-            File binary = new File(now, BINARY);
+            File binary = new File(now, "librclone.so");
             line("own-binary-exists=" + binary.exists() + " canExecute=" + binary.canExecute());
             startAndAskVersion("own", binary);
         } catch (Exception e) {
@@ -120,10 +121,14 @@ public final class ProbeActivity extends Activity {
         try {
             int port;
             try (ServerSocket socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
-            process = new ProcessBuilder(binary.getAbsolutePath(), "rcd", "--rc-addr",
-                    "127.0.0.1:" + port, "--rc-no-auth").redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder(binary.getAbsolutePath(), "rcd", "--rc-addr",
+                    "127.0.0.1:" + port, "--rc-no-auth").redirectErrorStream(true);
+            File output = new File(getFilesDir(), source + ".log");
+            builder.redirectOutput(output).environment().put("HOME", getFilesDir().getPath());
+            process = builder.start();
             line(source + "-started=true");
             String answer = null;
+            String refused = null;
             for (int attempt = 0; attempt < 40 && process.isAlive(); attempt++) {
                 try {
                     HttpURLConnection connection = (HttpURLConnection) new URL(
@@ -135,13 +140,27 @@ public final class ProbeActivity extends Activity {
                         answer = readUpTo(in, 2048);
                         break;
                     } finally { connection.disconnect(); }
-                } catch (Exception ignored) { Thread.sleep(500); }
+                } catch (Exception e) {
+                    refused = e.toString();
+                    Thread.sleep(500);
+                }
             }
             line(source + "-core-version=" + (answer == null ? "NO_ANSWER" : answer));
+            // "--ez hold true": keep our own engine running for two minutes, to
+            // see what installing a module or a helper does to a running one.
+            if ("own".equals(source) && getIntent().getBooleanExtra("hold", false)) {
+                for (int tick = 0; tick < 24; tick++) {
+                    Thread.sleep(5000);
+                    line("own-held alive=" + process.isAlive()
+                            + " binary-still-exists=" + binary.exists()
+                            + " lib-dir-now=" + getPackageManager()
+                                    .getApplicationInfo(getPackageName(), 0).nativeLibraryDir);
+                }
+            }
             if (answer == null) {
-                process.destroy();
-                try (InputStream in = process.getInputStream()) {
-                    line(source + "-stderr=" + readUpTo(in, 2048));
+                line(source + "-alive=" + process.isAlive() + " last-error=" + refused);
+                try (InputStream in = new FileInputStream(output)) {
+                    line(source + "-output=" + readUpTo(in, 2048));
                 }
             }
         } catch (Exception e) {

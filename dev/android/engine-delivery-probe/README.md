@@ -51,3 +51,20 @@ Go 1.27.2): engine module download 24.9 MB (arm64-v8a), 26.1 MB (armeabi-v7a),
 
 `com.google.android.play:feature-delivery:2.1.0` is under the Play Core SDK
 terms, not a free licence, so it must not reach the F-Droid build.
+
+## Emulator results (2026-12-29, x86_64, Android 16 and 8.0)
+
+The base also needs an engine as `jniLibs/<abi>/librclone.so` for all three ABIs
+(a bundle refuses modules with different ABI sets). `run-emulator.sh` repeats the
+run.
+
+- `--local-testing` puts the module's binary in the app's private files; starting
+  it fails with `Permission denied`. It does not stand for a Play install.
+- A real split install (`adb install-multiple -r -p`) puts it in the app's
+  library folder and it runs (`core/version` 1.73.5).
+- With `--dont-kill` the running app and its engine survive. The library folder
+  changes: on 8.0 the old path is gone at once, on 16 it was still there two
+  minutes later. Ask for `nativeLibraryDir` again after installing a module.
+- A same-key helper APK runs; one signed with another key is refused.
+
+Not covered: delivery by Google Play itself, ARM devices, 16 KB pages, TV.
