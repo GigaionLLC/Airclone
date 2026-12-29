@@ -207,15 +207,16 @@ void main() {
   });
 
   group('meetsSecureRclone', () {
-    test('is 1.75.1, the archive zip-slip fix', () {
-      expect(RcloneEngine.secureRcloneVersion, '1.75.1');
+    test('is 1.76.1, the archive size accounting and link fixes', () {
+      expect(RcloneEngine.secureRcloneVersion, '1.76.1');
     });
 
     test('below it fails, at or above passes', () {
       expect(RcloneEngine.meetsSecureRclone('rclone v1.75.0'), isFalse);
       expect(RcloneEngine.meetsSecureRclone('v1.74.4'), isFalse);
-      expect(RcloneEngine.meetsSecureRclone('rclone v1.75.1'), isTrue);
-      expect(RcloneEngine.meetsSecureRclone('1.76.0-beta.1'), isTrue);
+      expect(RcloneEngine.meetsSecureRclone('rclone v1.75.1'), isFalse);
+      expect(RcloneEngine.meetsSecureRclone('1.76.0-beta.1'), isFalse);
+      expect(RcloneEngine.meetsSecureRclone('rclone v1.76.1'), isTrue);
     });
 
     test('unknown or unparseable fails closed', () {

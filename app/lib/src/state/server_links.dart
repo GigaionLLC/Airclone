@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../rclone/rclone_engine.dart';
+
 import 'bucket_folders.dart';
 import 'name_conflict.dart';
 import 'remote_nature.dart';
@@ -86,6 +88,22 @@ class ServerLinks {
   late final anyDisk = ServerLinks._of(this, _End.anyDisk);
 
   RcOperations get _ops => RcApi(_client).operations;
+
+  Future<void> _requireSafeLinkEngine() async {
+    final version = await RcApi(_client).core.version();
+    if (version == null ||
+        RcloneEngine.compareRcloneVersions(version, '1.76.1') < 0) {
+      throw RcloneException('core/version',
+          'This link-sensitive action needs rclone 1.76.1 or newer. '
+          'Nothing was changed.');
+    }
+  }
+
+  Future<List<_Way>> _checkedWays(Place at) async {
+    final ways = await _ways(at);
+    if (ways.isNotEmpty) await _requireSafeLinkEngine();
+    return ways;
+  }
 
   static const _purge = 'operations/purge';
   static var _count = 0;
@@ -360,7 +378,7 @@ class ServerLinks {
     final (:folder, :name) = splitOff(at);
     if (name.isEmpty) return false;
     final place = (fs: folder.fs, path: _in(folder.path, name));
-    for (final way in await _ways(place)) {
+    for (final way in await _checkedWays(place)) {
       if (await _isFolderLink(way.fs, way.noLinks, way.path)) return true;
     }
     return false;
@@ -378,7 +396,7 @@ class ServerLinks {
     bool Function()? stopped,
     void Function(int folders)? looked,
   }) async {
-    for (final way in await _ways(at)) {
+    for (final way in await _checkedWays(at)) {
       final found = await _linksIn(
         way,
         filter: filter,
@@ -398,6 +416,7 @@ class ServerLinks {
   /// answer is null too.
   Future<String?> linkInRename(Place at) async {
     if (await _without(at.fs, 0) == null) return null;
+    await _requireSafeLinkEngine();
     try {
       // Of several remotes, only when all of them can do it.
       final features = (await _ops.fsInfo(at.fs))['Features'];
@@ -624,7 +643,7 @@ class ServerLinks {
     bool Function()? stopped,
     bool begun = false,
   }) async {
-    final ways = await _ways(at);
+    final ways = await _checkedWays(at);
     var left = ways.isEmpty;
     var there = false;
     final links = <(_Way, String)>[];
@@ -669,7 +688,7 @@ class ServerLinks {
   /// it that it cannot delete. False when it is none.
   Future<bool> clearBroken(Place at) async {
     var done = false;
-    for (final way in await _ways(at)) {
+    for (final way in await _checkedWays(at)) {
       if (await _ops.stat(way.noLinks, way.path) != null) continue;
       if ((await _ops.stat(way.fs, way.path))?.isDir ?? true) continue;
       await _unlink(way, way.path);

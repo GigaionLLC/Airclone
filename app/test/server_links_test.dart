@@ -27,6 +27,8 @@ class _Ready extends EngineController {
 class _Engine implements RcloneClient, ObjectUploader {
   _Engine(this.nodes);
 
+  String version = 'v1.76.1';
+
   final Map<String, String> nodes;
   final config = <String, Map<String, Object?>>{
     'srv': {'type': 'sftp'},
@@ -130,6 +132,7 @@ class _Engine implements RcloneClient, ObjectUploader {
     Map<String, dynamic>? params,
   ]) async {
     final p = params ?? const {};
+    if (method == 'core/version') return {'version': version};
     if (method == 'config/get') return {...?config[p['name']]};
     final fs = '${p['fs'] ?? p['dstFs'] ?? ''}';
     if (method == 'operations/fsinfo') {
@@ -445,6 +448,15 @@ void main() {
       ...{'real': '/', 'top/39/s/lnk': '>real'},
     });
     const top = (fs: 'srv:', path: 'top');
+
+    test('an older engine refuses a link-sensitive search', () async {
+      final e = wide()..version = 'v1.75.2';
+      await expectLater(
+        ServerLinks(e).linkIn(top),
+        throwsA(isA<RcloneException>().having(
+          (error) => error.message, 'message', contains('1.76.1 or newer'))),
+      );
+    });
 
     test('opens no more connections than the engine for one tree', () async {
       final e = wide();

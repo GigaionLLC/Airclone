@@ -30,6 +30,7 @@ class _Client implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'core/version') return {'version': 'v1.76.1'};
     asked.add('$method ${params?['fs']}');
     switch (method) {
       case 'operations/rmdir' when rmdirFails != null:
