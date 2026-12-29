@@ -348,6 +348,9 @@ jobs:
         # test also reads the workflows: no release job may go on without its
         # library, and none may ask for our own Mac for a fork or Dependabot.
         run: python tool/test_release_engine.py
+      - name: Test the engine version check of a release
+        working-directory: .
+        run: python tool/test_check_engine_version.py
       - name: Test the console-program check of a release
         working-directory: .
         # tool/release_cli.py looks for airclone-cli in the desktop packages,

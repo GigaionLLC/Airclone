@@ -1790,7 +1790,7 @@ jobs:
             CC="$NDK_BIN/$3${NDK_API}-clang" \
             CGO_LDFLAGS='-fuse-ld=lld -Wl,--hash-style=both -s' \
             go build -tags 'android noselfupdate' -trimpath \
-              -ldflags '-s -w -buildid=' \
+              -ldflags "-s -w -buildid= -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" \
               -o "$JNI/$1/librclone.so" github.com/rclone/rclone
           }
           build arm64-v8a   arm64 aarch64-linux-android
@@ -1842,11 +1842,6 @@ jobs:
       - run: flutter build apk --release
       - name: Rename universal APK
         run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/airclone-android-universal.apk
-      - uses: actions/upload-artifact@v7
-        with:
-          name: airclone-android-apk
-          # Glob catches the per-ABI files AND airclone-android-universal.apk.
-          path: app/build/app/outputs/flutter-apk/airclone-android-*.apk
       # Google Play upload artifact: Play only accepts App Bundles (.aab) for
       # new apps and generates per-device APKs (incl. per-ABI engine splits)
       # server-side. Signed with the same keystore, which acts as the Play
@@ -1855,16 +1850,25 @@ jobs:
       # AIRCLONE_PLAY marks it as the copy from Google Play, which must not link
       # to a download elsewhere (state/build_flavor.dart). Never on the APKs.
       - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true
-      - uses: actions/upload-artifact@v7
-        with:
-          name: airclone-playstore-aab
-          path: app/build/app/outputs/bundle/release/app-release.aab
       - name: The engine is in every one of them
         run: |
           ln -s app-release.aab build/app/outputs/bundle/release/airclone-playstore.aab
           python3 ../tool/release_engine.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
+      # Without fs.Version the engine calls itself "vX.Y.Z-DEV" (1.4.2 did).
+      - name: The engine in each of them says its version
+        run: python3 ../tool/check_engine_version.py "$RCLONE_VERSION" build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
       - name: The command line and Assistant access are in none of them
         run: python3 ../tool/release_mobile.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
+      # Only now: a file that failed a check above can be downloaded nowhere.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: airclone-android-apk
+          # Glob catches the per-ABI files AND airclone-android-universal.apk.
+          path: app/build/app/outputs/flutter-apk/airclone-android-*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: airclone-playstore-aab
+          path: app/build/app/outputs/bundle/release/app-release.aab
       # Publishing to Google Play is NOT automatic, and deliberately so.
       #
       # Until v0.8.3 this job uploaded the AAB to open testing on every `v*`
