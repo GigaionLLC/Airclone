@@ -1,0 +1,11 @@
+*.apk
+*.apks
+*.aab
+*.so
+**/jniLibs/
+*.log
+*.zip
+.gradle/
+build/
+local.properties
+**/build/
