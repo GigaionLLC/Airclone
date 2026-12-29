@@ -70,9 +70,12 @@ class _Door implements BridgeListener {
   }
 }
 
-/// Waits as long as a busy computer may need.
+/// Waits as long as a busy computer may need. An answer comes only after the
+/// activity log is on the disk, which a busy disk can hold up for seconds. Under
+/// the 30 s of a test, and far under the 120 s after which a question or a call
+/// that nobody ended gives up by itself.
 Future<void> until(bool Function() done) async {
-  for (var i = 0; i < 500 && !done(); i++) {
+  for (var i = 0; i < 2000 && !done(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   expect(done(), true);
