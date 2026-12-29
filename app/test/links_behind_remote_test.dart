@@ -45,6 +45,7 @@ class _Client implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'core/version') return {'os': os, 'version': 'v1.76.1'};
     asked.add('$method ${params?['fs'] ?? params?['name']}');
     return switch (method) {
       'config/get' => {...?configs[params!['name']]},
@@ -52,7 +53,6 @@ class _Client implements RcloneClient {
         method,
         'remove a: directory not empty',
       ),
-      'core/version' => {'os': os},
       _ => {},
     };
   }

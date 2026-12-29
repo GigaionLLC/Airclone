@@ -32,11 +32,12 @@ class ArchiveError implements Exception {
   String toString() => 'ArchiveError: $message';
 }
 
-/// Shown when an extract is refused because the engine predates the fix for
-/// archive entries escaping the destination.
+/// Shown when an extract is refused because the engine predates the escape
+/// and transfer-byte fixes required by the hard size cap.
 const String kArchiveExtractNeedsUpdate =
     'Extracting needs rclone ${RcloneEngine.secureRcloneVersion} or newer: '
-    'older versions can write files outside the destination folder. Update '
+    'older versions lack security fixes or stop valid extracts at the safety '
+    'limit. Update '
     'the engine in Settings, then try again.';
 
 /// True when [cmd] is an `archive extract`.
