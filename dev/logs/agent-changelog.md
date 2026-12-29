@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 03:10] - QR scanner: the camera opens again after the screen turns (Android)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/state/android_native.dart`, `DisplayRotation.kt` (new), `MainActivity.kt`, `app/test/scan_sheet_camera_test.dart`
+
+**Database/API Changes:** Event channel `airclone/display_rotation` (Android)
+
+**Summary:** `camera_android_camerax` 0.7.6+5 (the newest) reads the screen's rotation only when the motion sensor reports a change, which can be before the screen has turned; the preview then stays sideways or upside down until the sensor reports again (at once on a hand-held phone, not on an emulator or a device that lies still). The scanner now closes and opens its camera after a turn; scanned codes of a set stay. 1.4.2's scanner did not have this.
+
 ## [2026-12-29 03:00] - QR scanner: try again after a refused camera, no scan hint under an error
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

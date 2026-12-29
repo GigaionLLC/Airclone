@@ -8,6 +8,7 @@ import android.view.View
 import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -86,6 +87,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // A kept engine must not hold on to this Activity through the handler.
+        flutterEngine?.dartExecutor?.binaryMessenger?.let {
+            EventChannel(it, DisplayRotation.NAME).setStreamHandler(null)
+        }
         alive--
         val engine = flutterEngine
         // Swiped away while files are on their way, or only restarted by the
@@ -127,6 +132,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         native = NativeChannel.register(messenger, applicationContext) { this }
+        // Needs this Activity's display, so it goes when the Activity does.
+        EventChannel(messenger, DisplayRotation.NAME).setStreamHandler(DisplayRotation(this))
         WorkChannel.register(messenger, applicationContext)
     }
 }

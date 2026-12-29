@@ -207,6 +207,10 @@ class _ScanFromDesktopScreenState
 
   bool _disposed = false;
 
+  /// Android's screen turned: see [_reopenCamera].
+  StreamSubscription<Object?>? _rotations;
+  Timer? _reopen;
+
   /// Whether Android would ask for the camera again, asked once per refusal.
   Future<bool>? _canAskAgain;
 
@@ -216,6 +220,7 @@ class _ScanFromDesktopScreenState
   @override
   void initState() {
     super.initState();
+    _rotations = androidDisplayRotations().listen((_) => _reopenSoon());
     // However the camera is opened again (also by the scanner itself, on the
     // way back from Settings), what Android would ask is asked anew.
     _scanner.addListener(() {
@@ -226,6 +231,8 @@ class _ScanFromDesktopScreenState
   @override
   void dispose() {
     _disposed = true;
+    _rotations?.cancel();
+    _reopen?.cancel();
     _scanner.dispose();
     _disposeRenames();
     super.dispose();
@@ -239,6 +246,33 @@ class _ScanFromDesktopScreenState
   }
 
   // --- Scan -----------------------------------------------------------------
+
+  /// Several turns in a row open the camera once, after the last one.
+  void _reopenSoon() {
+    _reopen?.cancel();
+    _reopen = Timer(const Duration(milliseconds: 350), _reopenCamera);
+  }
+
+  /// Closes and opens the camera after the screen has turned: the Android camera
+  /// plugin can keep the rotation from before the turn, and then shows the
+  /// picture sideways or upside down until the camera is opened anew. What is
+  /// collected of a several-code set stays.
+  void _reopenCamera() {
+    if (_disposed || _step != _Step.scanning) return;
+    switch (_scanner.value.status) {
+      case ScannerStatus.running:
+        // Both at once: the scanner opens only after it has closed, and no
+        // moment is left in which the app could go to the background between.
+        unawaited(_scanner.stop());
+        unawaited(_scanner.start());
+      case ScannerStatus.starting:
+        // Opening, perhaps with the rotation from before: look again.
+        _reopenSoon();
+      default:
+        // Closed (in the background) or failed: nothing to turn.
+        break;
+    }
+  }
 
   /// Arm and open the camera: clear any partial chunk collection, re-arm the
   /// one-shot guard, and start the scanner. The permission prompt (Android

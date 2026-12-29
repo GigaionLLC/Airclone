@@ -442,6 +442,74 @@ void main() {
     };
   }
 
+  testWidgets('a turned screen opens the camera again, once', (t) async {
+    final turn = android(t);
+    final camera = _FakeCamera();
+    await open(t, camera);
+    await turn();
+    await settle(t);
+    expect(camera.count('create'), 0, reason: 'nothing to turn before a scan');
+    await scan(t);
+    expect(camera.count('create'), 1);
+
+    // Three turns right after each other.
+    await turn();
+    await turn();
+    await turn();
+    await settle(t);
+    expect(camera.count('create'), 2);
+    expect(camera.count('dispose'), 1);
+    expect(camera.open, isTrue);
+
+    await t.tap(find.byIcon(Icons.close));
+    await settle(t);
+    expect(camera.count('dispose'), 2);
+    await turn();
+    await settle(t);
+    expect(camera.count('create'), 2);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('codes already scanned stay when the screen turns', (t) async {
+    final turn = android(t);
+    final camera = _FakeCamera();
+    await open(t, camera);
+    final code = unlockCode(t);
+    final config = [
+      for (var i = 0; i < 40; i++)
+        '[part$i]\ntype = s3\nsecret_access_key = '
+            '${i * 2654435761 % 1000000}Zx${i}Qw${i * 7}\n',
+    ].join();
+    final parts = (await t.runAsync(
+      () => buildOfflineQrPayloads(config, code, kdf: _cheap, id: 'AB12'),
+    ))!;
+    expect(parts.length, greaterThan(1));
+    await scan(t);
+    await show(
+      t,
+      camera,
+      parts.first,
+      find.textContaining('Scanned 1 of ${parts.length} codes'),
+    );
+
+    await turn();
+    await settle(t);
+    expect(camera.count('create'), 2);
+    expect(
+      find.textContaining('Scanned 1 of ${parts.length} codes'),
+      findsOneWidget,
+    );
+    for (var i = 1; i < parts.length - 1; i++) {
+      await show(
+        t,
+        camera,
+        parts[i],
+        find.textContaining('Scanned ${i + 1} of ${parts.length} codes'),
+      );
+    }
+    await show(t, camera, parts.last, find.text('Review before importing'));
+    expect(camera.open, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('no "point the camera" under a camera error', (t) async {
     final camera = _FakeCamera(none: true);
     await open(t, camera);

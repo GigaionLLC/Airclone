@@ -29,9 +29,17 @@ Future<void> initAndroidIsTelevision() async {
   }
 }
 
+const _rotations = EventChannel('airclone/display_rotation');
+
 /// Asked of Flutter rather than the host, so a widget test can be a phone.
 bool get _onAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// One event each time the screen has turned, while listened to (see
+/// DisplayRotation.kt). Nothing off Android.
+Stream<Object?> androidDisplayRotations() => _onAndroid
+    ? _rotations.receiveBroadcastStream()
+    : const Stream<Object?>.empty();
 
 /// Whether asking for the camera again would show Android's question. False off
 /// Android: iOS asks once only.
