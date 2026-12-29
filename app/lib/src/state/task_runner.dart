@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
 import 'engine_controller.dart';
+import 'file_times.dart';
 import 'jobs_controller.dart';
 import 'paste_flow.dart' show Reader;
 import 'scheduler_controller.dart';
@@ -19,6 +20,12 @@ TransferOptions optionsToRun(TransferTask task) =>
     task.kind == TaskKind.transfer
     ? withScheduledDeleteCap(task.options)
     : backupOptions(task.options);
+
+/// Said instead of running a two-way task whose listings the engine no longer
+/// reads, see [needsFirstSyncAgain].
+const String kNeedsFirstSyncAgain =
+    'Not run: since an update of Airclone this two-way task needs its first '
+    'sync again. Open Airclone and start it from the tasks list.';
 
 /// Starts [task], which the caller has claimed in the [TaskRunGate], and returns
 /// its job. The claim follows that job from here, or ends when this throws. How
@@ -79,26 +86,50 @@ Future<int> startClaimedTask(
 /// dry run: a wrong "made" is worse than another resync.
 ///
 /// Watched through [app], as the run outlives the dialog it was started from.
+///
+/// A first sync that is made again, because the times of files mean something
+/// else now, keeps every file that it replaces, on both sides.
 Future<void> startBaselineRun(
   ProviderContainer app,
   TransferTask task, {
   required String resyncMode,
   required bool dryRun,
 }) async {
+  final times = app.read(fileTimesProvider);
+  final again = needsFirstSyncAgain(
+    task.options,
+    task.srcFs,
+    task.dstFs,
+    times,
+  );
   final jobId = await startClaimedTask(
     app.read,
     task,
-    task.options.copyWith(resyncMode: resyncMode, dryRun: dryRun),
+    task.options.copyWith(
+      resyncMode: resyncMode,
+      dryRun: dryRun,
+      keepsReplacedIn: again ? keptFolderName(DateTime.now()) : null,
+    ),
     forceResync: true,
   );
-  if (!dryRun) _markBaselineOnSuccess(app, task, jobId);
+  if (!dryRun) {
+    _markBaselineOnSuccess(
+      app,
+      task,
+      jobId,
+      hasTimes: times == FileTimes.kept,
+      again: again,
+    );
+  }
 }
 
 void _markBaselineOnSuccess(
   ProviderContainer app,
   TransferTask task,
-  int jobId,
-) {
+  int jobId, {
+  required bool hasTimes,
+  required bool again,
+}) {
   final jobs = app.read(jobsControllerProvider.notifier);
   ProviderSubscription<List<Job>>? watch;
   var over = false;
@@ -125,7 +156,11 @@ void _markBaselineOnSuccess(
               .read(tasksProvider.notifier)
               .update(
                 now.copyWith(
-                  options: now.options.copyWith(baselineEstablished: true),
+                  options: now.options.copyWith(
+                    baselineEstablished: true,
+                    baselineHasTimes: hasTimes,
+                    leavesOutKept: again ? true : null,
+                  ),
                 ),
               );
         }

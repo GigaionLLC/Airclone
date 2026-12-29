@@ -13,6 +13,7 @@ import 'engine_controller.dart';
 import 'file_undo.dart';
 import 'follows_links.dart';
 import 'file_ops.dart';
+import 'file_times.dart';
 import 'host_platform.dart';
 import 'in_browser.dart';
 import 'jobs_controller.dart';
@@ -22,6 +23,7 @@ import 'replacement_check.dart';
 import 'same_place.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
+import 'task_runner.dart' show kNeedsFirstSyncAgain;
 import 'transfer_options.dart';
 
 /// Thrown by a `mayStart` check when a transfer must not start, with what the
@@ -1998,6 +2000,18 @@ class TransferService {
         forceResync ||
         (options.mode == TransferMode.bisync && !options.baselineEstablished);
     final call = buildRcCall(options, srcFs, dstFs, resync: resync);
+    // Whoever asks: the listings of before would be read as if nothing were
+    // there, or with times that are not the files' own.
+    if (!forceResync &&
+        needsFirstSyncAgain(
+          options,
+          srcFs,
+          dstFs,
+          _ref.read(fileTimesProvider),
+        )) {
+      jobs.markDone(job.id, JobStatus.failed, error: kNeedsFirstSyncAgain);
+      return job.id;
+    }
     final from = (fs: srcFs, path: '');
     final to = (fs: dstFs, path: '');
     final tag = SetAside.tagFor(job.id);
@@ -2022,6 +2036,19 @@ class TransferService {
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
+      if (options.keepsReplacedIn != null) {
+        for (final (fs, label) in [(srcFs, srcLabel), (dstFs, dstLabel)]) {
+          if (await _canKeepReplaced(client, fs)) continue;
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error:
+                'Nothing was done: "$label" cannot keep the files that this '
+                'first sync would replace.',
+          );
+          return;
+        }
+      }
       // Always asked: what looks apart may have become one meanwhile.
       if (!options.dryRun) {
         final one = await _isItself(
@@ -2154,6 +2181,18 @@ class TransferService {
   static Remote _whole(String fs) => Remote(name: '', type: '', fs: fs);
 
   /// Whether there is something at the top of [fs] that could be replaced.
+  /// Whether the engine can keep what a sync replaces in another folder of the
+  /// same place. Unknown counts as not.
+  Future<bool> _canKeepReplaced(RcloneClient client, String fs) async {
+    try {
+      final info = await client.rpc('operations/fsinfo', {'fs': fs});
+      final can = info['Features'];
+      return can is Map && (can['Move'] == true || can['Copy'] == true);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _holdsFiles(RcloneClient client, String fs) async {
     try {
       final there = await RcApi(

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'file_times.dart';
+
 /// How a transfer reconciles source and destination. [bisync] is two-way
 /// (keeps both locations mirrored); the rest are one-way.
 enum TransferMode { copy, move, sync, bisync }
@@ -79,6 +81,9 @@ class TransferOptions {
     this.checkAccess = false,
     this.createEmptySrcDirs = false,
     this.baselineEstablished = false,
+    this.baselineHasTimes = false,
+    this.leavesOutKept = false,
+    this.keepsReplacedIn,
     this.includes = const [],
     this.excludes = const [],
     this.filters = const [],
@@ -172,6 +177,19 @@ class TransferOptions {
   /// resync. Until then bisync runs must resync; the scheduler must not fire.
   final bool baselineEstablished;
 
+  /// Whether the baseline was made on Android with file times ([FileTimes]).
+  /// The engine names its listings after that, and the times in older ones are
+  /// when a file was copied; see [needsFirstSyncAgain].
+  final bool baselineHasTimes;
+
+  /// Whether this two-way task leaves the folders alone that its repeated first
+  /// sync kept replaced files in.
+  final bool leavesOutKept;
+
+  /// The folder in which this one first sync keeps what it replaces, on each
+  /// side. Never saved.
+  final String? keepsReplacedIn;
+
   /// `--include` patterns.
   final List<String> includes;
 
@@ -205,6 +223,9 @@ class TransferOptions {
     bool? checkAccess,
     bool? createEmptySrcDirs,
     bool? baselineEstablished,
+    bool? baselineHasTimes,
+    bool? leavesOutKept,
+    String? keepsReplacedIn,
     List<String>? includes,
     List<String>? excludes,
     List<String>? filters,
@@ -232,6 +253,9 @@ class TransferOptions {
     checkAccess: checkAccess ?? this.checkAccess,
     createEmptySrcDirs: createEmptySrcDirs ?? this.createEmptySrcDirs,
     baselineEstablished: baselineEstablished ?? this.baselineEstablished,
+    baselineHasTimes: baselineHasTimes ?? this.baselineHasTimes,
+    leavesOutKept: leavesOutKept ?? this.leavesOutKept,
+    keepsReplacedIn: keepsReplacedIn ?? this.keepsReplacedIn,
     includes: includes ?? this.includes,
     excludes: excludes ?? this.excludes,
     filters: filters ?? this.filters,
@@ -264,6 +288,8 @@ class TransferOptions {
     if (checkAccess) 'checkAccess': checkAccess,
     if (createEmptySrcDirs) 'createEmptySrcDirs': createEmptySrcDirs,
     if (baselineEstablished) 'baselineEstablished': baselineEstablished,
+    if (baselineHasTimes) 'baselineHasTimes': baselineHasTimes,
+    if (leavesOutKept) 'leavesOutKept': leavesOutKept,
     'includes': includes,
     'excludes': excludes,
     'filters': filters,
@@ -302,6 +328,8 @@ class TransferOptions {
       checkAccess: j['checkAccess'] == true,
       createEmptySrcDirs: j['createEmptySrcDirs'] == true,
       baselineEstablished: j['baselineEstablished'] == true,
+      baselineHasTimes: j['baselineHasTimes'] == true,
+      leavesOutKept: j['leavesOutKept'] == true,
       includes: list(j['includes']),
       excludes: list(j['excludes']),
       filters: list(j['filters']),
@@ -557,6 +585,36 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   };
 }
 
+/// What the folders of a repeated first sync are called, before the time.
+const String kKeptFolder = 'Airclone kept';
+
+/// The folder for the run that starts [at].
+String keptFolderName(DateTime at) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '$kKeptFolder ${at.year}-${two(at.month)}-${two(at.day)} '
+      '${two(at.hour)}${two(at.minute)}${two(at.second)}';
+}
+
+String _inside(String fs, String name) =>
+    fs.endsWith(':') || fs.endsWith('/') ? '$fs$name' : '$fs/$name';
+
+/// Whether the two-way task with [o] has to make its first sync again before it
+/// may run: it has a side on this device, and the engine now treats the times
+/// there differently from when its listings were made. [times] is null off
+/// Android and while no engine has started.
+bool needsFirstSyncAgain(
+  TransferOptions o,
+  String path1,
+  String path2,
+  FileTimes? times,
+) =>
+    times != null &&
+    o.mode == TransferMode.bisync &&
+    o.baselineEstablished &&
+    // A folder of this device is a path; a remote has a name in front.
+    (path1.startsWith('/') || path2.startsWith('/')) &&
+    o.baselineHasTimes != (times == FileTimes.kept);
+
 /// Builds the `sync/bisync` call. bisync params are TOP-LEVEL, not `_config`,
 /// except global rclone options like `Metadata` which ride in `_config` (proven
 /// against rclone 1.76.1 over RC). Only non-default values are sent. [resync]
@@ -594,7 +652,18 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   // RC; omit it entirely when off so an engine-wide flag still applies.
   if (o.keepFileDetails) params['_config'] = {'Metadata': true};
 
-  final filter = filterBlock(o);
+  // Only the repeated first sync: a newer time can be that of an old copy.
+  if (resync) {
+    if (o.keepsReplacedIn case final String name) {
+      params['backupDir1'] = _inside(path1, name);
+      params['backupDir2'] = _inside(path2, name);
+    }
+  }
+
+  var filter = filterBlock(o);
+  if (o.leavesOutKept || o.keepsReplacedIn != null) {
+    filter = filterLeavingOut(filter, '$kKeptFolder*');
+  }
   if (filter != null) params['_filter'] = filter;
 
   return (method: 'sync/bisync', params: params);
