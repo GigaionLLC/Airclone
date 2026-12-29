@@ -30,6 +30,14 @@ val releaseKeyPassword = signingValue("keyPassword", "AIRCLONE_KEY_PASSWORD")
 val releaseSigningReady = releaseStorePath != null && releaseStorePassword != null &&
     releaseKeyAlias != null && releaseKeyPassword != null
 
+// The older rclone engines (tool/build_android_engines.py). An APK carries them
+// inside it. The Google Play bundle (AIRCLONE_PLAY_BUNDLE=true) offers each as
+// an on-demand module and is the only build with the Play library. A tree with
+// no engines/ folder, such as F-Droid's, has the current engine only.
+val playBundle = System.getenv("AIRCLONE_PLAY_BUNDLE") == "true"
+val olderEngines = rootProject.file("engines").listFiles()
+    ?.filter { it.isDirectory }?.sorted() ?: emptyList()
+
 android {
     namespace = "app.airclone.airclone"
     // Some transitive androidx deps (e.g. androidx.core 1.17.0) require compiling
@@ -67,6 +75,22 @@ android {
         versionName = flutter.versionName
     }
 
+    sourceSets.getByName("main") {
+        if (playBundle) {
+            // PLAY-BEGIN (tool/fdroid_hooks.py removes this)
+            java.srcDir("src/play/kotlin")
+            // PLAY-END
+        } else {
+            java.srcDir("src/noplay/kotlin")
+            olderEngines.forEach { jniLibs.srcDir(it) }
+        }
+    }
+    // PLAY-BEGIN
+    if (playBundle) {
+        dynamicFeatures += olderEngines.map { ":engine${it.name}" }
+    }
+    // PLAY-END
+
     signingConfigs {
         // Only materialised when the full credential set is present; otherwise
         // the release build type falls back to debug signing below.
@@ -101,7 +125,7 @@ android {
             // only location Android permits exec() from (W^X, targetSdk 29+).
             useLegacyPackaging = true
             // Don't let AGP's strip task touch it: it's a Go binary, not a JNI lib.
-            keepDebugSymbols += "**/librclone.so"
+            keepDebugSymbols += "**/librclone*.so"
         }
     }
 }
@@ -113,6 +137,13 @@ kotlin {
 }
 
 dependencies {
+    // PLAY-BEGIN
+    // Downloads an older engine from Google Play. Not free software, so no
+    // other build has it.
+    if (playBundle) {
+        implementation("com.google.android.play:feature-delivery:2.1.0")
+    }
+    // PLAY-END
     // Background execution of scheduled tasks (DueTasksWorker.kt): one periodic
     // request that boots a headless Flutter engine and runs `--run-due`. The
     // -ktx artifact brings CoroutineWorker + setForeground(). 2.9+ is needed

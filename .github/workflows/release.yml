@@ -1767,36 +1767,21 @@ jobs:
         # synthesized in /tmp at build time), so the default cache lookup would
         # warn on every run and cache nothing.
         with: { go-version: stable, cache: false }
-      # The Android engine: rclone cross-compiled per ABI into jniLibs as a
-      # (fake) shared library named librclone.so. useLegacyPackaging in
-      # build.gradle.kts extracts it to nativeLibraryDir at install, the one
-      # location Android permits exec() from — the app spawns `librclone.so
-      # rcd` exactly like the desktop engine. CGO on (C resolver + system
-      # certs); tags: noselfupdate (self-update can't replace an APK payload).
-      - name: Build rclone engine for Android ABIs
+      # The Android engines: rclone cross-compiled per ABI as (fake) shared
+      # libraries. The current one is librclone.so in jniLibs and each older
+      # one librclone_<series>.so in app/android/engines, all from
+      # dev/rclone-versions.json. useLegacyPackaging in build.gradle.kts
+      # extracts them to nativeLibraryDir at install, the one location Android
+      # permits exec() from. CGO on (C resolver + system certs); tags:
+      # noselfupdate (self-update can't replace an APK payload).
+      - name: Build rclone engines for Android ABIs
         run: |
           # Pin the NDK (matches the local toolchain) instead of trusting
           # whatever "latest" the runner image ships.
           echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" >/dev/null
-          NDK_BIN="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          test -x "$NDK_BIN/aarch64-linux-android${NDK_API}-clang" || { echo "NDK toolchain missing at $NDK_BIN"; exit 1; }
-          mkdir -p /tmp/rclone-build && cd /tmp/rclone-build
-          go mod init rclone-android-build
-          go get github.com/rclone/rclone@${RCLONE_VERSION}
-          JNI="$GITHUB_WORKSPACE/app/android/app/src/main/jniLibs"
-          build() { # <abi> <goarch> <cc-prefix> [GOARM]
-            mkdir -p "$JNI/$1"
-            GOOS=android GOARCH=$2 CGO_ENABLED=1 GOARM=${4:-} \
-            CC="$NDK_BIN/$3${NDK_API}-clang" \
-            CGO_LDFLAGS='-fuse-ld=lld -Wl,--hash-style=both -s' \
-            go build -tags 'android noselfupdate' -trimpath \
-              -ldflags "-s -w -buildid= -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" \
-              -o "$JNI/$1/librclone.so" github.com/rclone/rclone
-          }
-          build arm64-v8a   arm64 aarch64-linux-android
-          build armeabi-v7a arm   armv7a-linux-androideabi 7
-          build x86_64      amd64 x86_64-linux-android
-          ls -lh "$JNI"/*/librclone.so
+          python3 ../tool/build_android_engines.py \
+            --ndk "$ANDROID_HOME/ndk/${NDK_VERSION}" --api "${NDK_API}"
+          du -h android/app/src/main/jniLibs/*/*.so android/engines/*/*/*.so
       - run: flutter pub get
       # Decode the release keystore and export the AIRCLONE_* env vars that
       # build.gradle.kts reads. Skipped when the secret is absent (forks / PRs),
@@ -1849,7 +1834,11 @@ jobs:
       # it is for the Play Console, not for end users (they get the APKs).
       # AIRCLONE_PLAY marks it as the copy from Google Play, which must not link
       # to a download elsewhere (state/build_flavor.dart). Never on the APKs.
+      # AIRCLONE_PLAY_BUNDLE (read by Gradle): the older engines become
+      # on-demand modules, and only this build has the Play library.
       - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true
+        env:
+          AIRCLONE_PLAY_BUNDLE: 'true'
       - name: The engine is in every one of them
         run: |
           ln -s app-release.aab build/app/outputs/bundle/release/airclone-playstore.aab

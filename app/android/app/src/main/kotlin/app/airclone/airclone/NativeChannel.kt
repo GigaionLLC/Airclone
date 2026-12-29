@@ -64,7 +64,9 @@ class NativeChannel private constructor(
             activity: () -> Activity? = { null },
         ): NativeChannel {
             val handler = NativeChannel(context.applicationContext, activity)
-            MethodChannel(messenger, NAME).setMethodCallHandler(handler)
+            handler.channel = MethodChannel(messenger, NAME).also {
+                it.setMethodCallHandler(handler)
+            }
             return handler
         }
     }
@@ -75,6 +77,35 @@ class NativeChannel private constructor(
     private val frameGrabber: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainThread = Handler(Looper.getMainLooper())
 
+    private val engineStore: EngineStore by lazy { EngineStoreImpl(context) }
+
+    /// Answers when the module is installed or cannot be; the bytes go to Dart
+    /// meanwhile as "engineProgress" on this channel.
+    private fun installEngine(call: MethodCall, result: MethodChannel.Result) {
+        val series = call.argument<String>("series")
+        if (series == null) {
+            result.error("bad-args", "series is required", null)
+            return
+        }
+        engineStore.install(
+            series,
+            activity(),
+            progress = { done, total ->
+                channel?.invokeMethod(
+                    "engineProgress",
+                    mapOf("series" to series, "done" to done, "total" to total),
+                )
+            },
+            done = { why, code ->
+                if (why == null) result.success(null)
+                else result.error(why, "Google Play: $code", null)
+            },
+        )
+    }
+
+    /// The channel this handler answers on, for calling back.
+    private var channel: MethodChannel? = null
+
     fun dispose() {
         frameGrabber.shutdownNow()
     }
@@ -84,7 +115,21 @@ class NativeChannel private constructor(
             // The rclone engine ships as an executable named librclone.so inside
             // jniLibs, which the installer extracts to nativeLibraryDir — the one
             // location Android still permits exec() from under W^X (targetSdk 29+).
-            "nativeLibraryDir" -> result.success(context.applicationInfo.nativeLibraryDir)
+            // Asked of the package manager each time: installing an engine
+            // module moves the folder, and on Android 8 the old one is gone at
+            // once, while the context still names it.
+            "nativeLibraryDir" -> result.success(
+                context.packageManager
+                    .getApplicationInfo(context.packageName, 0)
+                    .nativeLibraryDir
+            )
+            // ── Older engines from Google Play (see EngineStore.kt) ──
+            "engineStoreDelivers" -> result.success(engineStore.delivers)
+            "installEngine" -> installEngine(call, result)
+            "removeOtherEngines" -> {
+                engineStore.removeOthers(call.argument<String>("keep"))
+                result.success(null)
+            }
             "externalStorageDir" ->
                 result.success(Environment.getExternalStorageDirectory().absolutePath)
             "hasAllFilesAccess" ->

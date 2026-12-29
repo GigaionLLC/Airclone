@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Play's name for an older-engine module (engine_module/). -->
+    <string name="engine_module_title">Older rclone engine</string>
+</resources>

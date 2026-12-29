@@ -3,6 +3,9 @@
 
     python tool/release_engine.py airclone-windows-x64.zip airclone-macos.zip ...
 
+The Android files carry the older engines too (dev/rclone-versions.json): the
+APKs inside, the Play bundle each as a module of its own.
+
 A build without its engine finishes, starts, and is as good as useless. It has
 gone out more than once behind a green run (v0.5.0 to v0.5.2, AGENT.md rule 9),
 and until 1.2.1 a release whose Mac library had not been built still made an
@@ -25,12 +28,25 @@ import sys
 import tarfile
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_android_engines  # noqa: E402
+import engine_versions  # noqa: E402
+
 # Every engine is 70 MB or more. What is far smaller is not one.
 SMALLEST = 20 * 1024 * 1024
 
 WINDOWS = ("rclone.exe", "librclone.dll")
 LINUX = ("rclone", "librclone.so")
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
+
+OLDER = tuple(build_android_engines.series_digits(v["version"])
+              for v in engine_versions.read()["older"])
+
+
+def apk_engines(abi: str) -> tuple[str, ...]:
+    return (f"lib/{abi}/librclone.so",
+            *(f"lib/{abi}/librclone_{d}.so" for d in OLDER))
+
 
 ENGINES: dict[str, tuple[str, ...]] = {
     "airclone-windows-x64.zip": WINDOWS,
@@ -39,9 +55,11 @@ ENGINES: dict[str, tuple[str, ...]] = {
                            "Airclone.app/Contents/Frameworks/librclone.dylib"),
     "airclone-linux-x64.tar.gz": LINUX,
     "airclone-linux-arm64.tar.gz": LINUX,
-    "airclone-android-universal.apk": tuple(f"lib/{a}/librclone.so" for a in ABIS),
-    "airclone-playstore.aab": tuple(f"base/lib/{a}/librclone.so" for a in ABIS),
-    **{f"airclone-android-{a}.apk": (f"lib/{a}/librclone.so",) for a in ABIS},
+    "airclone-android-universal.apk": tuple(e for a in ABIS for e in apk_engines(a)),
+    "airclone-playstore.aab": tuple(
+        [f"base/lib/{a}/librclone.so" for a in ABIS]
+        + [f"engine{d}/lib/{a}/librclone_{d}.so" for d in OLDER for a in ABIS]),
+    **{f"airclone-android-{a}.apk": apk_engines(a) for a in ABIS},
 }
 
 
