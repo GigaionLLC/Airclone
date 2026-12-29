@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:airclone/src/state/config_io.dart'
-    show Argon2Params, ConfigModel;
+    show Argon2Params, ConfigModel, ImportDecision;
 import 'package:airclone/src/state/config_transfer_controller.dart';
 import 'package:airclone/src/state/offline_qr.dart';
 import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
@@ -153,6 +153,12 @@ class _NoRemotes extends ConfigTransferController {
 
   @override
   Future<ConfigModel> activeConfigModel() async => {};
+
+  @override
+  Future<MergeReport> applyMerge(
+    ConfigModel incoming,
+    List<ImportDecision> plan,
+  ) async => MergeReport(created: [...incoming.keys], failed: const []);
 }
 
 const _cheap = Argon2Params(memory: 16, iterations: 1, parallelism: 1);
@@ -314,6 +320,41 @@ void main() {
     }
     await show(t, camera, parts.last, find.text('Review before importing'));
     expect(camera.calls, contains('dispose'));
+  });
+
+  testWidgets('after a large import, Done can be reached', (t) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    // Wide enough for the test font, which is wider than any real one.
+    t.view.physicalSize = const Size(500, 700);
+    final code = unlockCode(t);
+    final config = [
+      for (var i = 0; i < 40; i++) '[many$i]\ntype = local\n',
+    ].join();
+    final parts = await t.runAsync(
+      () => buildOfflineQrPayloads(config, code, kdf: _cheap, id: 'CD34'),
+    );
+    await scan(t);
+    for (final (i, part) in parts!.indexed) {
+      await show(
+        t,
+        camera,
+        part,
+        i == parts.length - 1
+            ? find.text('Review before importing')
+            : find.textContaining('Scanned ${i + 1} of'),
+      );
+    }
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Merge'));
+    await t.tap(find.widgetWithText(FilledButton, 'Merge'));
+    await settle(t);
+
+    expect(t.takeException(), isNull, reason: 'nothing overflows');
+    await t.ensureVisible(find.text('Done'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    expect(find.text('Import QR Config'), findsNothing);
   });
 
   testWidgets('a foreign code is said; the camera stops', (t) async {

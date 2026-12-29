@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 01:30] - The QR scanner is tested on the simulator and on macOS
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/integration_test/qr_scanner_test.dart` (new), `dev/macos/check-camera-app.sh` (new), `.github/workflows/ios-verify.yml`, `.github/workflows/macos-runner.yml`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/test/scan_sheet_camera_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** CI runs pictures of exported QR codes through the scanner's own frame path on the native decoder, the screen without a camera, and a check of the built apps (camera only). The test found that the scanner's report of a large import did not scroll; it does now.
+
 ## [2026-12-28 23:20] - The weekly CI run uses GitHub's Mac
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

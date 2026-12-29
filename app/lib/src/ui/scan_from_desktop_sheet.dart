@@ -1009,7 +1009,8 @@ class _ScanFromDesktopScreenState
   Widget _reportView(AircloneColors c) {
     final report = _report;
     final ok = report?.allOk ?? true;
-    return Padding(
+    // Scrolls: a large import has more rows than a phone is high.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(Space.x5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
