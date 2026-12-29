@@ -57,14 +57,16 @@ def dart_source(data):
     ]
     for name, item in [("current", data["current"]),
                        *[(f"older{i}", v) for i, v in enumerate(data["older"], 1)]]:
-        lines.append(f"const {name}EngineVersion = PinnedEngineVersion(")
-        lines.append(f"  '{item['version']}', '{item['released']}', {{")
-        lines.extend(f"    '{triple}': '{item['sha256'][triple]}'," for triple in TRIPLES)
-        lines.extend(["  },", ");", ""])
+        lines.append(
+            f"const {name}EngineVersion = PinnedEngineVersion("
+            f"'{item['version']}', '{item['released']}', {{")
+        for triple in TRIPLES:
+            lines.extend([f"  '{triple}':", f"      '{item['sha256'][triple]}',"])
+        lines.extend(["});", ""])
     lines.extend([
         "const pinnedEngineVersions = <PinnedEngineVersion>[",
-        "  currentEngineVersion, older1EngineVersion,",
-        "  older2EngineVersion, older3EngineVersion,", "];", "",
+        "  currentEngineVersion,", "  older1EngineVersion,",
+        "  older2EngineVersion,", "  older3EngineVersion,", "];", "",
         "PinnedEngineVersion? pinnedEngineForSeries(String series) {",
         "  for (final item in pinnedEngineVersions) {",
         "    if (item.series == series) return item;",

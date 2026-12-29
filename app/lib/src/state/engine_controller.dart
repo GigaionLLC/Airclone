@@ -10,7 +10,6 @@ import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/beta_engine.dart';
 import '../rclone/engine_versions.dart';
-import '../rclone/engine_version_source.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
 import '../rclone/startup_probe_memory.dart';
@@ -690,15 +689,17 @@ class EngineController extends Notifier<EngineUi> {
       await _noteBetaGivenUp(beta, 'The program is missing or does not run.');
     }
     final pin = pinnedEngineForSeries(choice?.series ?? '');
-    if (betas != null && pin != null &&
+    if (betas != null &&
+        pin != null &&
         await betas.worksStable(pin, startupMemory: await _startupMemory())) {
       _selectedStable = pin.version;
-      final EngineVersionSource source = betas;
-      return source.installedProgram(pin);
+      return betas.installedProgram(pin);
     }
     if (pin != null) {
-      await _noteBetaGivenUp(pin.version,
-          'The chosen program is missing or does not run.');
+      await _noteBetaGivenUp(
+        pin.version,
+        'The chosen program is missing or does not run.',
+      );
     }
     return _findStable();
   }
@@ -844,8 +845,7 @@ class EngineController extends Notifier<EngineUi> {
     }
     _changing = true;
     try {
-      final EngineVersionSource source = engines;
-      await source.makeAvailable(pin, onStatus: onStatus);
+      await engines.installStable(pin, onStatus: onStatus);
       if (!await mayRestart()) return false;
       onStatus?.call('Restarting the engine…');
       final before = await engines.choice();
@@ -1334,6 +1334,13 @@ bool isWrongConfigPassword(Object error) {
 }
 
 /// Whether this Airclone can run betas of rclone.
+/// Whether a version of the engine may be chosen here, a beta or not.
+final engineChoiceAllowedProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(betaEngineAllowedProvider) ||
+      (BetaEngines.platformSource()?.canChoose ?? false),
+);
+
 final betaEngineAllowedProvider = Provider<bool>(
   (_) => BetaEngines.allowedHere,
 );

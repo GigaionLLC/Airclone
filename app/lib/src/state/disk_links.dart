@@ -33,8 +33,10 @@ class DiskLinks {
     final version = await RcApi(_client).core.version();
     if (version == null ||
         RcloneEngine.compareRcloneVersions(version, '1.76.1') < 0) {
-      throw RcloneException('core/version',
-          'This link action needs rclone 1.76.1 or newer. Nothing was changed.');
+      throw RcloneException(
+        'core/version',
+        'This link action needs rclone 1.76.1 or newer. Nothing was changed.',
+      );
     }
   }
 

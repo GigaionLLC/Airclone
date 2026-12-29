@@ -453,8 +453,13 @@ void main() {
       final e = wide()..version = 'v1.75.2';
       await expectLater(
         ServerLinks(e).linkIn(top),
-        throwsA(isA<RcloneException>().having(
-          (error) => error.message, 'message', contains('1.76.1 or newer'))),
+        throwsA(
+          isA<RcloneException>().having(
+            (error) => error.message,
+            'message',
+            contains('1.76.1 or newer'),
+          ),
+        ),
       );
     });
 

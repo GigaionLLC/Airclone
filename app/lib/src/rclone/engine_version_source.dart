@@ -9,23 +9,15 @@ enum EngineDelivery { download, insideApp, store }
 abstract interface class EngineVersionSource {
   EngineDelivery get delivery;
   bool get canChoose;
-  Future<void> makeAvailable(PinnedEngineVersion pin, {
+  Future<void> makeAvailable(
+    PinnedEngineVersion pin, {
     void Function(String message)? onStatus,
   });
   Future<String?> installedProgram(PinnedEngineVersion pin);
 }
 
-/// A Store or bundled build reports its running version, but cannot fetch code.
-class FixedEngineVersionSource implements EngineVersionSource {
-  const FixedEngineVersionSource(this.delivery);
-  @override
-  final EngineDelivery delivery;
-  @override
-  bool get canChoose => false;
-  @override
-  Future<String?> installedProgram(PinnedEngineVersion pin) async => null;
-  @override
-  Future<void> makeAvailable(PinnedEngineVersion pin, {
-    void Function(String message)? onStatus,
-  }) async => throw StateError('This build receives rclone with the app.');
-}
+/// The source of this platform when it is not the download that
+/// `BetaEngines` does itself: Android, where the older engines come inside the
+/// APK or from the store. Null for none. A function, because the headless and
+/// background entry points must find it too, without anything set up first.
+EngineVersionSource? deliveredEngineSource() => null;

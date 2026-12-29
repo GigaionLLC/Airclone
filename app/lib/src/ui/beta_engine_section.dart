@@ -53,7 +53,11 @@ String betaGivenUpText(BetaChoice choice) =>
     'stable engine.';
 
 Future<bool> confirmOlderEngine(
-    BuildContext context, PinnedEngineVersion pin, List<String> unavailable) async =>
+  BuildContext context,
+  PinnedEngineVersion pin,
+  List<String> unavailable, {
+  required bool downloads,
+}) async =>
     await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -67,8 +71,8 @@ Future<bool> confirmOlderEngine(
             'Archive extraction and actions that depend on newer link handling '
             'are unavailable while it runs. Some newer clouds may not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
-            'Airclone keeps the current engine and checks the download against '
-            'its own pinned SHA256 value before changing.',
+            'You can go back to ${currentEngineVersion.version} at any time.'
+            '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
           ),
           actions: [
             TextButton(
@@ -83,7 +87,8 @@ Future<bool> confirmOlderEngine(
           ],
         ),
       ),
-    ) ?? false;
+    ) ??
+    false;
 
 /// The stable engine that would run without the beta, for comparing the two.
 @visibleForTesting
@@ -209,18 +214,27 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
 
   Future<void> _usePinned(PinnedEngineVersion pin) => _run(() async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final delivered = BetaEngines.platformSource() != null;
     final unavailable = await container
         .read(engineControllerProvider.notifier)
         .unsupportedRemotesFor(pin);
     if (!mounted ||
-        !await _ask(() => confirmOlderEngine(context, pin, unavailable))) {
+        !await _ask(
+          () => confirmOlderEngine(
+            context,
+            pin,
+            unavailable,
+            downloads: !delivered,
+          ),
+        )) {
       return _say();
     }
     final used = await container
         .read(engineControllerProvider.notifier)
         .usePinnedStable(
           pin,
-          mayRestart: () => _ask(() => confirmEngineRestart(context, container)),
+          mayRestart: () =>
+              _ask(() => confirmEngineRestart(context, container)),
           onStatus: (message) => _say(busy: message),
         );
     if (!used) return _say(done: 'Nothing was changed.');
@@ -264,12 +278,14 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
         ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
     final using = choice.version;
     final series = choice.series;
+    final betas = ref.watch(betaEngineAllowedProvider);
     final settings = ref.watch(settingsControllerProvider);
     final faint = TextStyle(color: c.textFaint, fontSize: 11);
     final small = TextStyle(color: c.textMuted, fontSize: 12);
     Widget gap() => const SizedBox(height: Space.x2);
 
-    if (using == null && series == null &&
+    if (using == null &&
+        series == null &&
         settings.engineMode == EngineMode.inProcess &&
         librcloneLibraryAvailable()) {
       return Padding(
@@ -313,22 +329,25 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
                 value: pin.series,
                 child: Text('${pin.version} (older)'),
               ),
-            const DropdownMenuItem(value: 'beta', child: Text('Beta')),
+            if (betas)
+              const DropdownMenuItem(value: 'beta', child: Text('Beta')),
           ],
-          onChanged: !idle ? null : (wanted) {
-            if (wanted == 'beta') {
-              setState(() => _open = true);
-            } else if (wanted == currentEngineVersion.series) {
-              if (using == null && series == null) {
-                setState(() => _open = false);
-              } else {
-                _back();
-              }
-            } else if (wanted != null) {
-              final pin = pinnedEngineForSeries(wanted);
-              if (pin != null) _usePinned(pin);
-            }
-          },
+          onChanged: !idle
+              ? null
+              : (wanted) {
+                  if (wanted == 'beta') {
+                    setState(() => _open = true);
+                  } else if (wanted == currentEngineVersion.series) {
+                    if (using == null && series == null) {
+                      setState(() => _open = false);
+                    } else {
+                      _back();
+                    }
+                  } else if (wanted != null) {
+                    final pin = pinnedEngineForSeries(wanted);
+                    if (pin != null) _usePinned(pin);
+                  }
+                },
         ),
         if (choice.left != null) ...[
           gap(),
