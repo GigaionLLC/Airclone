@@ -1790,7 +1790,7 @@ jobs:
             CC="$NDK_BIN/$3${NDK_API}-clang" \
             CGO_LDFLAGS='-fuse-ld=lld -Wl,--hash-style=both -s' \
             go build -tags 'android noselfupdate' -trimpath \
-              -ldflags '-s -w -buildid=' \
+              -ldflags "-s -w -buildid= -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" \
               -o "$JNI/$1/librclone.so" github.com/rclone/rclone
           }
           build arm64-v8a   arm64 aarch64-linux-android
@@ -1863,6 +1863,9 @@ jobs:
         run: |
           ln -s app-release.aab build/app/outputs/bundle/release/airclone-playstore.aab
           python3 ../tool/release_engine.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
+      # Without fs.Version the engine calls itself "vX.Y.Z-DEV" (1.4.2 did).
+      - name: The engine in each of them says its version
+        run: python3 ../tool/check_engine_version.py "$RCLONE_VERSION" build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
       - name: The command line and Assistant access are in none of them
         run: python3 ../tool/release_mobile.py build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab
       # Publishing to Google Play is NOT automatic, and deliberately so.

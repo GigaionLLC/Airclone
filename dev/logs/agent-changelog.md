@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `release.yml`, `ci.yml`, `dev/android/build-rclone.ps1`, `tool/check_engine_version.py` and its test (new)
+
+**Database/API Changes:** none (the engine's version, and so its User-Agent, lose `-DEV`)
+
+**Summary:** The Android builds did not set `fs.Version`, so rclone called itself `v1.76.1-DEV`. They do now, and the release checks the engine inside every APK and the AAB.
+
 ## [2026-12-29 07:55] - Android: after a new Activity, the scanner gets its camera back and Back works
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
