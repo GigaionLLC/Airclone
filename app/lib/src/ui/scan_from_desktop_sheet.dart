@@ -13,7 +13,8 @@ import 'package:flutter_zxing/scanner.dart'
         CameraResolution,
         ScanWindow,
         ScannerController,
-        ScannerException;
+        ScannerException,
+        ScannerStatus;
 
 import '../state/android_native.dart';
 import '../state/build_flavor.dart';
@@ -206,8 +207,21 @@ class _ScanFromDesktopScreenState
 
   bool _disposed = false;
 
+  /// Whether Android would ask for the camera again, asked once per refusal.
+  Future<bool>? _canAskAgain;
+
   ConfigTransferController get _ctrl =>
       ref.read(configTransferControllerProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    // However the camera is opened again (also by the scanner itself, on the
+    // way back from Settings), what Android would ask is asked anew.
+    _scanner.addListener(() {
+      if (_scanner.value.status == ScannerStatus.starting) _canAskAgain = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -646,49 +660,71 @@ class _ScanFromDesktopScreenState
           errorBuilder: (context, error) => _cameraError(c, error),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.all(Space.x4),
-        child: _chunkTotal > 0
-            // Multi-QR in progress: show how many chunks are still to scan.
-            ? Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(Radii.sm),
-                    child: LinearProgressIndicator(
-                      value: _chunks.length / _chunkTotal,
-                      minHeight: 4,
-                      backgroundColor: c.surfaceSunken,
-                    ),
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Scanned ${_chunks.length} of $_chunkTotal codes — keep '
-                    'pointing at the rest (any order).',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Icon(Icons.qr_code_scanner, size: 24, color: c.primary),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Point the camera at the QR your computer is showing '
-                    '(Export QR Config). It opens automatically.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: c.textMuted, fontSize: 13),
-                  ),
-                ],
-              ),
+      // Not under a camera error: there is nothing to point then.
+      ValueListenableBuilder(
+        valueListenable: _scanner,
+        builder: (context, state, _) => state.status == ScannerStatus.error
+            ? const SizedBox.shrink()
+            : _scanHint(c),
       ),
     ],
   );
 
+  Widget _scanHint(AircloneColors c) => Padding(
+    padding: const EdgeInsets.all(Space.x4),
+    child: _chunkTotal > 0
+        // Multi-QR in progress: show how many chunks are still to scan.
+        ? Column(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.sm),
+                child: LinearProgressIndicator(
+                  value: _chunks.length / _chunkTotal,
+                  minHeight: 4,
+                  backgroundColor: c.surfaceSunken,
+                ),
+              ),
+              const SizedBox(height: Space.x2),
+              Text(
+                'Scanned ${_chunks.length} of $_chunkTotal codes — keep '
+                'pointing at the rest (any order).',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
+            ],
+          )
+        : Column(
+            children: [
+              Icon(Icons.qr_code_scanner, size: 24, color: c.primary),
+              const SizedBox(height: Space.x2),
+              Text(
+                'Point the camera at the QR your computer is showing '
+                '(Export QR Config). It opens automatically.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
+            ],
+          ),
+  );
+
   Widget _cameraError(AircloneColors c, ScannerException error) {
     final denied = error is CameraPermissionException;
+    if (!denied) return _cameraErrorText(c, denied: false, canAsk: false);
+    return FutureBuilder<bool>(
+      future: _canAskAgain ??= androidCanAskForCamera(),
+      builder: (context, asked) =>
+          _cameraErrorText(c, denied: true, canAsk: asked.data ?? false),
+    );
+  }
+
+  Widget _cameraErrorText(
+    AircloneColors c, {
+    required bool denied,
+    required bool canAsk,
+  }) {
     return Center(
-      child: Padding(
+      // Scrolls: a phone held sideways leaves little height.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Space.x5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -705,7 +741,10 @@ class _ScanFromDesktopScreenState
             ),
             const SizedBox(height: Space.x2),
             Text(
-              denied
+              canAsk
+                  ? 'Airclone needs the camera to scan the QR code. Try again '
+                        'and allow it, or use "Import File Config" instead.'
+                  : denied
                   ? 'Airclone needs the camera to scan the QR code. Turn it on '
                         'in the device Settings → Apps → Airclone → Permissions, '
                         'then come back — or use "Import File Config" instead.'
@@ -714,6 +753,14 @@ class _ScanFromDesktopScreenState
               textAlign: TextAlign.center,
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
+            if (canAsk) ...[
+              const SizedBox(height: Space.x4),
+              FilledButton.icon(
+                onPressed: () => unawaited(_scanner.start()),
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: const Text('Try again'),
+              ),
+            ],
           ],
         ),
       ),

@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 03:00] - QR scanner: try again after a refused camera, no scan hint under an error
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/state/android_native.dart`, `NativeChannel.kt`, `app/test/scan_sheet_camera_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** `airclone/native` method `canAskForCamera` (Android)
+
+**Summary:** After one refusal Android still asks, so the camera error offers Try again; refused for good, and on iPhone, it names Settings as before. "Point the camera..." no longer stands under a camera error.
+
 ## [2026-12-29 01:30] - The QR scanner is tested on the simulator and on macOS
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

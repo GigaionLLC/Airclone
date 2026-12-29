@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:airclone/src/state/config_io.dart'
     show Argon2Params, ConfigModel, ImportDecision;
@@ -9,6 +8,7 @@ import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_zxing/core.dart' show warmUpBarcodeEngine;
@@ -106,7 +106,9 @@ class _FakeCamera extends CameraPlatform {
 
   void show(CameraImageData frame) => _frames.add(frame);
 
-  bool get open => calls.contains('create') && !calls.contains('dispose');
+  int count(String call) => calls.where((c) => c == call).length;
+
+  bool get open => count('create') > count('dispose');
 }
 
 /// One camera frame with [text] as a QR in the middle: the brightness plane of
@@ -168,6 +170,16 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await warmUpBarcodeEngine();
+  });
+
+  // Tests count as Android: its screen is there, and does not turn by itself.
+  setUp(() {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockStreamHandler(
+      const EventChannel('airclone/display_rotation'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
   });
 
   /// Lets the camera's turns run. Opening and closing wait on streams, which
@@ -398,4 +410,75 @@ void main() {
     await t.tap(find.byIcon(Icons.close));
     await settle(t);
   });
+
+  /// Android's side of the screen: its turns, and whether it would ask for the
+  /// camera once more. Returns the function that turns the screen.
+  Future<void> Function() android(WidgetTester t, {bool canAsk = false}) {
+    const rotations = EventChannel('airclone/display_rotation');
+    const native = MethodChannel('airclone/native');
+    final messenger = t.binding.defaultBinaryMessenger;
+    MockStreamHandlerEventSink? sink;
+    var rotation = 0;
+    messenger.setMockStreamHandler(
+      rotations,
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          sink = events;
+        },
+      ),
+    );
+    messenger.setMockMethodCallHandler(
+      native,
+      (call) async => call.method == 'canAskForCamera' ? canAsk : null,
+    );
+    addTearDown(() {
+      messenger.setMockStreamHandler(rotations, null);
+      messenger.setMockMethodCallHandler(native, null);
+    });
+    return () async {
+      rotation = (rotation + 1) % 4;
+      sink?.success(rotation);
+      await t.pump(const Duration(milliseconds: 20));
+    };
+  }
+
+  testWidgets('no "point the camera" under a camera error', (t) async {
+    final camera = _FakeCamera(none: true);
+    await open(t, camera);
+    await scan(t);
+    expect(find.text("Couldn't start the camera"), findsOneWidget);
+    expect(find.textContaining('Point the camera'), findsNothing);
+  });
+
+  testWidgets('after one refusal Android is asked once more', (t) async {
+    android(t, canAsk: true);
+    final camera = _FakeCamera(refuse: true);
+    await open(t, camera);
+    await scan(t);
+    expect(find.textContaining('Turn it on'), findsNothing);
+    expect(camera.count('create'), 1);
+    await t.tap(find.text('Try again'));
+    await settle(t);
+    expect(camera.count('create'), 2);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('refused for good: the way through Settings, no button', (
+    t,
+  ) async {
+    android(t);
+    final camera = _FakeCamera(refuse: true);
+    await open(t, camera);
+    await scan(t);
+    expect(find.textContaining('Turn it on'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('an iPhone never asks twice', (t) async {
+    android(t, canAsk: true);
+    final camera = _FakeCamera(refuse: true);
+    await open(t, camera);
+    await scan(t);
+    expect(find.textContaining('Turn it on'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

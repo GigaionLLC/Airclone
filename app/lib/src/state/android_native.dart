@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +26,21 @@ Future<void> initAndroidIsTelevision() async {
   } catch (_) {
     // An old build without the method, or a channel failure. Staying false
     // means a TV renders the existing touch shell - degraded, not broken.
+  }
+}
+
+/// Asked of Flutter rather than the host, so a widget test can be a phone.
+bool get _onAndroid =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Whether asking for the camera again would show Android's question. False off
+/// Android: iOS asks once only.
+Future<bool> androidCanAskForCamera() async {
+  if (!_onAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('canAskForCamera') ?? false;
+  } catch (_) {
+    return false;
   }
 }
 
