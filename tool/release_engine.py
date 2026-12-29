@@ -72,6 +72,19 @@ def contents(path: str) -> dict[str, int]:
         return {i.filename: i.file_size for i in z.infolist()}
 
 
+def not_allowed(name: str, inside: dict[str, int]) -> list[str]:
+    """What must not be in the Android file called [name]."""
+    found = []
+    if name.endswith(".apk"):
+        # Google Play's library is not free software; only the bundle has it.
+        found += [f"{f} is Google Play's library, which only the Play bundle has"
+                  for f in inside if f.endswith("feature-delivery.properties")]
+    if name.endswith(".aab"):
+        found += [f"{f} is in the base, not in a module of its own" for f in inside
+                  if f.startswith("base/lib/") and "librclone_" in f]
+    return found
+
+
 def missing(path: str) -> list[str]:
     """What is wrong with the file at [path]."""
     inside = contents(path)
@@ -90,11 +103,11 @@ def main(paths: list[str]) -> int:
     for path in paths:
         name = os.path.basename(path)
         try:
-            wrong = missing(path)
+            wrong = missing(path) + not_allowed(name, contents(path))
         except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError) as e:
             wrong = [f"cannot be read: {e}"]
         for w in wrong:
-            print(f"::error::{name} has no complete rclone engine: {w}")
+            print(f"::error::{name} is not as a release has to be: {w}")
         if not wrong:
             print(f"  engine   {name}")
         bad += bool(wrong)
