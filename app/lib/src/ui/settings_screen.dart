@@ -2015,8 +2015,9 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     final engineChoice = ref.watch(betaChoiceProvider).valueOrNull;
     final choseBeta = engineChoice?.version != null;
     final choseVersion = choseBeta || engineChoice?.series != null;
-    final oldPin = pinnedEngineVersions.where((pin) =>
-        running != null && running.contains(pin.version)).firstOrNull;
+    final oldPin = pinnedEngineVersions
+        .where((pin) => running != null && running.contains(pin.version))
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2079,7 +2080,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
         ],
-        if (oldPin != null && oldPin.version != currentEngineVersion.version) ...[
+        if (oldPin != null &&
+            oldPin.version != currentEngineVersion.version) ...[
           const SizedBox(height: Space.x1),
           Text(
             '${oldPin.version} was released ${oldPin.released}. It has known '
@@ -2130,7 +2132,7 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ],
           ),
         ],
-        if (ref.watch(betaEngineAllowedProvider)) const BetaEngineSection(),
+        if (ref.watch(engineChoiceAllowedProvider)) const BetaEngineSection(),
       ],
     );
   }

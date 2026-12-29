@@ -84,7 +84,8 @@ class BetaChoice {
   factory BetaChoice._read(Object? data) {
     if (data is! Map) return const BetaChoice();
     String? name(Object? v) => v is String ? betaVersionName(v) : null;
-    String? series(Object? v) => v is String &&
+    String? series(Object? v) =>
+        v is String &&
             pinnedEngineForSeries(v) != null &&
             v != currentEngineVersion.series
         ? v
@@ -94,7 +95,8 @@ class BetaChoice {
       series: series(data['series']),
       left: switch (data['left']) {
         final String s when name(s) != null => name(s),
-        final String s when pinnedEngineVersions.any((v) => v.version == s) => s,
+        final String s when pinnedEngineVersions.any((v) => v.version == s) =>
+          s,
         _ => null,
       },
       why: switch (data['why']) {
@@ -132,28 +134,28 @@ class BetaChoice {
   };
 }
 
-class BetaEngines implements EngineVersionSource {
-  BetaEngines(this.root, {String? triple})
-    : _triple = triple ?? RcloneEngine.targetTriple();
+/// The choice of the engine, and the engines it can be. Betas and the download
+/// of an older one are done here; an older one can instead come from another
+/// [EngineVersionSource], and then nothing is downloaded.
+class BetaEngines {
+  BetaEngines(this.root, {String? triple, EngineVersionSource? source})
+    : _triple = triple ?? RcloneEngine.targetTriple(),
+      _delivered = source;
 
   final Directory root;
 
-  @override
-  EngineDelivery get delivery => EngineDelivery.download;
+  final EngineVersionSource? _delivered;
 
-  @override
-  bool get canChoose => true;
+  /// Where an older engine comes from here.
+  EngineDelivery get delivery =>
+      _delivered?.delivery ?? EngineDelivery.download;
 
-  @override
+  /// The program of [pin], if this installation has it.
   Future<String?> installedProgram(PinnedEngineVersion pin) async {
+    if (_delivered case final source?) return source.installedProgram(pin);
     final path = stableProgramPath(pin);
     return await File(path).exists() ? path : null;
   }
-
-  @override
-  Future<void> makeAvailable(PinnedEngineVersion pin, {
-    void Function(String message)? onStatus,
-  }) => installStable(pin, onStatus: onStatus);
 
   /// `windows-amd64` and so on, as in the names of the downloads.
   final String _triple;
@@ -165,12 +167,22 @@ class BetaEngines implements EngineVersionSource {
     environment: HostPlatform.environment,
   );
 
-  /// Null where there are no betas.
+  /// Where an older engine comes from when it is not downloaded.
+  static EngineVersionSource? Function() platformSource = deliveredEngineSource;
+
+  /// Whether a version may be chosen here. [allowedHere] is about betas only.
+  static bool get canChooseHere =>
+      allowedHere || (platformSource()?.canChoose ?? false);
+
+  /// Null where nothing can be chosen.
   static Future<BetaEngines?> here() async {
-    if (!allowedHere) return null;
+    if (!canChooseHere) return null;
     try {
       final support = await getApplicationSupportDirectory();
-      return BetaEngines(Directory(_in(support.path, 'engine-beta')));
+      return BetaEngines(
+        Directory(_in(support.path, 'engine-beta')),
+        source: platformSource(),
+      );
     } catch (_) {
       return null;
     }
@@ -245,8 +257,9 @@ class BetaEngines implements EngineVersionSource {
     }
     await _write(
       BetaChoice(
-        left: because == null ? null : now.version ??
-            pinnedEngineForSeries(now.series ?? '')?.version,
+        left: because == null
+            ? null
+            : now.version ?? pinnedEngineForSeries(now.series ?? '')?.version,
         why: because,
         agreed: now.agreed,
       ),
@@ -267,8 +280,7 @@ class BetaEngines implements EngineVersionSource {
     final selected = await choice();
     final pin = pinnedEngineForSeries(selected.series ?? '');
     if (pin != null) {
-      final path = stableProgramPath(pin);
-      return await File(path).exists() ? path : null;
+      return installedProgram(pin);
     }
     final version = selected.version;
     if (version == null) return null;
@@ -287,19 +299,20 @@ class BetaEngines implements EngineVersionSource {
     return reported == 'rclone $version';
   }
 
-  Future<bool> worksStable(PinnedEngineVersion pin, {
+  Future<bool> worksStable(
+    PinnedEngineVersion pin, {
     StartupProbeMemory? startupMemory,
   }) async {
-    final path = stableProgramPath(pin);
-    if (!await File(path).exists()) return false;
+    final path = await installedProgram(pin);
+    if (path == null) return false;
     Future<String?> probe() => askVersion(path, timeout: _patience);
     return await (startupMemory?.version(path, probe) ?? probe()) ==
         'rclone ${pin.version}';
   }
 
-  /// The same staging and version probe as a beta, with a pinned hash from our
-  /// release list. The server's own checksum file cannot authorize its bytes.
-  Future<void> installStable(PinnedEngineVersion pin, {
+  /// Makes [pin] something that [installedProgram] finds.
+  Future<void> installStable(
+    PinnedEngineVersion pin, {
     void Function(String message)? onStatus,
   }) async {
     if (pin.version == currentEngineVersion.version ||
@@ -307,14 +320,31 @@ class BetaEngines implements EngineVersionSource {
       throw const BetaEngineError('This rclone version is not offered.');
     }
     if (await worksStable(pin)) return;
+    if (_delivered case final source?) {
+      await source.makeAvailable(pin, onStatus: onStatus);
+      if (await worksStable(pin)) return;
+      throw BetaEngineError('rclone ${pin.version} did not start.');
+    }
+    await _download(pin, onStatus: onStatus);
+  }
+
+  /// The same staging and version probe as a beta, with a pinned hash from our
+  /// release list. The server's own checksum file cannot authorize its bytes.
+  Future<void> _download(
+    PinnedEngineVersion pin, {
+    void Function(String message)? onStatus,
+  }) async {
     final expected = pin.checksumFor(_triple);
     if (expected == null) {
-      throw const BetaEngineError('This computer has no pinned rclone download.');
+      throw const BetaEngineError(
+        'This computer has no pinned rclone download.',
+      );
     }
     final folder = 'rclone-${pin.version}-$_triple';
     onStatus?.call('Downloading rclone ${pin.version}…');
     final (zip, _) = await _get(
-      '/${pin.version}/$folder.zip', _maxZip,
+      '/${pin.version}/$folder.zip',
+      _maxZip,
       host: 'downloads.rclone.org',
     );
     if (!pinnedArchiveMatches(pin, _triple, zip)) {
@@ -324,7 +354,9 @@ class BetaEngines implements EngineVersionSource {
     }
     final program = await Isolate.run(() => _unpack(zip, '$folder/$_program'));
     if (program == null) {
-      throw const BetaEngineError('The verified download has no rclone program.');
+      throw const BetaEngineError(
+        'The verified download has no rclone program.',
+      );
     }
     final part = Directory(_in(root.path, 'stable-${pin.version}.part'));
     await _delete(part);
@@ -344,7 +376,9 @@ class BetaEngines implements EngineVersionSource {
       await _delete(done);
       await _rename(part, done.path);
     } on FileSystemException catch (e) {
-      throw BetaEngineError('The rclone download could not be saved: ${e.message}');
+      throw BetaEngineError(
+        'The rclone download could not be saved: ${e.message}',
+      );
     } finally {
       await _delete(part);
     }
@@ -593,7 +627,7 @@ class BetaEngines implements EngineVersionSource {
       return await betas.worksStable(pin)
           ? '${pin.version} (chosen older series, released ${pin.released})'
           : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
-              'using current stable)';
+                'using current stable)';
     }
     if (betas != null && await betas.chosenProgram() != null) {
       final version = choice?.version;

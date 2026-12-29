@@ -783,7 +783,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final found = next.valueOrNull;
       if (found != null) unawaited(_offerBackupRestore(found));
     });
-    if (ref.watch(betaEngineAllowedProvider)) {
+    if (ref.watch(engineChoiceAllowedProvider)) {
       ref.listen(betaChoiceProvider, (_, next) {
         final choice = next.valueOrNull;
         if (choice != null && !next.isLoading) _tellAboutBeta(choice);

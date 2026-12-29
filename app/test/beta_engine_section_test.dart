@@ -103,10 +103,12 @@ Future<void> settle(WidgetTester t) async {
 final _choice = StateProvider<BetaChoice>((_) => const BetaChoice());
 
 Future<void> pickVersion(WidgetTester t, String label) async {
-  await t.tap(find.descendant(
-    of: find.byType(BetaEngineSection),
-    matching: find.byType(DropdownButtonFormField<String>),
-  ));
+  await t.tap(
+    find.descendant(
+      of: find.byType(BetaEngineSection),
+      matching: find.byType(DropdownButtonFormField<String>),
+    ),
+  );
   await t.pumpAndSettle();
   await t.tap(find.text(label).last);
 }
