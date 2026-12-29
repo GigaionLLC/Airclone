@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 07:55] - Android: after a new Activity, the scanner gets its camera back and Back works
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `scan_from_desktop_sheet.dart`, `MainActivity.kt`, `scan_sheet_camera_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Android replaces the Activity under a kept engine for changes the manifest does not handle (Bold text, for one). The app then goes from "detached" straight to "resumed", so the scanner, which restarts on "shown", kept a black preview; it now also looks on "resumed". Back left the app from the new Activity because Flutter says only once that it takes Back; `MainActivity` now passes that on.
+
 ## [2026-12-29 05:45] - QR scanner: the screen-turn listener no longer outlives its Activity (Android)
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

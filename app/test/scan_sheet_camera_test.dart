@@ -411,6 +411,44 @@ void main() {
     await settle(t);
   });
 
+  testWidgets('a replaced Activity gets the camera back', (t) async {
+    final camera = _FakeCamera();
+    await open(t, camera);
+    await scan(t);
+
+    // What Android says while it replaces the Activity under a kept engine:
+    // from "detached" straight to "resumed", so never "shown".
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.detached,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(t);
+    expect(camera.count('dispose'), 1);
+    expect(camera.count('create'), 2);
+    expect(camera.open, isTrue);
+
+    // And only once when it is "shown" as usual.
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(t);
+    expect(camera.count('create'), 3);
+    expect(camera.open, isTrue);
+
+    await t.tap(find.byIcon(Icons.close));
+    await settle(t);
+  });
+
   /// Android's side of the screen: its turns, and whether it would ask for the
   /// camera once more. Returns the function that turns the screen.
   Future<void> Function() android(WidgetTester t, {bool canAsk = false}) {
