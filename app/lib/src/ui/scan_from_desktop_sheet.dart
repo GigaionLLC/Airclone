@@ -210,6 +210,7 @@ class _ScanFromDesktopScreenState
   /// Android's screen turned: see [_reopenCamera].
   StreamSubscription<Object?>? _rotations;
   Timer? _reopen;
+  AppLifecycleListener? _lifecycle;
 
   /// Whether Android would ask for the camera again, asked once per refusal.
   Future<bool>? _canAskAgain;
@@ -221,6 +222,7 @@ class _ScanFromDesktopScreenState
   void initState() {
     super.initState();
     _rotations = androidDisplayRotations().listen((_) => _reopenSoon());
+    _lifecycle = AppLifecycleListener(onResume: _resumeCamera);
     // However the camera is opened again (also by the scanner itself, on the
     // way back from Settings), what Android would ask is asked anew.
     _scanner.addListener(() {
@@ -231,6 +233,7 @@ class _ScanFromDesktopScreenState
   @override
   void dispose() {
     _disposed = true;
+    _lifecycle?.dispose();
     _rotations?.cancel();
     _reopen?.cancel();
     _scanner.dispose();
@@ -246,6 +249,17 @@ class _ScanFromDesktopScreenState
   }
 
   // --- Scan -----------------------------------------------------------------
+
+  /// The scanner closes its camera when the app is hidden and opens it again
+  /// when the app is shown. When Android replaces the Activity under a kept
+  /// engine, the app goes from "detached" straight to "resumed", "shown" is
+  /// never said and the preview stays black. So look again on "resumed".
+  void _resumeCamera() {
+    if (_disposed || _step != _Step.scanning) return;
+    if (_scanner.value.status == ScannerStatus.idle) {
+      unawaited(_scanner.start());
+    }
+  }
 
   /// Several turns in a row open the camera once, after the last one.
   void _reopenSoon() {
