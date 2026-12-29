@@ -291,6 +291,8 @@ void main() {
   // The plugin that is linked into the app, before a test puts another there.
   late CameraPlatform real;
   final apple = Platform.isIOS || Platform.isMacOS;
+  // A tap that misses ends the test there, not at a later wait.
+  WidgetController.hitTestWarningShouldBeFatal = true;
 
   setUpAll(() async {
     real = CameraPlatform.instance;
@@ -348,9 +350,19 @@ void main() {
     );
   }
 
+  /// As a user taps: once it is there, scrolled into view and holds still. A
+  /// screen of an iPhone or a Mac slides in from the side, and what is on it is
+  /// outside the window until then.
   Future<void> tap(WidgetTester t, Finder what) async {
     await until(t, () => what.evaluate().isNotEmpty);
     await t.ensureVisible(what);
+    Rect? before;
+    await until(t, () {
+      final now = t.getRect(what);
+      final still = now == before;
+      before = now;
+      return still && what.hitTestable().evaluate().isNotEmpty;
+    });
     await t.tap(what);
     await t.pump(const Duration(milliseconds: 100));
   }
