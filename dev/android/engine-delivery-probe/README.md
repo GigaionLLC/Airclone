@@ -13,6 +13,14 @@ directories:
 dev/android/engine-delivery-probe/seed-from-apk.sh /path/to/airclone-android-x86_64.apk
 ```
 
+To test the requested older engine instead, clone the public rclone
+`v1.73.5` tag into `build/engine-android-rclone`, install NDK 28.2.13676358
+under `build/engine-android-sdk`, run `build-rclone-1735.sh x86_64` under the
+shared build lock and 9 GB memory cap, then copy its output to the two ignored
+`jniLibs/x86_64/librclone_v1735.so` paths. The script also accepts `all` for
+Airclone's 32-bit and ARM64 ABIs. It sets `fs.Version=v1.73.5` at link time,
+matching Airclone's release build, so `core/version` will not say `-DEV`.
+
 Build with JDK 17, Android SDK platform 36 and build-tools, Gradle 8.14.3,
 and Android Gradle Plugin 8.11.1. From this directory:
 

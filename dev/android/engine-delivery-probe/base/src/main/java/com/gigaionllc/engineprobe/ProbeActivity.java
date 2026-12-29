@@ -6,12 +6,13 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.TextView;
+import dalvik.system.BaseDexClassLoader;
 import com.google.android.play.core.splitcompat.SplitCompat;
 import com.google.android.play.core.splitinstall.SplitInstallManager;
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory;
 import com.google.android.play.core.splitinstall.SplitInstallRequest;
-import com.google.android.play.core.splitinstall.SplitInstallSessionStatus;
 import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListener;
+import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
@@ -62,6 +63,11 @@ public final class ProbeActivity extends Activity {
             line("split-nativeLibraryDir=" + dir);
             line("base-nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
             File binary = new File(dir, BINARY);
+            if (split.getClassLoader() instanceof BaseDexClassLoader) {
+                String found = ((BaseDexClassLoader) split.getClassLoader()).findLibrary("rclone_v1735");
+                line("split-findLibrary=" + found);
+                if (found != null) binary = new File(found);
+            }
             line("split-binary-exists=" + binary.exists() + " canExecute=" + binary.canExecute());
             new Thread(() -> startAndAskVersion("split", binary), "split-probe").start();
         } catch (Exception e) {

@@ -10,4 +10,4 @@ plugins {
     id("com.android.dynamic-feature") version "8.11.1" apply false
 }
 rootProject.name = "engine-delivery-probe"
-include(":base", ":engine1735", ":helper")
+include(":base", ":engine1735", ":helper", ":baseline")
