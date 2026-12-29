@@ -7,7 +7,9 @@ import 'dart:io';
 
 import 'package:airclone/src/headless/cli_info.dart';
 import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/rclone_engine.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -216,6 +218,42 @@ void main() {
       await betas.choose(kBeta);
       now = await betas.choice();
       expect((now.version, now.left), (kBeta, null));
+    });
+
+    test('an older choice is kept by series and falls back when missing', () async {
+      final pin = older1EngineVersion;
+      await betas.chooseSeries(pin.series);
+      expect((await betas.choice()).series, pin.series);
+      expect(await betas.chosenProgram(), isNull);
+      final program = File(betas.stableProgramPath(pin));
+      await program.parent.create(recursive: true);
+      await program.writeAsString('rclone ${pin.version}');
+      expect(await betas.worksStable(pin), isTrue);
+      expect(await RcloneEngine.findExisting(), program.path);
+      await betas.leave(because: 'The program is missing.');
+      final choice = await betas.choice();
+      expect((choice.series, choice.left, choice.told),
+          (null, pin.version, false));
+    });
+
+    test('stable archive must match the in-app SHA256 pin', () {
+      final bytes = [1, 2, 3];
+      final pin = PinnedEngineVersion('v1.75.2', '2026-10-09', {
+        'linux-amd64': sha256.convert(bytes).toString(),
+      });
+      expect(pinnedArchiveMatches(pin, 'linux-amd64', bytes), isTrue);
+      expect(pinnedArchiveMatches(pin, 'linux-amd64', [1, 2, 4]), isFalse);
+      expect(pinnedArchiveMatches(pin, 'windows-amd64', bytes), isFalse);
+    });
+
+    test('an altered older download never becomes an engine', () async {
+      final pin = older1EngineVersion;
+      final asked = serveBetas((_) => http.Response.bytes(
+            betaZip(pin.version), 200));
+      await expectLater(betas.installStable(pin), _says('pinned SHA256'));
+      expect(asked.single.url.host, 'downloads.rclone.org');
+      expect(await betas.installedProgram(pin), isNull);
+      expect((await betas.choice()).series, isNull);
     });
 
     test('a file that is damaged or was changed means stable', () async {

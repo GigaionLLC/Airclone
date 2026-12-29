@@ -19,6 +19,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -26,6 +27,8 @@ import 'package:path_provider/path_provider.dart';
 import '../state/build_flavor.dart';
 import '../state/host_platform.dart';
 import 'rclone_engine.dart';
+import 'engine_versions.dart';
+import 'engine_version_source.dart';
 import 'rclone_version.dart';
 import 'startup_probe_memory.dart';
 
@@ -48,6 +51,16 @@ bool betaEngineAllowedFor({
 /// test release of Airclone has it beside the engine that it brings.
 const kBetaNoteFile = 'rclone-beta.json';
 
+/// Pinned independently in the app, never accepted from the download server.
+bool pinnedArchiveMatches(
+  PinnedEngineVersion pin,
+  String triple,
+  List<int> bytes,
+) {
+  final expected = pin.checksumFor(triple);
+  return expected != null && sha256.convert(bytes).toString() == expected;
+}
+
 /// Why a beta is not used, in words for the user.
 class BetaEngineError implements Exception {
   const BetaEngineError(this.message);
@@ -61,6 +74,7 @@ class BetaEngineError implements Exception {
 class BetaChoice {
   const BetaChoice({
     this.version,
+    this.series,
     this.left,
     this.why,
     this.told = false,
@@ -70,9 +84,19 @@ class BetaChoice {
   factory BetaChoice._read(Object? data) {
     if (data is! Map) return const BetaChoice();
     String? name(Object? v) => v is String ? betaVersionName(v) : null;
+    String? series(Object? v) => v is String &&
+            pinnedEngineForSeries(v) != null &&
+            v != currentEngineVersion.series
+        ? v
+        : null;
     return BetaChoice(
       version: name(data['version']),
-      left: name(data['left']),
+      series: series(data['series']),
+      left: switch (data['left']) {
+        final String s when name(s) != null => name(s),
+        final String s when pinnedEngineVersions.any((v) => v.version == s) => s,
+        _ => null,
+      },
       why: switch (data['why']) {
         final String s => s,
         _ => null,
@@ -84,6 +108,9 @@ class BetaChoice {
 
   /// The beta to use, as [betaVersionName] writes it. Null for stable.
   final String? version;
+
+  /// Requested stable series, such as `v1.75`; null means current/recommended.
+  final String? series;
 
   /// The beta that Airclone stopped using by itself, and the reason.
   final String? left;
@@ -97,6 +124,7 @@ class BetaChoice {
 
   Map<String, Object> _json() => {
     'version': ?version,
+    'series': ?series,
     'left': ?left,
     'why': ?why,
     if (told) 'told': true,
@@ -104,11 +132,28 @@ class BetaChoice {
   };
 }
 
-class BetaEngines {
+class BetaEngines implements EngineVersionSource {
   BetaEngines(this.root, {String? triple})
     : _triple = triple ?? RcloneEngine.targetTriple();
 
   final Directory root;
+
+  @override
+  EngineDelivery get delivery => EngineDelivery.download;
+
+  @override
+  bool get canChoose => true;
+
+  @override
+  Future<String?> installedProgram(PinnedEngineVersion pin) async {
+    final path = stableProgramPath(pin);
+    return await File(path).exists() ? path : null;
+  }
+
+  @override
+  Future<void> makeAvailable(PinnedEngineVersion pin, {
+    void Function(String message)? onStatus,
+  }) => installStable(pin, onStatus: onStatus);
 
   /// `windows-amd64` and so on, as in the names of the downloads.
   final String _triple;
@@ -154,6 +199,9 @@ class BetaEngines {
   /// [version] is always one that [betaVersionName] gave.
   String programPath(String version) => _in(_in(root.path, version), _program);
 
+  String stableProgramPath(PinnedEngineVersion pin) =>
+      _in(_in(root.path, 'stable-${pin.version}'), _program);
+
   // --- The choice ------------------------------------------------------------
 
   File get _choice => File(_in(root.path, 'choice.json'));
@@ -177,14 +225,24 @@ class BetaEngines {
   Future<void> choose(String version) async =>
       _write(BetaChoice(version: version, agreed: true));
 
+  Future<void> chooseSeries(String series) async {
+    if (pinnedEngineForSeries(series) == null ||
+        series == currentEngineVersion.series) {
+      throw const BetaEngineError('This rclone series is not offered.');
+    }
+    await _write(BetaChoice(series: series));
+  }
+
   /// Back to stable. With [because] it was Airclone that decided it, which the
   /// user has to be told. The program stays, for the next time.
   Future<void> leave({String? because}) async {
     final now = await choice();
-    if (now.version == null && because == null && now.left == null) return;
+    if (now.version == null && now.series == null &&
+        because == null && now.left == null) return;
     await _write(
       BetaChoice(
-        left: because == null ? null : now.version,
+        left: because == null ? null : now.version ??
+            pinnedEngineForSeries(now.series ?? '')?.version,
         why: because,
         agreed: now.agreed,
       ),
@@ -202,7 +260,13 @@ class BetaEngines {
 
   /// The program of the chosen beta, if there is one and it is still there.
   Future<String?> chosenProgram() async {
-    final version = (await choice()).version;
+    final selected = await choice();
+    final pin = pinnedEngineForSeries(selected.series ?? '');
+    if (pin != null) {
+      final path = stableProgramPath(pin);
+      return await File(path).exists() ? path : null;
+    }
+    final version = selected.version;
     if (version == null) return null;
     final path = programPath(version);
     return await File(path).exists() ? path : null;
@@ -217,6 +281,69 @@ class BetaEngines {
     Future<String?> probe() => askVersion(path, timeout: _patience);
     final reported = await (startupMemory?.version(path, probe) ?? probe());
     return reported == 'rclone $version';
+  }
+
+  Future<bool> worksStable(PinnedEngineVersion pin, {
+    StartupProbeMemory? startupMemory,
+  }) async {
+    final path = stableProgramPath(pin);
+    if (!await File(path).exists()) return false;
+    Future<String?> probe() => askVersion(path, timeout: _patience);
+    return await (startupMemory?.version(path, probe) ?? probe()) ==
+        'rclone ${pin.version}';
+  }
+
+  /// The same staging and version probe as a beta, with a pinned hash from our
+  /// release list. The server's own checksum file cannot authorize its bytes.
+  Future<void> installStable(PinnedEngineVersion pin, {
+    void Function(String message)? onStatus,
+  }) async {
+    if (pin.version == currentEngineVersion.version ||
+        pinnedEngineForSeries(pin.series) != pin) {
+      throw const BetaEngineError('This rclone version is not offered.');
+    }
+    if (await worksStable(pin)) return;
+    final expected = pin.checksumFor(_triple);
+    if (expected == null) {
+      throw const BetaEngineError('This computer has no pinned rclone download.');
+    }
+    final folder = 'rclone-${pin.version}-$_triple';
+    onStatus?.call('Downloading rclone ${pin.version}…');
+    final (zip, _) = await _get(
+      '/${pin.version}/$folder.zip', _maxZip,
+      host: 'downloads.rclone.org',
+    );
+    if (!pinnedArchiveMatches(pin, _triple, zip)) {
+      throw const BetaEngineError(
+        'The rclone download failed the pinned SHA256 check. Nothing changed.',
+      );
+    }
+    final program = await Isolate.run(() => _unpack(zip, '$folder/$_program'));
+    if (program == null) {
+      throw const BetaEngineError('The verified download has no rclone program.');
+    }
+    final part = Directory(_in(root.path, 'stable-${pin.version}.part'));
+    await _delete(part);
+    try {
+      await part.create(recursive: true);
+      final path = _in(part.path, _program);
+      await File(path).writeAsBytes(program, flush: true);
+      if (!HostPlatform.isWindows) await Process.run('chmod', ['+x', path]);
+      final says = await askVersion(path, timeout: _patience);
+      if (says != 'rclone ${pin.version}') {
+        throw BetaEngineError(
+          'The download reports ${says ?? 'no version'}, not '
+          '${pin.version}. Nothing changed.',
+        );
+      }
+      final done = Directory(_in(root.path, 'stable-${pin.version}'));
+      await _delete(done);
+      await _rename(part, done.path);
+    } on FileSystemException catch (e) {
+      throw BetaEngineError('The rclone download could not be saved: ${e.message}');
+    } finally {
+      await _delete(part);
+    }
   }
 
   // --- The download ----------------------------------------------------------
@@ -360,13 +487,14 @@ class BetaEngines {
     String path,
     int max, {
     String? missing,
+    String host = _host,
   }) async {
     const tooBig = BetaEngineError(
       'The download is far bigger than rclone is, so it was stopped.',
     );
     final client = newClient();
     try {
-      var url = Uri.https(_host, path);
+      var url = Uri.https(host, path);
       for (var hops = 0; hops < 4; hops++) {
         final reply = await client
             .send(http.Request('GET', url)..followRedirects = false)
@@ -374,7 +502,7 @@ class BetaEngines {
         if (reply.statusCode >= 300 && reply.statusCode < 400) {
           final next = url.resolve(reply.headers['location'] ?? '');
           if (next.scheme != 'https' ||
-              next.host != _host ||
+              next.host != host ||
               next.port != 443 ||
               next.userInfo.isNotEmpty) {
             throw const BetaEngineError(

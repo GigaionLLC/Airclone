@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/beta_engine.dart';
+import '../rclone/engine_versions.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
 import '../state/engine_controller.dart';
@@ -49,7 +50,40 @@ Future<bool> confirmBetaEngine(BuildContext context) async =>
 /// What Airclone says when it stopped using a beta by itself.
 String betaGivenUpText(BetaChoice choice) =>
     '${engineLabel(choice.left)} did not work, so Airclone went back to the '
-    'stable engine.';
+    'current stable engine.';
+
+Future<bool> confirmOlderEngine(
+    BuildContext context, PinnedEngineVersion pin, List<String> unavailable) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dctx) => EscapeCancels(
+        child: AlertDialog(
+          title: Text('Use rclone ${pin.version}?'),
+          scrollable: true,
+          content: Text(
+            'Released ${pin.released}. This older version has known security '
+            'holes that were fixed in ${currentEngineVersion.version}. '
+            'Archive extraction and actions that depend on newer link handling '
+            'are unavailable while it runs. Some newer clouds may not open. '
+            '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
+            'Airclone keeps the current engine and checks the download against '
+            'its own pinned SHA256 value before changing.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dctx, true),
+              child: const Text('Use older version'),
+            ),
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(dctx, false),
+              child: const Text('Keep current version'),
+            ),
+          ],
+        ),
+      ),
+    ) ?? false;
 
 /// The stable engine that would run without the beta, for comparing the two.
 @visibleForTesting
@@ -168,6 +202,27 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
     await _use(version);
   }
 
+  Future<void> _usePinned(PinnedEngineVersion pin) => _run(() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final unavailable = await container
+        .read(engineControllerProvider.notifier)
+        .unsupportedRemotesFor(pin);
+    if (!mounted ||
+        !await _ask(() => confirmOlderEngine(context, pin, unavailable))) {
+      return _say();
+    }
+    final used = await container
+        .read(engineControllerProvider.notifier)
+        .usePinnedStable(
+          pin,
+          mayRestart: () => _ask(() => confirmEngineRestart(context, container)),
+          onStatus: (message) => _say(busy: message),
+        );
+    if (!used) return _say(done: 'Nothing was changed.');
+    if (mounted) setState(() => _open = false);
+    _say(done: 'Now using rclone ${pin.version}.');
+  });
+
   Future<void> _back() => _run(() async {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!await _ask(() => confirmEngineRestart(context, container))) {
@@ -203,12 +258,13 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
     final choice =
         ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
     final using = choice.version;
+    final series = choice.series;
     final settings = ref.watch(settingsControllerProvider);
     final faint = TextStyle(color: c.textFaint, fontSize: 11);
     final small = TextStyle(color: c.textMuted, fontSize: 12);
     Widget gap() => const SizedBox(height: Space.x2);
 
-    if (using == null &&
+    if (using == null && series == null &&
         settings.engineMode == EngineMode.inProcess &&
         librcloneLibraryAvailable()) {
       return Padding(
@@ -231,24 +287,37 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         gap(),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Stable (recommended)')),
-            ButtonSegment(value: true, label: Text('Beta')),
+        DropdownButtonFormField<String>(
+          value: using != null || _open
+              ? 'beta'
+              : series ?? currentEngineVersion.series,
+          decoration: const InputDecoration(labelText: 'Choose rclone engine version'),
+          items: [
+            DropdownMenuItem(
+              value: currentEngineVersion.series,
+              child: Text('${currentEngineVersion.version} (recommended)'),
+            ),
+            for (final pin in pinnedEngineVersions.skip(1))
+              DropdownMenuItem(
+                value: pin.series,
+                child: Text('${pin.version} (older)'),
+              ),
+            const DropdownMenuItem(value: 'beta', child: Text('Beta')),
           ],
-          selected: {using != null || _open},
-          showSelectedIcon: false,
-          onSelectionChanged: !idle
-              ? null
-              : (picked) {
-                  if (picked.first) {
-                    setState(() => _open = true);
-                  } else if (using == null) {
-                    setState(() => _open = false);
-                  } else {
-                    _back();
-                  }
-                },
+          onChanged: !idle ? null : (wanted) {
+            if (wanted == 'beta') {
+              setState(() => _open = true);
+            } else if (wanted == currentEngineVersion.series) {
+              if (using == null && series == null) {
+                setState(() => _open = false);
+              } else {
+                _back();
+              }
+            } else if (wanted != null) {
+              final pin = pinnedEngineForSeries(wanted);
+              if (pin != null) _usePinned(pin);
+            }
+          },
         ),
         if (choice.left != null) ...[
           gap(),
