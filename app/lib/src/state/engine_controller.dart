@@ -623,11 +623,12 @@ class EngineController extends Notifier<EngineUi> {
       final settings = ref.read(settingsControllerProvider.notifier);
       await settings.ensureLoaded();
       final now = ref.read(settingsControllerProvider);
-      final beta = (await (await BetaEngines.here())?.choice())?.version;
+      final choice = await (await BetaEngines.here())?.choice();
+      final chosen = choice?.version != null || choice?.series != null;
       final library =
           _resolvedMode == EngineMode.inProcess &&
           now.engineMode == EngineMode.inProcess;
-      if (beta != null || library) {
+      if (chosen || library) {
         await settings.setRclonePath(wanted);
         return true;
       }
@@ -798,14 +799,13 @@ class EngineController extends Notifier<EngineUi> {
       await betas.install(version, onStatus: onStatus);
       if (!await mayRestart()) return false;
       onStatus?.call('Restarting the engine…');
-      final before = (await betas.choice()).version;
+      final before = await betas.choice();
       await betas.choose(version);
       await _changeEngine();
       if (state.phase == EnginePhase.error) {
         // Not even the stable one starts now, so this is not about the beta.
         final why = state.message;
-        await (before == null ? betas.leave() : betas.choose(before));
-        await _changeEngine();
+        await _restoreChoice(betas, before);
         throw BetaEngineError(why ?? 'The engine did not start.');
       }
       if (_beta == version) await betas.removeOthers(version);
@@ -814,6 +814,18 @@ class EngineController extends Notifier<EngineUi> {
       _changing = false;
       ref.invalidate(betaChoiceProvider);
     }
+  }
+
+  /// Puts [before] back after a change that did not work out.
+  Future<void> _restoreChoice(BetaEngines engines, BetaChoice before) async {
+    if (before.version case final version?) {
+      await engines.choose(version);
+    } else if (before.series case final series?) {
+      await engines.chooseSeries(series);
+    } else {
+      await engines.leave();
+    }
+    await _changeEngine();
   }
 
   /// Choose a pinned earlier series. The installed program is verified before
@@ -834,19 +846,18 @@ class EngineController extends Notifier<EngineUi> {
     try {
       final EngineVersionSource source = engines;
       await source.makeAvailable(pin, onStatus: onStatus);
-      await unsupportedRemotesFor(pin);
       if (!await mayRestart()) return false;
       onStatus?.call('Restarting the engine…');
       final before = await engines.choice();
       await engines.chooseSeries(pin.series);
       await _changeEngine();
+      if (_selectedStable != pin.version && state.isReady) {
+        throw const BetaEngineError(
+          'The chosen rclone did not start. The current engine is running.',
+        );
+      }
       if (!state.isReady && state.phase != EnginePhase.needsPassword) {
-        await (before.version == null && before.series == null
-            ? engines.leave()
-            : before.version != null
-                ? engines.choose(before.version!)
-                : engines.chooseSeries(before.series!));
-        await _changeEngine();
+        await _restoreChoice(engines, before);
         throw const BetaEngineError(
           'The chosen rclone did not start. The previous engine is running.',
         );

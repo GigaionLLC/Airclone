@@ -237,8 +237,12 @@ class BetaEngines implements EngineVersionSource {
   /// user has to be told. The program stays, for the next time.
   Future<void> leave({String? because}) async {
     final now = await choice();
-    if (now.version == null && now.series == null &&
-        because == null && now.left == null) return;
+    if (now.version == null &&
+        now.series == null &&
+        because == null &&
+        now.left == null) {
+      return;
+    }
     await _write(
       BetaChoice(
         left: because == null ? null : now.version ??
@@ -583,8 +587,16 @@ class BetaEngines implements EngineVersionSource {
   /// older installation left behind. [ownPath] is the program named in Settings.
   static Future<String?> inUse({String? ownPath}) async {
     final betas = await here();
+    final choice = await betas?.choice();
+    final pin = pinnedEngineForSeries(choice?.series ?? '');
+    if (betas != null && pin != null) {
+      return await betas.worksStable(pin)
+          ? '${pin.version} (chosen older series, released ${pin.released})'
+          : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
+              'using current stable)';
+    }
     if (betas != null && await betas.chosenProgram() != null) {
-      final version = (await betas.choice()).version;
+      final version = choice?.version;
       return engineLabelInFull(version, built: await builtOn(version));
     }
     final app = _appFolder;

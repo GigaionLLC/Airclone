@@ -284,6 +284,17 @@ void main() {
       );
       expect(versionText('1.2.0'), 'Airclone 1.2.0\n');
     });
+
+    test('--version names an older choice and its fallback', () async {
+      final pin = older1EngineVersion;
+      await betas.chooseSeries(pin.series);
+      expect(await BetaEngines.inUse(), contains('using current stable'));
+      final program = File(betas.stableProgramPath(pin));
+      await program.parent.create(recursive: true);
+      await program.writeAsString('rclone ${pin.version}');
+      expect(await BetaEngines.inUse(),
+          '${pin.version} (chosen older series, released ${pin.released})');
+    });
   });
 
   test('the note that a test release has beside its engine', () async {

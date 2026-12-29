@@ -414,6 +414,10 @@ install a file it cannot prove came from this project. When it is on, it will:
 Until then, and for any package that cannot replace itself, the answer stays what it is today: a
 link to the release page.
 
+### Choosing an earlier rclone version
+
+On a direct Windows, macOS or Linux download, **Settings → Engine → rclone engine version** offers the current version, three earlier series and beta. See [Choose the rclone engine version](engine-versions.md) for the version dates, download checks, safety limits and fallback.
+
 ### Trying a beta of rclone
 
 When a problem is already fixed in a beta of rclone, you can use that beta before the release: **Settings → Engine**,

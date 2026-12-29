@@ -50,7 +50,7 @@ Future<bool> confirmBetaEngine(BuildContext context) async =>
 /// What Airclone says when it stopped using a beta by itself.
 String betaGivenUpText(BetaChoice choice) =>
     '${engineLabel(choice.left)} did not work, so Airclone went back to the '
-    'current stable engine.';
+    'stable engine.';
 
 Future<bool> confirmOlderEngine(
     BuildContext context, PinnedEngineVersion pin, List<String> unavailable) async =>
@@ -121,6 +121,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
   /// Beta was picked, but which one was not said yet.
   bool _open = false;
 
+  /// Counts what was asked for and is over, for the field of the versions.
+  int _picks = 0;
+
   /// What is going on; null when nothing is.
   String? _busy;
 
@@ -157,6 +160,8 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
       _say(error: e.message);
     } catch (_) {
       _say(error: 'That did not work. Please try again.');
+    } finally {
+      if (mounted) setState(() => _picks++);
     }
   }
 
@@ -288,10 +293,16 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
       children: [
         gap(),
         DropdownButtonFormField<String>(
-          value: using != null || _open
+          // A new field for a new choice, or it keeps showing the one the
+          // user picked and then declined.
+          key: ValueKey((using, series, _open, _picks)),
+          initialValue: using != null || _open
               ? 'beta'
               : series ?? currentEngineVersion.series,
-          decoration: const InputDecoration(labelText: 'Choose rclone engine version'),
+          // Narrow windows and large text.
+          isExpanded: true,
+          itemHeight: null,
+          decoration: const InputDecoration(labelText: 'rclone engine version'),
           items: [
             DropdownMenuItem(
               value: currentEngineVersion.series,
