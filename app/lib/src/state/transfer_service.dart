@@ -1809,7 +1809,11 @@ class TransferService {
     bool stops = false,
   }) async {
     final attempt = _attemptOf(jobId);
-    final call = {...params, '_group': _groupOf(jobId)};
+    // Stamped here, where every attempt and every Retry passes.
+    final call = {
+      ...stampedNow(params, DateTime.now()),
+      '_group': _groupOf(jobId),
+    };
     _sent++;
     jobs.update(jobId, rcMethod: method, rcParams: call);
     try {

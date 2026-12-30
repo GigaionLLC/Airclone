@@ -20,6 +20,31 @@ const List<int> kRetentionDayChoices = [0, 7, 14, 30, 60, 90, 365];
 int clampRetentionDays(int days) =>
     days.clamp(kRetentionDayChoices.first, kRetentionDayChoices.last);
 
+/// The part of a name that marks a version: `replaced`, or with the time of
+/// [replacedSuffix] after it.
+final RegExp _marker = RegExp(r'^replaced(?:-(\d{8})-(\d{9}))?$');
+
+/// When the version [name] was replaced, as its name says. Null for one from
+/// before names carried it.
+DateTime? replacedAt(String name) {
+  for (final part in name.split('.').reversed) {
+    final m = _marker.firstMatch(part);
+    final day = m?[1], time = m?[2];
+    if (day == null || time == null) continue;
+    int at(String s, int from, int to) => int.parse(s.substring(from, to));
+    return DateTime(
+      at(day, 0, 4),
+      at(day, 4, 6),
+      at(day, 6, 8),
+      at(time, 0, 2),
+      at(time, 2, 4),
+      at(time, 4, 6),
+      at(time, 6, 9),
+    );
+  }
+  return null;
+}
+
 /// Whether [name] is a version left behind by [kReplacedSuffix], rather than a
 /// live file.
 ///
@@ -41,9 +66,8 @@ bool isReplacedVersion(String name) {
   // Needs at least `stem`, `replaced` — and the marker can never be the first
   // segment, or a file simply named "replaced.txt" would qualify.
   if (parts.length < 2) return false;
-  const marker = 'replaced';
   for (var i = 1; i < parts.length; i++) {
-    if (parts[i] == marker) return true;
+    if (_marker.hasMatch(parts[i])) return true;
   }
   return false;
 }
@@ -57,9 +81,8 @@ bool isReplacedVersion(String name) {
 String? liveNameFor(String name) {
   if (!isReplacedVersion(name)) return null;
   final parts = name.split('.');
-  const marker = 'replaced';
   for (var i = parts.length - 1; i >= 1; i--) {
-    if (parts[i] == marker) {
+    if (_marker.hasMatch(parts[i])) {
       parts.removeAt(i);
       return parts.join('.');
     }
@@ -100,7 +123,9 @@ List<RcloneFile> prunableVersions({
     for (final e in entries)
       if (!e.isDir && isReplacedVersion(e.name))
         if (liveNames.contains(liveNameFor(e.name)))
-          if (e.modTime != null && e.modTime!.isBefore(cutoff)) e,
+          // The file's own time only where the name has none: it says when the
+          // file was last changed, not when it was replaced.
+          if ((replacedAt(e.name) ?? e.modTime)?.isBefore(cutoff) ?? false) e,
   ];
 }
 

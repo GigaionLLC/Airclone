@@ -99,16 +99,24 @@ Three details worth knowing:
 
 ## 4. Versions, and pruning them
 
-An overwritten file is kept beside the new one with a `.replaced` marker.
-`report.pdf` becomes `report.replaced.pdf` — or `report.pdf.replaced` on a config
-written by an older build; both shapes are recognised.
+An overwritten file is kept beside the new one with a `.replaced` marker and the
+local date and time of the attempt: `report.replaced-20261230-141502123.pdf`, so
+no later run takes that name again (stamped in `_dispatchResolved`, which every
+attempt and Retry passes). Names without a time, from older builds
+(`report.replaced.pdf`, `report.pdf.replaced`), are still recognised. A **Sync**
+that keeps replaced files leaves stamped names out, or the engine would take them
+for extra files and rename them again. Each version is a full copy and counts
+against the storage until cleanup.
+
+Cleanup counts age from the time in the name, and from the file's own
+modification time only for names that have none.
 
 **Retention defaults to 30 days and is configurable** (0, 7, 14, 30, 60, 90 or
 365). Zero means "keep nothing beyond the current file", which is a legitimate
 choice for someone short on space. There is deliberately **no "forever"**: a
 version history that only grows is a bill nobody agreed to.
 
-The setting is **Settings → Automation → "Keep replaced file versions for"**,
+The setting is **Settings → Automation → "Clean up may delete replaced files older than"**,
 and it appears only once you have a backup to retain versions *of* — a retention
 window over nothing is a setting asking about something you have not done yet.
 Choosing one does not delete anything by itself either: cleanup is per backup,
