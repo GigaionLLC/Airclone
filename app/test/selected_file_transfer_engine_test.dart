@@ -235,7 +235,12 @@ void main() {
       );
       expect(job.status, JobStatus.success, reason: job.error);
       expect(read('there/a.txt'), 'newer');
-      expect(read('there/a.replaced.txt'), 'old');
+      // Kept under a name with the time of the run.
+      final kept = [
+        for (final f in Directory('${root.path}/there').listSync())
+          if (f.path.contains('a.replaced-')) f.path.split('/').last,
+      ];
+      expect(read('there/${kept.single}'), 'old');
     });
 
     test('the command on the tab does the same', () async {

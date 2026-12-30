@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 07:40] - Copies kept by older versions keep their names
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `old_copies.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, three engine tests, `feat-backup.md`
+
+**Database/API Changes:** none
+
+**Summary:** A Sync with "Keep replaced files" leaves `name.replaced.ext` copies that are only in the destination alone, so it no longer renames them; a file of that pattern which is in the source is synced as before.
+
 ## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

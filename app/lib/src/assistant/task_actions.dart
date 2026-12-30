@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/models/job.dart';
+import '../state/old_copies.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
 import '../state/file_times.dart';
@@ -284,11 +285,20 @@ Future<_Effect> _tryOut(
 ) async {
   final job = CompareJob();
   unawaited(stop.whenStopped.then((_) => job.cancel()));
+  final client = read(engineControllerProvider).client;
+  if (client == null) throw const AssistantError(AssistantCode.engineDown);
+  final filter = await sparingOldCopies(
+    client,
+    options,
+    task.srcFs,
+    task.dstFs,
+    runFilter(options),
+  );
   final found = await read(fileOpsProvider).compare(
     task.srcFs,
     task.dstFs,
     config: previewConfig(options),
-    filter: runFilter(options),
+    filter: filter,
     job: job,
   );
   if (stop.stopped) throw AssistantError(stop.why!);

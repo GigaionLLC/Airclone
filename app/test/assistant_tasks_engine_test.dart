@@ -160,7 +160,12 @@ void main() {
       expect(answer, {'jobId': 1, 'status': 'queued'});
       expect((await ended(answer)).status, JobStatus.success);
       expect((text('b/both.txt'), text('b/new.txt')), ('longer now', 'new'));
-      expect(text('b/both.replaced.txt'), 'old');
+      // Kept under a name with the time of the run.
+      final kept = [
+        for (final f in Directory('${disk.path}/b').listSync())
+          if (f.path.contains('both.replaced-')) f.path.split('/').last,
+      ];
+      expect(text('b/${kept.single}'), 'old');
       expect(there('b/sub/only.txt'), true);
       expect(rig.core.startedByAssistants, {0});
       final row = (await rig.log.changes()).single;
