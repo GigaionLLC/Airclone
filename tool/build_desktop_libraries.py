@@ -36,9 +36,21 @@ import engine_versions  # noqa: E402
 WORK_ROOT = Path.home() / ".airclone-librclone-desktop"
 
 
+def remove_headers(folder: Path) -> None:
+    """Delete Go's generated C header files (`foo.so` -> `foo.h`)."""
+    if not folder.is_dir():
+        return
+    for path in list(folder.glob("*.h")):
+        if path.is_file():
+            path.unlink()
+
+
 def build_one(version: str, out: Path, os_name: str, goarch: str,
               cc: str, work_root: Path = WORK_ROOT, reuse: bool = False) -> None:
     if reuse and out.is_file() and out.stat().st_size > 0:
+        header = out.with_suffix(".h")
+        if header.is_file():
+            header.unlink()
         print(f"== librclone {version} for {os_name}/{goarch}: cached {out}")
         return
     work = work_root / version
@@ -61,6 +73,11 @@ def build_one(version: str, out: Path, os_name: str, goarch: str,
            "github.com/rclone/rclone/librclone"]
     print(f"== librclone {version} for {os_name}/{goarch}", flush=True)
     subprocess.run(cmd, cwd=work, env=env, check=True)
+    # c-shared writes a C header next to the library; packages must not carry
+    # it (engines/ is exactly the listed libraries, engines.json and licences).
+    header = out.with_suffix(".h")
+    if header.is_file():
+        header.unlink()
     if out.is_file():
         os.chmod(out, 0o755)
 
@@ -76,6 +93,10 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
     # Go runs in a folder of its own, so a relative path would end up there.
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
+    # A cached/old artifact directory may still hold headers from an earlier
+    # build; clean both the root and engines/ before and after building.
+    remove_headers(out)
+    remove_headers(out / "engines")
     uname = uname or platform.machine()
     current = data["current"]["version"]
     ext = ""
@@ -122,6 +143,8 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
                 os.chmod(dest, 0o755)
     else:
         raise ValueError(f"unknown platform {platform_name}")
+    remove_headers(out)
+    remove_headers(out / "engines")
     for path in sorted(out.rglob(f"librclone*{ext}")):
         if path.is_file():
             print(f"  {path}  {path.stat().st_size / (1024 * 1024):.1f} MB")

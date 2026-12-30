@@ -135,6 +135,15 @@ class Files(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("beta", out)
 
+    def test_a_c_header_in_engines_is_refused(self):
+        full = full_desktop("airclone-linux-x64.tar.gz")
+        inside = dict(full)
+        inside["engines/librclone-v1.75.2.h"] = b"// header"
+        code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
+        self.assertEqual(code, 1)
+        self.assertIn("engines/librclone-v1.75.2.h is not part of this release",
+                      out)
+
     def test_android_files_keep_their_places(self):
         for name, extra in (
             ("airclone-android-x86_64.apk", "feature-delivery.properties"),
