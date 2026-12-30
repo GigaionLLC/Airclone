@@ -492,7 +492,9 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
                     continue
             env = {k: v for k, v in os.environ.items()
                    if k not in ("RCLONE_VERSION", "RCLONE_CONFIG")}
-            env["RCLONE_CONFIG"] = os.devnull
+            # rclone's own word for "no config file". os.devnull is "nul" on
+            # Windows and rclone only knows "NUL": it then fails to start.
+            env["RCLONE_CONFIG"] = "notfound"
             try:
                 done = subprocess.run([str(path), "version"], capture_output=True,
                                       text=True, env=env, timeout=120)
@@ -504,7 +506,11 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
                         if version == current_version and beta else
                         f"rclone {version}")
             if first != expected:
-                problems.append(f"{path} says {first!r}, expected {expected!r}")
+                complaint = done.stderr.strip()[-400:]
+                problems.append(
+                    f"{path} says {first!r}, expected {expected!r}"
+                    f" (exit {done.returncode})"
+                    + (f": {complaint}" if complaint else ""))
             else:
                 print(f"  says {first}   {path}")
                 programs_say[version] = first
