@@ -267,6 +267,16 @@ class _TasksDialog extends ConsumerWidget {
         '${picked.dst.remote.fs}${picked.dst.path}',
         ref.read(fileTimesProvider),
       ),
+      noDetails: (
+        from: refusesDetails(
+          '${picked.src.remote.fs}${picked.src.path}',
+          ref.read(fileTimesProvider),
+        ),
+        to: refusesDetails(
+          '${picked.dst.remote.fs}${picked.dst.path}',
+          ref.read(fileTimesProvider),
+        ),
+      ),
     );
     if (options == null || !context.mounted) return;
     final name = await _promptName(context, '$srcLabel → $dstLabel');
@@ -346,6 +356,16 @@ Future<void> editTask(
       '${picked.src.remote.fs}${picked.src.path}',
       '${picked.dst.remote.fs}${picked.dst.path}',
       ref.read(fileTimesProvider),
+    ),
+    noDetails: (
+      from: refusesDetails(
+        '${picked.src.remote.fs}${picked.src.path}',
+        ref.read(fileTimesProvider),
+      ),
+      to: refusesDetails(
+        '${picked.dst.remote.fs}${picked.dst.path}',
+        ref.read(fileTimesProvider),
+      ),
     ),
     // An existing task shows its own Keep file details value, never the
     // remembered default for new windows.

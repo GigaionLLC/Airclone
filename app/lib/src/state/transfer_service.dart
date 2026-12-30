@@ -1999,6 +1999,14 @@ class TransferService {
     final resync =
         forceResync ||
         (options.mode == TransferMode.bisync && !options.baselineEstablished);
+    final times = _ref.read(fileTimesProvider);
+    // Two-way writes to both sides.
+    final noDetails =
+        options.keepFileDetails &&
+        (refusesDetails(dstFs, times) ||
+            options.mode == TransferMode.bisync &&
+                refusesDetails(srcFs, times));
+    if (noDetails) options = options.copyWith(keepFileDetails: false);
     final call = buildRcCall(options, srcFs, dstFs, resync: resync);
     // Whoever asks: the listings of before would be read as if nothing were
     // there, or with times that are not the files' own.
@@ -2036,9 +2044,11 @@ class TransferService {
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
-      final times = _ref.read(fileTimesProvider);
       final byTimes =
           options.compare == null || options.compare == CompareMode.sizeModTime;
+      final sayBefore = [
+        if (noDetails) 'Copied without file details. $kNoFileDetails',
+      ];
       if (byTimes && sizeMayBeAll(srcFs, dstFs, times)) {
         final twoWay = options.mode == TransferMode.bisync;
         // A move sends everything, whatever it looks like.
@@ -2048,7 +2058,10 @@ class TransferService {
                   !await haveCommonHash(client, srcFs, dstFs)
             ? kSizeOnlyHere
             : null;
-        if (note != null) jobs.update(job.id, notice: note);
+        if (note != null) sayBefore.add(note);
+      }
+      if (sayBefore.isNotEmpty) {
+        jobs.update(job.id, notice: sayBefore.join(' '));
       }
       if (options.mode != TransferMode.bisync) {
         final more = timesConfig(srcFs, dstFs, times, byTimes: byTimes);

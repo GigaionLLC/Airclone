@@ -318,6 +318,25 @@ void main() {
         expect(job.notice, isNull);
       });
 
+      test('a saved "Keep file details" is left out, not failed', () async {
+        write('pc/a.txt', 'aaaa', at(8));
+        final job = await ended(
+          await c
+              .read(transferServiceProvider)
+              .transferAdvancedRaw(
+                srcFs: 'far:${root.path}/pc',
+                dstFs: '${root.path}/phone',
+                srcLabel: 'From',
+                dstLabel: 'To',
+                options: const TransferOptions(keepFileDetails: true),
+              ),
+        );
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(job.notice, contains(kNoFileDetails));
+        expect(job.rcParams.toString(), isNot(contains('Metadata')));
+        expect(read('phone/a.txt'), 'aaaa');
+      });
+
       test('a task made after the update is not asked again', () async {
         update();
         write('pc/doc.txt', 'first', at(8));

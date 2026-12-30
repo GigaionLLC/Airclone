@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
+import '../state/file_times.dart';
 import '../state/display_name.dart';
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,8 @@ Future<TransferOptions?> showTransferOptionsDialog(
   bool filesOnly = false,
   // What has to be known before starting, once it is worked out.
   Future<String?>? note,
+  // Which side is a folder that file details cannot be written to.
+  ({bool from, bool to}) noDetails = (from: false, to: false),
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -50,6 +53,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
     command: command,
     filesOnly: filesOnly,
     note: note,
+    noDetails: noDetails,
   ),
 );
 
@@ -128,8 +132,10 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.command,
     required this.filesOnly,
     required this.note,
+    required this.noDetails,
   });
 
+  final ({bool from, bool to}) noDetails;
   final Future<String?>? note;
   final String Function(TransferOptions)? command;
   final bool filesOnly;
@@ -219,8 +225,17 @@ class _TransferOptionsDialogState
     final remember = _useForNew
         ? ref.read(keepFileDetailsDefaultProvider.notifier)
         : null;
-    Navigator.of(context).pop(result);
-    if (remember != null) {
+    // A box that was not offered is not part of what was chosen. A saved task
+    // keeps its own; its runs say that they leave the details out.
+    final hidden =
+        widget.noDetails.to ||
+        result.mode == TransferMode.bisync && widget.noDetails.from;
+    Navigator.of(context).pop(
+      hidden && !widget.editingExisting
+          ? result.copyWith(keepFileDetails: false)
+          : result,
+    );
+    if (remember != null && !hidden) {
       unawaited(remember.set(result.keepFileDetails));
     }
   }
@@ -295,6 +310,7 @@ class _TransferOptionsDialogState
       children: [
         _SettingsTab(
           note: widget.note,
+          noDetails: widget.noDetails,
           options: _o,
           onChanged: _set,
           useForNew: _useForNew,
@@ -453,8 +469,10 @@ class _SettingsTab extends ConsumerWidget {
     required this.useForNew,
     required this.onUseForNew,
     required this.note,
+    required this.noDetails,
   });
 
+  final ({bool from, bool to}) noDetails;
   final Future<String?>? note;
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
@@ -938,6 +956,16 @@ class _SettingsTab extends ConsumerWidget {
   /// beside it on a wide dialog and below it on a phone.
   Widget _keepFileDetails(AircloneColors c) => LayoutBuilder(
     builder: (context, constraints) {
+      if (noDetails.to ||
+          options.mode == TransferMode.bisync && noDetails.from) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.x2),
+          child: Text(
+            kNoFileDetails,
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        );
+      }
       final keep = _check(
         c,
         'Keep file details (metadata)',

@@ -113,6 +113,16 @@ const String kSizeOnlyTask =
     'allow file times to be set. A file that was changed without changing its '
     'size is not copied.';
 
+/// Why "Keep file details" is not there for a folder of this phone, and said
+/// of a run that left it out. A storage that refuses a time refuses the other
+/// details too, and every file would fail.
+const String kNoFileDetails =
+    'This phone does not allow file details to be set.';
+
+/// Whether file details cannot be written to [to].
+bool refusesDetails(String to, FileTimes? times) =>
+    times == FileTimes.refused && _here(to);
+
 /// What the console adds to the command [verb] with [args], and says about it,
 /// so that it compares like the app does.
 ({List<String> add, String? note}) consoleTimes(

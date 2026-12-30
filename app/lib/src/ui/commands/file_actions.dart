@@ -910,6 +910,16 @@ Future<void> runAdvancedTransfer(
       '${dstRemote.fs}$dstPath',
       ref.read(fileTimesProvider),
     ),
+    noDetails: (
+      from: refusesDetails(
+        '${from.remote!.fs}${from.openFolder}',
+        ref.read(fileTimesProvider),
+      ),
+      to: refusesDetails(
+        '${dstRemote.fs}$dstPath',
+        ref.read(fileTimesProvider),
+      ),
+    ),
     // One command for each thing that Run sends.
     command: (o) {
       String at(Remote r, String path) => '${r.fs}$path';

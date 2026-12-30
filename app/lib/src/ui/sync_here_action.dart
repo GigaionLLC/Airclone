@@ -110,6 +110,10 @@ Future<void> runMarkedSyncInto(
         dstFs,
         ref.read(fileTimesProvider),
       ),
+      noDetails: (
+        from: refusesDetails(src.fs, ref.read(fileTimesProvider)),
+        to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
+      ),
     );
     if (options == null || !context.mounted) return;
 

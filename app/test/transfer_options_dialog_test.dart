@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:airclone/src/state/file_times.dart';
 import 'package:airclone/src/state/transfer_defaults.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -21,6 +22,7 @@ Future<void> _open(
   bool isRunNow = true,
   bool editingExisting = false,
   bool filesOnly = false,
+  ({bool from, bool to}) noDetails = (from: false, to: false),
   TransferOptions initial = const TransferOptions(),
   void Function(TransferOptions?)? onResult,
 }) async {
@@ -48,6 +50,7 @@ Future<void> _open(
                         isRunNow: isRunNow,
                         editingExisting: editingExisting,
                         filesOnly: filesOnly,
+                        noDetails: noDetails,
                         initial: initial,
                       );
                       onResult?.call(r);
@@ -102,6 +105,30 @@ const _keepKey = 'transfer_keep_file_details_default';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('no file details box for a phone that refuses them', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({_keepKey: true});
+    TransferOptions? result;
+    await _open(
+      tester,
+      noDetails: (from: false, to: true),
+      onResult: (r) => result = r,
+    );
+    await _scrollTo(tester, find.text(kNoFileDetails));
+    expect(find.text(kNoFileDetails), findsOneWidget);
+    expect(find.text(_keepLabel), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run'));
+    await tester.pumpAndSettle();
+    expect(result!.keepFileDetails, isFalse);
+  });
+
+  testWidgets('from such a phone the box stays', (tester) async {
+    await _open(tester, noDetails: (from: true, to: false));
+    await _scrollTo(tester, find.text(_keepLabel));
+    expect(find.text(_keepLabel), findsOneWidget);
+  });
 
   testWidgets('Settings tab teaches the rclone flag on each option', (
     tester,
