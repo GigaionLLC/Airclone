@@ -6,3 +6,4 @@ Airclone 1.5.0
 • Single files now work in Copy / Move / Sync selection.
 • New: "Keep file details" in Transfer options.
 • The Web UI can export your config.
+• Choose the rclone engine version in Settings: four versions are built in; older ones have known security holes and can do less.

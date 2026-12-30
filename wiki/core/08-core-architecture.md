@@ -268,8 +268,13 @@ These bind the **in-process** engine — iOS and the Mac App Store — not Andro
   `operations/uploadfile` is in fact never called from *either* client.
 - **No crash isolation in-process:** a fatal in rclone takes the app down. Validate inputs, structure
   RPC errors, pin a known-good rclone tag.
-- **Cannot hot-swap** the embedded library — the rclone version is baked into the app release. Pin it;
-  bake the upgrade path into release engineering.
+- **Cannot hot-swap** the embedded library. iOS keeps one framework for each pinned rclone version
+  and the Mac App Store build one dylib for each in `Contents/Frameworks`; only the chosen one is
+  opened at start (two Go runtimes never share a process). A different choice takes effect after
+  restarting the app, and the current version remains the fallback when the chosen one is missing
+  or does not start. The list comes from the pinned versions compiled into the signed app; Apple
+  re-signs the frameworks on upload, so the system signature is the integrity check, not a stored
+  byte hash.
 
 ### 3.2 RC limitations that force a first-class engine **restart**
 

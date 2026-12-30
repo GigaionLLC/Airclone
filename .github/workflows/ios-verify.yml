@@ -30,6 +30,8 @@ on:
     paths:
       - 'packages/airclone_rc/lib/src/librclone_ffi.dart'
       - 'packages/airclone_rc/lib/src/librclone_ffi_io.dart'
+      - 'app/lib/src/rclone/bundled_engine_source.dart'
+      - 'app/lib/src/rclone/engine_version_source.dart'
       - 'app/ios/**'
       - 'dev/ios/**'
       - 'app/integration_test/sign_in_mechanism_test.dart'

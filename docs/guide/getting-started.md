@@ -416,7 +416,7 @@ link to the release page.
 
 ### Choosing an earlier rclone version
 
-On a direct Windows, macOS or Linux download, **Settings → Engine → rclone engine version** offers the current version, three earlier series and beta. See [Choose the rclone engine version](engine-versions.md) for the version dates, download checks, safety limits and fallback.
+On Windows, macOS and Linux downloads, and in the Mac App Store, iPhone and iPad apps, **Settings → Engine → rclone engine version** offers the current version and the three earlier series. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
 
 ### Trying a beta of rclone
 
