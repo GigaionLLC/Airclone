@@ -23,15 +23,31 @@ typedef FromTo = ({FolderRef src, FolderRef dst});
 /// The panes are still the fast path: pass what they hold as [src] / [dst] and
 /// they arrive pre-filled. They are no longer a prerequisite.
 ///
+/// A task being edited passes its [title] and what it saved for each end: that
+/// name is shown until another place is chosen, with a word when it cannot be
+/// opened.
+///
 /// Resolves to both ends, or null if cancelled.
 Future<FromTo?> showFromToPicker(
   BuildContext context, {
   FolderRef? src,
   FolderRef? dst,
+  String title = 'New task',
+  SavedEnd? savedSrc,
+  SavedEnd? savedDst,
 }) => showDialog<FromTo?>(
   context: context,
-  builder: (_) => _FromToDialog(initialSrc: src, initialDst: dst),
+  builder: (_) => _FromToDialog(
+    title: title,
+    initialSrc: src,
+    initialDst: dst,
+    savedSrc: savedSrc,
+    savedDst: savedDst,
+  ),
 );
+
+/// What a saved task says of one of its ends.
+typedef SavedEnd = ({String label, bool missing});
 
 /// How a chosen folder reads back to the user: `remote:path`, or just `remote:`
 /// at the root. Same shape the task list and the transfer dialog use, so the
@@ -39,9 +55,18 @@ Future<FromTo?> showFromToPicker(
 String folderRefLabel(FolderRef f) => '${f.remote.name}:${f.path}';
 
 class _FromToDialog extends StatefulWidget {
-  const _FromToDialog({this.initialSrc, this.initialDst});
+  const _FromToDialog({
+    required this.title,
+    this.initialSrc,
+    this.initialDst,
+    this.savedSrc,
+    this.savedDst,
+  });
+  final String title;
   final FolderRef? initialSrc;
   final FolderRef? initialDst;
+  final SavedEnd? savedSrc;
+  final SavedEnd? savedDst;
 
   @override
   State<_FromToDialog> createState() => _FromToDialogState();
@@ -92,7 +117,7 @@ class _FromToDialogState extends State<_FromToDialog> {
     final c = AircloneTheme.of(context);
     return AlertDialog(
       backgroundColor: c.surfaceRaised,
-      title: const Text('New task'),
+      title: Text(widget.title),
       content: DialogBody(
         width: 440,
         child: Column(
@@ -103,6 +128,7 @@ class _FromToDialogState extends State<_FromToDialog> {
               label: 'From',
               icon: Icons.upload_file,
               value: _src,
+              saved: _src == widget.initialSrc ? widget.savedSrc : null,
               onPick: () => _pick(source: true),
             ),
             const SizedBox(height: Space.x2),
@@ -112,6 +138,7 @@ class _FromToDialogState extends State<_FromToDialog> {
               label: 'To',
               icon: Icons.folder_open,
               value: _dst,
+              saved: _dst == widget.initialDst ? widget.savedDst : null,
               onPick: () => _pick(source: false),
             ),
             if (_same) ...[
@@ -156,7 +183,10 @@ class _EndRow extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.onPick,
+    this.saved,
   });
+
+  final SavedEnd? saved;
 
   final String label;
   final IconData icon;
@@ -193,13 +223,19 @@ class _EndRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 OverflowName(
-                  chosen ? folderRefLabel(value!) : 'Not chosen yet',
+                  saved?.label ??
+                      (chosen ? folderRefLabel(value!) : 'Not chosen yet'),
                   style: TextStyle(
                     color: chosen ? c.text : c.textFaint,
                     fontSize: 12,
                     fontStyle: chosen ? FontStyle.normal : FontStyle.italic,
                   ),
                 ),
+                if (saved?.missing ?? false)
+                  Text(
+                    'This cannot be opened now.',
+                    style: TextStyle(color: c.warning, fontSize: 11),
+                  ),
               ],
             ),
           ),

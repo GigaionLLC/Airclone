@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 08:10] - Edit on a saved task keeps the folders of the device
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `task_places.dart`, `from_to_picker.dart`, `tasks_panel.dart`, `edit_task_places_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Edit looked for a task's places among the remotes only, so a folder of the phone came up empty; both places are now filled in, shown with their saved names, and an unchanged save leaves the task as it was.
+
 ## [2026-12-30 07:45] - First sync again reads plainly on a phone
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
