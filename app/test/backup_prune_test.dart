@@ -164,23 +164,22 @@ void main() {
     expect(r.error, isNotNull);
   });
 
-  test('OVER THE CAP IT REFUSES ENTIRELY, rather than deleting some', () async {
-    // A pass this large is more likely a bug than a real backlog. Truncating
-    // would destroy data while hiding the reason.
+  test('over one go it takes the oldest and says how many there are', () async {
     final client = _FakeClient(
       list: [
         for (var i = 0; i < 12; i++) ...[
           entry('f$i.txt'),
-          entry('f$i.replaced.txt', modTime: oldStamp),
+          entry(
+            'f$i.replaced.txt',
+            modTime: now.subtract(Duration(days: 40 + i)).toIso8601String(),
+          ),
         ],
       ],
     );
     final r = await run(client, dryRun: false, maxPerPass: 5);
-    expect(r.abortedOverCap, isTrue);
-    expect(r.deleted, 0);
-    expect(client.deleted, isEmpty);
-    // The candidates are still reported, so a human can look at them.
-    expect(r.candidates.length, 12);
+    expect(r.total, 12);
+    expect(r.deleted, 5);
+    expect(client.deleted, [for (var i = 11; i > 6; i--) 'f$i.replaced.txt']);
   });
 
   test('a mid-run failure stops, and reports what it managed', () async {

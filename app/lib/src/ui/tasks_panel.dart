@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../state/local_locations.dart';
+import '../state/task_places.dart';
 import '../state/display_name.dart';
 
 import 'package:flutter/material.dart';
@@ -184,21 +186,34 @@ class _TasksDialog extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.checklist_rounded, size: 20, color: c.primary),
-                      const SizedBox(width: Space.x2),
                       Expanded(
                         // The button moves under the title when both do not fit.
                         child: Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              'Saved tasks',
-                              style: TextStyle(
-                                color: c.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            // The icon stays with the title when the button
+                            // goes under them.
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.checklist_rounded,
+                                  size: 20,
+                                  color: c.primary,
+                                ),
+                                const SizedBox(width: Space.x2),
+                                Flexible(
+                                  child: Text(
+                                    'Saved tasks',
+                                    style: TextStyle(
+                                      color: c.text,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             TextButton.icon(
                               onPressed: () => _newTask(context, ref),
@@ -362,58 +377,61 @@ Future<void> editTask(
     ref.read(tasksProvider.notifier).update(task.copyWith(name: name));
     return;
   }
-  final remotes = ref.read(remotesProvider).valueOrNull ?? const [];
-  FolderRef? seed(String fs) {
-    // The remote whose fs is the longest prefix of the stored one; the rest
-    // is the folder within it.
-    Remote? best;
-    for (final r in remotes) {
-      if (fs.startsWith(r.fs) && r.fs.length > (best?.fs.length ?? -1)) {
-        best = r;
-      }
-    }
-    return best == null
-        ? null
-        : (remote: best, path: fs.substring(best.fs.length));
+  // The places of this device are not among the remotes, and on Android none of
+  // them is: a phone folder came up as "Not chosen yet".
+  await ref.read(userLocationsProvider.notifier).ready;
+  var remotes = const <Remote>[];
+  try {
+    remotes = await ref.read(remotesProvider.future);
+  } catch (_) {
+    // With no engine the folders of this device are still there.
   }
+  if (!context.mounted) return;
+  final known = [
+    ...remotes,
+    for (final l in ref.read(userLocationsProvider)) l.remote,
+    for (final d in ref.read(drivesProvider)) d.remote,
+  ];
+  final from = savedPlace(task.srcFs, task.srcLabel, known);
+  final to = savedPlace(task.dstFs, task.dstLabel, known);
 
   final picked = await showFromToPicker(
     context,
-    src: seed(task.srcFs),
-    dst: seed(task.dstFs),
+    title: 'Edit task',
+    src: from.ref,
+    dst: to.ref,
+    savedSrc: (label: task.srcLabel, missing: from.missing),
+    savedDst: (label: task.dstLabel, missing: to.missing),
   );
   if (picked == null || !context.mounted) return;
-  final srcLabel = '${picked.src.remote.name}:${picked.src.path}';
-  final dstLabel = '${picked.dst.remote.name}:${picked.dst.path}';
+  // An end left as it was keeps what the task stored, to the letter.
+  final sameSrc = picked.src == from.ref;
+  final sameDst = picked.dst == to.ref;
+  final srcFs = sameSrc
+      ? task.srcFs
+      : '${picked.src.remote.fs}${picked.src.path}';
+  final dstFs = sameDst
+      ? task.dstFs
+      : '${picked.dst.remote.fs}${picked.dst.path}';
+  final srcLabel = sameSrc ? task.srcLabel : folderRefLabel(picked.src);
+  final dstLabel = sameDst ? task.dstLabel : folderRefLabel(picked.dst);
   final options = await showTransferOptionsDialog(
     context,
     fromLabel: srcLabel,
     toLabel: dstLabel,
     initial: task.options,
-    command: (o) => rcloneCmdPreview(
-      o,
-      '${picked.src.remote.fs}${picked.src.path}',
-      '${picked.dst.remote.fs}${picked.dst.path}',
-    ),
+    command: (o) => rcloneCmdPreview(o, srcFs, dstFs),
     note: sizeOnlyNote(
       ref.read(engineControllerProvider).client,
-      '${picked.src.remote.fs}${picked.src.path}',
-      '${picked.dst.remote.fs}${picked.dst.path}',
+      srcFs,
+      dstFs,
       ref.read(fileTimesProvider),
     ),
     noDetails: (
-      from: refusesDetails(
-        '${picked.src.remote.fs}${picked.src.path}',
-        ref.read(fileTimesProvider),
-      ),
-      to: refusesDetails(
-        '${picked.dst.remote.fs}${picked.dst.path}',
-        ref.read(fileTimesProvider),
-      ),
+      from: refusesDetails(srcFs, ref.read(fileTimesProvider)),
+      to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
     ),
-    fromPhone:
-        ref.read(fileTimesProvider) != null &&
-        '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
+    fromPhone: ref.read(fileTimesProvider) != null && srcFs.startsWith('/'),
     // An existing task shows its own Keep file details value, never the
     // remembered default for new windows.
     editingExisting: true,
@@ -426,9 +444,9 @@ Future<void> editTask(
       .update(
         task.copyWith(
           name: name,
-          srcFs: '${picked.src.remote.fs}${picked.src.path}',
+          srcFs: srcFs,
           srcLabel: srcLabel,
-          dstFs: '${picked.dst.remote.fs}${picked.dst.path}',
+          dstFs: dstFs,
           dstLabel: dstLabel,
           options: options,
         ),
