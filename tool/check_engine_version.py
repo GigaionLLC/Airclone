@@ -4,7 +4,9 @@
     python tool/check_engine_version.py v1.76.1 app.apk app.aab librclone.so
 
 rclone only drops the `-DEV` when the build sets fs.Version
-(-X github.com/rclone/rclone/fs.Version=vX.Y.Z). The program cannot be run on a
+(-X github.com/rclone/rclone/fs.Version=vX.Y.Z). The version given is the current
+engine's (librclone.so); an older one (librclone_175.so) must say the version
+dev/rclone-versions.json has for that series. The program cannot be run on a
 build machine, the version's text is in it either way, and with -trimpath Go does
 not record the flags. What does differ: the Go string variables whose value is
 exactly the version. Without the flag there is one (fs.VersionTag), with it two
@@ -13,9 +15,17 @@ is noticed and not waved through. Standard library only, ASCII output only.
 """
 from __future__ import annotations
 
+import os
+import re
 import struct
 import sys
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_android_engines  # noqa: E402
+import engine_versions  # noqa: E402
+
+ENGINE = re.compile(r"(?:^|/)librclone(?:_(\d+))?\.so$")
 
 EXPECTED = 2
 # e_machine -> the relocation type "base address plus addend"
@@ -90,8 +100,20 @@ def engines(path: str):
         return
     with zipfile.ZipFile(path) as z:
         for entry in z.namelist():
-            if entry.endswith("/librclone.so"):
+            if ENGINE.search(entry):
                 yield f"{path}:{entry}", z.read(entry)
+
+
+def version_of(label: str, current: str) -> str:
+    """The version the engine called [label] has to say; "" if not offered."""
+    found = ENGINE.search(label)
+    digits = found.group(1) if found else None
+    if digits is None:
+        return current
+    for item in engine_versions.read()["older"]:
+        if build_android_engines.series_digits(item["version"]) == digits:
+            return item["version"]
+    return ""
 
 
 def main(argv: list[str]) -> int:
@@ -105,14 +127,19 @@ def main(argv: list[str]) -> int:
         try:
             for label, elf in engines(path):
                 seen += 1
-                found = variables_saying(elf, version.encode("ascii"))
+                wanted = version_of(label, version)
+                if not wanted:
+                    bad += 1
+                    print(f"::error::{label}: its series is not in the version list")
+                    continue
+                found = variables_saying(elf, wanted.encode("ascii"))
                 if found == EXPECTED:
-                    print(f"  says {version}   {label}")
+                    print(f"  says {wanted}   {label}")
                     continue
                 bad += 1
                 why = ("it would say -DEV: fs.Version was not set" if found < EXPECTED
                        else "rclone or the linker changed: look, then update this check")
-                print(f"::error::{label}: {found} variables hold {version}, "
+                print(f"::error::{label}: {found} variables hold {wanted}, "
                       f"expected {EXPECTED} ({why})")
         except (OSError, Unreadable, ValueError, IndexError, struct.error,
                 zipfile.BadZipFile) as e:

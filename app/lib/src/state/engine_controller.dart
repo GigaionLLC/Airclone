@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/beta_engine.dart';
+import '../rclone/engine_versions.dart';
 import '../rclone/models/job.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
@@ -17,10 +18,12 @@ import '../rclone/web_rclone_client.dart';
 import 'biometric_unlock.dart';
 import 'build_flavor.dart';
 import 'cache_crypto.dart';
+import 'config_backups.dart';
 import 'config_password_vault.dart';
 import 'android_native.dart';
 import 'diagnostics.dart';
 import 'engine_flags.dart';
+import 'old_engine_guard.dart';
 import 'engine_log_bridge.dart';
 import 'engine_mode.dart';
 import 'file_times.dart';
@@ -163,6 +166,11 @@ String programPathFrom(String typed) {
       : text;
 }
 
+/// Said instead of starting an engine whose program is not what it was.
+const kEngineChanged =
+    'This rclone is not the file that was downloaded, so it was not started. '
+    'Choose the version again in Settings to download it anew.';
+
 /// Owns the rclone engine lifecycle: locate/provision the binary, detect an
 /// encrypted config and gate on its password, spawn `rcd`, and expose the live
 /// [RcloneClient]. The rest of the app reads `state.client`.
@@ -171,6 +179,7 @@ class EngineController extends Notifier<EngineUi> {
 
   /// The beta that [_rclonePath] is; null when it is a stable engine.
   String? _beta;
+  String? _selectedStable;
 
   /// The engine actually in use this run, resolved once at [bootstrap] from the
   /// user's [EngineMode] setting + platform + what is available. Drives whether
@@ -445,7 +454,7 @@ class EngineController extends Notifier<EngineUi> {
       unawaited(startAgain());
       return;
     }
-    if (_beta != null && !closedByOs) {
+    if ((_beta != null || _selectedStable != null) && !closedByOs) {
       state = const EngineUi(phase: EnginePhase.starting);
       unawaited(_giveUpBeta('It stopped by itself twice in a minute.'));
       return;
@@ -481,6 +490,12 @@ class EngineController extends Notifier<EngineUi> {
     // override may have been set (Settings) since the last bootstrap without a
     // restart, leaving `_rclonePath` null — re-resolve it here rather than
     // silently no-opping, so a post-config-op restart actually comes back up.
+    // On Android installing an engine module moves the app's library folder.
+    if (HostPlatform.isAndroid &&
+        _rclonePath != null &&
+        !File(_rclonePath!).existsSync()) {
+      _rclonePath = null;
+    }
     if (_resolvedMode != EngineMode.inProcess && _rclonePath == null) {
       _rclonePath = await _findEngine();
       if (_rclonePath == null) return;
@@ -621,9 +636,22 @@ class EngineController extends Notifier<EngineUi> {
     if (!subprocessAllowedHere) return null;
     if (_resolvedMode == EngineMode.binary) {
       final running = _rclonePath;
-      if (running != null && await File(running).exists()) return running;
+      if (running != null && await File(running).exists()) {
+        if (await BetaEngines.mayStart(running)) return running;
+        await _notIntact();
+        return _findStable();
+      }
     }
     return _findEngine();
+  }
+
+  /// The downloaded program in use has changed: it is given up and left where it
+  /// is, and the engine of Airclone takes over.
+  Future<void> _notIntact() async {
+    final selected = _beta ?? _selectedStable;
+    if (selected == null) return;
+    await _noteBetaGivenUp(selected, kEngineChanged);
+    if (!_quiescing && !_changing) unawaited(_changeEngine());
   }
 
   /// Runs the program at [path] from now on; when that is empty, the one that
@@ -653,11 +681,12 @@ class EngineController extends Notifier<EngineUi> {
       final settings = ref.read(settingsControllerProvider.notifier);
       await settings.ensureLoaded();
       final now = ref.read(settingsControllerProvider);
-      final beta = (await (await BetaEngines.here())?.choice())?.version;
+      final choice = await (await BetaEngines.here())?.choice();
+      final chosen = choice?.version != null || choice?.series != null;
       final library =
           _resolvedMode == EngineMode.inProcess &&
           now.engineMode == EngineMode.inProcess;
-      if (beta != null || library) {
+      if (chosen || library) {
         await settings.setRclonePath(wanted);
         return true;
       }
@@ -702,19 +731,35 @@ class EngineController extends Notifier<EngineUi> {
     }
   }
 
+  static const _unusable =
+      'The program is missing, changed or does not run. Choose it again in '
+      'Settings to download it anew.';
+
   /// The program to run. A chosen beta that is gone, or not the version it was,
   /// is given up here, before anything depends on it.
   Future<String?> _findEngine() async {
     _beta = null;
+    _selectedStable = null;
     final betas = await BetaEngines.here();
-    final beta = (await betas?.choice())?.version;
+    final choice = await betas?.choice();
+    final beta = choice?.version;
     if (betas != null && beta != null) {
       if (await betas.works(beta, startupMemory: await _startupMemory()) &&
           RcloneEngine.meetsMinRclone(beta)) {
         _beta = beta;
         return betas.programPath(beta);
       }
-      await _noteBetaGivenUp(beta, 'The program is missing or does not run.');
+      await _noteBetaGivenUp(beta, _unusable);
+    }
+    final pin = pinnedEngineForSeries(choice?.series ?? '');
+    if (betas != null &&
+        pin != null &&
+        await betas.worksStable(pin, startupMemory: await _startupMemory())) {
+      _selectedStable = pin.version;
+      return betas.installedProgram(pin);
+    }
+    if (pin != null) {
+      await _noteBetaGivenUp(pin.version, _unusable);
     }
     return _findStable();
   }
@@ -770,6 +815,7 @@ class EngineController extends Notifier<EngineUi> {
 
   Future<void> _noteBetaGivenUp(String beta, String why) async {
     _beta = null;
+    _selectedStable = null;
     logDiagnostic(
       DiagLevel.warning,
       'engine',
@@ -785,7 +831,8 @@ class EngineController extends Notifier<EngineUi> {
   }
 
   Future<void> _giveUpBeta(String why) async {
-    if (_beta case final beta?) await _noteBetaGivenUp(beta, why);
+    final selected = _beta ?? _selectedStable;
+    if (selected != null) await _noteBetaGivenUp(selected, why);
     await _changeEngine();
   }
 
@@ -813,17 +860,68 @@ class EngineController extends Notifier<EngineUi> {
       await betas.install(version, onStatus: onStatus);
       if (!await mayRestart()) return false;
       onStatus?.call('Restarting the engine…');
-      final before = (await betas.choice()).version;
+      final before = await betas.choice();
       await betas.choose(version);
       await _changeEngine();
       if (state.phase == EnginePhase.error) {
         // Not even the stable one starts now, so this is not about the beta.
         final why = state.message;
-        await (before == null ? betas.leave() : betas.choose(before));
-        await _changeEngine();
+        await _restoreChoice(betas, before);
         throw BetaEngineError(why ?? 'The engine did not start.');
       }
       if (_beta == version) await betas.removeOthers(version);
+      return true;
+    } finally {
+      _changing = false;
+      ref.invalidate(betaChoiceProvider);
+    }
+  }
+
+  /// Puts [before] back after a change that did not work out.
+  Future<void> _restoreChoice(BetaEngines engines, BetaChoice before) async {
+    if (before.version case final version?) {
+      await engines.choose(version);
+    } else if (before.series case final series?) {
+      await engines.chooseSeries(series);
+    } else {
+      await engines.leave();
+    }
+    await _changeEngine();
+  }
+
+  /// Choose a pinned earlier series. The installed program is verified before
+  /// the running engine stops, and the current engine remains the fallback.
+  Future<bool> usePinnedStable(
+    PinnedEngineVersion pin, {
+    required Future<bool> Function() mayRestart,
+    void Function(String message)? onStatus,
+  }) async {
+    final engines = await BetaEngines.here();
+    if (engines == null) {
+      throw const BetaEngineError('This build cannot choose a rclone version.');
+    }
+    if (_changing) {
+      throw const BetaEngineError('The engine is still being changed.');
+    }
+    _changing = true;
+    try {
+      await engines.installStable(pin, onStatus: onStatus);
+      if (!await mayRestart()) return false;
+      onStatus?.call('Restarting the engine…');
+      final before = await engines.choice();
+      await engines.chooseSeries(pin.series);
+      await _changeEngine();
+      if (_selectedStable != pin.version && state.isReady) {
+        throw const BetaEngineError(
+          'The chosen rclone did not start. The current engine is running.',
+        );
+      }
+      if (!state.isReady && state.phase != EnginePhase.needsPassword) {
+        await _restoreChoice(engines, before);
+        throw const BetaEngineError(
+          'The chosen rclone did not start. The previous engine is running.',
+        );
+      }
       return true;
     } finally {
       _changing = false;
@@ -843,6 +941,7 @@ class EngineController extends Notifier<EngineUi> {
   Future<void> _changeEngine() async {
     final password = ref.read(cachePassphraseProvider);
     if (state.client case final client?) {
+      await _snapshotConfigBeforeChange(client);
       try {
         // Otherwise a drive can stay behind that nothing serves any more.
         await RcApi(
@@ -865,6 +964,35 @@ class EngineController extends Notifier<EngineUi> {
     } else {
       await _startWith(password: password);
     }
+  }
+
+  Future<void> _snapshotConfigBeforeChange(RcloneClient client) async {
+    try {
+      final path = (await RcApi(client).config.paths())['config'];
+      if (path is String && path.isNotEmpty) {
+        await (await ConfigBackups.open()).backupActiveConfig(File(path));
+      }
+    } catch (_) {
+      throw const BetaEngineError(
+        'The rclone config could not be backed up. The engine was not changed.',
+      );
+    }
+  }
+
+  /// Names of configured clouds whose backend did not exist in [pin]. Only
+  /// their names leave the config reader; credentials never reach the UI.
+  Future<List<String>> unsupportedRemotesFor(PinnedEngineVersion pin) async {
+    final client = state.client;
+    if (client == null) return const [];
+    final dump = await RcApi(client).config.dump();
+    final minor = int.parse(pin.series.split('.').last);
+    final missing = <String>{'kdrive', 'dosya', if (minor < 74) 'huaweidrive'};
+    final names = <String>[];
+    dump.forEach((name, config) {
+      if (config is Map && missing.contains(config['type'])) names.add(name);
+    });
+    names.sort();
+    return names;
   }
 
   /// Provided by the password gate when the config is encrypted.
@@ -1088,8 +1216,8 @@ class EngineController extends Notifier<EngineUi> {
   /// next time.
   Future<void> _startChosen({String? password}) async {
     await _startOnce(password: password);
-    final beta = _beta;
-    if (beta == null ||
+    final selected = _beta ?? _selectedStable;
+    if (selected == null ||
         _resolvedMode == EngineMode.inProcess ||
         state.isReady ||
         _wrongPassword) {
@@ -1104,7 +1232,7 @@ class EngineController extends Notifier<EngineUi> {
     await _startOnce(password: password);
     if (state.isReady) {
       await _noteBetaGivenUp(
-        beta,
+        selected,
         password == null && failed.message != null
             ? failed.message!
             : 'It did not start.',
@@ -1149,6 +1277,13 @@ class EngineController extends Notifier<EngineUi> {
     );
     // If rcd dies out from under us (crash, Android LMK), don't keep showing
     // a "ready" engine wired to a corpse.
+    http.before = OldEngineGuard(http).check;
+    http.beforeProcess = () async {
+      if (await BetaEngines.mayStart(path)) return;
+      // Not while it is being started: the start falls back by itself.
+      if (state.isReady) await _notIntact();
+      throw RcloneException('core/command', kEngineChanged);
+    };
     http.onDied = () =>
         engineDied(http, closedByOs: http.lastExit?.closedByOs ?? false);
     return http;
@@ -1266,6 +1401,13 @@ bool isWrongConfigPassword(Object error) {
 }
 
 /// Whether this Airclone can run betas of rclone.
+/// Whether a version of the engine may be chosen here, a beta or not.
+final engineChoiceAllowedProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(betaEngineAllowedProvider) ||
+      (BetaEngines.platformSource()?.canChoose ?? false),
+);
+
 final betaEngineAllowedProvider = Provider<bool>(
   (_) => BetaEngines.allowedHere,
 );

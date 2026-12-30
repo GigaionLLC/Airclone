@@ -27,6 +27,10 @@ class _Ready extends EngineController {
 class _Engine implements RcloneClient, ObjectUploader {
   _Engine(this.nodes);
 
+  /// As an rclone before 1.76: asked without links about a link, it says that
+  /// there is a file, not that there is nothing.
+  bool older = false;
+
   final Map<String, String> nodes;
   final config = <String, Map<String, Object?>>{
     'srv': {'type': 'sftp'},
@@ -167,6 +171,16 @@ class _Engine implements RcloneClient, ObjectUploader {
           ],
         };
       case 'operations/stat':
+        if (older && !links && _isLink(path)) {
+          return {
+            'item': {
+              'Path': '${p['remote']}',
+              'Name': '${p['remote']}'.split('/').last,
+              'Size': 9,
+              'IsDir': false,
+            },
+          };
+        }
         final there =
             nodes.containsKey(_real(path, last: false)) &&
             (links || !_isLink(path) || nodes[_real(path)]?[0] != '/');
@@ -336,6 +350,20 @@ void main() {
         'operations/list srv,idle_timeout=500ms: plain/x',
         'operations/purge srv,skip_links=true: plain',
       ]);
+    });
+
+    for (final top in ['top', 'box']) {
+      test('$top with an older rclone, which calls a link a file', () async {
+        final e = engine()..older = true;
+        await boxOf(e).read(fileOpsProvider).deleteEntry(srv, _entry(top), '');
+        expect(e.nodes.keys.where((k) => k.startsWith(top)), isEmpty);
+        expect(real(e), untouched);
+      });
+    }
+
+    test('an older rclone still finds a link to a folder', () async {
+      final e = engine()..older = true;
+      expect(await ServerLinks(e).isLink((fs: 'srv:', path: 'top')), isTrue);
     });
 
     test('a link to nothing', () async {

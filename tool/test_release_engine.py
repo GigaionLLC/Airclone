@@ -71,6 +71,17 @@ class Files(unittest.TestCase):
                         self.assertEqual(code, 1)
                         self.assertIn(e, out)
 
+    def test_the_play_library_and_the_older_engines_keep_their_places(self):
+        for name, extra in (
+            ("airclone-android-x86_64.apk", "feature-delivery.properties"),
+            ("airclone-playstore.aab", "base/lib/x86_64/librclone_175.so"),
+        ):
+            full = {e: b"engine" for e in r.ENGINES[name]}
+            with self.subTest(name):
+                code, out = self.run_on(self.make(name, {**full, extra: b"x"}))
+                self.assertEqual(code, 1)
+                self.assertIn(extra, out)
+
     def test_one_bad_file_among_good_ones(self):
         good = self.make("airclone.msix", {e: b"engine" for e in r.WINDOWS})
         bad = self.make("airclone-macos.zip", {"Airclone.app/x": b"engine"})

@@ -29,8 +29,18 @@ plugins {
     // .github/workflows/release.yml. (Was AGP 8.9.1 + Gradle 8.11.1 for Flutter
     // 3.44; compileSdk 36 still needs AGP >= 8.9.1 for androidx.core 1.17.0.)
     id("com.android.application") version "8.11.1" apply false
+    id("com.android.dynamic-feature") version "8.11.1" apply false
     // Flutter 3.47's minimum. Raise it with the Flutter pin, like the two above.
     id("org.jetbrains.kotlin.android") version "2.2.20" apply false
 }
 
 include(":app")
+
+// The older rclone engines as on-demand modules, for the Google Play bundle
+// only. tool/build_android_engines.py makes engines/<series>.
+if (System.getenv("AIRCLONE_PLAY_BUNDLE") == "true") {
+    rootDir.resolve("engines").listFiles()?.filter { it.isDirectory }?.sorted()?.forEach {
+        include(":engine${it.name}")
+        project(":engine${it.name}").projectDir = rootDir.resolve("engine_module")
+    }
+}

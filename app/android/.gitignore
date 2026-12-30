@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# The older rclone engines, built by tool/build_android_engines.py.
+/engines/

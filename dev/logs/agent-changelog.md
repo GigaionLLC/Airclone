@@ -123,6 +123,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Summary:** Since alpha.15 each selected file went to `sync/*` as a folder and failed. It now goes as its folder with filters that leave only that name (Sync runs as Copy). The "rclone cmd" tab shows commands made of the engine's paths.
 
+## [2026-12-29 23:30] - Choose the rclone engine version (current, three earlier series, beta)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `dev/rclone-versions.json` and `tool/engine_versions.py` (new), `engine_versions.dart`, `engine_version_source.dart`, `beta_engine.dart`, `engine_controller.dart`, `beta_engine_section.dart`, settings and home screens, headless, web UI and Assistant status, `server_links.dart`, `archive_service.dart`, `rclone_engine.dart`, their tests, the rclone bump and CI workflows, the guide (`engine-versions.md`, new) and the release note
+
+**Database/API Changes:** `engine-beta/choice.json` gains `series`; Assistant status gains `engine`
+
+**Summary:** Below 1.76.1 `OldEngineGuard`, in front of the engine, refuses two-way sync and whatever acts on a local link or on a folder that holds one. Of commands in rclone's words only reading ones run there; the look for links is limited to 30 s and ends at Stop; a scheduled two-way task waits and says why once. A program's hash is kept for one run of the app, for exactly that file (`program_hash.dart`). A downloaded engine's bytes are checked against `program_sha256` before every start. Direct desktop downloads can run 1.75.2, 1.74.4 or 1.73.5, downloaded from downloads.rclone.org and checked against a SHA256 that is in the app, and go back to the current one when the chosen one does not work. Extracting is now off below 1.76.1. Links are recognised on older engines too: before 1.76, `operations/stat` without links says that a link is a file, not that there is nothing. `deliveredEngineSource()` is the seam for engines that are not downloaded (Android).
+
 ## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

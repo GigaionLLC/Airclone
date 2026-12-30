@@ -7,7 +7,9 @@ import 'dart:io';
 
 import 'package:airclone/src/headless/cli_info.dart';
 import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/rclone_engine.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -22,6 +24,21 @@ void main() {
   // The binding answers every request with 400 otherwise, and here none may
   // leave the test at all.
   setUp(fakePrograms);
+  // The programs here are text: one that says it is a pinned version stands for
+  // the file with the pinned hash.
+  setUp(() {
+    final real = BetaEngines.hashOf;
+    addTearDown(() => BetaEngines.hashOf = real);
+    BetaEngines.hashOf = (path) async {
+      final text = await File(path).readAsString();
+      for (final pin in pinnedEngineVersions) {
+        if (text == 'rclone ${pin.version}') {
+          return pin.programSha256[RcloneEngine.targetTriple()];
+        }
+      }
+      return sha256.convert(text.codeUnits).toString();
+    };
+  });
 
   group('where there are betas', () {
     bool allowed({
@@ -218,6 +235,84 @@ void main() {
       expect((now.version, now.left), (kBeta, null));
     });
 
+    test(
+      'an older choice is kept by series and falls back when missing',
+      () async {
+        final pin = older1EngineVersion;
+        await betas.chooseSeries(pin.series);
+        expect((await betas.choice()).series, pin.series);
+        expect(await betas.chosenProgram(), isNull);
+        final program = File(betas.stableProgramPath(pin));
+        await program.parent.create(recursive: true);
+        await program.writeAsString('rclone ${pin.version}');
+        expect(await betas.worksStable(pin), isTrue);
+        expect(await RcloneEngine.findExisting(), program.path);
+        await betas.leave(because: 'The program is missing.');
+        final choice = await betas.choice();
+        expect(
+          (choice.series, choice.left, choice.told),
+          (null, pin.version, false),
+        );
+      },
+    );
+
+    test('a downloaded program that has changed is not one to start', () async {
+      final pin = older1EngineVersion;
+      final program = File(betas.stableProgramPath(pin));
+      await program.parent.create(recursive: true);
+      await program.writeAsString('rclone ${pin.version}');
+      await betas.chooseSeries(pin.series);
+      expect(await betas.intact(program.path), isTrue);
+      expect(await betas.chosenProgram(), program.path);
+
+      await program.writeAsString('something else');
+      expect(await betas.intact(program.path), isFalse);
+      expect(await betas.chosenProgram(), isNull);
+      expect(await betas.installedProgram(pin), isNull);
+      expect(await betas.worksStable(pin), isFalse);
+      expect(await RcloneEngine.findExisting(), isNot(program.path));
+      expect(await program.readAsString(), 'something else', reason: 'kept');
+    });
+
+    test('a beta is held to the hash noted at its download', () async {
+      serveVersions([kBeta]);
+      await betas.install(kBeta);
+      await betas.choose(kBeta);
+      expect((await betas.choice()).hash, isNotNull);
+      final program = File(betas.programPath(kBeta));
+      expect(await betas.intact(program.path), isTrue);
+      await program.writeAsString('rclone $kBeta and more');
+      expect(await betas.intact(program.path), isFalse);
+      expect(await betas.chosenProgram(), isNull);
+      expect(await betas.works(kBeta), isFalse);
+      expect(program.existsSync(), isTrue);
+    });
+
+    test('a program from elsewhere is not checked', () async {
+      expect(await betas.intact('/usr/bin/rclone'), isTrue);
+    });
+
+    test('stable archive must match the in-app SHA256 pin', () {
+      final bytes = [1, 2, 3];
+      final pin = PinnedEngineVersion('v1.75.2', '2026-10-09', {
+        'linux-amd64': sha256.convert(bytes).toString(),
+      });
+      expect(pinnedArchiveMatches(pin, 'linux-amd64', bytes), isTrue);
+      expect(pinnedArchiveMatches(pin, 'linux-amd64', [1, 2, 4]), isFalse);
+      expect(pinnedArchiveMatches(pin, 'windows-amd64', bytes), isFalse);
+    });
+
+    test('an altered older download never becomes an engine', () async {
+      final pin = older1EngineVersion;
+      final asked = serveBetas(
+        (_) => http.Response.bytes(betaZip(pin.version), 200),
+      );
+      await expectLater(betas.installStable(pin), _says('pinned SHA256'));
+      expect(asked.single.url.host, 'downloads.rclone.org');
+      expect(await betas.installedProgram(pin), isNull);
+      expect((await betas.choice()).series, isNull);
+    });
+
     test('a file that is damaged or was changed means stable', () async {
       final file = File('${support.path}/engine-beta/choice.json')
         ..createSync(recursive: true);
@@ -245,6 +340,19 @@ void main() {
         '2026)\n',
       );
       expect(versionText('1.2.0'), 'Airclone 1.2.0\n');
+    });
+
+    test('--version names an older choice and its fallback', () async {
+      final pin = older1EngineVersion;
+      await betas.chooseSeries(pin.series);
+      expect(await BetaEngines.inUse(), contains('using current stable'));
+      final program = File(betas.stableProgramPath(pin));
+      await program.parent.create(recursive: true);
+      await program.writeAsString('rclone ${pin.version}');
+      expect(
+        await BetaEngines.inUse(),
+        '${pin.version} (chosen older series, released ${pin.released})',
+      );
     });
   });
 

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/rclone_engine.dart';
+import '../rclone/engine_versions.dart';
 import '../rclone/rclone_version.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -131,6 +132,7 @@ class SettingsContent extends ConsumerWidget {
         HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux;
     // Only an engine that Airclone starts itself takes them: not the one inside
     // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
+    final engineChoice = ref.watch(engineChoiceAllowedProvider);
     final engineFlags =
         advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
@@ -211,7 +213,9 @@ class SettingsContent extends ConsumerWidget {
           const _GroupHeader('Assistant access'),
           const AssistantSection(),
         ],
-        if (desktop || engineFlags) ...[
+        // A phone has the version choice only where the build came with older
+        // engines, and it needs no Advanced mode.
+        if (desktop || engineFlags || engineChoice) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Engine'),
           if (desktop) ...[
@@ -223,8 +227,9 @@ class SettingsContent extends ConsumerWidget {
             ],
             _EngineVersionSection(),
           ],
+          if (!desktop && engineChoice) _EngineVersionSection(),
           if (engineFlags) ...[
-            if (desktop) const SizedBox(height: Space.x4),
+            if (desktop || engineChoice) const SizedBox(height: Space.x4),
             _EngineFlagsSection(),
           ],
         ],
@@ -1946,7 +1951,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     // it updates only when the app itself updates. Every build now bundles the
     // engine, so the signal is "am I the packaged Store build?" ([isStoreManaged]),
     // not merely "is a binary beside the app?". Resolved once (sync, cached).
-    _bundled = RcloneEngine.isStoreManaged();
+    // An Android engine only ever comes with the app.
+    _bundled = HostPlatform.isAndroid || RcloneEngine.isStoreManaged();
   }
 
   Future<void> _check() async {
@@ -2011,8 +2017,12 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     final busy = _checking || _updating;
     final runsBeta =
         running != null && (RcloneVersion.parse(running)?.isBeta ?? false);
-    final choseBeta =
-        ref.watch(betaChoiceProvider).valueOrNull?.version != null;
+    final engineChoice = ref.watch(betaChoiceProvider).valueOrNull;
+    final choseBeta = engineChoice?.version != null;
+    final choseVersion = choseBeta || engineChoice?.series != null;
+    final oldPin = pinnedEngineVersions
+        .where((pin) => running != null && running.contains(pin.version))
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2037,7 +2047,7 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ),
             const SizedBox(width: Space.x2),
             // The section below looks for newer ones then.
-            if (choseBeta)
+            if (choseVersion)
               const SizedBox.shrink()
             else if (_bundled)
               Text(
@@ -2075,10 +2085,22 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
         ],
-        // Not a block - the engine still runs - but the one feature 1.75.1
-        // made safe is off until it is updated, and this is where the user
-        // can do that. See RcloneEngine.secureRcloneVersion.
-        if (running != null && !RcloneEngine.meetsSecureRclone(running)) ...[
+        if (oldPin != null &&
+            oldPin.version != currentEngineVersion.version) ...[
+          const SizedBox(height: Space.x1),
+          Text(
+            '${oldPin.version} was released ${oldPin.released}. It has known '
+            'security holes fixed in newer rclone releases. Until you go '
+            'back, extracting archives, two-way sync and actions on links on '
+            'this computer are off.',
+            style: TextStyle(color: c.warning, fontSize: 12),
+          ),
+        ],
+        // Archive extraction requires the security and byte-accounting fixes.
+        // Said above already for one that was chosen here.
+        if (running != null &&
+            !RcloneEngine.meetsSecureRclone(running) &&
+            (oldPin == null || oldPin == currentEngineVersion)) ...[
           const SizedBox(height: Space.x1),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2089,8 +2111,9 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
                 child: Text(
                   'This rclone is older than '
                   '${RcloneEngine.secureRcloneVersion}, which fixed security '
-                  'issues. Extracting archives is off until the engine is '
-                  'updated.',
+                  'issues. Until the engine is updated, extracting archives, '
+                  'two-way sync and actions on links on this computer are '
+                  'off.',
                   style: TextStyle(color: c.warning, fontSize: 12),
                 ),
               ),
@@ -2119,7 +2142,7 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ],
           ),
         ],
-        if (ref.watch(betaEngineAllowedProvider)) const BetaEngineSection(),
+        if (ref.watch(engineChoiceAllowedProvider)) const BetaEngineSection(),
       ],
     );
   }

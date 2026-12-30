@@ -43,6 +43,8 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        private val ENGINE = Regex("/librclone(_[0-9]+)?\\.so$")
+
         /// End rclone processes whose app engine is gone. Nothing can list or
         /// stop what they still do. A background run has one of its own, which
         /// is left alone.
@@ -54,7 +56,8 @@ class MainActivity : FlutterActivity() {
                 if (pid == own) continue
                 try {
                     val args = File(dir, "cmdline").readText().split('\u0000')
-                    if (args[0].endsWith("/librclone.so") && args.getOrNull(1) == "rcd") {
+                    // librclone.so, or an older one as librclone_175.so.
+                    if (ENGINE.containsMatchIn(args[0]) && args.getOrNull(1) == "rcd") {
                         android.os.Process.killProcess(pid)
                     }
                 } catch (_: Exception) {

@@ -10,6 +10,7 @@ import 'file_times.dart';
 import 'file_ops.dart';
 import 'poll_cadence.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'scheduler_pause.dart';
 import 'scheduler_registration.dart';
 import 'task_kind.dart';
@@ -230,6 +231,27 @@ class SchedulerController extends Notifier<SchedulerStatus> {
         );
       }
       return;
+    }
+    if (t.options.mode == TransferMode.bisync) {
+      final off = await twoWayOff(
+        ref.read(engineControllerProvider).client,
+        t.kind == TaskKind.transfer ? t.options : backupOptions(t.options),
+      );
+      if (off != null) {
+        // Not stamped as run, so it is still due when the engine is new again.
+        gate.release(t.id);
+        await tasks.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: off,
+            duration: Duration.zero,
+          ),
+          onlyOnce: true,
+        );
+        return;
+      }
     }
     // Stamp lastRun only once the run is really ours, BEFORE the async
     // dispatch, so a slot is never consumed by a run that did not happen.

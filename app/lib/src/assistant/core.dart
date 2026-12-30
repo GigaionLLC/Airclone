@@ -605,14 +605,18 @@ class AssistantCore {
 
   Future<Map<String, Object?>> _status(AssistantSettings now) async {
     PlaceCatalog? catalog;
-    if (now.places.isNotEmpty && engineIsUp()) {
+    String? version;
+    if (engineIsUp()) {
       try {
-        catalog = await places(await engine());
+        final client = await engine();
+        version = await RcApi(client).core.version();
+        if (now.places.isNotEmpty) catalog = await places(client);
       } catch (_) {
         // Then it is not known which of them are paused.
       }
     }
     return {
+      'engine': ?version,
       'enabled': now.enabled,
       'cliEnabled': now.cliEnabled,
       'consoleEnabled': now.consoleEnabled,

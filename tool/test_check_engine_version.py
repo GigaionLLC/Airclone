@@ -67,13 +67,24 @@ class CheckEngineVersion(unittest.TestCase):
     def test_no_engine(self) -> None:
         self.assertEqual(self.run_on(), 1)
 
+    def test_an_older_engine_says_its_own_version(self) -> None:
+        older = check.engine_versions.read()["older"][0]["version"]
+        digits = check.build_android_engines.series_digits(older)
+        name = f"lib/abi/librclone_{digits}.so"
+        self.assertEqual(check.version_of(name, VERSION), older)
+        self.assertEqual(check.version_of("lib/abi/librclone.so", VERSION), VERSION)
+        self.assertEqual(check.version_of("lib/abi/librclone_100.so", VERSION), "")
+
     def test_every_android_build_sets_it_and_the_release_checks(self) -> None:
         flag = "-X github.com/rclone/rclone/fs.Version="
         with open(os.path.join(ROOT, ".github/workflows/release.yml"), encoding="utf-8") as f:
             workflow = f.read()
         with open(os.path.join(ROOT, "dev/android/build-rclone.ps1"), encoding="utf-8") as f:
             script = f.read()
-        self.assertIn(f'-ldflags "-s -w -buildid= {flag}${{RCLONE_VERSION}}"', workflow)
+        with open(os.path.join(ROOT, "tool/build_android_engines.py"), encoding="utf-8") as f:
+            builder = f.read()
+        self.assertIn(f'f"-s -w -buildid= {flag}{{version}}"', builder)
+        self.assertIn("tool/build_android_engines.py", workflow)
         self.assertIn(f'-ldflags "-s -w -buildid= {flag}$RcloneVersion"', script)
         self.assertIn("tool/check_engine_version.py", workflow)
 

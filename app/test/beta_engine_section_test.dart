@@ -102,6 +102,17 @@ Future<void> settle(WidgetTester t) async {
 
 final _choice = StateProvider<BetaChoice>((_) => const BetaChoice());
 
+Future<void> pickVersion(WidgetTester t, String label) async {
+  await t.tap(
+    find.descendant(
+      of: find.byType(BetaEngineSection),
+      matching: find.byType(DropdownButtonFormField<String>),
+    ),
+  );
+  await t.pumpAndSettle();
+  await t.tap(find.text(label).last);
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -159,7 +170,7 @@ void main() {
   }
 
   final desktop = TargetPlatformVariant.only(TargetPlatform.windows);
-  const segment = 'Stable (recommended)';
+  const segment = 'v1.76.1 (recommended)';
 
   testWidgets('stable is the default, and Beta alone changes nothing', (
     t,
@@ -168,12 +179,12 @@ void main() {
     // Once in the Engine section and once in Settings → About, as on a computer.
     expect(find.text('rclone $kStable'), findsNWidgets(2));
     expect(find.text('Use the newest beta'), findsNothing);
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     expect(find.text('Use the newest beta'), findsOneWidget);
     expect(find.text('Or a certain version'), findsOneWidget);
     expect(find.text('Back to stable'), findsNothing);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.text('Use the newest beta'), findsNothing);
     expect(engine.asked, isEmpty);
@@ -226,7 +237,7 @@ void main() {
   testWidgets('the first beta comes with a question', (t) async {
     serveVersions([kBeta]);
     final engine = await open(t);
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     await t.tap(find.text('Use the newest beta'));
     await settle(t);
@@ -268,7 +279,7 @@ void main() {
 
   testWidgets('a version typed wrong, and one that is gone', (t) async {
     final engine = await open(t, choice: const BetaChoice(agreed: true));
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     final field = find.widgetWithText(TextField, 'Or a certain version');
     await t.enterText(field, '1.77.0');
@@ -307,7 +318,7 @@ void main() {
           dest: 'b',
           status: JobStatus.running,
         );
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.text('Restart the engine now?'), findsOneWidget);
     for (final text in [
@@ -320,7 +331,7 @@ void main() {
     await t.tap(find.text('Not now'));
     await settle(t);
     expect(engine.asked, isEmpty);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     await t.tap(find.text('Restart anyway'));
     await settle(t);
@@ -354,7 +365,7 @@ void main() {
         )
         .id;
     // Its files are being put in place, by the engine.
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.textContaining('The restart stops it'), findsOneWidget);
     await t.tap(find.text('Not now'));
@@ -362,7 +373,7 @@ void main() {
     expect(engine.asked, isEmpty);
     // Its own program is at work.
     c.read(archiveServiceProvider).onTheirOwn.add(id);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(engine.asked, ['stable']);
   }, variant: desktop);

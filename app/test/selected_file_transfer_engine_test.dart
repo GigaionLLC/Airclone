@@ -235,12 +235,16 @@ void main() {
       );
       expect(job.status, JobStatus.success, reason: job.error);
       expect(read('there/a.txt'), 'newer');
-      // Kept under a name with the time of the run.
-      final kept = [
-        for (final f in Directory('${root.path}/there').listSync())
-          if (f.path.contains('a.replaced-')) f.path.split('/').last,
-      ];
-      expect(read('there/${kept.single}'), 'old');
+      // The replaced version is kept under the time it was replaced.
+      final kept = Directory('${root.path}/there')
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => RegExp(
+              r'^a\.replaced-\d{8}-\d{9}\.txt$',
+            ).hasMatch(f.uri.pathSegments.last),
+          );
+      expect(kept.map((f) => f.readAsStringSync()), ['old']);
     });
 
     test('the command on the tab does the same', () async {

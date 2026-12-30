@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
+import '../rclone/beta_engine.dart';
 import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
@@ -13,8 +14,10 @@ import 'cache_crypto.dart';
 import 'disk_links.dart';
 import 'display_name.dart';
 import 'engine_controller.dart';
+import 'quick/quick_client.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'replacement_check.dart';
@@ -32,11 +35,12 @@ class ArchiveError implements Exception {
   String toString() => 'ArchiveError: $message';
 }
 
-/// Shown when an extract is refused because the engine predates the fix for
-/// archive entries escaping the destination.
+/// Shown when an extract is refused because the engine predates the escape
+/// and transfer-byte fixes required by the hard size cap.
 const String kArchiveExtractNeedsUpdate =
     'Extracting needs rclone ${RcloneEngine.secureRcloneVersion} or newer: '
-    'older versions can write files outside the destination folder. Update '
+    'older versions lack security fixes or stop valid extracts at the safety '
+    'limit. Update '
     'the engine in Settings, then try again.';
 
 /// True when [cmd] is an `archive extract`.
@@ -302,6 +306,26 @@ class ArchiveService {
       jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
       return job.id;
     }
+    // An archive is made by its own process, past the engine that would ask.
+    if (!extracts) {
+      try {
+        if (_client case final client?) {
+          if (engineBehind(client) case final HttpRcloneClient http) {
+            await runZoned(
+              () async => http.before?.call(kArchiveCreate, {
+                'arg': cmd.args.sublist(1),
+              }),
+              zoneValues: {
+                kLookStopped: () => !jobs.isUnderWay(job.id, job.attempts),
+              },
+            );
+          }
+        }
+      } on RcloneException catch (e) {
+        jobs.markDone(job.id, JobStatus.failed, error: e.message);
+        return job.id;
+      }
+    }
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);
       if (why != null) {
@@ -355,6 +379,10 @@ class ArchiveService {
     ];
     final Process proc;
     try {
+      // Right before the start, with nothing waited for in between.
+      if (!await BetaEngines.mayStart(rclone)) {
+        throw const ArchiveError(kEngineChanged);
+      }
       proc = await Process.start(
         rclone,
         args,
@@ -809,6 +837,10 @@ class ArchiveService {
     final args = <String>[...cmd.args, ..._configArgs()];
     final Process proc;
     try {
+      // Right before the start, with nothing waited for in between.
+      if (!await BetaEngines.mayStart(rclone)) {
+        throw const ArchiveError(kEngineChanged);
+      }
       proc = await Process.start(
         rclone,
         args,
