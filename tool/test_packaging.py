@@ -98,6 +98,13 @@ class Release(unittest.TestCase):
         macos = text[text.index("  macos:"):text.index("  android:")]
         self.assertIn("timeout-minutes: 120", macos)
 
+    def test_the_dmg_uses_the_lzma_format_its_minimum_macos_supports(self):
+        self.assertIn("-format ULMO airclone-macos.dmg", self.text)
+        self.assertIn("MACOSX_DEPLOYMENT_TARGET = 13.0",
+                      read("app/macos/Runner.xcodeproj/project.pbxproj"))
+        self.assertIn("SolidCompression=yes",
+                      read("app/windows/installer/airclone.iss"))
+
     def test_a_test_beta_stays_out_of_the_flatpak(self):
         text = self.text
         self.assertIn("Keep the stable rclone for the Flatpak", text)
@@ -109,6 +116,7 @@ class Release(unittest.TestCase):
         self.assertIn("tool/build_desktop_libraries.py", text)
         self.assertIn("tool/desktop_engines.py check-libraries", text)
         self.assertIn("librclone_integration_test.dart", text)
+        self.assertIn("old_engine_guard_librclone_test.dart", text)
         self.assertIn(r'librclone-*.${{ matrix.ext }}', text)
 
     def test_ci_runs_the_new_tool_tests_and_windows_fetch(self):

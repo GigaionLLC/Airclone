@@ -153,6 +153,19 @@ jobs:
             AIRCLONE_LIBRCLONE="$lib" dart test test/librclone_integration_test.dart
           done
 
+      - name: Guard in front of each freshly-built lib (Linux, real engine)
+        if: runner.os == 'Linux'
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dir="$GITHUB_WORKSPACE/${{ matrix.dir }}"
+          for lib in "$dir/librclone.${{ matrix.ext }}" "$dir"/engines/librclone-*.${{ matrix.ext }}; do
+            echo "== guard $lib"
+            AIRCLONE_LIBRCLONE="$lib" flutter test test/old_engine_guard_librclone_test.dart
+          done
+
       - uses: actions/upload-artifact@v7
         with:
           name: librclone-${{ matrix.os }}

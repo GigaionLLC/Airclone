@@ -61,6 +61,8 @@ def build_one(version: str, out: Path, os_name: str, goarch: str,
            "github.com/rclone/rclone/librclone"]
     print(f"== librclone {version} for {os_name}/{goarch}", flush=True)
     subprocess.run(cmd, cwd=work, env=env, check=True)
+    if out.is_file():
+        os.chmod(out, 0o755)
 
 
 def lipo_create(inputs: list[str], output: Path) -> None:
