@@ -2090,13 +2090,16 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
           const SizedBox(height: Space.x1),
           Text(
             '${oldPin.version} was released ${oldPin.released}. It has known '
-            'security holes fixed in newer rclone releases. Archive extraction '
-            'and actions relying on newer link handling are unavailable.',
+            'security holes fixed in newer rclone releases. Extracting '
+            'archives is off.',
             style: TextStyle(color: c.warning, fontSize: 12),
           ),
         ],
         // Archive extraction requires the security and byte-accounting fixes.
-        if (running != null && !RcloneEngine.meetsSecureRclone(running)) ...[
+        // Said above already for one that was chosen here.
+        if (running != null &&
+            !RcloneEngine.meetsSecureRclone(running) &&
+            (oldPin == null || oldPin == currentEngineVersion)) ...[
           const SizedBox(height: Space.x1),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

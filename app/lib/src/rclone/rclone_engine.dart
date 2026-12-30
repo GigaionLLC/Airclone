@@ -606,19 +606,17 @@ class RcloneEngine {
     }
   }
 
-  /// The first release with both the archive escape fix and correct transfer
-  /// byte accounting. Older releases fail an extraction with the hard size
-  /// limit, even for a valid archive; they also lack later link fixes.
+  /// The first release with the fix for archive entries that leave the
+  /// destination, the later link fixes, and right byte counting in `archive
+  /// extract`: before it the bytes are counted twice, so the hard size limit of
+  /// an extraction stops a good archive.
   ///
   /// NOT the hard floor: [minRcloneVersion] is still what the engine refuses
   /// to start below. Raising that would strand anyone whose engine comes from
   /// PATH or an older managed download - on a Store or Flatpak build there is
-  /// no in-app download to get them out. Instead the one feature the advisory
-  /// cannot safely complete, extracting an archive, is refused below this version,
-  /// and Settings says why.
-  // Older releases double-count bytes during archive extraction and do not
-  // include the local-link fixes in 1.76.1. A hard transfer limit then aborts
-  // even a small valid archive, so do not offer extraction on those engines.
+  /// no in-app download to get them out. Instead the one feature that cannot
+  /// safely be done, extracting an archive, is refused below this version, and
+  /// Settings says why.
   static const secureRcloneVersion = '1.76.1';
 
   /// True when [reported] is at least [secureRcloneVersion]. Unparseable or

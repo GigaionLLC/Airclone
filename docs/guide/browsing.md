@@ -542,7 +542,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Open on the other side` | folders |
 | `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
-| `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
+| `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.76.1 or newer, since older versions have flaws in extracting; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
 

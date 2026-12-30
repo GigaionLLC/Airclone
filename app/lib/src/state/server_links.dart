@@ -4,8 +4,6 @@ import 'dart:math';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
-import '../rclone/rclone_engine.dart';
-
 import 'bucket_folders.dart';
 import 'name_conflict.dart';
 import 'remote_nature.dart';
@@ -88,24 +86,6 @@ class ServerLinks {
   late final anyDisk = ServerLinks._of(this, _End.anyDisk);
 
   RcOperations get _ops => RcApi(_client).operations;
-
-  Future<void> _requireSafeLinkEngine() async {
-    final version = await RcApi(_client).core.version();
-    if (version == null ||
-        RcloneEngine.compareRcloneVersions(version, '1.76.1') < 0) {
-      throw RcloneException(
-        'core/version',
-        'This link-sensitive action needs rclone 1.76.1 or newer. '
-            'Nothing was changed.',
-      );
-    }
-  }
-
-  Future<List<_Way>> _checkedWays(Place at) async {
-    final ways = await _ways(at);
-    if (ways.isNotEmpty) await _requireSafeLinkEngine();
-    return ways;
-  }
 
   static const _purge = 'operations/purge';
   static var _count = 0;
@@ -370,9 +350,11 @@ class ServerLinks {
 
   // What is a link.
 
-  Future<bool> _isFolderLink(String asIs, String without, String path) async =>
-      await _noLinks.run(() => _ops.stat(without, path)) == null &&
-      ((await _asIs.run(() => _ops.stat(asIs, path)))?.isDir ?? false);
+  Future<bool> _isFolderLink(String asIs, String without, String path) async {
+    final plain = await _noLinks.run(() => _ops.stat(without, path));
+    if (plain?.isDir ?? false) return false;
+    return (await _asIs.run(() => _ops.stat(asIs, path)))?.isDir ?? false;
+  }
 
   /// Whether [at] itself is a link to a folder.
   Future<bool> isLink(Place at) async {
@@ -380,7 +362,7 @@ class ServerLinks {
     final (:folder, :name) = splitOff(at);
     if (name.isEmpty) return false;
     final place = (fs: folder.fs, path: _in(folder.path, name));
-    for (final way in await _checkedWays(place)) {
+    for (final way in await _ways(place)) {
       if (await _isFolderLink(way.fs, way.noLinks, way.path)) return true;
     }
     return false;
@@ -398,7 +380,7 @@ class ServerLinks {
     bool Function()? stopped,
     void Function(int folders)? looked,
   }) async {
-    for (final way in await _checkedWays(at)) {
+    for (final way in await _ways(at)) {
       final found = await _linksIn(
         way,
         filter: filter,
@@ -418,7 +400,6 @@ class ServerLinks {
   /// answer is null too.
   Future<String?> linkInRename(Place at) async {
     if (await _without(at.fs, 0) == null) return null;
-    await _requireSafeLinkEngine();
     try {
       // Of several remotes, only when all of them can do it.
       final features = (await _ops.fsInfo(at.fs))['Features'];
@@ -645,19 +626,25 @@ class ServerLinks {
     bool Function()? stopped,
     bool begun = false,
   }) async {
-    final ways = await _checkedWays(at);
+    final ways = await _ways(at);
     var left = ways.isEmpty;
     var there = false;
     final links = <(_Way, String)>[];
     for (final way in ways) {
-      if (await _ops.stat(way.noLinks, way.path) != null) {
+      // Of a link, an rclone before 1.76 says without links that it is a file,
+      // and a newer one that there is nothing.
+      final plain = await _ops.stat(way.noLinks, way.path);
+      final followed = plain?.isDir ?? false
+          ? null
+          : await _ops.stat(way.fs, way.path);
+      if (followed?.isDir ?? false) {
+        there = true;
+        links.add((way, way.path));
+      } else if (plain != null) {
         left = there = true;
         for (final path in await _linksIn(way, stopped: stopped)) {
           links.add((way, path));
         }
-      } else if ((await _ops.stat(way.fs, way.path))?.isDir ?? false) {
-        there = true;
-        links.add((way, way.path));
       }
     }
     final checked = <String>{};
@@ -690,7 +677,7 @@ class ServerLinks {
   /// it that it cannot delete. False when it is none.
   Future<bool> clearBroken(Place at) async {
     var done = false;
-    for (final way in await _checkedWays(at)) {
+    for (final way in await _ways(at)) {
       if (await _ops.stat(way.noLinks, way.path) != null) continue;
       if ((await _ops.stat(way.fs, way.path))?.isDir ?? true) continue;
       await _unlink(way, way.path);

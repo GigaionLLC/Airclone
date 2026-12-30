@@ -37,7 +37,6 @@ class _Disk implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
-    if (method == 'core/version') return {'version': 'v1.76.1'};
     final p = params ?? const {};
     switch (method) {
       case 'operations/stat' when p['remote'] == 'link':
@@ -79,7 +78,6 @@ class _Slow implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
-    if (method == 'core/version') return {'version': 'v1.76.1'};
     final p = params ?? const {};
     switch (method) {
       case 'operations/stat':

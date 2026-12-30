@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
-import '../rclone/rclone_engine.dart';
-
 import 'disk_identity.dart';
 import 'name_conflict.dart';
 import 'same_place.dart';
@@ -29,23 +27,10 @@ class DiskLinks {
 
   RcOperations get _ops => RcApi(_client).operations;
 
-  Future<void> _requireSafeLinkEngine() async {
-    final version = await RcApi(_client).core.version();
-    if (version == null ||
-        RcloneEngine.compareRcloneVersions(version, '1.76.1') < 0) {
-      throw RcloneException(
-        'core/version',
-        'This link action needs rclone 1.76.1 or newer. Nothing was changed.',
-      );
-    }
-  }
-
   /// The path of [place] on the disk when there is a link, wherever it leads.
   Future<String?> _linkAt(Place place) async {
     final path = (await _places.diskPath(place)).path;
-    if (path == null || !await _isLink(path)) return null;
-    await _requireSafeLinkEngine();
-    return path;
+    return path != null && await _isLink(path) ? path : null;
   }
 
   /// Lists the link itself when rclone hides it from the normal listing.
@@ -64,7 +49,6 @@ class DiskLinks {
     await for (final entry in Directory(folder).list(followLinks: false)) {
       if (entry is Link &&
           splitPlace(entry.path).name.toLowerCase() == name.toLowerCase()) {
-        await _requireSafeLinkEngine();
         return true;
       }
     }
@@ -93,7 +77,6 @@ class DiskLinks {
     final a = (await _places.diskPath(from)).path;
     final b = (await _places.diskPath(to)).path;
     if (a == null || b == null) return null;
-    await _requireSafeLinkEngine();
     final (one, other) = (_shown(a), _shown(b));
     return {
       'srcFs': one.fs,

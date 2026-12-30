@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-29 23:30] - Choose the rclone engine version (current, three earlier series, beta)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `dev/rclone-versions.json` and `tool/engine_versions.py` (new), `engine_versions.dart`, `engine_version_source.dart`, `beta_engine.dart`, `engine_controller.dart`, `beta_engine_section.dart`, settings and home screens, headless, web UI and Assistant status, `server_links.dart`, `archive_service.dart`, `rclone_engine.dart`, their tests, the rclone bump and CI workflows, the guide (`engine-versions.md`, new) and the release note
+
+**Database/API Changes:** `engine-beta/choice.json` gains `series`; Assistant status gains `engine`
+
+**Summary:** Two-way sync now always sends its delete limit, which rclone before 1.76 took for 0 over rc. Direct desktop downloads can run 1.75.2, 1.74.4 or 1.73.5, downloaded from downloads.rclone.org and checked against a SHA256 that is in the app, and go back to the current one when the chosen one does not work. Extracting is now off below 1.76.1. Links are recognised on older engines too: before 1.76, `operations/stat` without links says that a link is a file, not that there is nothing. `deliveredEngineSource()` is the seam for engines that are not downloaded (Android).
+
 ## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
