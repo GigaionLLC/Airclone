@@ -21,6 +21,7 @@ import 'config_backups.dart';
 import 'config_password_vault.dart';
 import 'diagnostics.dart';
 import 'engine_flags.dart';
+import 'old_engine_guard.dart';
 import 'engine_log_bridge.dart';
 import 'engine_mode.dart';
 import 'host_platform.dart';
@@ -596,9 +597,26 @@ class EngineController extends Notifier<EngineUi> {
     if (!subprocessAllowedHere) return null;
     if (_resolvedMode == EngineMode.binary) {
       final running = _rclonePath;
-      if (running != null && await File(running).exists()) return running;
+      if (running != null && await File(running).exists()) {
+        if (await BetaEngines.mayStart(running)) return running;
+        await _notIntact();
+        return _findStable();
+      }
     }
     return _findEngine();
+  }
+
+  static const _kChanged =
+      'This rclone is not the file that was downloaded, so it was not started. '
+      'Choose the version again in Settings to download it anew.';
+
+  /// The downloaded program in use has changed: it is given up and left where it
+  /// is, and the engine of Airclone takes over.
+  Future<void> _notIntact() async {
+    final selected = _beta ?? _selectedStable;
+    if (selected == null) return;
+    await _noteBetaGivenUp(selected, _kChanged);
+    if (!_quiescing && !_changing) unawaited(_changeEngine());
   }
 
   /// Runs the program at [path] from now on; when that is empty, the one that
@@ -678,6 +696,10 @@ class EngineController extends Notifier<EngineUi> {
     }
   }
 
+  static const _unusable =
+      'The program is missing, changed or does not run. Choose it again in '
+      'Settings to download it anew.';
+
   /// The program to run. A chosen beta that is gone, or not the version it was,
   /// is given up here, before anything depends on it.
   Future<String?> _findEngine() async {
@@ -692,7 +714,7 @@ class EngineController extends Notifier<EngineUi> {
         _beta = beta;
         return betas.programPath(beta);
       }
-      await _noteBetaGivenUp(beta, 'The program is missing or does not run.');
+      await _noteBetaGivenUp(beta, _unusable);
     }
     final pin = pinnedEngineForSeries(choice?.series ?? '');
     if (betas != null &&
@@ -702,10 +724,7 @@ class EngineController extends Notifier<EngineUi> {
       return betas.installedProgram(pin);
     }
     if (pin != null) {
-      await _noteBetaGivenUp(
-        pin.version,
-        'The chosen program is missing or does not run.',
-      );
+      await _noteBetaGivenUp(pin.version, _unusable);
     }
     return _findStable();
   }
@@ -1223,6 +1242,13 @@ class EngineController extends Notifier<EngineUi> {
     );
     // If rcd dies out from under us (crash, Android LMK), don't keep showing
     // a "ready" engine wired to a corpse.
+    http.before = OldEngineGuard(http).check;
+    http.beforeProcess = () async {
+      if (await BetaEngines.mayStart(path)) return;
+      // Not while it is being started: the start falls back by itself.
+      if (state.isReady) await _notIntact();
+      throw RcloneException('core/command', _kChanged);
+    };
     http.onDied = () =>
         engineDied(http, closedByOs: http.lastExit?.closedByOs ?? false);
     return http;

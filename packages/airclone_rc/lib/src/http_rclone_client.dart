@@ -436,6 +436,14 @@ class HttpRcloneClient
     }
   }
 
+  /// Asked before anything is done that goes to the files, and throws to refuse
+  /// it: with the rc method and its parameters, a command as `core/command`.
+  Future<void> Function(String method, Map<String, dynamic> params)? before;
+
+  /// Asked before the program is started, or starts itself again for a command,
+  /// and throws when it may not be.
+  Future<void> Function()? beforeProcess;
+
   /// Streams straight through to `operations/uploadfile`. No temp file: the
   /// bytes go from the browser's socket to the engine's socket, so a 40GB upload
   /// needs 40GB of destination and nothing else.
@@ -450,6 +458,7 @@ class HttpRcloneClient
     Stream<List<int>> bytes, {
     int? length,
   }) async {
+    await before?.call('operations/uploadfile', {'fs': fs, 'remote': remote});
     final port = _port;
     final auth = _authHeader;
     if (port == null || auth == null) {
@@ -568,6 +577,7 @@ class HttpRcloneClient
     // and other variables stay, but no RCLONE_RC_* of the parent reaches rcd.
     final env = rcdEnvironment(pass);
     startupMark('rclone rcd');
+    await beforeProcess?.call();
     _process = await Process.start(
       rclonePath,
       args,
@@ -662,6 +672,12 @@ class HttpRcloneClient
     List<String> args, {
     String? workingDirectory,
   }) async {
+    if (args.isNotEmpty) {
+      await before?.call('core/command', {
+        'command': args.first,
+        'arg': args.sublist(1),
+      });
+    }
     final config = await engineConfigPath();
     // Before the verb: after a user's `--` rclone would take `--config` and its
     // path as two more positional paths.
@@ -675,6 +691,7 @@ class HttpRcloneClient
       ...extraEnv,
     };
     final ready = _withConfigPassword(env);
+    await beforeProcess?.call();
     final proc = await Process.start(
       rclonePath,
       fullArgs,
@@ -875,6 +892,7 @@ class HttpRcloneClient
     Map<String, dynamic>? params,
   ]) async {
     final p = params ?? const <String, dynamic>{};
+    await before?.call(method, p);
     final sweep = _jobSweep;
     await sweep?.beforeCall(method, p);
     final result = await _rawCall(method, p);
@@ -1063,6 +1081,8 @@ class HttpRcloneClient
     if (_port == null) {
       throw RcloneException('core/command', 'engine not started');
     }
+    await before?.call('core/command', {'command': command, 'arg': args});
+    await beforeProcess?.call();
     final req = http.Request('POST', _uri('core/command'))
       ..headers['Authorization'] = _authHeader!
       ..headers['Content-Type'] = 'application/json'

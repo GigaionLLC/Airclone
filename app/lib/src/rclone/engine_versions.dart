@@ -3,74 +3,154 @@
 library;
 
 class PinnedEngineVersion {
-  const PinnedEngineVersion(this.version, this.released, this.sha256);
+  const PinnedEngineVersion(
+    this.version,
+    this.released,
+    this.sha256, {
+    this.programSha256 = const {},
+  });
   final String version;
   final String released;
+
+  /// Of the download, and of the program inside it.
   final Map<String, String> sha256;
+  final Map<String, String> programSha256;
 
   String get series => version.substring(0, version.lastIndexOf('.'));
   String? checksumFor(String triple) => sha256[triple];
 }
 
-const currentEngineVersion = PinnedEngineVersion('v1.76.1', '2026-12-09', {
-  'windows-amd64':
-      'dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8',
-  'windows-arm64':
-      '66b5f01604aa913284689a6b0c1111523c4d8317d47650232cf995a9fe50f805',
-  'osx-amd64':
-      'e87e6578a46f1f4fc6c47f06cc998b738c6ef4499ead8409f1a85fef63386213',
-  'osx-arm64':
-      'f8a11796fca19cf93e8f2ea9975c63ce976b48975af3f3ccf734441479eac292',
-  'linux-amd64':
-      '76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31',
-  'linux-arm64':
-      '3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698',
-});
+const currentEngineVersion = PinnedEngineVersion(
+  'v1.76.1',
+  '2026-12-09',
+  {
+    'windows-amd64':
+        'dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8',
+    'windows-arm64':
+        '66b5f01604aa913284689a6b0c1111523c4d8317d47650232cf995a9fe50f805',
+    'osx-amd64':
+        'e87e6578a46f1f4fc6c47f06cc998b738c6ef4499ead8409f1a85fef63386213',
+    'osx-arm64':
+        'f8a11796fca19cf93e8f2ea9975c63ce976b48975af3f3ccf734441479eac292',
+    'linux-amd64':
+        '76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31',
+    'linux-arm64':
+        '3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698',
+  },
+  programSha256: {
+    'windows-amd64':
+        'a85e45ea173c71fba29698c784a2af6173a3baafc522e67b409c3de6c4ad80c7',
+    'windows-arm64':
+        '1de2dd43c0345bcb279917af88ff54bc3a00fe178433d0f490f0348f8cb89028',
+    'osx-amd64':
+        '4e9586da839173a7b34fddeadc691f96cdba3aaae999436b7ecbd3e407db25bd',
+    'osx-arm64':
+        '51a57a38e5f45fab1ab3e0b90f97674b3d66180719bc89018ace9b99d78761f5',
+    'linux-amd64':
+        '61cf690cecc327eb3d9cfa0fcb2555f1a068c580ab59ae2bbd87f15ddd9c2192',
+    'linux-arm64':
+        '80f1eda994a7488173c699743d6cfdb03b163ebd7ca39bb782cf0bd2bec889c0',
+  },
+);
 
-const older1EngineVersion = PinnedEngineVersion('v1.75.2', '2026-10-09', {
-  'windows-amd64':
-      '8a9db2bad1dc79a65b3348fd857069598e2aab7cf4d118b77b1df23055aff818',
-  'windows-arm64':
-      '7eb9844c9e5b723b9ef28821891caa17f6d9d1a375c49365cbe04114cec8dcd9',
-  'osx-amd64':
-      '574e1f31cf1c464e5fb0325cb66fcbdeaf1efa1802bd9b17f13c256fd74b6561',
-  'osx-arm64':
-      '610ab7d48615135dfc60b763858b11a426a0d3d1160c1bb76fb0ae6011b02edd',
-  'linux-amd64':
-      '349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702',
-  'linux-arm64':
-      '7e1e8d69654941b7b7df84ee74c5f7fb09cce7d5496947fb7bf16b55ff427d10',
-});
+const older1EngineVersion = PinnedEngineVersion(
+  'v1.75.2',
+  '2026-10-09',
+  {
+    'windows-amd64':
+        '8a9db2bad1dc79a65b3348fd857069598e2aab7cf4d118b77b1df23055aff818',
+    'windows-arm64':
+        '7eb9844c9e5b723b9ef28821891caa17f6d9d1a375c49365cbe04114cec8dcd9',
+    'osx-amd64':
+        '574e1f31cf1c464e5fb0325cb66fcbdeaf1efa1802bd9b17f13c256fd74b6561',
+    'osx-arm64':
+        '610ab7d48615135dfc60b763858b11a426a0d3d1160c1bb76fb0ae6011b02edd',
+    'linux-amd64':
+        '349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702',
+    'linux-arm64':
+        '7e1e8d69654941b7b7df84ee74c5f7fb09cce7d5496947fb7bf16b55ff427d10',
+  },
+  programSha256: {
+    'windows-amd64':
+        '41eab3e118d264920b62c3327966c5ece0dc4dd715ee617d9e30450d8ead95a4',
+    'windows-arm64':
+        'd662fe54738b8ebcb204006964f023bf1b3afdf2c8ad9421fd78ea9066065cb1',
+    'osx-amd64':
+        'b365cc20e94296c51bed5b2fe2db8f5b975a7484dccb92438a93c2c080528752',
+    'osx-arm64':
+        'af0257730173748dc9706ad3c83288bf3a0c5d5e9768fef20235e375e9d835e1',
+    'linux-amd64':
+        'ed7ab1f17876bb006c3df3949a3044959671afd9112362dacaa5dd1647735bc1',
+    'linux-arm64':
+        '5aa85195f836e62f76e9dbb94dada612bd08be892f8f4196ec54ed7fee01a3c0',
+  },
+);
 
-const older2EngineVersion = PinnedEngineVersion('v1.74.4', '2026-07-08', {
-  'windows-amd64':
-      'ef097ef9de37a57feb7d9f9c7afb34148ad3c65be8025f1d8f7f521554a701ea',
-  'windows-arm64':
-      '72194ad0aaf210d7a55808801191fecc7e175444dab7be7491b7a63074521f3a',
-  'osx-amd64':
-      '4188aa84043d7a6240912923f47639a9d2da21f3b40a521c065c8d92e66563f6',
-  'osx-arm64':
-      'c2100e2d4a4b3be04c55cd45380cafe7647e1ad772bb055f52f00876ed701167',
-  'linux-amd64':
-      'fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d',
-  'linux-arm64':
-      '97685285c9ad6a0cf17d5844115d2a67245af6444db672187074bd9c358de419',
-});
+const older2EngineVersion = PinnedEngineVersion(
+  'v1.74.4',
+  '2026-07-08',
+  {
+    'windows-amd64':
+        'ef097ef9de37a57feb7d9f9c7afb34148ad3c65be8025f1d8f7f521554a701ea',
+    'windows-arm64':
+        '72194ad0aaf210d7a55808801191fecc7e175444dab7be7491b7a63074521f3a',
+    'osx-amd64':
+        '4188aa84043d7a6240912923f47639a9d2da21f3b40a521c065c8d92e66563f6',
+    'osx-arm64':
+        'c2100e2d4a4b3be04c55cd45380cafe7647e1ad772bb055f52f00876ed701167',
+    'linux-amd64':
+        'fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d',
+    'linux-arm64':
+        '97685285c9ad6a0cf17d5844115d2a67245af6444db672187074bd9c358de419',
+  },
+  programSha256: {
+    'windows-amd64':
+        '492648a3867dbc620188a305e05ff3216aecbf4622bf1a6b5b978ed9c939e18c',
+    'windows-arm64':
+        '37a68118889876ce61930c8c9284cf868871a44c0ac93f22ed4de91c249caaa0',
+    'osx-amd64':
+        '465f240599c276f4542e673a96d052b212da49afb834223d5319f4137a25e585',
+    'osx-arm64':
+        '79dde6096c8d92c31495faac36fc764e3b3d557ee8569ce16c9fb07ce808024e',
+    'linux-amd64':
+        '9f56ca5edfac24a3ed37226c2ba1de69f1ec9e05fa2526cddee5cd97e202be6b',
+    'linux-arm64':
+        'e062d30596c386046c8471f3035611d0438c22ef5fa42d3d6128dbf48ed5c76c',
+  },
+);
 
-const older3EngineVersion = PinnedEngineVersion('v1.73.5', '2026-04-19', {
-  'windows-amd64':
-      '201567c54304935112b06dfac4ad754786287fb5acfad8889feca8d1cdeba92b',
-  'windows-arm64':
-      '8805406a984115e7cfe3b021a20a983b7060a70f198484cf373d687b6f625923',
-  'osx-amd64':
-      '19c709563e455d8f8e343d5521e741afa7a77e37c6552ad8f7b03034f8bc214b',
-  'osx-arm64':
-      'b9e265eb7a098743d0726c05c73fe207d355950fb8481e0b226c0c00173da1e8',
-  'linux-amd64':
-      '932cf4b7484de74d82b4875488e0009469fd21f9904673385184520fe11a1bf0',
-  'linux-arm64':
-      '8d465c921d95b2f54c5f2e79b24c97742ebc2082a0b8709a686361bed5ba7932',
-});
+const older3EngineVersion = PinnedEngineVersion(
+  'v1.73.5',
+  '2026-04-19',
+  {
+    'windows-amd64':
+        '201567c54304935112b06dfac4ad754786287fb5acfad8889feca8d1cdeba92b',
+    'windows-arm64':
+        '8805406a984115e7cfe3b021a20a983b7060a70f198484cf373d687b6f625923',
+    'osx-amd64':
+        '19c709563e455d8f8e343d5521e741afa7a77e37c6552ad8f7b03034f8bc214b',
+    'osx-arm64':
+        'b9e265eb7a098743d0726c05c73fe207d355950fb8481e0b226c0c00173da1e8',
+    'linux-amd64':
+        '932cf4b7484de74d82b4875488e0009469fd21f9904673385184520fe11a1bf0',
+    'linux-arm64':
+        '8d465c921d95b2f54c5f2e79b24c97742ebc2082a0b8709a686361bed5ba7932',
+  },
+  programSha256: {
+    'windows-amd64':
+        'e5110b96f6ec918178c59d71813904ef3638d61282b4e4769b628759e0d02e0f',
+    'windows-arm64':
+        'cb262e3bdbc9193f71117904f29decf6d92ac8a659c70990bddfa123372ebdf6',
+    'osx-amd64':
+        'b407d6390ee09bf013bae21576a650dd5222393159705b5526dfa669a437e7b1',
+    'osx-arm64':
+        'ea7d5babc6813bd5916536002b47c843072a7b082f4fac110bc989142d7b6d3e',
+    'linux-amd64':
+        '87f8421b9e14cc1b7bd8c3c945ec092060a8a4cf88ee85d802cd9cd02d65f7fc',
+    'linux-arm64':
+        '0cb6cd35c0e4262c01aaed461dd554dbec53fe3170a6e434b605e8aae7543a68',
+  },
+);
 
 const pinnedEngineVersions = <PinnedEngineVersion>[
   currentEngineVersion,

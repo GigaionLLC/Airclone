@@ -71,8 +71,9 @@ Future<bool> confirmOlderEngine(
           content: Text(
             'Released ${pin.released}. This older version has known security '
             'holes that were fixed in ${currentEngineVersion.version}. '
-            'Extracting archives is off while it runs. Some newer clouds may '
-            'not open. '
+            'While it runs, Airclone does not extract archives, does not do '
+            'two-way sync and does not act on links on this computer. Some '
+            'newer clouds may not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
             '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'

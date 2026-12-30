@@ -29,7 +29,7 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 
 **Database/API Changes:** `engine-beta/choice.json` gains `series`; Assistant status gains `engine`
 
-**Summary:** Two-way sync now always sends its delete limit, which rclone before 1.76 took for 0 over rc. Direct desktop downloads can run 1.75.2, 1.74.4 or 1.73.5, downloaded from downloads.rclone.org and checked against a SHA256 that is in the app, and go back to the current one when the chosen one does not work. Extracting is now off below 1.76.1. Links are recognised on older engines too: before 1.76, `operations/stat` without links says that a link is a file, not that there is nothing. `deliveredEngineSource()` is the seam for engines that are not downloaded (Android).
+**Summary:** Below 1.76.1 `OldEngineGuard`, in front of the engine, refuses two-way sync and whatever acts on a local link or on a folder that holds one. A downloaded engine's bytes are checked against `program_sha256` before every start. Direct desktop downloads can run 1.75.2, 1.74.4 or 1.73.5, downloaded from downloads.rclone.org and checked against a SHA256 that is in the app, and go back to the current one when the chosen one does not work. Extracting is now off below 1.76.1. Links are recognised on older engines too: before 1.76, `operations/stat` without links says that a link is a file, not that there is nothing. `deliveredEngineSource()` is the seam for engines that are not downloaded (Android).
 
 ## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
 

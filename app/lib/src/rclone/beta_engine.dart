@@ -79,6 +79,7 @@ class BetaChoice {
     this.why,
     this.told = false,
     this.agreed = false,
+    this.hash,
   });
 
   factory BetaChoice._read(Object? data) {
@@ -103,6 +104,10 @@ class BetaChoice {
         final String s => s,
         _ => null,
       },
+      hash: switch (data['sha256']) {
+        final String s => s,
+        _ => null,
+      },
       told: data['told'] == true,
       agreed: data['agreed'] == true,
     );
@@ -118,6 +123,9 @@ class BetaChoice {
   final String? left;
   final String? why;
 
+  /// The SHA256 of the chosen beta's program as it was when it was downloaded.
+  final String? hash;
+
   /// Whether the user has seen that.
   final bool told;
 
@@ -129,6 +137,7 @@ class BetaChoice {
     'series': ?series,
     'left': ?left,
     'why': ?why,
+    'sha256': ?hash,
     if (told) 'told': true,
     if (agreed) 'agreed': true,
   };
@@ -154,7 +163,7 @@ class BetaEngines {
   Future<String?> installedProgram(PinnedEngineVersion pin) async {
     if (_delivered case final source?) return source.installedProgram(pin);
     final path = stableProgramPath(pin);
-    return await File(path).exists() ? path : null;
+    return await File(path).exists() && await intact(path) ? path : null;
   }
 
   /// `windows-amd64` and so on, as in the names of the downloads.
@@ -234,8 +243,64 @@ class BetaEngines {
     await next.rename(_choice.path);
   }
 
-  Future<void> choose(String version) async =>
-      _write(BetaChoice(version: version, agreed: true));
+  Future<void> choose(String version) async => _write(
+    BetaChoice(version: version, agreed: true, hash: await _noted(version)),
+  );
+
+  File _note(String version) =>
+      File(_in(_in(root.path, version), 'program.sha256'));
+
+  /// The hash of the beta [version] as it was when it was downloaded.
+  Future<String?> _noted(String version) async {
+    try {
+      return (await _note(version).readAsString()).trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether the program at [path] still has the bytes that it is known by. It
+  /// is asked before every start of a program that was downloaded here.
+  ///
+  /// For an older series the hash is in the app. For a beta nothing is pinned:
+  /// it is the one noted at the download, which finds a damaged or swapped file
+  /// but not somebody who can write the note as well. A beta without a note,
+  /// from before there was one, is not checked. Nor is any program from
+  /// elsewhere: the one that came with Airclone, or one of the user's own.
+  Future<bool> intact(String path) async {
+    for (final pin in pinnedEngineVersions) {
+      if (path != stableProgramPath(pin)) continue;
+      final expected = pin.programSha256[_triple];
+      return expected != null && await hashOf(path) == expected;
+    }
+    final chosen = await choice();
+    final beta = File(
+      path,
+    ).parent.uri.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => '');
+    if (betaVersionName(beta) != beta || path != programPath(beta)) return true;
+    final expected =
+        (chosen.version == beta ? chosen.hash : null) ?? await _noted(beta);
+    return expected == null || await hashOf(path) == expected;
+  }
+
+  /// [intact], also where nothing can be chosen.
+  static Future<bool> mayStart(String path) async =>
+      await (await here())?.intact(path) ?? true;
+
+  /// The SHA256 of a file, not on the thread that draws. Null when it cannot be
+  /// read.
+  @visibleForTesting
+  static Future<String?> Function(String path) hashOf = _hash;
+
+  static Future<String?> _hash(String path) async {
+    try {
+      return await Isolate.run(
+        () async => (await sha256.bind(File(path).openRead()).first).toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> chooseSeries(String series) async {
     if (pinnedEngineForSeries(series) == null ||
@@ -285,7 +350,7 @@ class BetaEngines {
     final version = selected.version;
     if (version == null) return null;
     final path = programPath(version);
-    return await File(path).exists() ? path : null;
+    return await File(path).exists() && await intact(path) ? path : null;
   }
 
   /// Whether the program is there, runs, and is [version].
@@ -294,6 +359,7 @@ class BetaEngines {
     StartupProbeMemory? startupMemory,
   }) async {
     final path = programPath(version);
+    if (await File(path).exists() && !await intact(path)) return false;
     Future<String?> probe() => askVersion(path, timeout: _patience);
     final reported = await (startupMemory?.version(path, probe) ?? probe());
     return reported == 'rclone $version';
@@ -356,6 +422,11 @@ class BetaEngines {
     if (program == null) {
       throw const BetaEngineError(
         'The verified download has no rclone program.',
+      );
+    }
+    if (sha256.convert(program).toString() != pin.programSha256[_triple]) {
+      throw const BetaEngineError(
+        'The rclone program failed the pinned SHA256 check. Nothing changed.',
       );
     }
     final part = Directory(_in(root.path, 'stable-${pin.version}.part'));
@@ -460,6 +531,9 @@ class BetaEngines {
           'not used.',
         );
       }
+      await File(
+        _in(part.path, 'program.sha256'),
+      ).writeAsString(sha256.convert(program).toString());
       await File(_in(part.path, kBetaNoteFile)).writeAsString(
         jsonEncode({
           'version': version,

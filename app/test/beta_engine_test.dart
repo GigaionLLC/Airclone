@@ -24,6 +24,21 @@ void main() {
   // The binding answers every request with 400 otherwise, and here none may
   // leave the test at all.
   setUp(fakePrograms);
+  // The programs here are text: one that says it is a pinned version stands for
+  // the file with the pinned hash.
+  setUp(() {
+    final real = BetaEngines.hashOf;
+    addTearDown(() => BetaEngines.hashOf = real);
+    BetaEngines.hashOf = (path) async {
+      final text = await File(path).readAsString();
+      for (final pin in pinnedEngineVersions) {
+        if (text == 'rclone ${pin.version}') {
+          return pin.programSha256[RcloneEngine.targetTriple()];
+        }
+      }
+      return sha256.convert(text.codeUnits).toString();
+    };
+  });
 
   group('where there are betas', () {
     bool allowed({
@@ -240,6 +255,42 @@ void main() {
         );
       },
     );
+
+    test('a downloaded program that has changed is not one to start', () async {
+      final pin = older1EngineVersion;
+      final program = File(betas.stableProgramPath(pin));
+      await program.parent.create(recursive: true);
+      await program.writeAsString('rclone ${pin.version}');
+      await betas.chooseSeries(pin.series);
+      expect(await betas.intact(program.path), isTrue);
+      expect(await betas.chosenProgram(), program.path);
+
+      await program.writeAsString('something else');
+      expect(await betas.intact(program.path), isFalse);
+      expect(await betas.chosenProgram(), isNull);
+      expect(await betas.installedProgram(pin), isNull);
+      expect(await betas.worksStable(pin), isFalse);
+      expect(await RcloneEngine.findExisting(), isNot(program.path));
+      expect(await program.readAsString(), 'something else', reason: 'kept');
+    });
+
+    test('a beta is held to the hash noted at its download', () async {
+      serveVersions([kBeta]);
+      await betas.install(kBeta);
+      await betas.choose(kBeta);
+      expect((await betas.choice()).hash, isNotNull);
+      final program = File(betas.programPath(kBeta));
+      expect(await betas.intact(program.path), isTrue);
+      await program.writeAsString('rclone $kBeta and more');
+      expect(await betas.intact(program.path), isFalse);
+      expect(await betas.chosenProgram(), isNull);
+      expect(await betas.works(kBeta), isFalse);
+      expect(program.existsSync(), isTrue);
+    });
+
+    test('a program from elsewhere is not checked', () async {
+      expect(await betas.intact('/usr/bin/rclone'), isTrue);
+    });
 
     test('stable archive must match the in-app SHA256 pin', () {
       final bytes = [1, 2, 3];
