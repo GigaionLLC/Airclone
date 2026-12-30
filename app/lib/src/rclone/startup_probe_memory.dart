@@ -217,6 +217,11 @@ class StartupProbeMemory {
       return ticks != null && ticks == attempt.startedAt;
     }
     if (os == 'windows' || os == 'macos') {
+      // A process can lock its own file a second time on macOS, which would
+      // call this very start dead.
+      if (attempt.pid == currentPid && attempt.startedAt == currentStartedAt) {
+        return true;
+      }
       return _aliveByLock(attempt);
     }
     return attempt.pid == currentPid && attempt.startedAt == currentStartedAt;

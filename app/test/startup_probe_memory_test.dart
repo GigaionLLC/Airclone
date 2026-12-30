@@ -339,6 +339,15 @@ void main() {
         );
         // Unlocked now: the process is gone even though the marker is young.
         StartupProbeMemory.canLockFile = null;
+        // But never this very start: a process can lock its own file twice.
+        expect(
+          await StartupProbeMemory.processAlive(
+            fresh,
+            currentPid: fresh.pid,
+            currentStartedAt: fresh.startedAt,
+          ),
+          isTrue,
+        );
         expect(
           await StartupProbeMemory.processAlive(
             fresh,
