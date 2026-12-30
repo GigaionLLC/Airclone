@@ -439,7 +439,7 @@ Future<Job?> recordRunOutcome({
     return same && row.isFinished ? row : first;
   }
 
-  void record({required bool ok, String? error, int? bytes}) {
+  void record({required bool ok, String? error, int? bytes, String? notice}) {
     // Every terminal path in this function goes through here, which is why the
     // circuit breaker hooks it rather than the call sites: a future platform
     // cannot add a path that skips the check without also skipping history.
@@ -452,6 +452,7 @@ Future<Job?> recordRunOutcome({
         error: (error != null && error.isNotEmpty) ? error : null,
         duration: now().difference(start),
         bytes: (bytes != null && bytes > 0) ? bytes : null,
+        notice: notice ?? localJob()?.notice,
       ),
     );
   }

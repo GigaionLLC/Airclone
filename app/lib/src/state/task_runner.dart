@@ -39,6 +39,7 @@ Future<int> startClaimedTask(
   bool forceResync = false,
   void Function(Job job)? ended,
   Future<bool> Function()? mayStart,
+  Future<void> Function(String folder)? keeping,
 }) async {
   final gate = read(taskRunGateProvider.notifier);
   final tasks = read(tasksProvider.notifier);
@@ -59,6 +60,7 @@ Future<int> startClaimedTask(
       options: options,
       forceResync: forceResync,
       mayStart: mayStart,
+      keeping: keeping,
     );
   } catch (_) {
     gate.release(task.id);
@@ -114,9 +116,26 @@ Future<void> startBaselineRun(
       comparesContents: contents,
       resyncMode: resyncMode,
       dryRun: dryRun,
-      keepsReplacedIn: again ? keptFolderName(DateTime.now()) : null,
+      keepsReplaced: again,
     ),
     forceResync: true,
+    // Left out from now on, however this attempt ends.
+    keeping: (folder) async {
+      final now = app
+          .read(tasksProvider)
+          .where((t) => t.id == task.id)
+          .firstOrNull;
+      if (now == null) return;
+      app
+          .read(tasksProvider.notifier)
+          .update(
+            now.copyWith(
+              options: now.options.copyWith(
+                keptFolders: [...now.options.keptFolders, folder],
+              ),
+            ),
+          );
+    },
   );
   if (!dryRun) {
     _markBaselineOnSuccess(
@@ -125,22 +144,25 @@ Future<void> startBaselineRun(
       jobId,
       hasTimes: times == FileTimes.kept,
       contents: contents,
-      again: again,
     );
   }
 }
 
+/// Marks the baseline made when the run succeeds, in its first attempt or in a
+/// Retry of the same row. A Retry also gets its own line in the history.
 void _markBaselineOnSuccess(
   ProviderContainer app,
   TransferTask task,
   int jobId, {
   required bool hasTimes,
   required bool contents,
-  required bool again,
 }) {
   final jobs = app.read(jobsControllerProvider.notifier);
   ProviderSubscription<List<Job>>? watch;
   var over = false;
+  var written = 1;
+  // The attempt that the user stopped, and that nothing is left to correct.
+  int? stopped;
   void stop() {
     over = true;
     watch?.close();
@@ -150,38 +172,60 @@ void _markBaselineOnSuccess(
     if (over) return;
     // As it is now: listeners of a long list are told late.
     final job = jobs.jobOf(jobId);
-    // Gone, or reset by a Retry.
-    if (job == null || job.attempts != 1) return stop();
-    switch (job.status) {
-      case JobStatus.success:
-        final now = app
-            .read(tasksProvider)
-            .where((t) => t.id == task.id)
-            .firstOrNull;
-        // The task may have been deleted, or given other folders, meanwhile.
-        if (now != null && now.srcFs == task.srcFs && now.dstFs == task.dstFs) {
-          app
-              .read(tasksProvider.notifier)
-              .update(
-                now.copyWith(
-                  options: now.options.copyWith(
-                    baselineEstablished: true,
-                    baselineHasTimes: hasTimes,
-                    comparesContents: contents,
-                    leavesOutKept: again ? true : null,
-                  ),
-                ),
-              );
-        }
-        stop();
-      case JobStatus.failed:
-        stop();
-      case JobStatus.canceled:
-        // A Stop that came too late: the row is then corrected to success.
-        unawaited(jobs.lookedInto(jobId).then((_) => stop()));
-      case JobStatus.queued || JobStatus.running:
-        break;
+    if (job == null) return stop();
+    if (!job.isFinished) return;
+    final now = app
+        .read(tasksProvider)
+        .where((t) => t.id == task.id)
+        .firstOrNull;
+    // The task may have been deleted, or given other folders, meanwhile.
+    if (now == null || now.srcFs != task.srcFs || now.dstFs != task.dstFs) {
+      return stop();
     }
+    final ok = job.status == JobStatus.success && job.attempts != stopped;
+    if (job.status == JobStatus.canceled) {
+      final attempt = job.attempts;
+      // A Stop that came too late: the row is then corrected to success.
+      unawaited(
+        jobs.lookedInto(jobId).then((_) {
+          if (jobs.jobOf(jobId)?.status == JobStatus.canceled) {
+            stopped = attempt;
+          }
+        }),
+      );
+    }
+    // The first attempt is written by [recordRunOutcome].
+    if (job.attempts > written) {
+      written = job.attempts;
+      unawaited(
+        app
+            .read(tasksProvider.notifier)
+            .recordRun(
+              task.id,
+              TaskRunRecord(
+                at: DateTime.now(),
+                ok: ok,
+                error: job.error,
+                notice: job.notice,
+                duration: Duration.zero,
+              ),
+            ),
+      );
+    }
+    if (!ok) return;
+    final latest = app.read(tasksProvider).firstWhere((t) => t.id == task.id);
+    app
+        .read(tasksProvider.notifier)
+        .update(
+          latest.copyWith(
+            options: latest.options.copyWith(
+              baselineEstablished: true,
+              baselineHasTimes: hasTimes,
+              comparesContents: contents,
+            ),
+          ),
+        );
+    stop();
   }
 
   watch = app.listen(jobsControllerProvider, (_, _) => look());

@@ -74,6 +74,7 @@ class _SpyTransfers implements TransferService {
     bool forceResync = false,
     bool inBackground = false,
     Future<bool> Function()? mayStart,
+    Future<void> Function(String folder)? keeping,
   }) async {
     dispatched.add('${options.mode.name} $srcFs -> $dstFs');
     return 1;

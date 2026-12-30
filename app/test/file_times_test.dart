@@ -89,10 +89,12 @@ void main() {
     );
     // It stays with the task.
     final saved = TransferOptions.fromJson(
-      old.copyWith(baselineHasTimes: true, leavesOutKept: true).toJson(),
+      old
+          .copyWith(baselineHasTimes: true, keptFolders: ["Airclone kept x"])
+          .toJson(),
     );
     expect(saved.baselineHasTimes, isTrue);
-    expect(saved.leavesOutKept, isTrue);
+    expect(saved.keptFolders, ["Airclone kept x"]);
   });
 
   test('what a one-way run adds for the times', () {

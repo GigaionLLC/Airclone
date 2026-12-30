@@ -82,9 +82,9 @@ class TransferOptions {
     this.createEmptySrcDirs = false,
     this.baselineEstablished = false,
     this.baselineHasTimes = false,
-    this.leavesOutKept = false,
+    this.keptFolders = const [],
     this.comparesContents = false,
-    this.keepsReplacedIn,
+    this.keepsReplaced = false,
     this.includes = const [],
     this.excludes = const [],
     this.filters = const [],
@@ -183,17 +183,18 @@ class TransferOptions {
   /// when a file was copied; see [needsFirstSyncAgain].
   final bool baselineHasTimes;
 
-  /// Whether this two-way task leaves the folders alone that its repeated first
-  /// sync kept replaced files in.
-  final bool leavesOutKept;
+  /// The folders that repeated first syncs of this two-way task have kept
+  /// replaced files in, by their names at the top of both sides. Exactly these
+  /// are left alone: a folder of the user with a name like them is synced.
+  final List<String> keptFolders;
 
   /// Whether the baseline was made comparing checksums, where times cannot be
   /// set. A two-way task keeps the comparison of its first run.
   final bool comparesContents;
 
-  /// The folder in which this one first sync keeps what it replaces, on each
-  /// side. Never saved.
-  final String? keepsReplacedIn;
+  /// Whether this one first sync keeps what it replaces, on each side, in the
+  /// last of [keptFolders]. Never saved.
+  final bool keepsReplaced;
 
   /// `--include` patterns.
   final List<String> includes;
@@ -229,9 +230,9 @@ class TransferOptions {
     bool? createEmptySrcDirs,
     bool? baselineEstablished,
     bool? baselineHasTimes,
-    bool? leavesOutKept,
+    List<String>? keptFolders,
     bool? comparesContents,
-    String? keepsReplacedIn,
+    bool? keepsReplaced,
     List<String>? includes,
     List<String>? excludes,
     List<String>? filters,
@@ -260,9 +261,9 @@ class TransferOptions {
     createEmptySrcDirs: createEmptySrcDirs ?? this.createEmptySrcDirs,
     baselineEstablished: baselineEstablished ?? this.baselineEstablished,
     baselineHasTimes: baselineHasTimes ?? this.baselineHasTimes,
-    leavesOutKept: leavesOutKept ?? this.leavesOutKept,
+    keptFolders: keptFolders ?? this.keptFolders,
     comparesContents: comparesContents ?? this.comparesContents,
-    keepsReplacedIn: keepsReplacedIn ?? this.keepsReplacedIn,
+    keepsReplaced: keepsReplaced ?? this.keepsReplaced,
     includes: includes ?? this.includes,
     excludes: excludes ?? this.excludes,
     filters: filters ?? this.filters,
@@ -296,7 +297,7 @@ class TransferOptions {
     if (createEmptySrcDirs) 'createEmptySrcDirs': createEmptySrcDirs,
     if (baselineEstablished) 'baselineEstablished': baselineEstablished,
     if (baselineHasTimes) 'baselineHasTimes': baselineHasTimes,
-    if (leavesOutKept) 'leavesOutKept': leavesOutKept,
+    if (keptFolders.isNotEmpty) 'keptFolders': keptFolders,
     if (comparesContents) 'comparesContents': comparesContents,
     'includes': includes,
     'excludes': excludes,
@@ -337,7 +338,7 @@ class TransferOptions {
       createEmptySrcDirs: j['createEmptySrcDirs'] == true,
       baselineEstablished: j['baselineEstablished'] == true,
       baselineHasTimes: j['baselineHasTimes'] == true,
-      leavesOutKept: j['leavesOutKept'] == true,
+      keptFolders: list(j['keptFolders']),
       comparesContents: j['comparesContents'] == true,
       includes: list(j['includes']),
       excludes: list(j['excludes']),
@@ -604,7 +605,8 @@ String keptFolderName(DateTime at) {
       '${two(at.hour)}${two(at.minute)}${two(at.second)}';
 }
 
-String _inside(String fs, String name) =>
+/// The folder [name] in [fs].
+String insideFs(String fs, String name) =>
     fs.endsWith(':') || fs.endsWith('/') ? '$fs$name' : '$fs/$name';
 
 /// Whether the two-way task with [o] has to make its first sync again before it
@@ -665,21 +667,19 @@ bool needsFirstSyncAgain(
 
   if (o.comparesContents) params['compare'] = 'size,checksum';
   // Only the repeated first sync: a newer time can be that of an old copy.
-  if (resync) {
-    if (o.keepsReplacedIn case final String name) {
-      params['backupDir1'] = _inside(path1, name);
-      params['backupDir2'] = _inside(path2, name);
-      // Nor may such a time be written over that of the same contents.
-      params['_config'] = {
-        ...?params['_config'] as Map<String, dynamic>?,
-        'NoUpdateModTime': true,
-      };
-    }
+  if (resync && o.keepsReplaced && o.keptFolders.isNotEmpty) {
+    params['backupDir1'] = insideFs(path1, o.keptFolders.last);
+    params['backupDir2'] = insideFs(path2, o.keptFolders.last);
+    // Nor may such a time be written over that of the same contents.
+    params['_config'] = {
+      ...?params['_config'] as Map<String, dynamic>?,
+      'NoUpdateModTime': true,
+    };
   }
 
   var filter = filterBlock(o);
-  if (o.leavesOutKept || o.keepsReplacedIn != null) {
-    filter = filterLeavingOut(filter, '$kKeptFolder*');
+  for (final name in o.keptFolders) {
+    filter = filterLeavingOut(filter, name);
   }
   if (filter != null) params['_filter'] = filter;
 

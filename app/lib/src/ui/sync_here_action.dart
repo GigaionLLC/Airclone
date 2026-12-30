@@ -114,6 +114,7 @@ Future<void> runMarkedSyncInto(
         from: refusesDetails(src.fs, ref.read(fileTimesProvider)),
         to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
       ),
+      fromPhone: ref.read(fileTimesProvider) != null && src.fs.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
 

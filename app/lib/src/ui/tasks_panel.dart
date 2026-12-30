@@ -277,6 +277,9 @@ class _TasksDialog extends ConsumerWidget {
           ref.read(fileTimesProvider),
         ),
       ),
+      fromPhone:
+          ref.read(fileTimesProvider) != null &&
+          '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
     final name = await _promptName(context, '$srcLabel → $dstLabel');
@@ -367,6 +370,9 @@ Future<void> editTask(
         ref.read(fileTimesProvider),
       ),
     ),
+    fromPhone:
+        ref.read(fileTimesProvider) != null &&
+        '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
     // An existing task shows its own Keep file details value, never the
     // remembered default for new windows.
     editingExisting: true,
@@ -1033,6 +1039,8 @@ class _TaskRow extends ConsumerWidget {
         _lastRanLabel(r.at),
         if (r.duration > Duration.zero) _fmtRunDuration(r.duration),
         if (r.error != null) r.error!,
+        if (r.notice != null && !(r.error?.contains(r.notice!) ?? false))
+          r.notice!,
       ].join(' · '),
   ].join('\n');
 }
@@ -1161,7 +1169,10 @@ class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
         'differ': true,
         'missingOnSrc': true,
         'missingOnDst': true,
-        '_filter': filterLeavingOut(filterBlock(task.options), '$kKeptFolder*'),
+        '_filter': task.options.keptFolders.fold<Object?>(
+          filterBlock(task.options),
+          filterLeavingOut,
+        ),
       });
       int many(String key) => switch (r[key]) {
         final List<Object?> l => l.length,

@@ -920,6 +920,9 @@ Future<void> runAdvancedTransfer(
         ref.read(fileTimesProvider),
       ),
     ),
+    fromPhone:
+        ref.read(fileTimesProvider) != null &&
+        '${from.remote!.fs}${from.openFolder}'.startsWith('/'),
     // One command for each thing that Run sends.
     command: (o) {
       String at(Remote r, String path) => '${r.fs}$path';

@@ -27,6 +27,7 @@ class TaskRunRecord {
     this.error,
     this.duration = Duration.zero,
     this.bytes,
+    this.notice,
   });
 
   /// When the run reached its terminal state.
@@ -37,6 +38,9 @@ class TaskRunRecord {
 
   /// Engine error text for a failed run, if any.
   final String? error;
+
+  /// What the user has to know about it, however it went: see [Job.notice].
+  final String? notice;
 
   /// Wall-clock run time (from dispatch to terminal).
   final Duration duration;
@@ -51,6 +55,7 @@ class TaskRunRecord {
     if (error != null) 'error': error,
     if (duration != Duration.zero) 'durationMs': duration.inMilliseconds,
     if (bytes != null) 'bytes': bytes,
+    if (notice != null) 'notice': notice,
   };
 
   factory TaskRunRecord.fromJson(Map<String, dynamic> j) => TaskRunRecord(
@@ -61,6 +66,7 @@ class TaskRunRecord {
     error: j['error'] as String?,
     duration: Duration(milliseconds: (j['durationMs'] as num?)?.toInt() ?? 0),
     bytes: (j['bytes'] as num?)?.toInt(),
+    notice: j['notice'] as String?,
   );
 
   @override
@@ -70,10 +76,11 @@ class TaskRunRecord {
       other.ok == ok &&
       other.error == error &&
       other.duration == duration &&
-      other.bytes == bytes;
+      other.bytes == bytes &&
+      other.notice == notice;
 
   @override
-  int get hashCode => Object.hash(at, ok, error, duration, bytes);
+  int get hashCode => Object.hash(at, ok, error, duration, bytes, notice);
 }
 
 /// A saved, re-runnable transfer: a From → To pair plus its [TransferOptions].

@@ -7,6 +7,7 @@ import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'bucket_folders.dart';
+import 'diagnostics.dart';
 import 'disk_identity.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
@@ -1974,6 +1975,9 @@ class TransferService {
     bool forceResync = false,
     bool inBackground = false,
     Future<bool> Function()? mayStart,
+    // Told the folder in which an attempt keeps what it replaces, before it
+    // starts; see [TransferOptions.keepsReplaced].
+    Future<void> Function(String folder)? keeping,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -2049,6 +2053,8 @@ class TransferService {
       final sayBefore = [
         if (noDetails) 'Copied without file details. $kNoFileDetails',
       ];
+      // Where this attempt keeps what it replaces, said wherever it ends.
+      String? kept;
       if (byTimes && sizeMayBeAll(srcFs, dstFs, times)) {
         final twoWay = options.mode == TransferMode.bisync;
         // A move sends everything, whatever it looks like.
@@ -2073,7 +2079,7 @@ class TransferService {
           jobs.update(job.id, rcParams: params);
         }
       }
-      if (options.keepsReplacedIn != null) {
+      if (options.keepsReplaced) {
         for (final (fs, label) in [(srcFs, srcLabel), (dstFs, dstLabel)]) {
           if (await _canKeepReplaced(client, fs)) continue;
           jobs.markDone(
@@ -2084,6 +2090,42 @@ class TransferService {
                 'first sync would replace.',
           );
           return;
+        }
+        // One of its own for every attempt: what an earlier one has kept is
+        // never written over.
+        final String name;
+        try {
+          name = await _newKeptFolder(
+            client,
+            srcFs,
+            dstFs,
+            options.keptFolders,
+          );
+        } catch (e) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error: 'Nothing was done: $e',
+          );
+          return;
+        }
+        options = options.copyWith(keptFolders: [...options.keptFolders, name]);
+        params = buildRcCall(options, srcFs, dstFs, resync: resync).params;
+        jobs.update(job.id, rcParams: params);
+        if (!options.dryRun) {
+          await keeping?.call(name);
+          kept =
+              'What this first sync replaced is kept in '
+              '"${insideFs(srcLabel, name)}" and "${insideFs(dstLabel, name)}". '
+              'A folder is there only where something was replaced.';
+          jobs.update(job.id, notice: [...sayBefore, kept].join(' '));
+          jobs.sayWhenCut(job.id, kept);
+          logDiagnostic(DiagLevel.notice, 'task', kept);
+          jobs.onEnded(job.id, (error) async {
+            if (error == null) return null;
+            logDiagnostic(DiagLevel.warning, 'task', kept!);
+            return '$error${Job.note}$kept';
+          });
         }
       }
       // Always asked: what looks apart may have become one meanwhile.
@@ -2204,7 +2246,7 @@ class TransferService {
                 write,
                 sending,
                 () async => !settles
-                    ? null
+                    ? kept
                     : replaces
                     ? await _orAllGone(client, job.id, from, to, '')
                     : await _withoutPart(client, job.id, from, to, isDir: true),
@@ -2227,6 +2269,24 @@ class TransferService {
       return can is Map && (can['Move'] == true || can['Copy'] == true);
     } catch (_) {
       return false;
+    }
+  }
+
+  /// A name for a kept folder that neither side has and that is not in [taken].
+  Future<String> _newKeptFolder(
+    RcloneClient client,
+    String a,
+    String b,
+    List<String> taken,
+  ) async {
+    final base = keptFolderName(DateTime.now());
+    for (var n = 1; ; n++) {
+      final name = n == 1 ? base : '$base $n';
+      if (taken.contains(name)) continue;
+      final api = RcApi(client).operations;
+      if (await api.stat(a, name) == null && await api.stat(b, name) == null) {
+        return name;
+      }
     }
   }
 

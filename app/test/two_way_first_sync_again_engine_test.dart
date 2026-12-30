@@ -208,7 +208,7 @@ void main() {
         expect(read('pc/doc.txt'), 'the stale copy');
         expect(kept('pc', 'doc.txt'), 'the edit of the pc');
         expect(read('phone/gone.txt'), 'stays on the pc');
-        expect(task().options.leavesOutKept, isTrue);
+        expect(task().options.keptFolders, hasLength(1));
         expect(again(), isFalse);
 
         // Later runs: edits on both sides, a deletion, a conflict, and the
@@ -337,6 +337,131 @@ void main() {
         expect(read('phone/a.txt'), 'aaaa');
       });
 
+      /// The history is written a little after the job has ended.
+      Future<void> recorded(int runs) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 30));
+        while (task().history.length < runs) {
+          if (DateTime.now().isAfter(deadline)) fail('no record of the run');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+
+      /// Every content of every file below [side].
+      List<String> everything(String side) => [
+        for (final f in Directory(
+          '${root.path}/$side',
+        ).listSync(recursive: true))
+          if (f is File) f.readAsStringSync(),
+      ];
+
+      /// A folder that cannot be written to makes a run fail half way.
+      void lock(String path, {required bool on}) =>
+          Process.runSync('chmod', [on ? '500' : '700', '${root.path}/$path']);
+
+      Future<Job> retry(Job job) async {
+        await c.read(transferServiceProvider).retry(job.id);
+        return ended(job.id);
+      }
+
+      /// A task with a baseline of the old engine, then edits on both sides.
+      Future<void> oldTask() async {
+        write('pc/doc.txt', 'first', at(8));
+        write('pc/sub/held.txt', 'first', at(8));
+        save();
+        final made = await first('path1');
+        expect(made.status, JobStatus.success, reason: made.error);
+        write('pc/doc.txt', 'pc, first edit', at(10));
+        write('phone/doc.txt', 'phone, first edit', at(11));
+        write('pc/sub/held.txt', 'pc, held edit', at(10));
+        write('phone/sub/held.txt', 'phone, held edit, longer', at(11));
+        update();
+      }
+
+      test('a Retry of a broken first sync keeps every version', () async {
+        await oldTask();
+        lock('pc/sub', on: true);
+        addTearDown(() => lock('pc/sub', on: false));
+        final broken = await first('newer');
+        expect(broken.status, JobStatus.failed);
+        expect(again(), isTrue);
+        final one = task().options.keptFolders;
+        expect(one, hasLength(1));
+        await recorded(2);
+        // The row and the history say where the old files are, on both sides.
+        for (final side in ['Phone', 'PC']) {
+          expect(broken.error, contains('$side/${one.single}'));
+          expect(task().history.first.error, contains('$side/${one.single}'));
+        }
+        expect(kept('pc', 'doc.txt'), 'pc, first edit');
+
+        lock('pc/sub', on: false);
+        write('pc/doc.txt', 'pc, second edit', at(12));
+        write('phone/doc.txt', 'phone, second edit', at(13));
+        final done = await retry(broken);
+        expect(done.status, JobStatus.success, reason: done.error);
+
+        await recorded(3);
+        final folders = task().options.keptFolders;
+        expect(folders, hasLength(2));
+        expect(folders.toSet(), hasLength(2));
+        expect(done.notice, contains('PC/${folders.last}'));
+        expect(task().history.first.ok, isTrue);
+        expect(task().history.first.notice, contains(folders.last));
+        final pc = everything('pc');
+        for (final version in [
+          'pc, first edit',
+          'pc, second edit',
+          'pc, held edit',
+        ]) {
+          expect(pc, contains(version));
+        }
+        // The good Retry is the baseline: the task runs, also by schedule.
+        expect(task().options.baselineEstablished, isTrue);
+        expect(again(), isFalse);
+        expect(
+          dueTasks(
+            [task().copyWith(schedule: _hourly)],
+            DateTime(2030),
+            times: FileTimes.kept,
+          ),
+          hasLength(1),
+        );
+        write('phone/new.txt', 'after', at(14));
+        expect((await run()).status, JobStatus.success);
+        expect(read('pc/new.txt'), 'after');
+      });
+
+      test('a Retry of an ordinary first run records the baseline', () async {
+        update();
+        write('phone/sub/a.txt', 'aaaa', at(8));
+        Directory('${root.path}/pc/sub').createSync();
+        save();
+        lock('pc/sub', on: true);
+        addTearDown(() => lock('pc/sub', on: false));
+        final broken = await first('path1');
+        expect(broken.status, JobStatus.failed);
+        expect(task().options.baselineEstablished, isFalse);
+        lock('pc/sub', on: false);
+        expect((await retry(broken)).status, JobStatus.success);
+        expect(task().options.baselineEstablished, isTrue);
+        expect(task().options.baselineHasTimes, isTrue);
+      });
+
+      test('a folder of the user with such a name is synced', () async {
+        await oldTask();
+        write('phone/$kKeptFolder photos/mine.txt', 'mine', at(8));
+        expect((await first('newer')).status, JobStatus.success);
+        expect(read('pc/$kKeptFolder photos/mine.txt'), 'mine');
+        write('pc/$kKeptFolder 2001/other.txt', 'other', at(9));
+        expect((await run()).status, JobStatus.success);
+        expect(read('phone/$kKeptFolder 2001/other.txt'), 'other');
+        // Those of the task stay where they are.
+        final name = task().options.keptFolders.single;
+        // The phone's copies were newer, so only the PC had something replaced.
+        expect(Directory('${root.path}/pc/$name').existsSync(), isTrue);
+        expect(Directory('${root.path}/phone/$name').existsSync(), isFalse);
+      });
+
       test('a task made after the update is not asked again', () async {
         update();
         write('pc/doc.txt', 'first', at(8));
@@ -344,7 +469,7 @@ void main() {
         final made = await first('path1');
         expect(made.status, JobStatus.success, reason: made.error);
         expect(task().options.baselineHasTimes, isTrue);
-        expect(task().options.leavesOutKept, isFalse);
+        expect(task().options.keptFolders, isEmpty);
         expect(again(), isFalse);
       });
     },

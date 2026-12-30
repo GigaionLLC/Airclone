@@ -160,7 +160,7 @@ void main() {
     });
   }
 
-  test('a Retry after a Stop does not, as before', () async {
+  test('a Retry that works makes it, also after a Stop', () async {
     await start();
     await stop();
     await ended();
@@ -169,7 +169,7 @@ void main() {
     await ended();
     expect(
       (row().attempts, row().status, made()),
-      (2, JobStatus.success, false),
+      (2, JobStatus.success, true),
     );
   });
 

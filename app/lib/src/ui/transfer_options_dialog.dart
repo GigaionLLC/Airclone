@@ -42,6 +42,8 @@ Future<TransferOptions?> showTransferOptionsDialog(
   Future<String?>? note,
   // Which side is a folder that file details cannot be written to.
   ({bool from, bool to}) noDetails = (from: false, to: false),
+  // The source is this phone's storage, see [kCopiedTimesNote].
+  bool fromPhone = false,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -54,6 +56,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
     filesOnly: filesOnly,
     note: note,
     noDetails: noDetails,
+    fromPhone: fromPhone,
   ),
 );
 
@@ -133,7 +136,10 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.filesOnly,
     required this.note,
     required this.noDetails,
+    required this.fromPhone,
   });
+
+  final bool fromPhone;
 
   final ({bool from, bool to}) noDetails;
   final Future<String?>? note;
@@ -311,6 +317,7 @@ class _TransferOptionsDialogState
         _SettingsTab(
           note: widget.note,
           noDetails: widget.noDetails,
+          fromPhone: widget.fromPhone,
           options: _o,
           onChanged: _set,
           useForNew: _useForNew,
@@ -470,7 +477,10 @@ class _SettingsTab extends ConsumerWidget {
     required this.onUseForNew,
     required this.note,
     required this.noDetails,
+    required this.fromPhone,
   });
+
+  final bool fromPhone;
 
   final ({bool from, bool to}) noDetails;
   final Future<String?>? note;
@@ -526,6 +536,14 @@ class _SettingsTab extends ConsumerWidget {
       options.skipNewer,
       (v) => onChanged(options.copyWith(skipNewer: v)),
     ),
+    if (fromPhone)
+      Padding(
+        padding: const EdgeInsets.only(bottom: Space.x2),
+        child: Text(
+          kCopiedTimesNote,
+          style: TextStyle(color: c.textMuted, fontSize: 12),
+        ),
+      ),
     _check(
       c,
       'Skip existing files',

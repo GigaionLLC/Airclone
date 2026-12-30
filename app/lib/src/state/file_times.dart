@@ -113,6 +113,12 @@ const String kSizeOnlyTask =
     'allow file times to be set. A file that was changed without changing its '
     'size is not copied.';
 
+/// Said at "Skip newer" when the source is this phone's storage. The true time
+/// of such a file is not known any more.
+const String kCopiedTimesNote =
+    'Files that an older Airclone copied to this phone carry the time of the '
+    'copy and can look newer.';
+
 /// Why "Keep file details" is not there for a folder of this phone, and said
 /// of a run that left it out. A storage that refuses a time refuses the other
 /// details too, and every file would fail.
