@@ -73,99 +73,159 @@ Future<void> showVersionCleanup(
   final preview = await pruner.prune(fs: task.dstFs, retentionDays: days);
   if (!context.mounted) return;
 
+  // The files with no time in their name are taken only where this is ticked,
+  // and it is off every time.
+  var withUnstamped = false;
+  final unstamped = [
+    for (final f in preview.all)
+      if (replacedAt(f.name) == null) f,
+  ];
+  var picked = pickVersions(preview.all);
+
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dctx) {
-      final c = AircloneTheme.of(dctx);
-      final n = preview.candidates.length;
-      final more = preview.total - n;
-      final size = SizeTotal.ofFiles(preview.candidates).label;
-      return AlertDialog(
-        backgroundColor: c.surfaceRaised,
-        title: const Text('Clean up old versions'),
-        content: DialogBody(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (preview.error != null)
-                  Text(
-                    'Could not read the backup folder, so nothing will be '
-                    'deleted.\n\n${preview.error}',
-                    style: TextStyle(color: c.error, fontSize: 12),
-                  )
-                else if (n == 0)
-                  Text(
-                    'Nothing to clean up. Versions are kept for $days days.',
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
-                  )
-                else ...[
-                  Text(
-                    more == 0
-                        ? 'Delete $n old version${n == 1 ? '' : 's'} '
-                              '${size == null ? '' : '($size) '}'
-                              'kept from more than $days days ago?'
-                        : 'There are ${groupedNumber(preview.total)} old '
-                              'versions from more than $days days ago. This '
-                              'time the ${groupedNumber(n)} oldest '
-                              '${size == null ? '' : '($size) '}are deleted. '
-                              'Run it again for the other '
-                              '${groupedNumber(more)}.',
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Current files are never touched, and neither is a version '
-                    'whose current file no longer exists — that one is the last '
-                    'copy left.',
-                    style: TextStyle(color: c.textFaint, fontSize: 11),
-                  ),
-                  const SizedBox(height: Space.x3),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    decoration: BoxDecoration(
-                      color: c.surfaceSunken,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                      border: Border.all(color: c.border),
+    builder: (dctx) => StatefulBuilder(
+      builder: (dctx, setState) {
+        final c = AircloneTheme.of(dctx);
+        final n = picked.candidates.length;
+        final more = picked.total - n;
+        final size = SizeTotal.ofFiles(picked.candidates).label;
+        return AlertDialog(
+          backgroundColor: c.surfaceRaised,
+          title: const Text('Clean up old versions'),
+          content: DialogBody(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (preview.error != null)
+                    Text(
+                      'Could not read the backup folder, so nothing will be '
+                      'deleted.\n\n${preview.error}',
+                      style: TextStyle(color: c.error, fontSize: 12),
+                    )
+                  else if (n == 0)
+                    Text(
+                      unstamped.isEmpty
+                          ? 'Nothing to clean up. Versions are kept for $days '
+                                'days.'
+                          : 'No version with a date in its name is older than '
+                                '$days days.',
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    )
+                  else ...[
+                    Text(
+                      more == 0
+                          ? 'Delete $n old version${n == 1 ? '' : 's'} '
+                                '${size == null ? '' : '($size) '}'
+                                'kept from more than $days days ago?'
+                          : 'There are ${groupedNumber(picked.total)} old '
+                                'versions from more than $days days ago. This '
+                                'time the ${groupedNumber(n)} oldest '
+                                '${size == null ? '' : '($size) '}are deleted. '
+                                'Run it again for the other '
+                                '${groupedNumber(more)}.',
+                      style: TextStyle(color: c.text, fontSize: 13),
                     ),
-                    child: ListView(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.all(Space.x2),
-                      children: [
-                        for (final v in preview.candidates)
-                          Text(
-                            displayName(v.path),
-                            style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11,
-                              fontFamily: 'monospace',
+                    const SizedBox(height: Space.x2),
+                    Text(
+                      'Current files are never touched, and neither is a version '
+                      'whose current file no longer exists — that one is the last '
+                      'copy left.',
+                      style: TextStyle(color: c.textFaint, fontSize: 11),
+                    ),
+                    const SizedBox(height: Space.x3),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 180),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.all(Space.x2),
+                        children: [
+                          for (final v in picked.candidates)
+                            Text(
+                              displayName(v.path),
+                              style: TextStyle(
+                                color: c.textMuted,
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
+                  if (preview.error == null && unstamped.isNotEmpty) ...[
+                    const SizedBox(height: Space.x3),
+                    Text(
+                      unstamped.length == 1
+                          ? '1 file without a date in the name may be a copy '
+                                'kept by an older Airclone, or a file of your '
+                                'own.'
+                          : '${groupedNumber(unstamped.length)} files without a '
+                                'date in the name may be copies kept by an older '
+                                'Airclone, or files of your own.',
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                    CheckboxListTile(
+                      value: withUnstamped,
+                      onChanged: (v) => setState(() {
+                        withUnstamped = v ?? false;
+                        picked = pickVersions(
+                          preview.all,
+                          includeUnstamped: withUnstamped,
+                        );
+                      }),
+                      title: Text(
+                        'Delete these too',
+                        style: TextStyle(color: c.text, fontSize: 13),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 100),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          [
+                            for (final v in unstamped) displayName(v.path),
+                          ].join('\n'),
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dctx).pop(false),
-            child: Text(n == 0 || preview.error != null ? 'Close' : 'Cancel'),
-          ),
-          if (n > 0 && preview.error == null)
-            FilledButton(
-              onPressed: () => Navigator.of(dctx).pop(true),
-              child: Text(
-                more == 0 ? 'Delete them' : 'Delete ${groupedNumber(n)}',
               ),
             ),
-        ],
-      );
-    },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dctx).pop(false),
+              child: Text(n == 0 || preview.error != null ? 'Close' : 'Cancel'),
+            ),
+            if (n > 0 && preview.error == null)
+              FilledButton(
+                onPressed: () => Navigator.of(dctx).pop(true),
+                child: Text(
+                  more == 0 ? 'Delete them' : 'Delete ${groupedNumber(n)}',
+                ),
+              ),
+          ],
+        );
+      },
+    ),
   );
 
   if (confirmed != true || !context.mounted) return;
@@ -174,11 +234,12 @@ Future<void> showVersionCleanup(
     context: context,
     barrierDismissible: false,
     builder: (_) => _Deleting(
-      of: preview.candidates.length,
+      of: picked.candidates.length,
       run: (stopped, onDeleted) => pruner.prune(
         fs: task.dstFs,
         retentionDays: days,
         dryRun: false,
+        includeUnstamped: withUnstamped,
         stopped: stopped,
         onDeleted: onDeleted,
       ),

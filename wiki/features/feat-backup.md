@@ -113,6 +113,12 @@ against the storage until cleanup.
 Cleanup counts age from the time in the name, and from the file's own
 modification time only for names that have none.
 
+**Names without a time are not taken by default** (`pickVersions`). A user's own
+`x.replaced.txt` beside `x.txt` looks exactly like an older Airclone's copy of
+`x.txt`. The cleanup window names them and has a box, off each time, to delete
+them too. Nothing else cleans up, and a caller that does not pass
+`includeUnstamped` never takes them.
+
 **Retention defaults to 30 days and is configurable** (0, 7, 14, 30, 60, 90 or
 365). Zero means "keep nothing beyond the current file", which is a legitimate
 choice for someone short on space. There is deliberately **no "forever"**: a

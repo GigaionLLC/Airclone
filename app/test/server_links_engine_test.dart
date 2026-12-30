@@ -560,6 +560,7 @@ touch box/dir/nest/b.replaced.txt; chown -R test real box/dir/nest
           .prune(
             fs: 'srv:$top/box/dir/nest',
             retentionDays: 0,
+            includeUnstamped: true,
             now: DateTime.now().add(const Duration(days: 2)),
           );
       expect(done.error, isNull);

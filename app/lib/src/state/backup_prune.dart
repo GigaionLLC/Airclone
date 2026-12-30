@@ -20,6 +20,10 @@ typedef PruneResult = ({
   /// How many versions may go in all, this go's included.
   int total,
 
+  /// Everything old enough to go, oldest first, with the files whose names
+  /// carry no time too, whether or not this pass takes them.
+  List<RcloneFile> all,
+
   /// How many were actually deleted. Zero for a dry run.
   int deleted,
 
@@ -36,11 +40,31 @@ typedef PruneResult = ({
 PruneResult _nothing(String error) => (
   candidates: const <RcloneFile>[],
   total: 0,
+  all: const <RcloneFile>[],
   deleted: 0,
   bytesFreed: 0,
   stopped: false,
   error: error,
 );
+
+/// What one go takes of [all], and of how many.
+///
+/// A name with no time in it may be a copy an older Airclone kept, or a file of
+/// the user's own called `x.replaced.txt` beside `x.txt`. Nothing tells them
+/// apart, so they are taken only where someone who saw their names says so.
+({List<RcloneFile> candidates, int total}) pickVersions(
+  List<RcloneFile> all, {
+  bool includeUnstamped = false,
+  int max = kMaxPrunePerPass,
+}) {
+  final may = includeUnstamped
+      ? all
+      : [
+          for (final f in all)
+            if (replacedAt(f.name) != null) f,
+        ];
+  return (candidates: may.take(max).toList(), total: may.length);
+}
 
 /// Deletes old versions from a backup folder, or reports what it would delete.
 ///
@@ -67,6 +91,7 @@ class BackupPruner {
     required String fs,
     required int retentionDays,
     bool dryRun = true,
+    bool includeUnstamped = false,
     int maxPerPass = kMaxPrunePerPass,
     DateTime? now,
     bool Function()? stopped,
@@ -107,13 +132,18 @@ class BackupPruner {
       final byTime = when(a).compareTo(when(b));
       return byTime != 0 ? byTime : a.path.compareTo(b.path);
     });
-    final candidates = all.take(maxPerPass).toList();
+    final (:candidates, :total) = pickVersions(
+      all,
+      includeUnstamped: includeUnstamped,
+      max: maxPerPass,
+    );
 
     var deleted = 0;
     var freed = 0;
     PruneResult done({bool stopped = false, String? error}) => (
       candidates: candidates,
-      total: all.length,
+      total: total,
+      all: all,
       deleted: deleted,
       bytesFreed: freed,
       stopped: stopped,

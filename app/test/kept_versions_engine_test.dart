@@ -271,6 +271,7 @@ void main() {
                 fs: '${root.path}/there',
                 retentionDays: 30,
                 dryRun: false,
+                includeUnstamped: true,
                 stopped: stopped,
               );
 
@@ -298,6 +299,18 @@ void main() {
         timeout: const Timeout(Duration(minutes: 3)),
       );
     }
+
+    test('cleanup leaves a file the user named .replaced', () async {
+      write('there/x.txt', 'live');
+      write('there/x.replaced.txt', 'my own');
+      write('there/x.replaced-20250101-000000000.txt', 'ours');
+      file('there/x.replaced.txt').setLastModifiedSync(DateTime(2025));
+      final r = await c
+          .read(backupPrunerProvider)
+          .prune(fs: '${root.path}/there', retentionDays: 0, dryRun: false);
+      expect(r.deleted, 1);
+      expect(names('there'), ['x.replaced.txt', 'x.txt']);
+    });
 
     test('a name too long for the storage is not overwritten', () async {
       final name = '${'n' * 240}.txt';

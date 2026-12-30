@@ -222,10 +222,16 @@ the code that will do the deleting, not by a separate preview that could disagre
 with it. Nothing is deleted until you press **Delete them**. **Cancel** closes it
 with everything intact.
 
+Older versions of Airclone kept copies without a date in the name
+(`report.replaced.pdf`). Nothing tells such a copy apart from a file you gave
+that name yourself, so they are **left alone**. When there are any old enough,
+the window says so, shows their names and has a box, **Delete these too**, which
+is off every time.
+
 What it will never delete:
 
 - **A current file.** Only files carrying the `.replaced` marker are ever
-  candidates, and the marker has to be a whole segment of the name — a file you
+  candidates (without a date in the name, only if you tick the box above), and the marker has to be a whole segment of the name — a file you
   genuinely called `replaced.txt` is not a version.
 - **A version whose current file is no longer there.** That version is not a
   redundant old copy any more; it is the last copy in existence, so it stays. The
@@ -234,10 +240,10 @@ What it will never delete:
 - **Anything, if it could not read the folder.** If the listing fails you get
   "Could not read the backup folder, so nothing will be deleted." Deleting on a
   guess is precisely what must not happen.
-- **Anything at all, if more than 500 versions come up at once.** It refuses the
-  whole pass rather than deleting the first 500, tells you the count, and suggests
-  you look at the folder yourself. A pass that large is more often a mistake than
-  a real backlog.
+
+One go deletes at most 500 versions, the oldest first. When there are more, the
+window says how many there are in all; run it again for the rest. **Stop** ends it
+between two files.
 
 After a successful cleanup, a message tells you how many versions were deleted and
 how much space that freed. If the engine fails part-way through, it stops at the
@@ -293,7 +299,8 @@ the same way — see [Photo backup on Android](photos-android.md).
 - **The backup folder keeps growing.** It is meant to. Deletions at the source are
   never copied forward, and versions are only removed when you ask. Use **Clean up
   old versions…**.
-- **A cleanup refused.** Read which refusal it was: unreadable folder, or more
-  than 500 candidates. Neither deletes anything.
+- **A cleanup deleted nothing.** If it could not read the folder it says so and
+  touches nothing. Copies without a date in the name are only deleted when you
+  tick **Delete these too**.
 
 More in [Troubleshooting](troubleshooting.md).
