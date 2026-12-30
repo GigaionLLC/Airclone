@@ -123,7 +123,7 @@ double _side(BuildContext context) =>
   final raw = failureReason(error);
   if (looksLikeBisyncNeedsResync(error)) {
     return (
-      text: '$raw\nOpen Saved tasks and use "Re-establish baseline…".',
+      text: '$raw\nOpen Saved tasks and use "Do the first sync again…".',
       engine: null,
     );
   }

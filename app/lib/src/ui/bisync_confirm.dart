@@ -25,7 +25,7 @@ Future<({bool dryRun})?> showBisyncBaselineConfirm(
         borderRadius: BorderRadius.circular(Radii.md),
       ),
       title: Text(
-        'Establish two-way baseline',
+        'First two-way sync',
         style: TextStyle(
           color: c.text,
           fontSize: 16,
@@ -39,18 +39,18 @@ Future<({bool dryRun})?> showBisyncBaselineConfirm(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'The first two-way sync matches both folders. It runs a one-time '
-              'baseline (--resync): where the two sides differ, the winning '
-              'side overwrites the other. This cannot be undone.',
+              'This makes both folders the same. A file that is only in one is '
+              'copied to the other. Where a file differs, the one in the first '
+              'folder replaces the one in the second. This cannot be undone.',
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
             const SizedBox(height: Space.x3),
-            _pathRow(c, 'Path1', path1Label),
-            _pathRow(c, 'Path2', path2Label),
+            _pathRow(c, 'First', path1Label),
+            _pathRow(c, 'Second', path2Label),
             const SizedBox(height: Space.x3),
             Text(
-              'Tip: save this as a task instead — Airclone then tracks the '
-              'baseline, so later runs are ordinary two-way syncs.',
+              'Tip: save this as a task instead. Airclone then remembers the '
+              'first sync, and later runs only carry over what changed.',
               style: TextStyle(color: c.textFaint, fontSize: 11),
             ),
           ],
@@ -81,21 +81,21 @@ Future<({bool dryRun})?> showBisyncBaselineConfirm(
             foregroundColor: c.onPrimary,
           ),
           onPressed: () => Navigator.of(ctx).pop((dryRun: false)),
-          child: const Text('Establish baseline'),
+          child: const Text('Start first sync'),
         ),
       ],
     );
   },
 );
 
-/// A `Path1: remote:dir` row, mirroring the saved-task baseline dialog so the
+/// A `First  remote:dir` row, mirroring the saved-task baseline dialog so the
 /// two confirms read the same.
 Widget _pathRow(AircloneColors c, String label, String value) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 2),
   child: Row(
     children: [
       SizedBox(
-        width: 48,
+        width: 60,
         child: Text(
           label,
           style: TextStyle(
