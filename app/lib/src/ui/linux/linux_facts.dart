@@ -27,6 +27,7 @@ import 'linux_button.dart';
 import 'linux_dialog.dart';
 import 'linux_item.dart';
 import 'linux_style.dart';
+import '../../state/mime_types.dart';
 
 /// The entries [s] is about, each with the folder it is in.
 List<EntryLoc> linuxPicked(CommandScope s) {
@@ -86,7 +87,7 @@ class LinuxFacts {
       place: place,
     );
     if (picked.length < 2) {
-      final type = picked.isEmpty ? '' : picked.single.file.mimeType;
+      final type = picked.isEmpty ? '' : mimeTypeOf(picked.single.file);
       return LinuxFacts._from(details, [
         if (type.isNotEmpty && type != 'inode/directory')
           KitFact('Content type', type),

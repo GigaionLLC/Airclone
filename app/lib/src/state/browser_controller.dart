@@ -12,6 +12,7 @@ import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
 import 'android_native.dart' show androidIsTelevision;
 import 'arranged_layout.dart';
+import 'browse_listing.dart';
 import 'closed_folder.dart';
 import 'column_lister.dart';
 import 'column_view.dart';
@@ -117,6 +118,7 @@ class BrowserState {
     this.error,
     this.selected = const {},
     this.filter = '',
+    this.listingCount,
     this.sortKey = SortKey.name,
     this.ascending = true,
     this.viewMode = ViewMode.list,
@@ -160,6 +162,12 @@ class BrowserState {
   /// Why the last listing of [path] failed, or null. With [entries] on screen
   /// it was a refresh that failed; see [isStale].
   final String? error;
+
+  /// How many names the running listing has counted so far, or null when no
+  /// listing is running. The final count comes from the answer, never from
+  /// rclone's doubled DirSorted `listed` counter.
+  final int? listingCount;
+
   final SortKey sortKey;
   final bool ascending;
 
@@ -436,6 +444,8 @@ class BrowserState {
     bool? loading,
     String? error,
     bool clearError = false,
+    int? listingCount,
+    bool clearListingCount = false,
     Set<String>? selected,
     String? filter,
     SortKey? sortKey,
@@ -458,6 +468,9 @@ class BrowserState {
     entries: entries ?? this.entries,
     loading: loading ?? this.loading,
     error: clearError ? null : error ?? this.error,
+    listingCount: clearListingCount
+        ? null
+        : (listingCount ?? this.listingCount),
     selected: selected ?? this.selected,
     filter: filter ?? this.filter,
     sortKey: sortKey ?? this.sortKey,
@@ -560,9 +573,34 @@ class _Session {
   /// Refresh startup rows in place once the normal listing backend is ready.
   bool listedBeforeEngine = false;
 
+  /// The listing job of the open folder, and the background real-date jobs.
+  FolderListJob? listingJob;
+  RealDatesJob? datesJob;
+  final Map<String, FolderListJob> treeListingJobs = {};
+  final Map<String, RealDatesJob> treeDatesJobs = {};
+  int datesGen = 0;
+
+  /// Stop every listing and date job this tab still has running.
+  void stopListingJobs() {
+    listingJob?.stop();
+    listingJob = null;
+    datesJob?.stop();
+    datesJob = null;
+    datesGen++;
+    for (final j in treeListingJobs.values) {
+      j.stop();
+    }
+    treeListingJobs.clear();
+    for (final j in treeDatesJobs.values) {
+      j.stop();
+    }
+    treeDatesJobs.clear();
+  }
+
   /// Forget every listing still in flight: this tab went somewhere else, or
   /// the engine that was asked is gone.
   void dropLoads() {
+    stopListingJobs();
     loadShown = loadGen;
     moves++;
     jobAgain = false;
@@ -643,6 +681,7 @@ final _changesProvider = StateProvider<int>((_) => 0);
 class BrowserController extends Notifier<BrowserState> {
   final List<_Session> _sessions = [_Session()];
   int _active = 0;
+  static int _listGroupSeq = 0;
 
   _Session get _s => _sessions[_active];
 
@@ -1027,6 +1066,7 @@ class BrowserController extends Notifier<BrowserState> {
   /// running command.
   void _release(_Session closing) {
     closing.cancelScan();
+    closing.stopListingJobs();
     closing.dropColumns();
     closing.jobTimer?.cancel();
     closing.jobTimer = null;
@@ -1256,6 +1296,7 @@ class BrowserController extends Notifier<BrowserState> {
         entries: const [],
         loading: true,
         clearError: true,
+        clearListingCount: true,
         selected: const {},
         filter: '',
         tree: state.tree.copyWith(selected: const {}, clearCursor: true),
@@ -1977,6 +2018,8 @@ class BrowserController extends Notifier<BrowserState> {
   /// must not purge what the user cannot see; the cursor climbs to the folder.
   void collapseNode(String folder) {
     if (_inColumns(_s)) return closeColumnsAfter(parentOf(folder));
+    _s.treeListingJobs.remove(folder)?.stop();
+    _s.treeDatesJobs.remove(folder)?.stop();
     _setTree(_s, (t) {
       final cursor = t.cursor;
       return t.copyWith(
@@ -2078,6 +2121,14 @@ class BrowserController extends Notifier<BrowserState> {
     if (local != null) ses.listedBeforeEngine = true;
     final gen = ++ses.treeSeq;
     ses.treeGen[folder] = gen;
+    // A new listing of this folder supersedes the old one and its date job.
+    ses.treeListingJobs.remove(folder)?.stop();
+    ses.treeDatesJobs.remove(folder)?.stop();
+    FolderListJob? job;
+    if (local == null) {
+      job = FolderListJob(client: client!, remote: remote, folder: folder);
+      ses.treeListingJobs[folder] = job;
+    }
     _setTree(
       ses,
       (t) => t.copyWith(
@@ -2094,16 +2145,12 @@ class BrowserController extends Notifier<BrowserState> {
     try {
       final entries = await ref
           .read(closedFolderCheckProvider)
-          .listing(
-            remote,
-            folder,
-            local ??
-                RcApi(
-                  client!,
-                ).operations.list(remote.listFs, folder, opt: Remote.listOpt),
-          );
+          .listing(remote, folder, local ?? job!.run());
       final flagged = flags == null ? null : await flags;
       if (superseded()) return;
+      if (identical(ses.treeListingJobs[folder], job)) {
+        ses.treeListingJobs.remove(folder);
+      }
       final list = _knowing(ses, flagged).ordered(folder, entries);
       final t = ses.state.tree;
       _commit(
@@ -2122,8 +2169,22 @@ class BrowserController extends Notifier<BrowserState> {
           ),
         ),
       );
+      _replaceDatesInBackground(
+        ses,
+        remote,
+        client,
+        folder,
+        entries,
+        gen,
+        tree: true,
+      );
+    } on FolderListCancelled {
+      return;
     } catch (e) {
       if (superseded()) return;
+      if (identical(ses.treeListingJobs[folder], job)) {
+        ses.treeListingJobs.remove(folder);
+      }
       final message = listingFailure(ref, remote, e);
       final missing = looksLikeMissingFolder(message);
       _setTree(
@@ -2135,6 +2196,78 @@ class BrowserController extends Notifier<BrowserState> {
         ),
       );
     }
+  }
+
+  /// If [remote] lists with server dates, fetch the real dates in a background
+  /// job for folders up to [kRealDateFolderLimit] rows, and stop it when the
+  /// folder is left or listed again. Bigger folders keep the upload date.
+  void _replaceDatesInBackground(
+    _Session ses,
+    Remote remote,
+    RcloneClient? client,
+    String folder,
+    List<RcloneFile> entries,
+    int gen, {
+    bool tree = false,
+  }) {
+    if (client == null ||
+        !usesServerDates(remote) ||
+        entries.isEmpty ||
+        entries.length > kRealDateFolderLimit) {
+      return;
+    }
+    final dates = RealDatesJob(client: client, remote: remote, folder: folder);
+    if (tree) {
+      ses.treeDatesJobs[folder] = dates;
+    } else {
+      ses.datesJob = dates;
+    }
+    unawaited(
+      dates.run().then(
+        (real) {
+          if (tree
+              ? ses.treeDatesJobs[folder] != dates
+              : ses.datesJob != dates) {
+            return;
+          }
+          if (tree) {
+            ses.treeDatesJobs.remove(folder);
+            if (ses.treeGen[folder] != gen || ses.state.remote != remote) {
+              return;
+            }
+            final t = ses.state.tree;
+            final rows = t.children[folder];
+            if (rows == null) return;
+            final updated = applyRealDates(rows, real);
+            final ordered = ses.state.ordered(folder, updated);
+            _commit(
+              ses,
+              ses.state.copyWith(
+                tree: t.copyWith(children: {...t.children, folder: ordered}),
+              ),
+            );
+          } else {
+            ses.datesJob = null;
+            if (ses.state.remote != remote || ses.state.path != folder) return;
+            final updated = applyRealDates(ses.state.entries, real);
+            _commit(
+              ses,
+              ses.state.copyWith(entries: ses.state.ordered(folder, updated)),
+            );
+          }
+        },
+        onError: (_) {
+          if (tree) {
+            if (identical(ses.treeDatesJobs[folder], dates)) {
+              // Keep the server dates; the folder still shows them.
+              ses.treeDatesJobs.remove(folder);
+            }
+          } else if (identical(ses.datesJob, dates)) {
+            ses.datesJob = null;
+          }
+        },
+      ),
+    );
   }
 
   /// List the folder of [of] (the active tab when null), committed to that
@@ -2150,13 +2283,18 @@ class BrowserController extends Notifier<BrowserState> {
       final s = ses.state;
       commit(
         s.entries.isNotEmpty && !looksLikeMissingFolder(message)
-            ? s.copyWith(loading: false, error: message)
+            ? s.copyWith(
+                loading: false,
+                error: message,
+                clearListingCount: true,
+              )
             : s.copyWith(
                 entries: const [],
                 selected: const {},
                 tree: s.tree.copyWith(selected: const {}, clearCursor: true),
                 loading: false,
                 error: message,
+                clearListingCount: true,
                 hiddenUndecryptable: 0,
               ),
       );
@@ -2193,21 +2331,36 @@ class BrowserController extends Notifier<BrowserState> {
     // only way to know the list came back short.
     final skipsBefore = undecryptableNameCount;
     final flags = _hiddenFlags(remote, [path]);
+    // A new listing of this folder stops the old job and its date job.
+    ses.listingJob?.stop();
+    ses.listingJob = null;
+    ses.datesJob?.stop();
+    ses.datesJob = null;
+    FolderListJob? job;
+    if (local == null) {
+      final group = 'airclone-browse-${++_listGroupSeq}';
+      job = FolderListJob(
+        client: client!,
+        remote: remote,
+        folder: path,
+        group: group,
+        onProgress: (count) {
+          if (outdated() || !identical(ses.listingJob, job)) return;
+          commit(ses.state.copyWith(listingCount: count));
+        },
+      );
+      ses.listingJob = job;
+      commit(ses.state.copyWith(clearListingCount: true));
+    }
     try {
       final entries = await ref
           .read(closedFolderCheckProvider)
-          .listing(
-            remote,
-            path,
-            local ??
-                RcApi(
-                  client!,
-                ).operations.list(remote.listFs, path, opt: Remote.listOpt),
-          );
+          .listing(remote, path, local ?? job!.run());
       final flagged = flags == null ? null : await flags;
       if (outdated()) return;
       ses.loadShown = gen;
       ses.listedAt = changes;
+      if (identical(ses.listingJob, job)) ses.listingJob = null;
       if (local == null) {
         ref
             .read(folderPreviewServiceProvider)
@@ -2226,6 +2379,7 @@ class BrowserController extends Notifier<BrowserState> {
             tree: withoutGone(ses.state.tree, path, names),
             loading: false,
             clearError: true,
+            clearListingCount: true,
             hiddenUndecryptable: hiddenForBackend(
               remote.type,
               skipsBefore,
@@ -2234,8 +2388,14 @@ class BrowserController extends Notifier<BrowserState> {
           ),
         ),
       );
+      if (local == null) {
+        _replaceDatesInBackground(ses, remote, client, path, entries, gen);
+      }
+    } on FolderListCancelled {
+      return;
     } catch (e) {
       if (outdated()) return;
+      if (identical(ses.listingJob, job)) ses.listingJob = null;
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;

@@ -27,6 +27,7 @@ import 'theme/tokens.dart';
 import 'thumbnail_image.dart';
 import 'paste_action.dart';
 import 'overflow_name.dart';
+import '../state/mime_types.dart';
 
 /// Whether the right-rail inspector is shown (off by default).
 final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
@@ -407,11 +408,19 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
       orElse: () => '—',
     );
 
+    final mime = mimeTypeOf(f);
     return ListView(
       padding: const EdgeInsets.all(Space.x4),
       children: [
         _card(c, [
-          _row(c, 'MIME', f.mimeType.isEmpty ? '—' : f.mimeType),
+          _row(
+            c,
+            'MIME',
+            mime.isEmpty ||
+                    (mime == 'application/octet-stream' && f.mimeType.isEmpty)
+                ? '—'
+                : mime,
+          ),
           _row(c, 'Full path', joinPath(state.path, f.name)),
           _row(c, 'Remote fs', remote.fs),
           _row(c, 'Backend type', remote.type),

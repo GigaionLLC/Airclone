@@ -195,6 +195,7 @@ Future<List<_Doomed>> _find(AllowedCall call) async {
         call.client,
         at.fs,
         parent,
+        remote: at.place.remote,
       ))
         if (f.name == name) f,
     ];
