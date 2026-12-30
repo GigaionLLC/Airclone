@@ -43,6 +43,7 @@ class AssistantCore {
     ConsoleJobs? consoleJobs,
     ConsoleRuns? consoleRuns,
     this.engineIsUp = _yes,
+    this.engineKind,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
   }) : consoleJobs = consoleJobs ?? const NoConsoleJobs(),
@@ -71,6 +72,9 @@ class AssistantCore {
 
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
+
+  /// The kind of engine really running, for the status answer.
+  final String? Function()? engineKind;
 
   /// The most that a call may take. Counting has a time of its own.
   final Duration callTime;
@@ -617,6 +621,7 @@ class AssistantCore {
     }
     return {
       'engine': ?version,
+      'engineKind': ?engineKind?.call(),
       'enabled': now.enabled,
       'cliEnabled': now.cliEnabled,
       'consoleEnabled': now.consoleEnabled,

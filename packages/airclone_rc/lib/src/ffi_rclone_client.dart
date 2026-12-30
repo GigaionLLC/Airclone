@@ -21,7 +21,13 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
     this.configPassword,
     this.previewCacheDir,
     this.logSink = discardRcloneLog,
-  });
+    LibrcloneEngine? engine,
+  }) : _engine = engine ?? LibrcloneEngine();
+
+  /// Asked before anything is done that goes to the files, and throws to refuse
+  /// it: with the rc method and its parameters, as on `HttpRcloneClient`. The
+  /// preview bridge is not asked: it only reads, like rcd's file server.
+  Future<void> Function(String method, Map<String, dynamic> params)? before;
 
   /// Where engine events go, forwarded to the preview byte bridge. Defaults to
   /// discarding them.
@@ -44,7 +50,7 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
   /// still work. The caller resolves it (e.g. path_provider's temp dir).
   final String? previewCacheDir;
 
-  final LibrcloneEngine _engine = LibrcloneEngine();
+  final LibrcloneEngine _engine;
   RcJobExpirySweep? _jobSweep;
   LibrcloneObjectServer? _objectServer;
   String? _version;
@@ -78,7 +84,7 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
     if (cacheDir != null && cacheDir.isNotEmpty) {
       try {
         final server = LibrcloneObjectServer(
-          rpc: rpc,
+          rpc: _call,
           cacheDir: cacheDir,
           logSink: logSink,
         );
@@ -92,6 +98,16 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
 
   @override
   Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final p = params ?? const <String, dynamic>{};
+    await before?.call(method, p);
+    return _call(method, p);
+  }
+
+  /// [rpc] without [before].
+  Future<Map<String, dynamic>> _call(
     String method, [
     Map<String, dynamic>? params,
   ]) async {
@@ -183,6 +199,8 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
     Stream<List<int>> bytes, {
     int? length,
   }) async {
+    // Asked about the destination, as on the program.
+    await before?.call('operations/uploadfile', {'fs': fs, 'remote': remote});
     final dir = previewCacheDir;
     if (dir == null || dir.isEmpty) {
       throw StateError('No staging directory is available for uploads.');
@@ -210,7 +228,7 @@ class FfiRcloneClient implements RcloneClient, ObjectUploader {
       final dstDir = slash < 0 ? '' : remote.substring(0, slash);
       final name = slash < 0 ? remote : remote.substring(slash + 1);
       if (name.isEmpty) throw ArgumentError('remote has no file name: $remote');
-      await rpc('operations/copyfile', {
+      await _call('operations/copyfile', {
         'srcFs': staged.parent.path,
         'srcRemote': staged.uri.pathSegments.last,
         'dstFs': dstDir.isEmpty ? fs : '$fs/$dstDir',

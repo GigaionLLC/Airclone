@@ -26,6 +26,21 @@ EngineMode engineModeFromName(String? name) => switch (name) {
   _ => EngineMode.auto,
 };
 
+/// What a kind is called in Settings, the status line and reports.
+String engineModeLabel(EngineMode mode) => switch (mode) {
+  EngineMode.auto => 'Auto',
+  EngineMode.binary => 'Binary',
+  EngineMode.inProcess => 'In-process',
+};
+
+/// Whether there is a choice of kind at all: only where the program kind may
+/// run and the in-process library is here. Mac App Store, iPhone, iPad and a
+/// build without the library show no kind selector.
+bool engineKindChoiceShownFor({
+  required bool subprocessAllowed,
+  required bool libraryAvailable,
+}) => subprocessAllowed && libraryAvailable;
+
 /// The concrete engine to run, after applying platform constraints + what is
 /// actually available. Pure — unit-tested without any I/O.
 ///

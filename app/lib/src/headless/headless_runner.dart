@@ -26,7 +26,7 @@ import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/transfer_service.dart';
 import '../state/windows_task_scheduler.dart';
-import '../ui/beta_engine_section.dart' show betaGivenUpText;
+import '../ui/beta_engine_section.dart' show betaGivenUpMessage;
 
 /// The headless background entrypoint: `airclone --run-task <id>` runs one saved
 /// [TransferTask] by its stable id; `airclone --run-due` runs every task whose
@@ -415,7 +415,7 @@ Future<int> _runHeadless(
   // watches this run. The window still tells it at its next start.
   final choice = await container.read(betaChoiceProvider.future);
   if (choice.left != null && !choice.told) {
-    diagnostics.add('airclone: ${betaGivenUpText(choice)}');
+    diagnostics.add('airclone: ${betaGivenUpMessage(choice)}');
   }
 
   return runSelected(container, request, selected, summary);
