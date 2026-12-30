@@ -94,4 +94,39 @@ void main() {
     expect(saved.baselineHasTimes, isTrue);
     expect(saved.leavesOutKept, isTrue);
   });
+
+  test('what a one-way run adds for the times', () {
+    Map<String, Object> add(
+      String a,
+      String b,
+      FileTimes? t, {
+      bool byTimes = true,
+    }) => timesConfig(a, b, t, byTimes: byTimes);
+    expect(add('/sd/a', 'c:b', FileTimes.kept), {'NoUpdateModTime': true});
+    expect(add('c:a', '/sd/b', FileTimes.kept), isEmpty);
+    expect(add('/sd/a', '/sd/b', FileTimes.kept), isEmpty);
+    expect(add('c:a', '/sd/b', FileTimes.refused), {'CheckSum': true});
+    expect(add('/sd/a', 'c:b', FileTimes.unknown), {'CheckSum': true});
+    expect(add('c:a', 'c:b', FileTimes.refused), isEmpty);
+    expect(add('/sd/a', 'c:b', FileTimes.refused, byTimes: false), isEmpty);
+    expect(add('/sd/a', 'c:b', null), isEmpty);
+  });
+
+  test('the console compares as the app does', () {
+    List<String> add(String line, FileTimes? t) {
+      final words = line.split(' ');
+      return consoleTimes(words.first, words.sublist(1), t).add;
+    }
+
+    const k = FileTimes.kept, r = FileTimes.refused;
+    expect(add('sync /sd/a c:b -v', k), ['--no-update-modtime']);
+    expect(add('sync c:a /sd/b', k), isEmpty);
+    expect(add('bisync /sd/a c:b', k), isEmpty);
+    expect(add('copy c:a /sd/b', r), ['--checksum']);
+    expect(add('copy c:a /sd/b --size-only', r), isEmpty);
+    expect(add('ls /sd/a', r), isEmpty);
+    expect(add('copy c:a /sd/b', null), isEmpty);
+    expect(consoleTimes('bisync', ['/sd/a', 'c:b'], r).add, isEmpty);
+    expect(consoleTimes('bisync', ['/sd/a', 'c:b'], r).note, isNotNull);
+  });
 }

@@ -83,6 +83,7 @@ class TransferOptions {
     this.baselineEstablished = false,
     this.baselineHasTimes = false,
     this.leavesOutKept = false,
+    this.comparesContents = false,
     this.keepsReplacedIn,
     this.includes = const [],
     this.excludes = const [],
@@ -186,6 +187,10 @@ class TransferOptions {
   /// sync kept replaced files in.
   final bool leavesOutKept;
 
+  /// Whether the baseline was made comparing checksums, where times cannot be
+  /// set. A two-way task keeps the comparison of its first run.
+  final bool comparesContents;
+
   /// The folder in which this one first sync keeps what it replaces, on each
   /// side. Never saved.
   final String? keepsReplacedIn;
@@ -225,6 +230,7 @@ class TransferOptions {
     bool? baselineEstablished,
     bool? baselineHasTimes,
     bool? leavesOutKept,
+    bool? comparesContents,
     String? keepsReplacedIn,
     List<String>? includes,
     List<String>? excludes,
@@ -255,6 +261,7 @@ class TransferOptions {
     baselineEstablished: baselineEstablished ?? this.baselineEstablished,
     baselineHasTimes: baselineHasTimes ?? this.baselineHasTimes,
     leavesOutKept: leavesOutKept ?? this.leavesOutKept,
+    comparesContents: comparesContents ?? this.comparesContents,
     keepsReplacedIn: keepsReplacedIn ?? this.keepsReplacedIn,
     includes: includes ?? this.includes,
     excludes: excludes ?? this.excludes,
@@ -290,6 +297,7 @@ class TransferOptions {
     if (baselineEstablished) 'baselineEstablished': baselineEstablished,
     if (baselineHasTimes) 'baselineHasTimes': baselineHasTimes,
     if (leavesOutKept) 'leavesOutKept': leavesOutKept,
+    if (comparesContents) 'comparesContents': comparesContents,
     'includes': includes,
     'excludes': excludes,
     'filters': filters,
@@ -330,6 +338,7 @@ class TransferOptions {
       baselineEstablished: j['baselineEstablished'] == true,
       baselineHasTimes: j['baselineHasTimes'] == true,
       leavesOutKept: j['leavesOutKept'] == true,
+      comparesContents: j['comparesContents'] == true,
       includes: list(j['includes']),
       excludes: list(j['excludes']),
       filters: list(j['filters']),
@@ -650,13 +659,21 @@ bool needsFirstSyncAgain(
 
   // Global rclone options travel in `_config`, which sync/bisync honours over
   // RC; omit it entirely when off so an engine-wide flag still applies.
-  if (o.keepFileDetails) params['_config'] = {'Metadata': true};
+  if (o.keepFileDetails) {
+    params['_config'] = <String, dynamic>{'Metadata': true};
+  }
 
+  if (o.comparesContents) params['compare'] = 'size,checksum';
   // Only the repeated first sync: a newer time can be that of an old copy.
   if (resync) {
     if (o.keepsReplacedIn case final String name) {
       params['backupDir1'] = _inside(path1, name);
       params['backupDir2'] = _inside(path2, name);
+      // Nor may such a time be written over that of the same contents.
+      params['_config'] = {
+        ...?params['_config'] as Map<String, dynamic>?,
+        'NoUpdateModTime': true,
+      };
     }
   }
 

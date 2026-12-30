@@ -37,6 +37,8 @@ Future<TransferOptions?> showTransferOptionsDialog(
   String Function(TransferOptions)? command,
   // Single files are transferred: a Sync of them deletes nothing.
   bool filesOnly = false,
+  // What has to be known before starting, once it is worked out.
+  Future<String?>? note,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -47,6 +49,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
     editingExisting: editingExisting,
     command: command,
     filesOnly: filesOnly,
+    note: note,
   ),
 );
 
@@ -124,8 +127,10 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.editingExisting,
     required this.command,
     required this.filesOnly,
+    required this.note,
   });
 
+  final Future<String?>? note;
   final String Function(TransferOptions)? command;
   final bool filesOnly;
   final String fromLabel;
@@ -289,6 +294,7 @@ class _TransferOptionsDialogState
     final tabs = TabBarView(
       children: [
         _SettingsTab(
+          note: widget.note,
           options: _o,
           onChanged: _set,
           useForNew: _useForNew,
@@ -446,8 +452,10 @@ class _SettingsTab extends ConsumerWidget {
     required this.onChanged,
     required this.useForNew,
     required this.onUseForNew,
+    required this.note,
   });
 
+  final Future<String?>? note;
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
   final bool useForNew;
@@ -463,6 +471,19 @@ class _SettingsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(Space.x5),
       children: [
+        if (note != null)
+          FutureBuilder<String?>(
+            future: note,
+            builder: (context, said) => said.data == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: Space.x4),
+                    child: Text(
+                      said.data!,
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                  ),
+          ),
         _label(c, 'Mode'),
         const SizedBox(height: Space.x2),
         for (final m in TransferMode.values)

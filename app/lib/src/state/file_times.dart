@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Whether the engine can give a file on this device's storage the time it had
@@ -47,6 +48,110 @@ Future<FileTimes> probeFileTimes(
     // Some phones do not let the folder of all storages be listed.
   }
   return FileTimes.kept;
+}
+
+bool _here(String fs) => fs.startsWith('/');
+
+/// What a one-way run from [from] to [to] adds to `_config` for the times of
+/// this device's files. [byTimes]: the user chose no other comparison.
+Map<String, Object> timesConfig(
+  String from,
+  String to,
+  FileTimes? times, {
+  required bool byTimes,
+}) => switch (times) {
+  null => const {},
+  // A file that once came here has the time of that copy. Where the contents
+  // are the same, that time must not be written over the right one.
+  FileTimes.kept =>
+    _here(from) && !_here(to) ? const {'NoUpdateModTime': true} : const {},
+  // By size alone a changed file of the same size would never be copied.
+  _ =>
+    byTimes && (_here(from) || _here(to)) ? const {'CheckSum': true} : const {},
+};
+
+/// Whether a run between [a] and [b] can compare by nothing but size, when its
+/// times cannot be set and nothing else was chosen.
+bool sizeMayBeAll(String a, String b, FileTimes? times) =>
+    times != null && times != FileTimes.kept && (_here(a) || _here(b));
+
+/// Whether both have a checksum of the same kind. Unknown counts as not.
+Future<bool> haveCommonHash(RcloneClient client, String a, String b) async {
+  try {
+    Future<Set<Object?>> of(String fs) async => {
+      ...(await client.rpc('operations/fsinfo', {'fs': fs}))['Hashes']
+          as List<Object?>,
+    };
+    return (await of(a)).intersection(await of(b)).isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// [kSizeOnlyHere] where it is so for a run between [a] and [b], else null.
+Future<String?> sizeOnlyNote(
+  RcloneClient? client,
+  String a,
+  String b,
+  FileTimes? times,
+) async =>
+    client != null &&
+        sizeMayBeAll(a, b, times) &&
+        !await haveCommonHash(client, a, b)
+    ? kSizeOnlyHere
+    : null;
+
+/// Said before and after a run that could compare sizes only.
+const String kSizeOnlyHere =
+    'Only the size of files is compared here: this phone does not allow file '
+    'times to be set, and the two sides have no checksum in common. A file that '
+    'was changed without changing its size is not copied.';
+
+/// The same for a two-way task that was set up to compare by size.
+const String kSizeOnlyTask =
+    'Only the size of files is compared by this task: this phone does not '
+    'allow file times to be set. A file that was changed without changing its '
+    'size is not copied.';
+
+/// What the console adds to the command [verb] with [args], and says about it,
+/// so that it compares like the app does.
+({List<String> add, String? note}) consoleTimes(
+  String verb,
+  List<String> args,
+  FileTimes? times,
+) {
+  const none = (add: <String>[], note: null);
+  const oneWay = {'copy', 'copyto', 'move', 'moveto', 'sync'};
+  if (times == null || (verb != 'bisync' && !oneWay.contains(verb))) {
+    return none;
+  }
+  final paths = args.where((a) => !a.startsWith('-')).toList();
+  if (times == FileTimes.kept) {
+    final up =
+        verb != 'bisync' &&
+        paths.length > 1 &&
+        _here(paths[0]) &&
+        !_here(paths[1]);
+    return up ? (add: const ['--no-update-modtime'], note: null) : none;
+  }
+  final chosen = args.any(
+    (a) =>
+        a == '-c' ||
+        a.startsWith('--checksum') ||
+        a.startsWith('--size-only') ||
+        a.startsWith('--compare'),
+  );
+  if (chosen || !paths.any(_here)) return none;
+  const why = 'This phone does not allow file times to be set';
+  // Its listings are made with a comparison and cannot change it.
+  return verb == 'bisync'
+      ? (
+          add: const [],
+          note:
+              '$why: files are compared by size only. A first run with '
+              '--checksum compares contents.',
+        )
+      : (add: const ['--checksum'], note: '$why: added --checksum.');
 }
 
 /// Null when no file can be made in [folder].

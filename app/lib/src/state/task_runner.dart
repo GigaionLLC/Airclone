@@ -102,10 +102,16 @@ Future<void> startBaselineRun(
     task.dstFs,
     times,
   );
+  final client = app.read(engineControllerProvider).client;
+  final contents =
+      client != null &&
+      sizeMayBeAll(task.srcFs, task.dstFs, times) &&
+      await haveCommonHash(client, task.srcFs, task.dstFs);
   final jobId = await startClaimedTask(
     app.read,
     task,
     task.options.copyWith(
+      comparesContents: contents,
       resyncMode: resyncMode,
       dryRun: dryRun,
       keepsReplacedIn: again ? keptFolderName(DateTime.now()) : null,
@@ -118,6 +124,7 @@ Future<void> startBaselineRun(
       task,
       jobId,
       hasTimes: times == FileTimes.kept,
+      contents: contents,
       again: again,
     );
   }
@@ -128,6 +135,7 @@ void _markBaselineOnSuccess(
   TransferTask task,
   int jobId, {
   required bool hasTimes,
+  required bool contents,
   required bool again,
 }) {
   final jobs = app.read(jobsControllerProvider.notifier);
@@ -159,6 +167,7 @@ void _markBaselineOnSuccess(
                   options: now.options.copyWith(
                     baselineEstablished: true,
                     baselineHasTimes: hasTimes,
+                    comparesContents: contents,
                     leavesOutKept: again ? true : null,
                   ),
                 ),

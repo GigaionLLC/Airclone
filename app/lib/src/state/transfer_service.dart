@@ -2036,6 +2036,30 @@ class TransferService {
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
+      final times = _ref.read(fileTimesProvider);
+      final byTimes =
+          options.compare == null || options.compare == CompareMode.sizeModTime;
+      if (byTimes && sizeMayBeAll(srcFs, dstFs, times)) {
+        final twoWay = options.mode == TransferMode.bisync;
+        // A move sends everything, whatever it looks like.
+        final note = twoWay
+            ? (options.comparesContents ? null : kSizeOnlyTask)
+            : options.mode != TransferMode.move &&
+                  !await haveCommonHash(client, srcFs, dstFs)
+            ? kSizeOnlyHere
+            : null;
+        if (note != null) jobs.update(job.id, notice: note);
+      }
+      if (options.mode != TransferMode.bisync) {
+        final more = timesConfig(srcFs, dstFs, times, byTimes: byTimes);
+        if (more.isNotEmpty) {
+          params = {
+            ...params,
+            '_config': {...?params['_config'] as Map?, ...more},
+          };
+          jobs.update(job.id, rcParams: params);
+        }
+      }
       if (options.keepsReplacedIn != null) {
         for (final (fs, label) in [(srcFs, srcLabel), (dstFs, dstLabel)]) {
           if (await _canKeepReplaced(client, fs)) continue;

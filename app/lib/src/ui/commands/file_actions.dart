@@ -18,6 +18,7 @@ import '../../state/clipboard_controller.dart';
 import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
+import '../../state/file_times.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
@@ -903,6 +904,12 @@ Future<void> runAdvancedTransfer(
     // applies (task definition passes false and confirms nothing).
     isRunNow: true,
     filesOnly: !whole && selected.every((s) => !s.file.isDir),
+    note: sizeOnlyNote(
+      ref.read(engineControllerProvider).client,
+      '${from.remote!.fs}${from.openFolder}',
+      '${dstRemote.fs}$dstPath',
+      ref.read(fileTimesProvider),
+    ),
     // One command for each thing that Run sends.
     command: (o) {
       String at(Remote r, String path) => '${r.fs}$path';

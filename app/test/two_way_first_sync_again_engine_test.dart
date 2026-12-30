@@ -245,6 +245,79 @@ void main() {
         );
       });
 
+      Future<Job> oneWay(
+        String from,
+        String to, {
+        TransferMode mode = TransferMode.copy,
+      }) async => ended(
+        await c
+            .read(transferServiceProvider)
+            .transferAdvancedRaw(
+              srcFs: from,
+              dstFs: to,
+              srcLabel: 'From',
+              dstLabel: 'To',
+              options: TransferOptions(mode: mode),
+            ),
+      );
+
+      test('a changed file of the same size is copied, both ways', () async {
+        final phone = '${root.path}/phone', pc = 'far:${root.path}/pc';
+        final up = '$phone/up', down = '$pc/down';
+        update();
+        write('phone/up/up.txt', 'aaaa', at(8));
+        write('pc/down/down.txt', 'bbbb', at(8));
+        expect((await oneWay(up, '$pc/up')).status, JobStatus.success);
+        expect((await oneWay(down, '$phone/down')).status, JobStatus.success);
+        expect(file('phone/down/down.txt').lastModifiedSync(), at(8));
+        write('phone/up/up.txt', 'AAAA', at(9));
+        write('pc/down/down.txt', 'BBBB', at(9));
+        expect((await oneWay(up, '$pc/up')).status, JobStatus.success);
+        expect((await oneWay(down, '$phone/down')).status, JobStatus.success);
+        expect(read('pc/up/up.txt'), 'AAAA');
+        expect(read('phone/down/down.txt'), 'BBBB');
+      });
+
+      test('where times are refused, checksums find the change', () async {
+        final phone = '${root.path}/phone', pc = 'far:${root.path}/pc';
+        write('pc/down.txt', 'bbbb', at(8));
+        expect((await oneWay(pc, phone)).status, JobStatus.success);
+        write('pc/down.txt', 'BBBB', at(9));
+        final job = await oneWay(pc, phone);
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read('phone/down.txt'), 'BBBB');
+        expect(job.notice, isNull);
+      });
+
+      test('the time of a copy is not written over the right one', () async {
+        final phone = '${root.path}/phone', pc = 'far:${root.path}/pc';
+        write('pc/down.txt', 'bbbb', at(8));
+        // Came down with the old engine: the phone's time is that of the copy.
+        write('phone/down.txt', 'bbbb', at(20));
+        update();
+        expect(
+          (await oneWay(phone, pc, mode: TransferMode.sync)).status,
+          JobStatus.success,
+        );
+        expect(file('pc/down.txt').lastModifiedSync(), at(8));
+      });
+
+      test('two-way where times are refused compares contents', () async {
+        for (final side in ['phone', 'pc']) {
+          write('$side/a.txt', 'aaaa', at(8));
+          write('$side/b.txt', 'unchanged', at(8));
+        }
+        save();
+        final made = await first('path1');
+        expect(made.status, JobStatus.success, reason: made.error);
+        expect(task().options.comparesContents, isTrue);
+        write('pc/a.txt', 'AAAA', at(9));
+        final job = await run();
+        expect(job.status, JobStatus.success, reason: job.error);
+        expect(read('phone/a.txt'), 'AAAA');
+        expect(job.notice, isNull);
+      });
+
       test('a task made after the update is not asked again', () async {
         update();
         write('pc/doc.txt', 'first', at(8));

@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_times.dart';
 import '../state/sync_preview.dart';
 import '../state/sync_source.dart';
 import '../state/transfer_options.dart';
@@ -102,6 +104,12 @@ Future<void> runMarkedSyncInto(
       initial: const TransferOptions(mode: TransferMode.sync),
       isRunNow: true,
       command: (o) => rcloneCmdPreview(o, src.fs, dstFs),
+      note: sizeOnlyNote(
+        ref.read(engineControllerProvider).client,
+        src.fs,
+        dstFs,
+        ref.read(fileTimesProvider),
+      ),
     );
     if (options == null || !context.mounted) return;
 
