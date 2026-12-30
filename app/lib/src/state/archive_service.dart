@@ -13,6 +13,7 @@ import 'cache_crypto.dart';
 import 'disk_links.dart';
 import 'display_name.dart';
 import 'engine_controller.dart';
+import 'quick/quick_client.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
@@ -302,6 +303,22 @@ class ArchiveService {
     if (approval != null && !await approval.stillApproved(_client)) {
       jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
       return job.id;
+    }
+    // An archive is made by its own process, past the engine that would ask.
+    if (!extracts) {
+      try {
+        if (_client case final client?) {
+          if (engineBehind(client) case final HttpRcloneClient http) {
+            await http.before?.call('core/command', {
+              'command': cmd.args.first,
+              'arg': cmd.args.sublist(1),
+            });
+          }
+        }
+      } on RcloneException catch (e) {
+        jobs.markDone(job.id, JobStatus.failed, error: e.message);
+        return job.id;
+      }
     }
     if (!replaces) {
       final why = await _inTheWay(cmd.destLabel, isFolder: extracts);

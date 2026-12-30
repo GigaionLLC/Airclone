@@ -2105,8 +2105,9 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
                 child: Text(
                   'This rclone is older than '
                   '${RcloneEngine.secureRcloneVersion}, which fixed security '
-                  'issues. Extracting archives is off until the engine is '
-                  'updated.',
+                  'issues. Until the engine is updated, extracting archives, '
+                  'two-way sync and actions on links on this computer are '
+                  'off.',
                   style: TextStyle(color: c.warning, fontSize: 12),
                 ),
               ),

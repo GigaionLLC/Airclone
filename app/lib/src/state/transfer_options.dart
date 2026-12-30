@@ -562,9 +562,7 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
     params['conflictSuffix'] = o.conflictSuffix;
   }
   // bisync's --max-delete is a PERCENT (default 50); omit at default.
-  // Always sent: over rc an rclone before 1.76 takes it for 0 when it is left
-  // out, and then refuses a run with any delete in it.
-  params['maxDelete'] = o.maxDeletePercent;
+  if (o.maxDeletePercent != 50) params['maxDelete'] = o.maxDeletePercent;
   if (o.checkAccess) params['checkAccess'] = true;
   if (o.createEmptySrcDirs) params['createEmptySrcDirs'] = true;
   if (o.dryRun) params['dryRun'] = true;
