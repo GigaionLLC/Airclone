@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../rclone/rclone_version.dart';
+import 'engine_mode.dart';
 import 'providers_provider.dart';
 
 /// The `config_*` answer that makes rclone replace an existing token rather
@@ -102,6 +104,23 @@ bool providerUsesCodeSignIn(RcloneProvider? p) =>
 /// Apple's verification code.
 bool providerUsesSignIn(RcloneProvider? p) =>
     providerUsesBrowserSignIn(p) || providerUsesCodeSignIn(p);
+
+/// rclone 1.75 introduced `config/oauthstatus`. Older libraries have no log to
+/// read the sign-in link from either, so an in-process browser sign-in cannot
+/// work there.
+const String kBrowserSignInInProcessMin = '1.75.0';
+
+/// True only for a browser sign-in while the RUNNING engine is the in-process
+/// kind and older than 1.75.
+bool inProcessCannotShowBrowserSignIn({
+  required EngineMode? mode,
+  required String? version,
+}) {
+  if (mode != EngineMode.inProcess || version == null) return false;
+  final running = RcloneVersion.parse(version);
+  final min = RcloneVersion.parse(kBrowserSignInInProcessMin);
+  return running != null && min != null && running.compareTo(min) < 0;
+}
 
 /// Whether a remote of backend [type] can "Sign in again".
 ///

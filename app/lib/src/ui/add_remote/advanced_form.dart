@@ -14,11 +14,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../../state/add_remote_controller.dart';
+import '../../state/engine_controller.dart';
 import '../../state/reconnect.dart';
 import '../disclosure.dart';
 import '../theme/tokens.dart';
 import 'fields.dart';
 import 'guided_steps.dart' show looksSecret;
+import 'sign_in_step.dart' show SignInEngineTooOldNote;
 
 class AdvancedForm extends ConsumerWidget {
   const AdvancedForm({super.key, required this.onSubmit});
@@ -34,6 +36,13 @@ class AdvancedForm extends ConsumerWidget {
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
     final p = state.provider;
     if (p == null) return const SizedBox.shrink();
+    final engine = ref.watch(engineControllerProvider);
+    final engineTooOld =
+        providerUsesBrowserSignIn(p) &&
+        inProcessCannotShowBrowserSignIn(
+          mode: engine.mode,
+          version: engine.version,
+        );
 
     final filter = state.optionFilter.toLowerCase();
     bool visible(ProviderOption o) =>
@@ -56,6 +65,10 @@ class AdvancedForm extends ConsumerWidget {
         Expanded(
           child: ListView(
             children: [
+              if (engineTooOld) ...[
+                const SignInEngineTooOldNote(),
+                const SizedBox(height: Space.x3),
+              ],
               // The name is not an rclone option, so the filter leaves it
               // alone: hiding the one field a new remote cannot be created
               // without would be a bug, not a filter.
@@ -117,7 +130,7 @@ class AdvancedForm extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             FilledButton(
-              onPressed: onSubmit,
+              onPressed: engineTooOld ? null : onSubmit,
               child: Text(state.isEdit ? 'Save changes' : 'Create remote'),
             ),
           ],

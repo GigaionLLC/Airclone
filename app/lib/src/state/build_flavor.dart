@@ -172,8 +172,11 @@ bool mountPossibleFor({
 /// Whether serving to the network can work here. Not on a phone, a tablet or a
 /// television, which stop an app nobody is looking at, and the Mac App Store
 /// build has no permission for it. Pure - unit-tested.
-bool servePossibleFor({required bool macAppStore, required bool mobile}) =>
-    !macAppStore && !mobile;
+bool servePossibleFor({
+  required bool macAppStore,
+  required bool mobile,
+  bool subprocessAllowed = true,
+}) => !macAppStore && !mobile && subprocessAllowed;
 
 /// Whether a live QR scan is possible here, for importing a config by camera.
 ///
