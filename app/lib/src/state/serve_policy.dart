@@ -21,5 +21,30 @@ final serveEnabledProvider = Provider<bool>(
     // Its Web UI too: the engine behind it is the one of that app.
     macAppStore: kInMacAppStore,
     mobile: HostPlatform.isMobile,
+    subprocessAllowed: subprocessAllowedHere,
   ),
 );
+
+/// What the Serve panel says when the engine reports no serve types.
+String serveUnavailableText({
+  required bool inProcess,
+  required bool subprocessAllowed,
+}) {
+  if (!subprocessAllowed) {
+    // A build without the separate program: no advice to choose the other
+    // kind, and no command line or program to install.
+    return 'Sharing a folder as a server is not available in this copy of '
+        'Airclone.';
+  }
+  if (inProcess) {
+    return 'Sharing a folder as a server needs the separate rclone program. '
+        'Choose Auto or Binary in Settings > Engine.';
+  }
+  return 'The rclone engine cannot start a server. It is not running, or it '
+      'is too old. See Engine in Settings.';
+}
+
+/// What the Serve dialog says when serving is disabled.
+String serveDisabledText({required bool subprocessAllowed}) => subprocessAllowed
+    ? 'Serving is disabled by policy.'
+    : serveUnavailableText(inProcess: true, subprocessAllowed: false);

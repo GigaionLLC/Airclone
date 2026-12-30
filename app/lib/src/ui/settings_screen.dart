@@ -81,16 +81,64 @@ import 'look_intro.dart';
 import 'mount_panel.dart';
 
 /// Opens the app settings dialog (theme, engine path override, update check).
-Future<void> showSettingsDialog(BuildContext context) =>
-    showDialog(context: context, builder: (_) => const SettingsDialog());
+/// With [engine], scrolls to the Engine section.
+Future<void> showSettingsDialog(BuildContext context, {bool engine = false}) =>
+    showDialog(
+      context: context,
+      builder: (_) => SettingsDialog(focusEngine: engine),
+    );
+
+/// Closes the dialog on top (such as Add a cloud) and opens Settings at
+/// Engine.
+void openSettingsAtEngine(BuildContext context) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final host = navigator.context;
+  if (navigator.canPop()) navigator.pop();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (host.mounted) showSettingsDialog(host, engine: true);
+  });
+}
 
 /// Settings panel shown as a centered desktop dialog. Lives entirely off
 /// [settingsControllerProvider] plus the app-info providers.
-class SettingsDialog extends ConsumerWidget {
-  const SettingsDialog({super.key});
+class SettingsDialog extends ConsumerStatefulWidget {
+  const SettingsDialog({super.key, this.focusEngine = false});
+
+  /// Scroll to Settings > Engine when opened.
+  final bool focusEngine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends ConsumerState<SettingsDialog> {
+  final _engineKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusEngine) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealEngine());
+    }
+  }
+
+  Future<void> _revealEngine() async {
+    for (var i = 0; i < 4 && mounted; i++) {
+      final context = _engineKey.currentContext;
+      if (context != null && context.mounted) {
+        await Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 150),
+          alignment: 0.05,
+        );
+        return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     return Dialog(
       backgroundColor: c.surfaceRaised,
@@ -102,10 +150,10 @@ class SettingsDialog extends ConsumerWidget {
           maxWidth: 480,
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
-        child: const SingleChildScrollView(
+        child: SingleChildScrollView(
           child: Padding(
-            padding: EdgeInsets.all(Space.x5),
-            child: SettingsContent(),
+            padding: const EdgeInsets.all(Space.x5),
+            child: SettingsContent(engineSectionKey: _engineKey),
           ),
         ),
       ),
@@ -118,11 +166,18 @@ class SettingsDialog extends ConsumerWidget {
 /// with a desktop window/engine (backdrop, rclone path override) hide
 /// themselves on mobile.
 class SettingsContent extends ConsumerWidget {
-  const SettingsContent({super.key, this.embedded = false});
+  const SettingsContent({
+    super.key,
+    this.embedded = false,
+    this.engineSectionKey,
+  });
 
   /// True when shown as a plain screen (phone Settings tab) rather than a
   /// dismissable dialog.
   final bool embedded;
+
+  /// Anchor for opening Settings at the Engine section.
+  final Key? engineSectionKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -221,23 +276,32 @@ class SettingsContent extends ConsumerWidget {
         // engines, and it needs no Advanced mode.
         if (desktop || engineFlags || engineChoice) ...[
           const SizedBox(height: Space.x5),
-          const _GroupHeader('Engine'),
-          if (desktop) ...[
-            if (showKindChoice) ...[
-              _EngineModeSection(),
-              const SizedBox(height: Space.x4),
-            ],
-            if (subprocessAllowedHere) ...[
-              _RclonePathSection(),
-              const SizedBox(height: Space.x4),
-            ],
-            _EngineVersionSection(),
-          ],
-          if (!desktop && engineChoice) _EngineVersionSection(),
-          if (engineFlags) ...[
-            if (desktop || engineChoice) const SizedBox(height: Space.x4),
-            _EngineFlagsSection(),
-          ],
+          KeyedSubtree(
+            key: engineSectionKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _GroupHeader('Engine'),
+                if (desktop) ...[
+                  if (showKindChoice) ...[
+                    _EngineModeSection(),
+                    const SizedBox(height: Space.x4),
+                  ],
+                  if (subprocessAllowedHere) ...[
+                    _RclonePathSection(),
+                    const SizedBox(height: Space.x4),
+                  ],
+                  _EngineVersionSection(),
+                ],
+                if (!desktop && engineChoice) _EngineVersionSection(),
+                if (engineFlags) ...[
+                  if (desktop || engineChoice) const SizedBox(height: Space.x4),
+                  _EngineFlagsSection(),
+                ],
+              ],
+            ),
+          ),
         ],
         // Security: OS-vault release of the encrypted-config password. The vault
         // opt-in ("Remember config password") works on every platform's keystore;

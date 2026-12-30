@@ -11,7 +11,9 @@ import '../state/engine_controller.dart';
 import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
+import '../state/build_flavor.dart';
 import '../state/engine_mode.dart';
+import '../state/reconnect.dart';
 import '../state/settings_controller.dart';
 import 'engine_restart_dialog.dart';
 import 'escape_cancels.dart';
@@ -61,6 +63,13 @@ String betaGivenUpText(BetaChoice choice) =>
 String betaGivenUpMessage(BetaChoice choice) =>
     [betaGivenUpText(choice), ?choice.why].join(' ');
 
+/// The in-process browser sign-in limit of [pin], for the list in
+/// [confirmOlderEngine].
+String olderEngineBrowserSignInLimit(PinnedEngineVersion pin) =>
+    'With the in-process engine, rclone ${shortRcloneVersion(pin.version)} '
+    'cannot open a sign-in page inside Airclone; rclone '
+    '${shortRcloneVersion(older1EngineVersion.version)} or newer can.';
+
 Future<bool> confirmOlderEngine(
   BuildContext context,
   PinnedEngineVersion pin,
@@ -68,6 +77,7 @@ Future<bool> confirmOlderEngine(
   required bool downloads,
   bool fromStore = false,
   bool included = false,
+  bool inProcess = false,
   int twoWayTasks = 0,
 }) async =>
     await showDialog<bool>(
@@ -88,7 +98,9 @@ Future<bool> confirmOlderEngine(
             }}\n'
             '• Extracting archives.\n'
             '• Anything done to a link on this computer, or to a folder that '
-            'holds one.\n\n'
+            'holds one.\n'
+            '${inProcess && RcloneEngine.compareRcloneVersions(pin.version, kBrowserSignInInProcessMin) < 0 ? '• Browser sign-in. ${olderEngineBrowserSignInLimit(pin)}\n' : ''}'
+            '\n'
             'Do not use it on folders that other people can write to: a link '
             'put there at the right moment gets past this.\n\n'
             'Some newer clouds may not open. '
@@ -238,10 +250,18 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
 
   Future<void> _usePinned(PinnedEngineVersion pin) => _run(() async {
     final container = ProviderScope.containerOf(context, listen: false);
+    await container.read(settingsControllerProvider.notifier).ensureLoaded();
     final delivered = BetaEngines.platformSource() != null;
     final unavailable = await container
         .read(engineControllerProvider.notifier)
         .unsupportedRemotesFor(pin);
+    final engine = container.read(engineControllerProvider);
+    final inProcess =
+        !subprocessAllowedHere ||
+        engine.mode == EngineMode.inProcess ||
+        (container.read(settingsControllerProvider).engineMode ==
+                EngineMode.inProcess &&
+            container.read(inProcessLibraryAvailableProvider));
     if (!mounted ||
         !await _ask(
           () => confirmOlderEngine(
@@ -254,6 +274,7 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
                 EngineDelivery.insideApp,
             fromStore:
                 BetaEngines.platformSource()?.delivery == EngineDelivery.store,
+            inProcess: inProcess,
             twoWayTasks: container
                 .read(tasksProvider)
                 .where((t) => optionsToRun(t).mode == TransferMode.bisync)
