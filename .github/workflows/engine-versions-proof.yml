@@ -20,7 +20,7 @@ jobs:
     # built twice and linked under several candidate linker settings, every
     # result printed as a LINK-PROBE line. The long jobs wait for this one and
     # run only when the proposed patch links. Target: under 6 minutes.
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || vars.IOS_RUNNER || 'macos-latest' }}
+    runs-on: ${{ github.event_name != 'pull_request' && (vars.MAC_RUNNER || vars.IOS_RUNNER) || 'macos-latest' }}
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +31,7 @@ jobs:
 
   ios:
     needs: link-probe
-    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || vars.IOS_RUNNER || 'macos-latest' }}
+    runs-on: ${{ github.event_name != 'pull_request' && (vars.MAC_RUNNER || vars.IOS_RUNNER) || 'macos-latest' }}
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
