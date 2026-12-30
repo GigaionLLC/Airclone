@@ -14,6 +14,39 @@ import 'package:http/http.dart' as http;
 /// being tested is the REFUSALS: an update that installs something unverified
 /// is worse than no updater at all, so every way of getting a wrong file past
 /// this has its own test.
+/// Serves the signed manifest and then an asset that says it is [declared]
+/// bytes long, without sending them.
+class _BigAssetClient extends http.BaseClient {
+  _BigAssetClient(this.manifest, this.signature, this.declared);
+  final String manifest;
+  final String signature;
+  final int declared;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final name = request.url.pathSegments.last;
+    if (name == 'SHA256SUMS') {
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(manifest)),
+        200,
+        contentLength: utf8.encode(manifest).length,
+      );
+    }
+    if (name == 'SHA256SUMS.minisig') {
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(signature)),
+        200,
+        contentLength: utf8.encode(signature).length,
+      );
+    }
+    return http.StreamedResponse(
+      const Stream.empty(),
+      200,
+      contentLength: declared,
+    );
+  }
+}
+
 void main() {
   late HttpServer server;
   late Directory staging;
@@ -195,6 +228,24 @@ void main() {
     test('a manifest far larger than any manifest', () async {
       served['SHA256SUMS'] = utf8.encode('x' * (kManifestMaxBytes + 1));
       expect((await run()).refusal, UpdateRefusal.tooLarge);
+    });
+
+    test('an asset larger than 1 GiB is refused as too large', () async {
+      expect(kAssetMaxBytes, 1024 * 1024 * 1024);
+      final outcome =
+          await UpdateFetcher(
+            client: _BigAssetClient(manifest, signature, kAssetMaxBytes + 1),
+            stagingDir: staging,
+            trustedKeys: [key],
+            assetUrl: ({required String tag, required String asset}) =>
+                Uri.parse('http://example.test/$tag/$asset'),
+          ).fetchAndVerify(
+            tag: 'v9.9.9',
+            assetName: assetName,
+            currentVersion: '0.13.6',
+          );
+      expect(outcome.refusal, UpdateRefusal.tooLarge);
+      expect(staging.listSync(), isEmpty);
     });
   });
 

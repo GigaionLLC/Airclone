@@ -167,6 +167,15 @@ class BetaEngines {
     return await File(path).exists() && await intact(path) ? path : null;
   }
 
+  /// The librclone of [pin] for the engine inside the app. Null where this
+  /// installation has none: nothing downloads a library.
+  Future<String?> installedLibrary(PinnedEngineVersion pin) async {
+    if (_delivered case final CheckedEngineSource source) {
+      return source.installedLibrary(pin);
+    }
+    return null;
+  }
+
   /// `windows-amd64` and so on, as in the names of the downloads.
   final String _triple;
 
@@ -266,9 +275,14 @@ class BetaEngines {
   /// For an older series the hash is in the app. For a beta nothing is pinned:
   /// it is the one noted at the download, which finds a damaged or swapped file
   /// but not somebody who can write the note as well. A beta without a note,
-  /// from before there was one, is not checked. Nor is any program from
-  /// elsewhere: the one that came with Airclone, or one of the user's own.
+  /// from before there was one, is not checked. A [CheckedEngineSource] checks
+  /// its own. Nor is any program from elsewhere: the current one that came with
+  /// Airclone, or one of the user's own.
   Future<bool> intact(String path) async {
+    if (_delivered case final CheckedEngineSource source
+        when !await source.intact(path)) {
+      return false;
+    }
     for (final pin in pinnedEngineVersions) {
       if (path != stableProgramPath(pin)) continue;
       final expected = pin.programSha256[_triple];
@@ -285,8 +299,14 @@ class BetaEngines {
   }
 
   /// [intact], also where nothing can be chosen.
-  static Future<bool> mayStart(String path) async =>
-      await (await here())?.intact(path) ?? true;
+  static Future<bool> mayStart(String path) async {
+    // Also with the list of the included engines gone, when there is no choice.
+    if (platformSource() case final CheckedEngineSource source
+        when !await source.intact(path)) {
+      return false;
+    }
+    return await (await here())?.intact(path) ?? true;
+  }
 
   /// The SHA256 of a file, not on the thread that draws. Null when it cannot be
   /// read. A file is read once in each process of the app, see [ProgramHashes].
@@ -365,6 +385,14 @@ class BetaEngines {
     Future<String?> probe() => askVersion(path, timeout: _patience);
     return await (startupMemory?.version(path, probe) ?? probe()) ==
         'rclone ${pin.version}';
+  }
+
+  /// The library of [pin] is here and has the bytes our build wrote down for
+  /// it. It is not opened here: the engine start does that, after
+  /// [BetaEngines.mayStart].
+  Future<bool> worksLibrary(PinnedEngineVersion pin) async {
+    final path = await installedLibrary(pin);
+    return path != null && await mayStart(path);
   }
 
   /// Makes [pin] something that [installedProgram] finds.
@@ -689,7 +717,9 @@ class BetaEngines {
     final choice = await betas?.choice();
     final pin = pinnedEngineForSeries(choice?.series ?? '');
     if (betas != null && pin != null) {
-      return await betas.worksStable(pin)
+      final here =
+          await betas.worksStable(pin) || await betas.worksLibrary(pin);
+      return here
           ? '${pin.version} (chosen older series, released ${pin.released})'
           : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
                 'using current stable)';

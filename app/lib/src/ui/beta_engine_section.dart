@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/android_engine_source.dart' show kEngineDownloadSize;
 import '../rclone/beta_engine.dart';
 import '../rclone/engine_version_source.dart' show EngineDelivery;
@@ -57,12 +56,18 @@ String betaGivenUpText(BetaChoice choice) =>
     '${engineLabel(choice.left)} did not work, so Airclone went back to the '
     'stable engine.';
 
+/// [betaGivenUpText] with why it stopped, in one message for a snack bar or a
+/// background log.
+String betaGivenUpMessage(BetaChoice choice) =>
+    [betaGivenUpText(choice), ?choice.why].join(' ');
+
 Future<bool> confirmOlderEngine(
   BuildContext context,
   PinnedEngineVersion pin,
   List<String> unavailable, {
   required bool downloads,
   bool fromStore = false,
+  bool included = false,
   int twoWayTasks = 0,
 }) async =>
     await showDialog<bool>(
@@ -90,6 +95,7 @@ Future<bool> confirmOlderEngine(
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
             '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'
+            '${included ? ' It is included in Airclone.' : ''}'
             '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
           ),
           actions: [
@@ -243,6 +249,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
             pin,
             unavailable,
             downloads: !delivered,
+            included:
+                BetaEngines.platformSource()?.delivery ==
+                EngineDelivery.insideApp,
             fromStore:
                 BetaEngines.platformSource()?.delivery == EngineDelivery.store,
             twoWayTasks: container
@@ -263,18 +272,32 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
         );
     if (!used) return _say(done: 'Nothing was changed.');
     if (mounted) setState(() => _open = false);
-    _say(done: 'Now using rclone ${pin.version}.');
+    final note = container.read(engineRestartNoteProvider);
+    _say(
+      done: note != null
+          ? 'rclone ${pin.version} will be used after Airclone restarts.'
+          : 'Now using rclone ${pin.version}.',
+    );
   });
 
   Future<void> _back() => _run(() async {
     final container = ProviderScope.containerOf(context, listen: false);
-    if (!await _ask(() => confirmEngineRestart(context, container))) {
+    final inProcess =
+        container.read(engineControllerProvider).mode == EngineMode.inProcess;
+    if (!inProcess &&
+        !await _ask(() => confirmEngineRestart(context, container))) {
       return _say();
     }
     _say(busy: 'Going back to stable…');
     await container.read(engineControllerProvider.notifier).useStable();
     if (mounted) _open = false;
-    _say(done: 'Back on the stable engine.');
+    final note = container.read(engineRestartNoteProvider);
+    _say(
+      done: note != null
+          ? 'rclone ${currentEngineVersion.version} will be used after '
+                'Airclone restarts.'
+          : 'Back on the stable engine.',
+    );
   });
 
   Future<void> _look() => _run(() async {
@@ -304,23 +327,14 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
     final series = choice.series;
     final betas = ref.watch(betaEngineAllowedProvider);
     final settings = ref.watch(settingsControllerProvider);
+    final engine = ref.watch(engineControllerProvider);
+    final libraryAvailable = ref.watch(inProcessLibraryAvailableProvider);
+    final inProcess =
+        engine.mode == EngineMode.inProcess ||
+        (settings.engineMode == EngineMode.inProcess && libraryAvailable);
     final faint = TextStyle(color: c.textFaint, fontSize: 11);
     final small = TextStyle(color: c.textMuted, fontSize: 12);
     Widget gap() => const SizedBox(height: Space.x2);
-
-    if (using == null &&
-        series == null &&
-        settings.engineMode == EngineMode.inProcess &&
-        librcloneLibraryAvailable()) {
-      return Padding(
-        padding: const EdgeInsets.only(top: Space.x2),
-        child: Text(
-          'Betas of rclone are programs of their own. To use one, choose Auto '
-          'or Binary above.',
-          style: faint,
-        ),
-      );
-    }
 
     bool newer(String? a, String b) =>
         a != null && RcloneEngine.compareRcloneVersions(a, b) > 0;
@@ -353,7 +367,7 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
                 value: pin.series,
                 child: Text('${pin.version} (older)'),
               ),
-            if (betas)
+            if (betas && !inProcess)
               const DropdownMenuItem(value: 'beta', child: Text('Beta')),
           ],
           onChanged: !idle
@@ -382,7 +396,7 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
               const SizedBox(width: Space.x2),
               Expanded(
                 child: Text(
-                  [betaGivenUpText(choice), ?choice.why].join(' '),
+                  betaGivenUpMessage(choice),
                   style: TextStyle(color: c.warning, fontSize: 12),
                 ),
               ),

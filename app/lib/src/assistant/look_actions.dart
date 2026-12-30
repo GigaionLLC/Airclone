@@ -15,6 +15,7 @@ import '../state/search_service.dart';
 import 'errors.dart';
 import 'gate.dart';
 import 'kept_listings.dart';
+import '../state/mime_types.dart';
 
 /// Ends a call before it is done: the caller gave it up, or it took too long.
 class CallStop {
@@ -105,7 +106,7 @@ Map<String, Object?> _row(RcloneFile f) => {
   'isDir': f.isDir,
   'size': f.isDir ? 0 : f.size,
   'modTime': f.modTime?.toUtc().toIso8601String(),
-  'mime': f.isDir ? '' : f.mimeType,
+  'mime': f.isDir ? '' : mimeTypeOf(f),
 };
 
 Future<Answer> _places(AllowedCall call, CallStop _, Progress _) async {
@@ -159,7 +160,12 @@ Future<Listing> _read(AllowedCall call) async {
   final roots = own == null
       ? const <String>[]
       : await own.rootsOf(at.place.remote.fs, at.path);
-  final all = await listFolder(call.client, at.fs, at.path);
+  final all = await listFolder(
+    call.client,
+    at.fs,
+    at.path,
+    remote: at.place.remote,
+  );
   // How big a file is that a link leads to, and from when, is not told: it can
   // be anywhere on this computer or the server.
   final ownNames = !at.mayHaveLinks

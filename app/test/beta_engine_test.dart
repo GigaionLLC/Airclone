@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:airclone/src/headless/cli_info.dart';
 import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/rclone/bundled_engine_source.dart';
 import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/rclone_engine.dart';
 import 'package:crypto/crypto.dart';
@@ -349,6 +350,26 @@ void main() {
       final program = File(betas.stableProgramPath(pin));
       await program.parent.create(recursive: true);
       await program.writeAsString('rclone ${pin.version}');
+      expect(
+        await BetaEngines.inUse(),
+        '${pin.version} (chosen older series, released ${pin.released})',
+      );
+    });
+
+    test('--version names an older library when no program is there', () async {
+      final pin = older1EngineVersion;
+      final original = BetaEngines.platformSource;
+      addTearDown(() => BetaEngines.platformSource = original);
+      final library = File('${support.path}/librclone-1.75.2')
+        ..writeAsStringSync('library');
+      final source = BundledEngineSource.libraries({
+        pin.version: (
+          path: library.path,
+          sha256: sha256.convert(utf8.encode('library')).toString(),
+        ),
+      });
+      BetaEngines.platformSource = () => source;
+      await betas.chooseSeries(pin.series);
       expect(
         await BetaEngines.inUse(),
         '${pin.version} (chosen older series, released ${pin.released})',

@@ -114,6 +114,7 @@ class AssistantRig {
     this.local = const [],
     this.followsLinks = false,
     this.now,
+    this.engineKind,
     Duration callTime = const Duration(seconds: 120),
     this.bin = const NoBin(),
     ConsoleJobs? consoleJobs,
@@ -128,6 +129,7 @@ class AssistantRig {
       settings: settings,
       log: log,
       engine: () async => engine,
+      engineKind: engineKind,
       places: catalogOf,
       followsLinks: () => followsLinks,
       window: window,
@@ -141,6 +143,7 @@ class AssistantRig {
   }
 
   final RcloneClient engine;
+  final String? Function()? engineKind;
   List<Remote> local;
   bool followsLinks;
   final RecycleBin bin;

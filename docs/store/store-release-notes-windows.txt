@@ -1,4 +1,8 @@
 Airclone 1.5.0
 
-• Keep file details (metadata): a new box in Transfer options, off unless you tick it. It does what rclone's --metadata does: permissions, owner, extra attributes and cloud details are copied with the file, where both sides support them.
-• "Use this choice for new tasks" remembers it. Saved tasks stay as they are, and copies started without that window do not use it.
+• Backups and "Keep replaced files" now keep every replaced version, with its date in the name.
+• Clean up old versions: 500 at a time, with Stop.
+• Edit on a saved task no longer loses its folders.
+• Single files now work in Copy / Move / Sync selection.
+• New: "Keep file details" in Transfer options.
+• The Web UI can export your config.

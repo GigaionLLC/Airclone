@@ -135,6 +135,7 @@ extension PaneHistory on BrowserController {
     _set(
       _s.state.copyWith(
         loading: false,
+        clearListingCount: true,
         error: _s.state.loading && _s.state.entries.isEmpty
             ? kListingStopped
             : null,

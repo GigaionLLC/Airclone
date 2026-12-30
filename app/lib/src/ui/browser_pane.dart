@@ -44,6 +44,7 @@ import 'file_icon.dart';
 import 'file_row.dart';
 import 'folder_tools.dart';
 import 'inspector_panel.dart';
+import 'big_folder_notice.dart';
 import 'listing_notices.dart';
 import 'media_gallery.dart';
 import 'native_drag.dart';
@@ -648,6 +649,7 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults) ?quickConnectBar(context, ref, state.remote),
           if (!inResults && state.isStale)
             staleListingBar(context, ref, index, state),
+          if (!inResults) BigFolderNotice(pane: index),
           Expanded(child: body),
           ?googleSignInBar(context, ref, state.remote),
           if (offerSubfolders)

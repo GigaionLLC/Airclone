@@ -8,7 +8,9 @@ Run from the repo root: python tool/test_release_engine.py
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
+import json
 import os
 import re
 import sys
@@ -20,6 +22,8 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import desktop_engines as de  # noqa: E402
+import engine_versions  # noqa: E402
 import release_engine as r  # noqa: E402
 
 
@@ -27,6 +31,35 @@ def workflow(name: str) -> str:
     path = os.path.join(HERE, "..", ".github", "workflows", name)
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def full_desktop(name: str) -> dict[str, bytes]:
+    """A complete archive's contents for a desktop release file."""
+    platform = r.DESKTOP[name]
+    files, current, prefix = r.desktop_files(platform)
+    data = engine_versions.read()
+    versions = [data["current"]["version"], *[v["version"] for v in data["older"]]]
+    inside: dict[str, bytes] = {"airclone": b"x"}
+    for path in files:
+        inside[path] = b"engine"
+    entries = [{
+        "version": versions[0], "kind": "library",
+        "sha256": hashlib.sha256(b"engine").hexdigest(),
+    }]
+    for version in versions[1:]:
+        program = de.program_name(version, platform == "windows")
+        library = de.library_name(platform, version)
+        entries.append({"version": version, "kind": "program",
+                        "file": program,
+                        "sha256": hashlib.sha256(b"engine").hexdigest()})
+        entries.append({"version": version, "kind": "library",
+                        "file": library,
+                        "sha256": hashlib.sha256(b"engine").hexdigest()})
+    inside[f"{prefix}/engines.json"] = json.dumps({"engines": entries}).encode()
+    for version in versions:
+        inside[f"{prefix}/licenses/rclone-{version}.txt"] = de.license_text(
+            version).encode("ascii")
+    return inside
 
 
 class Files(unittest.TestCase):
@@ -58,20 +91,51 @@ class Files(unittest.TestCase):
             code = r.main(list(paths))
         return code, out.getvalue()
 
-    def test_every_file_with_each_engine_gone_or_empty(self):
-        for name, engines in r.ENGINES.items():
-            full = {"airclone": b"x", **{e: b"engine" for e in engines}}
-            with self.subTest(name):
+    def test_every_desktop_file_has_all_four_engines(self):
+        for name in r.DESKTOP:
+            full = full_desktop(name)
+            with self.subTest(name, case="full"):
                 self.assertEqual(self.run_on(self.make(name, full))[0], 0)
-            for e in engines:
-                for left in ({}, {e: b""}, {e + ".txt": b"engine"}):
-                    rest = {k: v for k, v in full.items() if k != e}
-                    with self.subTest(name, without=e, left=left):
-                        code, out = self.run_on(self.make(name, {**rest, **left}))
-                        self.assertEqual(code, 1)
-                        self.assertIn(e, out)
+            for engine in r.ENGINES[name]:
+                rest = {k: v for k, v in full.items() if k != engine}
+                with self.subTest(name, without=engine):
+                    code, out = self.run_on(self.make(name, rest))
+                    self.assertEqual(code, 1)
+                    self.assertIn(engine, out)
+                with self.subTest(name, empty=engine):
+                    inside = dict(full)
+                    inside[engine] = b""
+                    code, out = self.run_on(self.make(name, inside))
+                    self.assertEqual(code, 1)
+                    self.assertIn(engine, out)
 
-    def test_the_play_library_and_the_older_engines_keep_their_places(self):
+    def test_engines_json_hash_extra_file_licence_and_beta(self):
+        full = full_desktop("airclone-linux-x64.tar.gz")
+        # One listed file changed after the list was written.
+        inside = dict(full)
+        inside["engines/rclone-v1.75.2"] = b"changed"
+        code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
+        self.assertEqual(code, 1)
+        self.assertIn("SHA-256", out)
+        # A stale engine from an older pin is found.
+        inside = dict(full)
+        inside["engines/rclone-v1.70.0"] = b"engine"
+        code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
+        self.assertEqual(code, 1)
+        self.assertIn("not part of this release", out)
+        # Licence missing.
+        inside = dict(full)
+        inside.pop("engines/licenses/rclone-v1.73.5.txt")
+        code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
+        self.assertEqual(code, 1)
+        # A beta note in the Store package is refused.
+        inside = full_desktop("airclone.msix")
+        inside["rclone-beta.json"] = b"{}"
+        code, out = self.run_on(self.make("airclone.msix", inside))
+        self.assertEqual(code, 1)
+        self.assertIn("beta", out)
+
+    def test_android_files_keep_their_places(self):
         for name, extra in (
             ("airclone-android-x86_64.apk", "feature-delivery.properties"),
             ("airclone-playstore.aab", "base/lib/x86_64/librclone_175.so"),
@@ -81,9 +145,10 @@ class Files(unittest.TestCase):
                 code, out = self.run_on(self.make(name, {**full, extra: b"x"}))
                 self.assertEqual(code, 1)
                 self.assertIn(extra, out)
+            self.assertEqual(self.run_on(self.make(name, full))[0], 0)
 
     def test_one_bad_file_among_good_ones(self):
-        good = self.make("airclone.msix", {e: b"engine" for e in r.WINDOWS})
+        good = self.make("airclone.msix", full_desktop("airclone.msix"))
         bad = self.make("airclone-macos.zip", {"Airclone.app/x": b"engine"})
         for order in ((good, bad), (bad, good)):
             self.assertEqual(self.run_on(*order)[0], 1)
@@ -114,6 +179,7 @@ class Workflows(unittest.TestCase):
         for name in ("airclone-windows-x64.zip", "airclone.msix", "airclone-macos.zip",
                      "${{ matrix.tarball }}", "airclone-android-*.apk", "airclone-playstore.aab"):
             self.assertIn(name, asked)
+        self.assertIn("desktop_engines.py verify", text)
 
     def test_promotion_knows_every_file(self):
         text = workflow("promote-release.yml")

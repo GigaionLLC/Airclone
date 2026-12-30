@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Tests for tool/desktop_engines.py and tool/build_desktop_libraries.py.
+
+Run from the repo root: python tool/test_desktop_engines.py
+"""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_desktop_libraries as builder  # noqa: E402
+import desktop_engines as de  # noqa: E402
+
+PIN = {
+    "current": {"version": "v1.76.1"},
+    "older": [{"version": "v1.75.2"}, {"version": "v1.74.4"},
+              {"version": "v1.73.5"}],
+}
+
+
+def make_zip(version: str, triple: str, body: bytes) -> bytes:
+    name = "rclone.exe" if triple.startswith("windows") else "rclone"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(f"rclone-{version}-{triple}/{name}", body)
+    return out.getvalue()
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.small = mock.patch.object(de, "SMALLEST", 10)
+        self.small.start()
+        self.addCleanup(self.small.stop)
+
+    def tree(self, platform: str) -> Path:
+        root = self.root / "root"
+        root.mkdir(parents=True, exist_ok=True)
+        engines = de.engines_dir(platform, root)
+        engines.mkdir(parents=True, exist_ok=True)
+        if platform == "macos":
+            (root.parent / "Frameworks").mkdir(parents=True, exist_ok=True)
+            (root.parent / "Frameworks" / "librclone.dylib").write_bytes(
+                b"current-library")
+            (root / "rclone").write_bytes(b"current-program")
+        else:
+            ext = ".exe" if platform == "windows" else ""
+            (root / f"rclone{ext}").write_bytes(b"current-program")
+            (root / ("librclone.dll" if platform == "windows" else "librclone.so")
+             ).write_bytes(b"current-library")
+        for version in ("v1.75.2", "v1.74.4", "v1.73.5"):
+            if platform == "windows":
+                (engines / f"rclone-{version}.exe").write_bytes(
+                    b"program-" + version.encode())
+                (engines / f"librclone-{version}.dll").write_bytes(
+                    b"library-" + version.encode())
+            elif platform == "linux":
+                (engines / f"rclone-{version}").write_bytes(
+                    b"program-" + version.encode())
+                (engines / f"librclone-{version}.so").write_bytes(
+                    b"library-" + version.encode())
+            else:
+                (engines / f"rclone-{version}").write_bytes(
+                    b"program-" + version.encode())
+                (engines / f"librclone-{version}.dylib").write_bytes(
+                    b"library-" + version.encode())
+        return root
+
+    def test_names_match_the_format(self):
+        self.assertEqual(de.program_name(None, True), "rclone.exe")
+        self.assertEqual(de.program_name("v1.75.2", False), "rclone-v1.75.2")
+        self.assertEqual(de.library_name("linux", "v1.75.2"),
+                         "librclone-v1.75.2.so")
+        self.assertEqual(de.library_name("macos", None), "librclone.dylib")
+
+    def test_write_list_and_verify_on_every_platform(self):
+        for platform in de.PLATFORMS:
+            with self.subTest(platform):
+                self.root = Path(tempfile.mkdtemp(dir=self.root.parent))
+                root = self.tree(platform)
+                de.write_list(platform, root, PIN)
+                problems = de.verify(root, platform, data=PIN)
+                self.assertEqual(problems, [])
+                engines = de.engines_dir(platform, root)
+                self.assertEqual(engines, root.parent / "Resources" / "engines"
+                                 if platform == "macos" else root / "engines")
+                doc = json.loads((engines / "engines.json").read_text())
+                self.assertEqual(len(doc["engines"]), 7)
+                self.assertNotIn("file", doc["engines"][0])
+                self.assertEqual(doc["engines"][0]["version"], "v1.76.1")
+                for item in PIN["older"]:
+                    lic = (engines / "licenses" /
+                           f"rclone-{item['version']}.txt")
+                    self.assertTrue(lic.is_file())
+                if platform == "macos":
+                    self.assertFalse((root / "engines").exists())
+
+    def test_a_changed_missing_or_extra_file_is_refused(self):
+        root = self.tree("linux")
+        de.write_list("linux", root, PIN)
+        (root / "engines" / "rclone-v1.74.4").write_bytes(b"changed!!!!")
+        problems = de.verify(root, "linux", data=PIN)
+        self.assertTrue(any("SHA-256" in p for p in problems), problems)
+        # Missing engine file.
+        root2 = self.root / "root2"
+        root2.mkdir()
+        for name in ("rclone", "librclone.so"):
+            (root2 / name).write_bytes(b"current-file")
+        (root2 / "engines").mkdir()
+        for version in ("v1.75.2", "v1.74.4", "v1.73.5"):
+            (root2 / "engines" / f"rclone-{version}").write_bytes(
+                b"program-" + version.encode())
+            (root2 / "engines" / f"librclone-{version}.so").write_bytes(
+                b"library-" + version.encode())
+        de.write_list("linux", root2, PIN)
+        (root2 / "engines" / "rclone-v1.73.5").unlink()
+        problems = de.verify(root2, "linux", data=PIN)
+        self.assertTrue(any("missing" in p for p in problems), problems)
+        # A different file with the same size is not the one listed.
+        (root2 / "engines" / "rclone-v1.73.5").write_bytes(b"not-it-at-all")
+        problems = de.verify(root2, "linux", data=PIN)
+        self.assertTrue(any("SHA-256" in p for p in problems), problems)
+
+    def test_missing_license_and_beta_in_a_store(self):
+        root = self.tree("windows")
+        de.write_list("windows", root, PIN)
+        (root / "engines" / "licenses" / "rclone-v1.73.5.txt").unlink()
+        self.assertTrue(de.verify(root, "windows", data=PIN))
+        de.write_list("windows", root, PIN)
+        (root / de.NOTE).write_text("{}")
+        self.assertTrue(de.verify(root, "windows", store=True, data=PIN))
+        self.assertEqual(de.verify(root, "windows", data=PIN), [])
+
+    def test_fetch_programs_checks_both_hashes_and_universal_lipo(self):
+        programs = {
+            "v1.76.1": b"prog-176", "v1.75.2": b"prog-175",
+            "v1.74.4": b"prog-174", "v1.73.5": b"prog-173",
+        }
+        zips = {}
+        for version, body in programs.items():
+            zips[("linux-amd64", version)] = make_zip(version, "linux-amd64", body)
+            zips[("osx-arm64", version)] = make_zip(version, "osx-arm64",
+                                                    body + b"-arm")
+            zips[("osx-amd64", version)] = make_zip(version, "osx-amd64",
+                                                    body + b"-amd")
+        data = {"current": {"version": "v1.76.1", "sha256": {},
+                            "program_sha256": {}},
+                "older": [{"version": v, "sha256": {},
+                           "program_sha256": {}}
+                          for v in ("v1.75.2", "v1.74.4", "v1.73.5")]}
+        for item in [data["current"], *data["older"]]:
+            v = item["version"]
+            body = programs[v]
+            z = zips[("linux-amd64", v)]
+            item["sha256"]["linux-amd64"] = hashlib.sha256(z).hexdigest()
+            item["program_sha256"]["linux-amd64"] = hashlib.sha256(body).hexdigest()
+            for t, tail in (("osx-arm64", b"-arm"), ("osx-amd64", b"-amd")):
+                zz = zips[(t, v)]
+                item["sha256"][t] = hashlib.sha256(zz).hexdigest()
+                item["program_sha256"][t] = hashlib.sha256(body + tail).hexdigest()
+
+        def fetch_one(url: str) -> bytes:
+            triple = url.split("-")[-1].join(("", ""))  # never used
+            for (t, v), z in zips.items():
+                if f"/{v}/rclone-{v}-{t}.zip" in url:
+                    return z
+            raise AssertionError(url)
+
+        dest = self.root / "linux"
+        de.fetch_programs("linux-amd64", dest, data=data, fetch_one=fetch_one)
+        self.assertEqual((dest / "rclone").read_bytes(), b"prog-176")
+        self.assertEqual((dest / "engines" / "rclone-v1.73.5").read_bytes(),
+                         b"prog-173")
+
+        # One wrong program hash fails.
+        bad = json.loads(json.dumps(data))
+        bad["older"][0]["program_sha256"]["linux-amd64"] = "0" * 64
+        with self.assertRaises(ValueError):
+            de.fetch_programs("linux-amd64", self.root / "bad", data=bad,
+                              fetch_one=fetch_one)
+
+        def fake_lipo(inputs, output):
+            output.write_bytes(Path(inputs[0]).read_bytes() + b"|" +
+                               Path(inputs[1]).read_bytes())
+
+        mac = self.root / "mac"
+        de.fetch_programs("osx-universal", mac, data=data, fetch_one=fetch_one,
+                          lipo=fake_lipo)
+        self.assertIn(b"|", (mac / "rclone").read_bytes())
+        self.assertIn(b"|", (mac.parent / "Resources" / "engines" /
+                             "rclone-v1.75.2").read_bytes())
+        self.assertFalse((mac / "engines").exists())
+
+
+class BuilderLayout(unittest.TestCase):
+    def test_names_and_reuse(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "out"
+            built = []
+
+            def fake_build_one(version, dest, os_name, goarch, cc,
+                               work_root=builder.WORK_ROOT, reuse=False):
+                built.append((version, os_name, goarch, cc))
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b"lib")
+
+            with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
+                builder.build_platform("windows", out, data=PIN)
+            self.assertTrue((out / "librclone.dll").is_file())
+            self.assertTrue((out / "engines" / "librclone-v1.75.2.dll").is_file())
+            self.assertEqual(len(built), 4)
+
+            built.clear()
+            with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
+                builder.build_platform("windows", out, data=PIN, reuse=True)
+            self.assertEqual(built, [])
+
+            with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
+                builder.build_platform("linux", Path(d) / "l",
+                                       data=PIN, uname="x86_64")
+            self.assertTrue((Path(d) / "l" / "librclone.so").is_file())
+            self.assertTrue((Path(d) / "l" / "engines" /
+                             "librclone-v1.73.5.so").is_file())
+
+            calls = []
+
+            def fake_lipo(inputs, output):
+                calls.append(inputs)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_bytes(b"universal")
+
+            with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
+                builder.build_platform("macos", Path(d) / "m", data=PIN,
+                                       lipo=fake_lipo)
+            self.assertTrue((Path(d) / "m" / "librclone.dylib").is_file())
+            self.assertTrue((Path(d) / "m" / "engines" /
+                             "librclone-v1.75.2.dylib").is_file())
+            self.assertEqual(len(calls), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

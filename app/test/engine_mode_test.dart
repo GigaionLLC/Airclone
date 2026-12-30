@@ -114,6 +114,40 @@ void main() {
       expect(engineModeFromName('nonsense'), EngineMode.auto);
     });
   });
+  group('kind choice shown and labels', () {
+    test('only where both the program kind and the library are there', () {
+      expect(
+        engineKindChoiceShownFor(
+          subprocessAllowed: true,
+          libraryAvailable: true,
+        ),
+        isTrue,
+      );
+      expect(
+        engineKindChoiceShownFor(
+          subprocessAllowed: false,
+          libraryAvailable: true,
+        ),
+        isFalse,
+        reason: 'Mac App Store and iPhone have only in-process',
+      );
+      expect(
+        engineKindChoiceShownFor(
+          subprocessAllowed: true,
+          libraryAvailable: false,
+        ),
+        isFalse,
+        reason: 'a build without the library has only the program kind',
+      );
+    });
+
+    test('labels name the running kind', () {
+      expect(engineModeLabel(EngineMode.binary), 'Binary');
+      expect(engineModeLabel(EngineMode.inProcess), 'In-process');
+      expect(engineModeLabel(EngineMode.auto), 'Auto');
+    });
+  });
+
   group('build flavour policy', () {
     test(
       'a subprocess is allowed on desktop, and nowhere Apple forbids it',

@@ -16,9 +16,9 @@
 /// is no path here that installs something unverified, and no "could not check,
 /// carry on".
 ///
-/// The download is streamed rather than held in memory: these files are 100-200
-/// MB, and a file manager that needs a spare 200 MB of RAM to update itself is
-/// not one anybody should run.
+/// The download is streamed rather than held in memory: these files are up to
+/// a few hundred MB, and a file manager that needs a spare gigabyte of RAM to
+/// update itself is not one anybody should run.
 library;
 
 import 'dart:convert';
@@ -102,10 +102,11 @@ class UpdateOutcome {
 
 /// Size limits. A server that disagrees is not one to keep reading from: an
 /// unbounded download is a way to fill somebody's disk, and these are generous
-/// against what a release actually carries (the largest asset is under 200 MB).
+/// against what a release actually carries (the largest asset is the universal
+/// Android APK, well under 1 GB).
 const int kManifestMaxBytes = 1024 * 1024;
 const int kSignatureMaxBytes = 16 * 1024;
-const int kAssetMaxBytes = 512 * 1024 * 1024;
+const int kAssetMaxBytes = 1024 * 1024 * 1024;
 
 /// Downloads and verifies one release asset.
 class UpdateFetcher {

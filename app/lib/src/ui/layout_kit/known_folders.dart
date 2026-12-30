@@ -8,6 +8,7 @@ import '../../state/engine_controller.dart';
 import '../../state/hidden_files.dart';
 import '../../state/name_order.dart';
 import '../../state/windows_disks.dart';
+import '../../state/browse_listing.dart';
 
 /// The folders inside a folder, for the menus of the address bar. Remotes are
 /// only asked when such a menu is opened, and not when the answer is known: from
@@ -61,13 +62,7 @@ class KnownFolders {
     final names = _foldersOf(
       await _ref
           .read(closedFolderCheckProvider)
-          .listing(
-            remote,
-            path,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
-          ),
+          .listing(remote, path, listFolderFast(client, remote, path)),
     );
     final flags = asked == null ? null : (await asked)[path];
     _put(remote, path, names, flags);
