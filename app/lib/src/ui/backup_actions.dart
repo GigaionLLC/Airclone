@@ -12,6 +12,7 @@ import 'commands/command.dart';
 import 'commands/file_actions.dart' show openInOtherPane;
 import 'commands/split_commands.dart';
 import 'dialog_body.dart';
+import 'format.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
 
@@ -77,6 +78,7 @@ Future<void> showVersionCleanup(
     builder: (dctx) {
       final c = AircloneTheme.of(dctx);
       final n = preview.candidates.length;
+      final more = preview.total - n;
       final size = SizeTotal.ofFiles(preview.candidates).label;
       return AlertDialog(
         backgroundColor: c.surfaceRaised,
@@ -94,16 +96,6 @@ Future<void> showVersionCleanup(
                     'deleted.\n\n${preview.error}',
                     style: TextStyle(color: c.error, fontSize: 12),
                   )
-                else if (preview.abortedOverCap)
-                  Text(
-                    // The refusal explained rather than reported: a pass this
-                    // large is more likely a bug than a real backlog.
-                    '$n old versions would be deleted, which is more than one '
-                    'cleanup will do at once. Nothing has been deleted. This '
-                    'is unusual enough to be worth looking at the folder '
-                    'yourself before continuing.',
-                    style: TextStyle(color: c.warning, fontSize: 12),
-                  )
                 else if (n == 0)
                   Text(
                     'Nothing to clean up. Versions are kept for $days days.',
@@ -111,8 +103,16 @@ Future<void> showVersionCleanup(
                   )
                 else ...[
                   Text(
-                    'Delete $n old version${n == 1 ? '' : 's'} '
-                    '${size == null ? '' : '($size) '}kept from more than $days days ago?',
+                    more == 0
+                        ? 'Delete $n old version${n == 1 ? '' : 's'} '
+                              '${size == null ? '' : '($size) '}'
+                              'kept from more than $days days ago?'
+                        : 'There are ${groupedNumber(preview.total)} old '
+                              'versions from more than $days days ago. This '
+                              'time the ${groupedNumber(n)} oldest '
+                              '${size == null ? '' : '($size) '}are deleted. '
+                              'Run it again for the other '
+                              '${groupedNumber(more)}.',
                     style: TextStyle(color: c.text, fontSize: 13),
                   ),
                   const SizedBox(height: Space.x2),
@@ -156,10 +156,12 @@ Future<void> showVersionCleanup(
             onPressed: () => Navigator.of(dctx).pop(false),
             child: Text(n == 0 || preview.error != null ? 'Close' : 'Cancel'),
           ),
-          if (n > 0 && preview.error == null && !preview.abortedOverCap)
+          if (n > 0 && preview.error == null)
             FilledButton(
               onPressed: () => Navigator.of(dctx).pop(true),
-              child: const Text('Delete them'),
+              child: Text(
+                more == 0 ? 'Delete them' : 'Delete ${groupedNumber(n)}',
+              ),
             ),
         ],
       );
@@ -168,22 +170,95 @@ Future<void> showVersionCleanup(
 
   if (confirmed != true || !context.mounted) return;
 
-  final done = await pruner.prune(
-    fs: task.dstFs,
-    retentionDays: days,
-    dryRun: false,
+  final done = await showDialog<PruneResult>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _Deleting(
+      of: preview.candidates.length,
+      run: (stopped, onDeleted) => pruner.prune(
+        fs: task.dstFs,
+        retentionDays: days,
+        dryRun: false,
+        stopped: stopped,
+        onDeleted: onDeleted,
+      ),
+    ),
   );
-  if (!context.mounted) return;
-  final freed = SizeTotal.ofFiles(done.candidates).label;
+  if (done == null || !context.mounted) return;
+  final freed = SizeTotal.ofFiles(
+    done.candidates.take(done.deleted).toList(),
+  ).label;
+  final left = done.total - done.deleted;
+  final versions =
+      '${groupedNumber(done.deleted)} old version'
+      '${done.deleted == 1 ? '' : 's'}';
+  final rest = left == 0
+      ? ''
+      : ' ${groupedNumber(left)} ${left == 1 ? 'is' : 'are'} left: run it '
+            'again.';
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
         done.error != null
             ? 'Deleted ${done.deleted} before stopping: ${done.error}'
-            : 'Deleted ${done.deleted} old version'
-                  '${done.deleted == 1 ? '' : 's'}'
-                  '${freed == null ? '' : ', freeing $freed'}.',
+            : '${done.stopped ? 'Stopped. ' : ''}Deleted $versions'
+                  '${freed == null ? '' : ', freeing $freed'}.$rest',
       ),
     ),
   );
+}
+
+/// Runs the deleting with a count and a Stop, and closes with what it did.
+class _Deleting extends StatefulWidget {
+  const _Deleting({required this.of, required this.run});
+
+  final int of;
+  final Future<PruneResult> Function(
+    bool Function() stopped,
+    void Function(int) onDeleted,
+  )
+  run;
+
+  @override
+  State<_Deleting> createState() => _DeletingState();
+}
+
+class _DeletingState extends State<_Deleting> {
+  int _deleted = 0;
+  bool _stop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final done = await widget.run(() => _stop, (n) {
+      if (mounted) setState(() => _deleted = n);
+    });
+    if (mounted) Navigator.of(context).pop(done);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        backgroundColor: c.surfaceRaised,
+        title: const Text('Deleting old versions'),
+        content: Text(
+          '${groupedNumber(_deleted)} of ${groupedNumber(widget.of)}',
+          style: TextStyle(color: c.text, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _stop ? null : () => setState(() => _stop = true),
+            child: Text(_stop ? 'Stopping…' : 'Stop'),
+          ),
+        ],
+      ),
+    );
+  }
 }

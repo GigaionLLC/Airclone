@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 08:35] - Clean up takes the 500 oldest instead of refusing
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `backup_prune.dart`, `backup_actions.dart`, `feat-backup.md`, clean-up tests
+
+**Database/API Changes:** none
+
+**Summary:** Above 500 old versions a cleanup now deletes the oldest 500, says the total before the confirm, can be run again and stops between files; the age rule is judged over all versions.
+
 ## [2026-12-30 08:10] - Edit on a saved task keeps the folders of the device
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

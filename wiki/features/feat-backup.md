@@ -141,7 +141,7 @@ space, a false positive destroys data**, so anything ambiguous is kept.
 | A version with **no modification time** is kept | Unknown age is not "old enough"; a backend that omits `ModTime` must not cost you your history |
 | A recursive listing is **grouped by folder first** | Otherwise `a/report.pdf` vouches for `b/report.replaced.pdf`, and a version in a different folder is judged redundant and deleted |
 | **Dry run by default** | Every caller opts in, and the UI can show what is about to happen using exactly the code that will do it |
-| Over `kMaxPrunePerPass` (500) it **refuses entirely** | A pass that large is more likely a bug than a real backlog; truncating would destroy data while hiding the reason |
+| Over `kMaxPrunePerPass` (500) a go deletes the **500 oldest** and says how many are left | Every version is kept, so more than 500 is ordinary. The age rule is judged over all of them before any are picked; the window says the total first, and Stop ends it between files |
 | A **failed listing deletes nothing** | Not knowing what is there is the one state in which deleting is indefensible |
 
 Each of those was confirmed by breaking it deliberately and watching a test go

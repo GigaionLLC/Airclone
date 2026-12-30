@@ -9,6 +9,7 @@ import 'package:airclone/src/state/backup_prune.dart';
 import 'package:airclone/src/state/backup_retention.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/task_kind.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -228,6 +229,75 @@ void main() {
       expect(await prunable(DateTime.now()), 0);
       expect(await prunable(DateTime.now().add(const Duration(days: 31))), 1);
     });
+
+    // Stamped a second apart from 2026-01-01, and every seventh from before
+    // names carried a time: those go by the file's own, older than all of them.
+    for (final many in [501, 1200]) {
+      test(
+        'cleanup of $many versions takes the oldest, a go at a time',
+        () async {
+          final made = <String>[];
+          for (var i = 0; i < many; i++) {
+            final old = i % 7 == 0;
+            final time = DateTime(2026, 1, 1).add(Duration(seconds: i));
+            final name = old
+                ? 'o$i.replaced.txt'
+                : 'f.replaced${replacedSuffix(time).substring(9)}.txt';
+            write('there/$name', '$i');
+            if (old) {
+              write('there/o$i.txt', 'live');
+              file('there/$name').setLastModifiedSync(
+                DateTime(2025, 1, 1).add(Duration(seconds: i)),
+              );
+            }
+            made.add(name);
+          }
+          write('there/f.txt', 'live');
+          // Its live file is gone: the last copy, however old.
+          write('there/lost.replaced-20250101-000000000.txt', 'last');
+          final live = [
+            for (final n in names('there'))
+              if (!isReplacedVersion(n)) n,
+          ];
+          final oldestFirst = [
+            for (var i = 0; i < many; i += 7) made[i],
+            for (var i = 0; i < many; i++)
+              if (i % 7 != 0) made[i],
+          ];
+
+          Future<PruneResult> go({bool Function()? stopped}) => c
+              .read(backupPrunerProvider)
+              .prune(
+                fs: '${root.path}/there',
+                retentionDays: 30,
+                dryRun: false,
+                stopped: stopped,
+              );
+
+          var left = many;
+          var asked = 0;
+          // Stopped between files after three of them.
+          final first = await go(stopped: () => ++asked > 3);
+          expect((first.stopped, first.deleted, first.total), (true, 3, left));
+          left -= 3;
+          while (left > 0) {
+            final r = await go();
+            expect(r.total, left);
+            expect(r.deleted, left < 500 ? left : 500);
+            left -= r.deleted;
+            expect(names('there').where(isReplacedVersion).toSet(), {
+              ...oldestFirst.skip(many - left),
+              'lost.replaced-20250101-000000000.txt',
+            });
+          }
+          expect([
+            for (final n in names('there'))
+              if (!isReplacedVersion(n)) n,
+          ], live);
+        },
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
+    }
 
     test('a name too long for the storage is not overwritten', () async {
       final name = '${'n' * 240}.txt';
