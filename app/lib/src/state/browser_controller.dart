@@ -573,8 +573,10 @@ class _Session {
   /// Refresh startup rows in place once the normal listing backend is ready.
   bool listedBeforeEngine = false;
 
-  /// The listing job of the open folder, and the background real-date jobs.
+  /// The newest listing job of the open folder, and every one still running
+  /// (a refresh does not stop an earlier one before a newer answer lands).
   FolderListJob? listingJob;
+  final Set<FolderListJob> listingJobs = {};
   RealDatesJob? datesJob;
   final Map<String, FolderListJob> treeListingJobs = {};
   final Map<String, RealDatesJob> treeDatesJobs = {};
@@ -582,6 +584,10 @@ class _Session {
 
   /// Stop every listing and date job this tab still has running.
   void stopListingJobs() {
+    for (final j in listingJobs) {
+      j.stop();
+    }
+    listingJobs.clear();
     listingJob?.stop();
     listingJob = null;
     datesJob?.stop();
@@ -2018,8 +2024,6 @@ class BrowserController extends Notifier<BrowserState> {
   /// must not purge what the user cannot see; the cursor climbs to the folder.
   void collapseNode(String folder) {
     if (_inColumns(_s)) return closeColumnsAfter(parentOf(folder));
-    _s.treeListingJobs.remove(folder)?.stop();
-    _s.treeDatesJobs.remove(folder)?.stop();
     _setTree(_s, (t) {
       final cursor = t.cursor;
       return t.copyWith(
@@ -2179,6 +2183,17 @@ class BrowserController extends Notifier<BrowserState> {
         tree: true,
       );
     } on FolderListCancelled {
+      if (ses.treeGen[folder] == gen) {
+        if (identical(ses.treeListingJobs[folder], job)) {
+          ses.treeListingJobs.remove(folder);
+        }
+        _setTree(
+          ses,
+          (t) => t.loading.contains(folder)
+              ? t.copyWith(loading: {...t.loading}..remove(folder))
+              : t,
+        );
+      }
       return;
     } catch (e) {
       if (superseded()) return;
@@ -2218,8 +2233,10 @@ class BrowserController extends Notifier<BrowserState> {
     }
     final dates = RealDatesJob(client: client, remote: remote, folder: folder);
     if (tree) {
+      ses.treeDatesJobs[folder]?.stop();
       ses.treeDatesJobs[folder] = dates;
     } else {
+      ses.datesJob?.stop();
       ses.datesJob = dates;
     }
     unawaited(
@@ -2331,26 +2348,36 @@ class BrowserController extends Notifier<BrowserState> {
     // only way to know the list came back short.
     final skipsBefore = undecryptableNameCount;
     final flags = _hiddenFlags(remote, [path]);
-    // A new listing of this folder stops the old job and its date job.
-    ses.listingJob?.stop();
-    ses.listingJob = null;
+    // A refresh of the same folder keeps the earlier listing job running: its
+    // answer may arrive first and still ends the wait. Going to another folder
+    // or closing the tab stops them through [dropLoads]/[stopListingJobs].
     ses.datesJob?.stop();
     ses.datesJob = null;
     FolderListJob? job;
     if (local == null) {
       final group = 'airclone-browse-${++_listGroupSeq}';
-      job = FolderListJob(
+      late final FolderListJob created;
+      created = FolderListJob(
         client: client!,
         remote: remote,
         folder: path,
         group: group,
         onProgress: (count) {
-          if (outdated() || !identical(ses.listingJob, job)) return;
+          if (outdated() ||
+              !identical(ses.listingJob, created) ||
+              created.done) {
+            return;
+          }
+          if (ses.state.listingCount == count) return;
           commit(ses.state.copyWith(listingCount: count));
         },
       );
-      ses.listingJob = job;
-      commit(ses.state.copyWith(clearListingCount: true));
+      job = created;
+      ses.listingJob = created;
+      ses.listingJobs.add(created);
+      if (ses.state.listingCount != null) {
+        commit(ses.state.copyWith(clearListingCount: true));
+      }
     }
     try {
       final entries = await ref
@@ -2360,7 +2387,10 @@ class BrowserController extends Notifier<BrowserState> {
       if (outdated()) return;
       ses.loadShown = gen;
       ses.listedAt = changes;
-      if (identical(ses.listingJob, job)) ses.listingJob = null;
+      if (job != null) {
+        ses.listingJobs.remove(job);
+        if (identical(ses.listingJob, job)) ses.listingJob = null;
+      }
       if (local == null) {
         ref
             .read(folderPreviewServiceProvider)
@@ -2395,11 +2425,15 @@ class BrowserController extends Notifier<BrowserState> {
       return;
     } catch (e) {
       if (outdated()) return;
-      if (identical(ses.listingJob, job)) ses.listingJob = null;
       // Keep a listing that is on screen until the newer request has answered.
       if (gen < ses.loadGen && ses.state.entries.isNotEmpty) return;
       ses.loadShown = gen;
       fail(listingFailure(ref, remote, e));
+    } finally {
+      if (job != null) {
+        ses.listingJobs.remove(job);
+        if (identical(ses.listingJob, job)) ses.listingJob = null;
+      }
     }
   }
 }
