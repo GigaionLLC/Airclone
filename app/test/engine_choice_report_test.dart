@@ -1,5 +1,5 @@
-/// The engine version and kind that are really running in the problem report,
-/// the status line and the Assistant's status answer, not what is chosen.
+/// The engine version and kind that are really running in the problem report
+/// and the Assistant's status answer, not what is chosen.
 @TestOn('vm')
 library;
 
@@ -107,16 +107,6 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
-
-  testWidgets('status line shows the kind and version really running', (
-    t,
-  ) async {
-    await pumpShell(t, engineMode: EngineMode.inProcess);
-    expect(
-      find.textContaining('engine ok · In-process · rclone v1.2.3'),
-      findsOneWidget,
-    );
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   test('Assistant status names the kind and version really running', () async {
     final engine = FakeEngine(

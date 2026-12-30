@@ -149,7 +149,12 @@ void main() {
       final message = const UpdateFailed(UpdateRefusal.tooLarge).message;
       expect(message, contains('far larger'));
       expect(message, contains('stopped and deleted'));
-      expect(message, contains('Nothing was installed'));
+      expect(
+        message,
+        contains(
+          'Nothing was installed. Download it from the release page instead.',
+        ),
+      );
       expect(message, isNot(contains("didn't match")));
     });
 

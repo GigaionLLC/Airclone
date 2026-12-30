@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../rclone/rclone_version.dart';
 import '../../state/browser_controller.dart';
 import '../../state/engine_controller.dart';
-import '../../state/engine_mode.dart';
 import '../format.dart';
 import '../layout_kit/storage.dart';
 import '../size_total.dart';
@@ -22,9 +21,7 @@ class ShellStatusBar extends ConsumerWidget {
     final (color, label) = switch (engine.phase) {
       EnginePhase.ready => (
         c.success,
-        'engine ok · '
-            '${engine.mode == null ? '' : '${engineModeLabel(engine.mode!)} · '}'
-            '${engineLabel(engine.version ?? '')}',
+        'engine ok · ${engineLabel(engine.version ?? '')}',
       ),
       EnginePhase.error => (c.error, 'engine error'),
       EnginePhase.notInstalled => (c.warning, 'engine not installed'),

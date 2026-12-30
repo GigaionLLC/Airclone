@@ -115,7 +115,8 @@ class UpdateFailed extends UpdateJob {
           'release page instead.',
     UpdateRefusal.tooLarge =>
       'That file is far larger than an Airclone release file should be, so '
-          'Airclone stopped and deleted it. Nothing was installed.',
+          'Airclone stopped and deleted it. Nothing was installed. Download it '
+          'from the release page instead.',
     UpdateRefusal.badSignature ||
     UpdateRefusal.wrongRelease ||
     UpdateRefusal.unknownAsset ||

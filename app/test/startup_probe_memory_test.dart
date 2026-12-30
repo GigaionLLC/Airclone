@@ -186,4 +186,203 @@ void main() {
     ).writeAsString('RCLONE_ENCRYPT_V0:\n');
     expect(await lookup(portable), isTrue);
   }, skip: Platform.isWindows);
+
+  test('parses /proc stat start ticks past a name with spaces and parens', () {
+    const stat =
+        '123 (my (odd) proc) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 '
+        '999999 20';
+    expect(procStartTicksFromStat(stat), 999999);
+    expect(procStartTicksFromStat('not a stat line'), isNull);
+  });
+
+  test('the process start token is the /proc start time and is stable', () {
+    final self = File('/proc/self/stat').readAsStringSync();
+    final ticks = procStartTicksFromStat(self);
+    expect(ticks, isNotNull);
+    expect(StartupProbeMemory.currentProcessStartedAt, ticks);
+    expect(
+      StartupProbeMemory.currentProcessStartedAt,
+      StartupProbeMemory.currentProcessStartedAt,
+    );
+  }, skip: !(Platform.isLinux || Platform.isAndroid));
+
+  group('process liveness', () {
+    StartupAttempt attempt({
+      int pid = 7,
+      int startedAt = 100,
+      int createdAt = 0,
+    }) => StartupAttempt(
+      pid: pid,
+      startedAt: startedAt,
+      kind: 'library',
+      version: 'v1.75.2',
+      path: '/x',
+      createdAt: createdAt,
+    );
+
+    late String Function() oldPlatform;
+    setUp(() {
+      oldPlatform = StartupProbeMemory.platformName;
+      StartupProbeMemory.processAliveCheck = null;
+    });
+    tearDown(() {
+      StartupProbeMemory.platformName = oldPlatform;
+      StartupProbeMemory.processAliveCheck = null;
+      StartupProbeMemory.canLockFile = null;
+      StartupProbeMemory.lockFolder = null;
+    });
+
+    test('iOS: only this exact (pid, startedAt) is alive', () async {
+      StartupProbeMemory.platformName = () => 'ios';
+      expect(
+        await StartupProbeMemory.processAlive(
+          attempt(pid: 7, startedAt: 100),
+          currentPid: 7,
+          currentStartedAt: 100,
+        ),
+        isTrue,
+      );
+      expect(
+        await StartupProbeMemory.processAlive(
+          attempt(pid: 7, startedAt: 99),
+          currentPid: 7,
+          currentStartedAt: 100,
+        ),
+        isFalse,
+        reason: 'same pid after a restart is dead',
+      );
+      expect(
+        await StartupProbeMemory.processAlive(
+          attempt(pid: 8, startedAt: 100),
+          currentPid: 7,
+          currentStartedAt: 100,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'Linux/Android: /proc start time decides, including a reused pid',
+      () async {
+        final selfStart = StartupProbeMemory.currentProcessStartedAt;
+        expect(
+          await StartupProbeMemory.processAlive(
+            attempt(pid: pid, startedAt: selfStart),
+            currentPid: pid,
+            currentStartedAt: selfStart,
+          ),
+          isTrue,
+        );
+        expect(
+          await StartupProbeMemory.processAlive(
+            attempt(pid: pid, startedAt: selfStart + 1),
+            currentPid: pid,
+            currentStartedAt: selfStart,
+          ),
+          isFalse,
+          reason: 'same pid with another start time is dead',
+        );
+        expect(
+          await StartupProbeMemory.processAlive(
+            attempt(pid: 999999, startedAt: selfStart),
+            currentPid: pid,
+            currentStartedAt: selfStart,
+          ),
+          isFalse,
+        );
+        final otherStat = File('/proc/1/stat');
+        if (otherStat.existsSync()) {
+          final ticks = procStartTicksFromStat(otherStat.readAsStringSync());
+          if (ticks != null) {
+            expect(
+              await StartupProbeMemory.processAlive(
+                attempt(pid: 1, startedAt: ticks),
+                currentPid: pid,
+                currentStartedAt: selfStart,
+              ),
+              isTrue,
+            );
+            expect(
+              await StartupProbeMemory.processAlive(
+                attempt(pid: 1, startedAt: ticks + 1),
+                currentPid: pid,
+                currentStartedAt: selfStart,
+              ),
+              isFalse,
+            );
+          }
+        }
+      },
+      skip: !(Platform.isLinux || Platform.isAndroid),
+    );
+
+    test(
+      'Windows/macOS: an exclusive lock decides; missing lock waits 10 min',
+      () async {
+        StartupProbeMemory.platformName = () => 'macos';
+        StartupProbeMemory.lockFolder = temp.path;
+        final fixed = DateTime.utc(2026, 12, 30, 12);
+        StartupProbeMemory.now = () => fixed;
+        addTearDown(() => StartupProbeMemory.now = DateTime.now);
+        final fresh = attempt(createdAt: fixed.microsecondsSinceEpoch);
+        final lock = File(StartupProbeMemory.lockPathFor(fresh.key));
+        await lock.writeAsString('');
+        // Held by a living process: cannot lock it.
+        StartupProbeMemory.canLockFile = (_) async => false;
+        expect(
+          await StartupProbeMemory.processAlive(
+            fresh,
+            currentPid: 1,
+            currentStartedAt: 1,
+          ),
+          isTrue,
+        );
+        // Unlocked now: the process is gone even though the marker is young.
+        StartupProbeMemory.canLockFile = null;
+        expect(
+          await StartupProbeMemory.processAlive(
+            fresh,
+            currentPid: 1,
+            currentStartedAt: 1,
+          ),
+          isFalse,
+        );
+        expect(
+          await StartupProbeMemory.processAlive(
+            attempt(
+              createdAt:
+                  fixed.microsecondsSinceEpoch -
+                  const Duration(minutes: 11).inMicroseconds,
+            ),
+            currentPid: 1,
+            currentStartedAt: 1,
+          ),
+          isFalse,
+        );
+        // No lock file could be made: young is alive, 11 min old is dead.
+        await lock.delete();
+        expect(
+          await StartupProbeMemory.processAlive(
+            fresh,
+            currentPid: 1,
+            currentStartedAt: 1,
+          ),
+          isTrue,
+        );
+        expect(
+          await StartupProbeMemory.processAlive(
+            attempt(
+              createdAt:
+                  fixed.microsecondsSinceEpoch -
+                  const Duration(minutes: 11).inMicroseconds,
+            ),
+            currentPid: 1,
+            currentStartedAt: 1,
+          ),
+          isFalse,
+        );
+      },
+      skip: Platform.isWindows ? 'lock file names' : false,
+    );
+  });
 }

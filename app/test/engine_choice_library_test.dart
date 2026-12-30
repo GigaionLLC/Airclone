@@ -41,6 +41,7 @@ class _World {
   final programs = <String>[];
   final failStarts = <String>{};
   final failProbes = <String>{};
+  String? expectedPassword;
   int probeClients = 0;
   int libraryClients = 0;
   Future<void> Function(String kind, String path)? onStart;
@@ -50,10 +51,11 @@ class _World {
 }
 
 class _FakeClient implements RcloneClient {
-  _FakeClient(this.world, this.path, this.kind);
+  _FakeClient(this.world, this.path, this.kind, this.password);
   final _World world;
   final String path;
   final String kind;
+  final String? password;
 
   @override
   Future<void> start() async {
@@ -63,6 +65,11 @@ class _FakeClient implements RcloneClient {
     }
     if (kind != 'probe' && world.failStarts.contains(path)) {
       throw StateError('cannot open');
+    }
+    if (kind != 'probe' &&
+        world.expectedPassword != null &&
+        password != world.expectedPassword) {
+      throw StateError('unable to decrypt configuration');
     }
     if (kind == 'probe') {
       world.probes.add(path);
@@ -117,13 +124,13 @@ class _TestController extends EngineController {
     LibrcloneEngine? engine,
   }) {
     world.libraryClients++;
-    return _FakeClient(world, path, 'library');
+    return _FakeClient(world, path, 'library', password);
   }
 
   @override
   RcloneClient probeClient(String path) {
     world.probeClients++;
-    return _FakeClient(world, path, 'probe');
+    return _FakeClient(world, path, 'probe', null);
   }
 
   @override
@@ -132,7 +139,7 @@ class _TestController extends EngineController {
     String? configPath,
     String? password,
     Map<String, String> extraEnv = const {},
-  }) => _FakeClient(world, path, 'program');
+  }) => _FakeClient(world, path, 'program', password);
 
   @override
   Future<String?> versionOf(String path) async {
@@ -214,7 +221,8 @@ void main() {
       }
     };
     BetaEngines.platformSource = () => world.source;
-    StartupProbeMemory.processAliveCheck = (pid, _) async => pid == _livingPid;
+    StartupProbeMemory.processAliveCheck = (attempt, _, _) async =>
+        attempt.pid == _livingPid;
   });
 
   tearDown(() {
@@ -640,6 +648,13 @@ void main() {
       final after = await choice();
       expect((after.series, after.left), (null, pin.version));
       expect(after.why, kEngineDidNotStart);
+      expect(
+        await StartupProbeMemory(
+          await SharedPreferences.getInstance(),
+        ).attempts(),
+        isEmpty,
+        reason: 'a caught error left no crash marker',
+      );
 
       world.failStarts.clear();
       final c2 = open(4202, 102);
@@ -835,6 +850,61 @@ void main() {
     expect(world.programs.last, program.path);
     expect(c.read(engineRestartNoteProvider), isNull);
     expect((await choice()).series, pin.series);
+  });
+
+  test(
+    'a wrong password and a too old version clear the start marker',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+      final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+      final c = open(6001, 151);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      world.expectedPassword = 'right';
+      await engine(c).unlockAndStart('wrong');
+      expect(ui(c).phase, EnginePhase.needsPassword);
+      expect(ui(c).message, 'Wrong password, try again');
+      expect(await memory.attempts(), isEmpty, reason: 'not a crash');
+
+      await engine(c).unlockAndStart('right');
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(await memory.attempts(), isEmpty);
+
+      // A version too old is an error that returned to us, not a crash.
+      world.expectedPassword = null;
+      world.versions[old.path] = 'v1.70.0';
+      final c2 = open(6002, 152);
+      await engine(c2).bootstrap();
+      expect(ui(c2).phase, EnginePhase.error);
+      expect(ui(c2).message, contains('older than the minimum'));
+      expect(await memory.attempts(), isEmpty);
+    },
+  );
+
+  test('old dead markers and their lock files are cleaned up', () async {
+    world.source = libraryList();
+    final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+    final old = StartupAttempt(
+      pid: _deadPid,
+      startedAt: 7,
+      kind: 'library',
+      version: pinnedEngineVersions[1].version,
+      path: '${root.path}/gone',
+      createdAt:
+          StartupProbeMemory.now().microsecondsSinceEpoch -
+          const Duration(hours: 2).inMicroseconds,
+    );
+    await memory.starting(old);
+    final lock = File(StartupProbeMemory.lockPathFor(old.key))
+      ..writeAsStringSync('');
+    final c = open(6101, 161);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(await memory.attempts(), isEmpty);
+    expect(lock.existsSync(), isFalse);
   });
 
   test(

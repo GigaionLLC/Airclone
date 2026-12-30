@@ -226,8 +226,6 @@ class _EnginePlan {
 /// encrypted config and gate on its password, spawn `rcd`, and expose the live
 /// [RcloneClient]. The rest of the app reads `state.client`.
 class EngineController extends Notifier<EngineUi> {
-  static final int _processStartedAt = DateTime.now().microsecondsSinceEpoch;
-
   String? _rclonePath;
 
   /// The beta that [_rclonePath] is; null when it is a stable engine.
@@ -267,7 +265,7 @@ class EngineController extends Notifier<EngineUi> {
 
   @protected
   @visibleForTesting
-  int get processStartedAt => _processStartedAt;
+  int get processStartedAt => StartupProbeMemory.currentProcessStartedAt;
 
   @override
   EngineUi build() {
@@ -334,8 +332,8 @@ class EngineController extends Notifier<EngineUi> {
     await _refreshRestartNote();
   }
 
-  Future<BetaChoice> _readChoice() async =>
-      await (await BetaEngines.here())?.choice() ?? const BetaChoice();
+  Future<BetaChoice> _readChoice([BetaEngines? betas]) async =>
+      await (betas ?? await BetaEngines.here())?.choice() ?? const BetaChoice();
 
   Future<StartupProbeMemory?> _attemptMemory() async {
     if (HostPlatform.isWeb) return null;
@@ -355,7 +353,7 @@ class EngineController extends Notifier<EngineUi> {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
-    final choice = await _readChoice();
+    final choice = await _readChoice(betas);
     final pin = pinnedEngineForSeries(choice.series ?? '');
     final older = pin != null && pin.version != currentEngineVersion.version
         ? pin
@@ -507,7 +505,7 @@ class EngineController extends Notifier<EngineUi> {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
-    var choice = await _readChoice();
+    var choice = await _readChoice(betas);
 
     final memory = await _attemptMemory();
     final dead = <({String key, StartupAttempt attempt})>[];
@@ -516,8 +514,9 @@ class EngineController extends Notifier<EngineUi> {
         // Our own marker is not a leftover from another start.
         if (entry.key == _attemptKey) continue;
         if (await StartupProbeMemory.processAlive(
-          entry.attempt.pid,
-          entry.attempt.startedAt,
+          entry.attempt,
+          currentPid: processId,
+          currentStartedAt: processStartedAt,
         )) {
           continue; // another living Airclone: leave its marker alone
         }
@@ -565,7 +564,7 @@ class EngineController extends Notifier<EngineUi> {
           dead.clear();
           if (previous >= 2) {
             await _noteBetaGivenUp(plan.chosenVersion!, kEngineDidNotStart);
-            choice = await _readChoice();
+            choice = await _readChoice(betas);
             _attemptBaseFailures = 0;
             continue;
           }
@@ -582,14 +581,14 @@ class EngineController extends Notifier<EngineUi> {
             plan.pin!.version,
             _missingWhy(plan.pin!, saysRuns: true),
           );
-          choice = await _readChoice();
+          choice = await _readChoice(betas);
           continue;
         }
         if (choice.version != null) {
           // A beta is a program of its own; in-process runs a stable library.
           await betas?.leave();
           ref.invalidate(betaChoiceProvider);
-          choice = await _readChoice();
+          choice = await _readChoice(betas);
           continue;
         }
         _resolvedMode = EngineMode.inProcess;
@@ -609,7 +608,7 @@ class EngineController extends Notifier<EngineUi> {
 
       if (plan.programBeta == null && choice.version != null) {
         await _noteBetaGivenUp(choice.version!, _unusable);
-        choice = await _readChoice();
+        choice = await _readChoice(betas);
         continue;
       }
       if (plan.pin != null && plan.programPin == null) {
@@ -617,7 +616,7 @@ class EngineController extends Notifier<EngineUi> {
           plan.pin!.version,
           _missingWhy(plan.pin!, saysRuns: true),
         );
-        choice = await _readChoice();
+        choice = await _readChoice(betas);
         continue;
       }
       _resolvedMode = EngineMode.binary;
@@ -959,13 +958,13 @@ class EngineController extends Notifier<EngineUi> {
     await settings.ensureLoaded();
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
-    var choice = await _readChoice();
+    var choice = await _readChoice(betas);
     var plan = await _planEngine(betas, choice, setting: setting);
     // The library has no betas, so choosing a library ends the use of one.
     if (plan.mode == EngineMode.inProcess && choice.version != null) {
       await betas?.leave();
       ref.invalidate(betaChoiceProvider);
-      choice = await _readChoice();
+      choice = await _readChoice(betas);
       plan = await _planEngine(betas, choice, setting: setting);
     }
     if (plan.mode == EngineMode.inProcess &&
@@ -994,12 +993,12 @@ class EngineController extends Notifier<EngineUi> {
     if (previous == mode) return true;
     await settings.setEngineMode(mode);
     final betas = await BetaEngines.here();
-    var choice = await _readChoice();
+    var choice = await _readChoice(betas);
     var plan = await _planEngine(betas, choice, setting: mode);
     if (plan.mode == EngineMode.inProcess && choice.version != null) {
       await betas?.leave();
       ref.invalidate(betaChoiceProvider);
-      choice = await _readChoice();
+      choice = await _readChoice(betas);
       plan = await _planEngine(betas, choice, setting: mode);
     }
     if (plan.mode == EngineMode.inProcess &&
@@ -1203,7 +1202,7 @@ class EngineController extends Notifier<EngineUi> {
   /// is given up here, before anything depends on it.
   Future<String?> _findEngine({bool settle = true, bool apply = true}) async {
     final betas = await BetaEngines.here();
-    final choice = await _readChoice();
+    final choice = await _readChoice(betas);
     final pick = await _findProgram(betas, choice, settle: settle);
     if (apply) {
       _beta = pick.beta;
@@ -1296,6 +1295,7 @@ class EngineController extends Notifier<EngineUi> {
         version: chosen.version,
         path: chosen.path,
         failures: failures,
+        createdAt: StartupProbeMemory.now().microsecondsSinceEpoch,
       ),
     );
   }
@@ -1711,6 +1711,7 @@ class EngineController extends Notifier<EngineUi> {
       final found = res['config'];
       return (found is String && found.isNotEmpty) ? found : null;
     } catch (_) {
+      await _clearAttempt();
       return null;
     } finally {
       await probe.quit();
@@ -1866,7 +1867,7 @@ class EngineController extends Notifier<EngineUi> {
       return false;
     }
     final betas = await BetaEngines.here();
-    final choice = await _readChoice();
+    final choice = await _readChoice(betas);
     final pin = pinnedEngineForSeries(choice.series ?? '');
     if (pin != null && pin.version != currentEngineVersion.version) {
       final path = await betas?.installedLibrary(pin);
@@ -1995,17 +1996,18 @@ class EngineController extends Notifier<EngineUi> {
         );
         return;
       }
-      _openedLibraryPath = path;
-      await _writeAttempt();
       // In-process librclone. Its preview byte-bridge needs a cache dir of its
       // own, which it prunes, since there is no rcd file server. No onDied: an
       // in-process engine is as alive as the app.
+      final cacheDir = await previewCacheDir();
+      _openedLibraryPath = path;
+      await _writeAttempt();
       unawaited(sweepLegacyPreviewFiles());
       engine = libraryClient(
         path,
         configPath: configPath,
         password: password,
-        previewCacheDir: await previewCacheDir(),
+        previewCacheDir: cacheDir,
       );
     } else {
       await _writeAttempt();
@@ -2028,6 +2030,7 @@ class EngineController extends Notifier<EngineUi> {
       final reported = status.version;
       if (reported != null && !RcloneEngine.meetsMinRclone(reported)) {
         await client.quit();
+        await _clearAttempt();
         state = EngineUi(
           phase: EnginePhase.error,
           message:
@@ -2063,6 +2066,9 @@ class EngineController extends Notifier<EngineUi> {
       );
     } catch (e) {
       await client.quit();
+      // The start returned to us (failed, wrong password, error): no death
+      // left this marker, so it must not count as a crash next time.
+      await _clearAttempt();
       _wrongPassword = password != null && isWrongConfigPassword(e);
       if (password != null) {
         state = EngineUi(
