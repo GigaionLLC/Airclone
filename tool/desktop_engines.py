@@ -204,6 +204,8 @@ def lipo_create(inputs: list[str], output: Path) -> None:
 def fetch_programs(triple: str, dest: Path, data: dict | None = None,
                    fetch_one=fetch, lipo=lipo_create) -> None:
     data = data or engine_versions.read()
+    # CI passes a relative folder; joining a path made from it would repeat it.
+    dest = dest.resolve()
     windows = triple.startswith("windows")
     if triple == "osx-universal":
         for item in versions(data):

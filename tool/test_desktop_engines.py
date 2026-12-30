@@ -272,6 +272,21 @@ class Files(unittest.TestCase):
         self.assertIn(b"|", (mac.parent / "Resources" / "engines" /
                              "rclone-v1.75.2").read_bytes())
         self.assertFalse((mac / "engines").exists())
+        # The release job passes a folder relative to app/, not a full path.
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                de.fetch_programs("osx-universal", Path("b/A.app/Contents/MacOS"),
+                                  data=data, fetch_one=fetch_one, lipo=fake_lipo)
+                found = sorted(p.as_posix() for p in Path(".").rglob("rclone*"))
+            finally:
+                os.chdir(here)
+        self.assertEqual(found, [
+            "b/A.app/Contents/MacOS/rclone",
+            *sorted(f"b/A.app/Contents/Resources/engines/rclone-{i['version']}"
+                    for i in data["older"]),
+        ])
 
 
 class BuilderLayout(unittest.TestCase):
