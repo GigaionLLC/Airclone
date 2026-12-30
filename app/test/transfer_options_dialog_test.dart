@@ -21,6 +21,7 @@ Future<void> _open(
   WidgetTester tester, {
   bool isRunNow = true,
   bool editingExisting = false,
+  bool newTask = false,
   bool filesOnly = false,
   ({bool from, bool to}) noDetails = (from: false, to: false),
   TransferOptions initial = const TransferOptions(),
@@ -49,6 +50,7 @@ Future<void> _open(
                         toLabel: 's3:backup',
                         isRunNow: isRunNow,
                         editingExisting: editingExisting,
+                        newTask: newTask,
                         filesOnly: filesOnly,
                         noDetails: noDetails,
                         initial: initial,
@@ -122,6 +124,32 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Run'));
     await tester.pumpAndSettle();
     expect(result!.keepFileDetails, isFalse);
+  });
+
+  testWidgets('a new task is saved, and may be saved as a dry run', (t) async {
+    TransferOptions? result;
+    await _open(t, isRunNow: false, newTask: true, onResult: (r) => result = r);
+    expect(find.text('Run'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    await t.tap(find.text('Save as dry run'));
+    await t.pumpAndSettle();
+    expect(result!.dryRun, isTrue);
+  });
+
+  testWidgets('Edit of a dry-run task keeps it one and says so', (t) async {
+    TransferOptions? result;
+    await _open(
+      t,
+      isRunNow: false,
+      editingExisting: true,
+      initial: const TransferOptions(dryRun: true),
+      onResult: (r) => result = r,
+    );
+    expect(find.textContaining('only does dry runs'), findsOneWidget);
+    expect(find.text('Dry run'), findsNothing);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(result!.dryRun, isTrue);
   });
 
   testWidgets('from such a phone the box stays', (tester) async {

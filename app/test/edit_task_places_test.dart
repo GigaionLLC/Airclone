@@ -128,7 +128,9 @@ void main() {
       );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Run'));
+      expect(find.text('Run'), findsNothing);
+      expect(find.text('Dry run'), findsNothing);
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();

@@ -45,8 +45,14 @@ turn:
 2. **Options** — the transfer mode (`Copy`, `Move`, `Sync` or `Two-way sync`)
    and anything else the transfer dialog offers. These are
    the same options described in [Copying, moving and syncing](transferring.md).
+   Here the window only saves: **Save**, or **Save as dry run** for a task that
+   shows what would change and changes nothing.
 3. **A name**, in a `Save task as` box. It is pre-filled with
    `source → destination`.
+
+The pencil on a row, **Edit…**, goes through the same three steps with what the
+task has now. **Save** runs nothing, and an ordinary task cannot become a dry run
+there; one that already is stays one, and the window says so.
 
 Each row in the list then shows the name, the mode, the From → To pair, and a
 `Run` button that starts it immediately.
