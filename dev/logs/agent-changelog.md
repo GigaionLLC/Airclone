@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 03:30] - Saved tasks row on a phone
+**Agent:** Claude Code (Claude Sonnet 5.6)
+**Files Modified:**
+- `app/lib/src/ui/tasks_panel.dart`
+- `app/test/task_row_narrow_test.dart`
+**Database/API Changes:** None
+**Summary:** Where a saved task's controls would squeeze its name and places, they now sit under the text, and on a short screen the notes under the list scroll with it.
+
 ## [2026-12-29 23:30] - Choose the rclone engine version (current, three earlier series, beta)
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
