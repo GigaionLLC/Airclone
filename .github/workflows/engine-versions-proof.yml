@@ -15,8 +15,23 @@ permissions:
   contents: read
 
 jobs:
+  link-probe:
+    # The shortest question first: rclone v1.73.5 for iphoneos arm64 alone,
+    # built twice and linked under several candidate linker settings, every
+    # result printed as a LINK-PROBE line. The long jobs wait for this one and
+    # run only when the proposed patch links. Target: under 6 minutes.
+    runs-on: ${{ vars.MAC_RUNNER || vars.IOS_RUNNER || 'macos-latest' }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version: 'stable', cache: false }
+      - name: Link rclone v1.73.5 for iphoneos arm64 under candidate settings
+        run: bash dev/apple-engines/link-probe.sh
+
   ios:
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
+    needs: link-probe
+    runs-on: ${{ vars.MAC_RUNNER || vars.IOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
@@ -133,6 +148,7 @@ jobs:
           if-no-files-found: warn
 
   macos:
+    needs: link-probe
     runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 90
     steps:
@@ -193,6 +209,12 @@ jobs:
           ONE="$(mktemp -d)/Airclone.app"; cp -R "$APP" "$ONE"
           for f in "$ONE/Contents/Frameworks"/librclone-*.dylib; do rm -f "${f:?}"; done
           echo "app with the current version only: $(du -sk "$ONE" | cut -f1) KiB, zipped $(zipped "$ONE") bytes"
+          # What today's one-version layout needs on this Mac: one more start,
+          # same app with only librclone.dylib. Not part of check-proof.py.
+          echo "--- one start of the single-version copy (today's layout) ---"
+          perl -e 'alarm 120; exec @ARGV' "$ONE/Contents/MacOS/Airclone" > ../artifacts/mac-single-stdout.txt 2>&1 \
+            || { cat ../artifacts/mac-single-stdout.txt; echo "::error::single-version start ended badly"; exit 1; }
+          grep '^ENGINE-PROOF ' ../artifacts/mac-single-stdout.txt | tee ../artifacts/mac-single-result.jsonl
 
       - uses: actions/upload-artifact@v7
         if: always()

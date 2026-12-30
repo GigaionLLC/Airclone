@@ -163,17 +163,24 @@ build_engine() ( # version, framework name, bundle id
   if [ -n "$STORJ_VER" ]; then
     STORJ_SRC="$(go env GOMODCACHE)/storj.io/common@${STORJ_VER}"
     STORJ_DST="${WORK}/storj-patched-${STORJ_VER}"
-    if [ ! -d "$STORJ_DST" ]; then
-      echo "== patching storj.io/common ${STORJ_VER} =="
-      cp -R "$STORJ_SRC" "$STORJ_DST"
-      chmod -R u+w "$STORJ_DST"
-      cat > "${STORJ_DST}/internal/hmacsha512/cpu_darwin_arm64.go" <<'STORJEOF'
-// Neutralised for the iOS c-archive build.
-// Upstream carries //go:linkname sysctlEnabled internal/cpu.sysctlEnabled,
-// which the c-archive relink rejects.
-package hmacsha512
-STORJEOF
-    fi
+    echo "== patching storj.io/common ${STORJ_VER} =="
+    rm -rf "${STORJ_DST:?}"
+    cp -R "$STORJ_SRC" "$STORJ_DST"
+    chmod -R u+w "$STORJ_DST"
+    # Upstream carries //go:linkname sysctlEnabled internal/cpu.sysctlEnabled
+    # in internal/hmacsha512. The file name moved between versions:
+    # sha512block_darwin_arm64.go in v0.0.0-20251107171817 (rclone v1.73.5),
+    # cpu_darwin_arm64.go from v0.0.0-20260225132117 (rclone v1.74.4 and up).
+    # A _darwin_arm64.go file is compiled for ios too (go/build/build.go:
+    # ios satisfies the darwin build tag), while Go's internal/cpu/cpu_darwin.go
+    # is `darwin && !ios` and does not define sysctlEnabled there, so the
+    # reference survives into the final link. Overwrite every file naming it.
+    find "${STORJ_DST}/internal/hmacsha512" -type f -name '*.go' | while IFS= read -r f; do
+      if grep -q 'internal/cpu\.sysctlEnabled' "$f"; then
+        echo "  neutralised $(basename "$f")"
+        printf 'package hmacsha512\n' > "$f"
+      fi
+    done
     go mod edit -replace "storj.io/common=${STORJ_DST}"
     go mod tidy >/dev/null 2>&1 || true
   fi
