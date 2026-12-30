@@ -13,6 +13,18 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 22:05] - Background engine starts on iOS do not leave false start markers
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/state/engine_controller.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/src/state/android_work_entrypoint.dart`
+- `app/test/engine_choice_library_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** A background task start (iOS BGProcessingTask / Android WorkManager) now writes its start-attempt marker only after the engine has really opened, and does not count or clear another start's leftover markers; foreground starts keep the pre-open marker. Opening the engine adds 41-45 MB RSS per version on the Mac proof (mean 42.6 MB), 1-2 MB apart across versions.
+
 ## [2026-12-30 21:37] - Apple builds choose one of four rclone versions; older engines packaged for the Mac App Store
 
 **Agent:** DeepSeek (V4.1 Flash)

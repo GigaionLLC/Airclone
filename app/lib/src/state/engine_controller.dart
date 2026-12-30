@@ -226,6 +226,12 @@ class _EnginePlan {
 /// encrypted config and gate on its password, spawn `rcd`, and expose the live
 /// [RcloneClient]. The rest of the app reads `state.client`.
 class EngineController extends Notifier<EngineUi> {
+  /// True in an OS background wake (WorkManager, BGTaskScheduler) where the
+  /// system can end the process at any moment. Such a start writes its crash
+  /// marker only after the engine has really opened, and does not count or
+  /// clear another start's leftover markers.
+  static bool backgroundTask = false;
+
   String? _rclonePath;
 
   /// The beta that [_rclonePath] is; null when it is a stable engine.
@@ -507,7 +513,7 @@ class EngineController extends Notifier<EngineUi> {
     final betas = await BetaEngines.here();
     var choice = await _readChoice(betas);
 
-    final memory = await _attemptMemory();
+    final memory = backgroundTask ? null : await _attemptMemory();
     final dead = <({String key, StartupAttempt attempt})>[];
     if (memory != null) {
       for (final entry in await memory.attempts()) {
@@ -1278,8 +1284,11 @@ class EngineController extends Notifier<EngineUi> {
     ref.invalidate(betaChoiceProvider);
   }
 
-  /// Writes this process's start-attempt marker before the chosen older engine
-  /// is opened, so a crash leaves a trace for the next start. Only a chosen
+  /// Writes this process's start-attempt marker, so a crash leaves a trace for
+  /// the next start. In the foreground it is written before the chosen older
+  /// engine is opened; in an OS background task only after the engine has
+  /// really opened (`client.start()` returned), so a background termination
+  /// before that leaves nothing to count on the next start. Only a chosen
   /// non-current version gets one: 1.76.1 is always tried.
   Future<void> _writeAttempt() async {
     final chosen = _chosenAttempt;
@@ -1702,7 +1711,7 @@ class EngineController extends Notifier<EngineUi> {
     if (_openedLibraryPath != null && _openedLibraryPath != path) return null;
     if (!await BetaEngines.mayStart(path)) return null;
     _openedLibraryPath = path;
-    await _writeAttempt();
+    if (!backgroundTask) await _writeAttempt();
     final probe = probeClient(path);
     try {
       await probe.start();
@@ -2001,7 +2010,7 @@ class EngineController extends Notifier<EngineUi> {
       // in-process engine is as alive as the app.
       final cacheDir = await previewCacheDir();
       _openedLibraryPath = path;
-      await _writeAttempt();
+      if (!backgroundTask) await _writeAttempt();
       unawaited(sweepLegacyPreviewFiles());
       engine = libraryClient(
         path,
@@ -2010,7 +2019,7 @@ class EngineController extends Notifier<EngineUi> {
         previewCacheDir: cacheDir,
       );
     } else {
-      await _writeAttempt();
+      if (!backgroundTask) await _writeAttempt();
       engine = programClient(
         _rclonePath!,
         configPath: configPath,
@@ -2022,6 +2031,10 @@ class EngineController extends Notifier<EngineUi> {
     final client = QuickClient(engine, ref.read(quickTableProvider));
     try {
       await client.start();
+      // Background starts write their marker only after the engine really
+      // opened, not before: the OS ending the app while it was starting is not
+      // an engine crash.
+      if (backgroundTask) await _writeAttempt();
       final status = await client.status();
       // Refuse to run an engine older than the supported minimum: it misses RC
       // methods we depend on and carries the published rclone RC CVEs. Enter the

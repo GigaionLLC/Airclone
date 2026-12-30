@@ -241,6 +241,7 @@ Future<void> runHeadless(List<String> args) async {
 Future<HeadlessOutcome> runHeadlessInProcess(
   List<String> args, {
   @visibleForTesting ProviderContainer? testContainer,
+  bool background = false,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final request = parseHeadlessArgs(args);
@@ -248,6 +249,8 @@ Future<HeadlessOutcome> runHeadlessInProcess(
   final summary = <String>[];
   final diagnostics = <String>[];
   var code = kExitCannotStart;
+  final wasBackground = EngineController.backgroundTask;
+  EngineController.backgroundTask = background;
   try {
     // Wrap the WHOLE run — engine boot included — under one outer deadline. The
     // inner `runSelected` already caps the task-execution stage at
@@ -281,6 +284,7 @@ Future<HeadlessOutcome> runHeadlessInProcess(
     } catch (_) {
       /* best-effort shutdown */
     }
+    EngineController.backgroundTask = wasBackground;
     container.dispose();
   }
   return HeadlessOutcome(
