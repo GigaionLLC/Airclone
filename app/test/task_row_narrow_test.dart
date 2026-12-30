@@ -133,7 +133,7 @@ void main() {
             ],
           ),
           ('Both ways, first run', ['Edit…', 'Schedule…', 'Delete']),
-          ('Both ways', ['Re-establish baseline…', 'Delete']),
+          ('Both ways', ['Do the first sync again…', 'Delete']),
         ]) {
           for (final tip in tips) {
             // Look from the top down: a lazy list builds rows as they come.

@@ -28,6 +28,7 @@ import 'in_browser.dart';
 import 'jobs_controller.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'old_copies.dart';
 import 'replacement_check.dart';
 import 'same_place.dart';
 import 'server_links.dart';
@@ -2212,6 +2213,28 @@ class TransferService {
           ...params,
           '_config': {...oneByOne(srcFs, dstFs), ...?params['_config'] as Map?},
         };
+      }
+      if (options.mode == TransferMode.sync && options.keepReplaced) {
+        try {
+          final spared = await sparingOldCopies(
+            client,
+            options,
+            srcFs,
+            dstFs,
+            params['_filter'] as Map<String, dynamic>?,
+          );
+          params = {...params, '_filter': ?spared};
+        } catch (e) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error:
+                'Nothing was done: the copies kept earlier could not be '
+                'looked for. $e',
+          );
+          return;
+        }
+        if (!jobs.isUnderWay(job.id, attempt)) return;
       }
       if (!options.dryRun) {
         ServerLinks? unlinked;

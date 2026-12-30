@@ -103,21 +103,21 @@ Future<String?> sizeOnlyNote(
 
 /// Said before and after a run that could compare sizes only.
 const String kSizeOnlyHere =
-    'Only the size of files is compared here: this phone does not allow file '
-    'times to be set, and the two sides have no checksum in common. A file that '
-    'was changed without changing its size is not copied.';
+    'This phone does not let apps set the date of a file, and the two sides '
+    'have no other way to compare contents, so only file sizes are compared. '
+    'A file that was changed but kept the same size is not copied.';
 
 /// The same for a two-way task that was set up to compare by size.
 const String kSizeOnlyTask =
-    'Only the size of files is compared by this task: this phone does not '
-    'allow file times to be set. A file that was changed without changing its '
-    'size is not copied.';
+    'This phone does not let apps set the date of a file, so this task '
+    'compares file sizes only. A file that was changed but kept the same size '
+    'is not copied.';
 
 /// Said at "Skip newer" when the source is this phone's storage. The true time
 /// of such a file is not known any more.
 const String kCopiedTimesNote =
-    'Files that an older Airclone copied to this phone carry the time of the '
-    'copy and can look newer.';
+    'Older versions of Airclone gave files they copied to this phone the date '
+    'of the copy, so such a file can look newer than it is.';
 
 /// Why "Keep file details" is not there for a folder of this phone, and said
 /// of a run that left it out. A storage that refuses a time refuses the other

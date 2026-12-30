@@ -105,7 +105,9 @@ no later run takes that name again (stamped in `_dispatchResolved`, which every
 attempt and Retry passes). Names without a time, from older builds
 (`report.replaced.pdf`, `report.pdf.replaced`), are still recognised. A **Sync**
 that keeps replaced files leaves stamped names out, or the engine would take them
-for extra files and rename them again. Each version is a full copy and counts
+for extra files and rename them again; copies with the older names are left out
+by their paths, and only where the source has no file of that name
+(`state/old_copies.dart`). Each version is a full copy and counts
 against the storage until cleanup.
 
 Cleanup counts age from the time in the name, and from the file's own

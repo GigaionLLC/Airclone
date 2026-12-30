@@ -13,6 +13,26 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 07:45] - First sync again reads plainly on a phone
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `bisync_confirm.dart`, `tasks_panel.dart`, `jobs_panel.dart`, `explorer_transfers_parts.dart`, `file_times.dart`, `task_row_narrow_test.dart`, `job_row_narrow_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Wording of the first sync window, task rows and size-only notes is plainer; a finished transfer and the Transfers header can be read on a narrow phone with large text.
+
+## [2026-12-30 07:40] - Copies kept by older versions keep their names
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `old_copies.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, three engine tests, `feat-backup.md`
+
+**Database/API Changes:** none
+
+**Summary:** A Sync with "Keep replaced files" leaves `name.replaced.ext` copies that are only in the destination alone, so it no longer renames them; a file of that pattern which is in the source is synced as before.
+
 ## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

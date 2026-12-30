@@ -597,7 +597,7 @@ Map<String, dynamic>? filterBlock(TransferOptions o) {
 Map<String, dynamic>? runFilter(TransferOptions o) {
   final filter = filterBlock(o);
   return o.mode == TransferMode.sync && o.keepReplaced
-      ? _ruleFirst(filter, '- $kStampedPattern')
+      ? _rulesFirst(filter, ['- $kStampedPattern'])
       : filter;
 }
 
@@ -605,9 +605,19 @@ Map<String, dynamic>? runFilter(TransferOptions o) {
 /// the folder [name] at the top of both sides alone. The rules are written in
 /// the order in which the engine reads the lists: first one that fits, wins.
 Map<String, dynamic> filterLeavingOut(Object? filter, String name) =>
-    _ruleFirst(filter, '- /$name/**');
+    _rulesFirst(filter, ['- /$name/**']);
 
-Map<String, dynamic> _ruleFirst(Object? filter, String first) {
+/// [filter] with the files at [paths] left alone, whatever their names hold.
+Map<String, dynamic>? filterLeavingOutFiles(
+  Map<String, dynamic>? filter,
+  List<String> paths,
+) => paths.isEmpty
+    ? filter
+    : _rulesFirst(filter, [
+        for (final path in paths) '- /{{${RegExp.escape(path)}}}',
+      ]);
+
+Map<String, dynamic> _rulesFirst(Object? filter, List<String> first) {
   List<String> rules(String key) => [
     if (filter is Map)
       if (filter[key] case final List<Object?> l) ...l.whereType<String>(),
@@ -620,7 +630,7 @@ Map<String, dynamic> _ruleFirst(Object? filter, String first) {
   ];
   return {
     'FilterRule': [
-      first,
+      ...first,
       // A `!` forgets the rules before it.
       ...all.skip(all.lastIndexOf('!') + 1),
       if (includes.isNotEmpty) '- /**',

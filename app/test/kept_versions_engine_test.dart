@@ -161,20 +161,54 @@ void main() {
       expect(names('there'), [...before, 'new.txt']..sort());
     });
 
-    test('a file kept under the name of before is renamed once, '
-        'not lost', () async {
+    test('copies of before keep their names, and a file the user named so '
+        'is synced', () async {
       const options = TransferOptions(
         mode: TransferMode.sync,
         keepReplaced: true,
+        excludes: ['*.tmp'],
       );
-      write('there/a.replaced.txt', 'old');
-      write('here/b.txt', 'b');
-      expect((await run(options)).status, JobStatus.success);
-      final first = names('there');
-      write('here/c.txt', 'c');
-      expect((await run(options)).status, JobStatus.success);
-      expect(names('there'), [...first, 'c.txt']..sort());
-      expect(kept().keys, ['old']);
+      // Kept by a build whose names had no time.
+      const old = [
+        'report.replaced.pdf',
+        'report.pdf.replaced',
+        'Makefile.replaced',
+        'sub/a [1] {x}}.replaced.txt',
+        'report.replaced.replaced.pdf',
+      ];
+      for (final name in old) {
+        write('there/$name', 'old $name');
+      }
+      write('there/my.replaced.txt', 'of before');
+      write('there/gone.txt', 'gone');
+      write('here/my.replaced.txt', 'the user named it so');
+      write('here/report.pdf', 'now');
+      for (var i = 0; i < 2; i++) {
+        final job = await run(options);
+        expect(job.status, JobStatus.success, reason: '${job.error}');
+      }
+      for (final name in old) {
+        expect(file('there/$name').readAsStringSync(), 'old $name');
+      }
+      expect(
+        file('there/my.replaced.txt').readAsStringSync(),
+        'the user named it so',
+      );
+      // What it replaced, and the deleted file, are kept under new names.
+      expect(kept()['of before'], isNotNull);
+      expect(kept()['gone'], startsWith('gone.replaced-'));
+      expect(names('there'), hasLength(8));
+      expect(names('there/sub'), ['a [1] {x}}.replaced.txt']);
+      expect(liveNameFor('report.replaced.pdf'), 'report.pdf');
+    });
+
+    test('a first Sync into a folder that is not there runs', () async {
+      write('here/a.txt', 'a');
+      Directory('${root.path}/there').deleteSync();
+      final job = await run(
+        const TransferOptions(mode: TransferMode.sync, keepReplaced: true),
+      );
+      expect(job.status, JobStatus.success, reason: '${job.error}');
     });
 
     test('cleanup counts from the replacement, not from the file', () async {

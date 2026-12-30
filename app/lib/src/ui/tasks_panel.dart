@@ -34,7 +34,6 @@ import 'dialog_body.dart';
 import 'from_to_picker.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
-import 'overflow_name.dart';
 
 /// Opens the saved-tasks dialog (list · run · delete · new).
 Future<void> showTasksDialog(BuildContext context) =>
@@ -821,8 +820,10 @@ class _TaskRow extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${task.options.mode.name} · '
-                  '${task.srcLabel} → ${task.dstLabel}',
+                  task.options.mode == TransferMode.bisync
+                      ? 'two-way · ${task.srcLabel} ⇄ ${task.dstLabel}'
+                      : '${task.options.mode.name} · '
+                            '${task.srcLabel} → ${task.dstLabel}',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
                 ),
                 if (task.options.mode == TransferMode.bisync &&
@@ -840,8 +841,8 @@ class _TaskRow extends ConsumerWidget {
                       Flexible(
                         child: Text(
                           again
-                              ? 'Needs its first sync again since an update'
-                              : 'Needs first run — baseline not established',
+                              ? 'Needs its first sync again after an update: tap Run'
+                              : 'Needs its first sync: tap Run',
                           style: TextStyle(
                             color: c.warning,
                             fontSize: 11,
@@ -855,9 +856,9 @@ class _TaskRow extends ConsumerWidget {
                 if (comparesSizeOnly(task, ref.watch(fileTimesProvider))) ...[
                   const SizedBox(height: 3),
                   Text(
-                    'Only file sizes are compared, so a change that keeps the '
-                    'size is missed. "Re-establish baseline" compares contents '
-                    'where both sides can.',
+                    'Only file sizes are compared, so a file changed without '
+                    'changing its size is missed. "Do the first sync again" '
+                    'below also compares contents, if the storage can.',
                     style: TextStyle(color: c.warning, fontSize: 11),
                   ),
                 ],
@@ -909,7 +910,7 @@ class _TaskRow extends ConsumerWidget {
               onPressed: () => _run(context, ref, reestablish: true),
               icon: const Icon(Icons.restart_alt, size: 18),
               color: c.textFaint,
-              tooltip: 'Re-establish baseline…',
+              tooltip: 'Do the first sync again…',
             ),
           // Backups only: the destination is an ordinary folder, so restoring
           // is opening it and copying back through the preflight everything
@@ -1051,7 +1052,12 @@ class _TaskRow extends ConsumerWidget {
           SnackBar(content: Text('Started "${displayName(task.name)}"')),
         );
       } else {
-        final choice = await showBaselineDialog(context, task, again: again);
+        final choice = await showBaselineDialog(
+          context,
+          task,
+          again: again,
+          keeps: comparesSizeOnly(task, ref.read(fileTimesProvider)),
+        );
         if (choice == null || !context.mounted) {
           gate.release(task.id);
           return;
@@ -1066,8 +1072,8 @@ class _TaskRow extends ConsumerWidget {
           SnackBar(
             content: Text(
               choice.dryRun
-                  ? 'Dry-run baseline for "${displayName(task.name)}" started'
-                  : 'Establishing baseline for "${displayName(task.name)}"…',
+                  ? 'Trying the first sync of "${displayName(task.name)}"; nothing is changed'
+                  : 'First sync of "${displayName(task.name)}" started…',
             ),
           ),
         );
@@ -1131,6 +1137,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
   BuildContext context,
   TransferTask task, {
   bool again = false,
+  bool keeps = false,
 }) {
   var mode = again ? 'newer' : task.options.resyncMode;
   return showDialog<({String resyncMode, bool dryRun})>(
@@ -1142,7 +1149,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
           scrollable: true,
           backgroundColor: c.surfaceRaised,
           title: Text(
-            again ? 'First sync again' : 'Establish two-way baseline',
+            again || keeps ? 'First sync again' : 'First two-way sync',
           ),
           content: DialogBody(
             width: 440,
@@ -1150,31 +1157,35 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  again
-                      ? 'Airclone now compares the times of files on this '
-                            'device, so this task has to match both sides once '
-                            'more. Files deleted on one side since the last run '
-                            'come back. Every file that is replaced is kept, on '
-                            'each side, in a folder "$kKeptFolder …" that this '
-                            'task leaves alone from then on. A newer time can '
-                            'belong to an older copy: look there afterwards.'
-                      : 'The first two-way sync matches both sides. The '
-                            'winning side overwrites differing files on the '
-                            'other; deletions are not propagated on this run. '
-                            'This cannot be undone.',
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                ),
-                if (again) ...[
+                for (final said in [
+                  if (again)
+                    'An update changed how this phone compares files, so '
+                        'both sides have to be matched once more.'
+                  else
+                    'This makes both sides the same. A file that is only on '
+                        'one side is copied to the other. Nothing is deleted.',
+                  if (again)
+                    'A file you deleted on one side since the last sync '
+                        'comes back.',
+                  if (again || keeps)
+                    'A file that gets replaced is not lost. It is moved into '
+                        'a folder named "$kKeptFolder …" on the same side. '
+                        'Look there afterwards: a file can look newer and '
+                        'still be the older one.'
+                  else
+                    'Where a file differs, the one you choose below replaces '
+                        'the other. This cannot be undone.',
+                ]) ...[
+                  Text(
+                    said,
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
                   const SizedBox(height: Space.x2),
-                  _DifferingFiles(task),
                 ],
-                const SizedBox(height: Space.x3),
-                _pathRow(c, 'Path1', task.srcLabel),
-                _pathRow(c, 'Path2', task.dstLabel),
+                if (again || keeps) _DifferingFiles(task),
                 const SizedBox(height: Space.x3),
                 Text(
-                  'On conflict, this side wins:',
+                  'Where a file differs, keep:',
                   style: TextStyle(color: c.text, fontSize: 12),
                 ),
                 const SizedBox(height: Space.x1),
@@ -1184,17 +1195,23 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
                   // As high as its lines: large text needs more than one.
                   itemHeight: null,
                   dropdownColor: c.surfaceRaised,
-                  items: const [
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'newer',
+                      child: Text('The newer one'),
+                    ),
+                    const DropdownMenuItem(
+                      value: 'older',
+                      child: Text('The older one'),
+                    ),
                     DropdownMenuItem(
                       value: 'path1',
-                      child: Text('Path1 wins (the "From" side)'),
+                      child: Text('The one on ${task.srcLabel}'),
                     ),
                     DropdownMenuItem(
                       value: 'path2',
-                      child: Text('Path2 wins (the other side)'),
+                      child: Text('The one on ${task.dstLabel}'),
                     ),
-                    DropdownMenuItem(value: 'newer', child: Text('Newer wins')),
-                    DropdownMenuItem(value: 'older', child: Text('Older wins')),
                   ],
                   onChanged: (v) => setState(() => mode = v ?? mode),
                 ),
@@ -1214,7 +1231,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
             FilledButton(
               onPressed: () =>
                   Navigator.of(dctx).pop((resyncMode: mode, dryRun: false)),
-              child: const Text('Establish baseline'),
+              child: const Text('Start first sync'),
             ),
           ],
         ),
@@ -1237,7 +1254,7 @@ class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
   late final Future<String> _said = _count();
 
   Future<String> _count() async {
-    const unknown = 'How many files differ could not be counted.';
+    const unknown = 'The two sides could not be compared just now.';
     final client = ref.read(engineControllerProvider).client;
     if (client == null) return unknown;
     final task = widget.task;
@@ -1257,10 +1274,19 @@ class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
         final List<Object?> l => l.length,
         _ => 0,
       };
-      return 'Now: ${many('differ')} differ, '
-          '${many('missingOnDst')} only in Path1, '
-          '${many('missingOnSrc')} only in Path2 (these are copied to the other '
-          'side).';
+      String files(int n) => n == 1 ? '1 file is' : '$n files are';
+      final differ = many('differ');
+      final said = [
+        if (differ > 0) '${files(differ)} different on the two sides.',
+        for (final (n, side) in [
+          (many('missingOnDst'), task.srcLabel),
+          (many('missingOnSrc'), task.dstLabel),
+        ])
+          if (n > 0) '${files(n)} only on $side and will be copied across.',
+      ];
+      return said.isEmpty
+          ? 'Right now both sides hold the same files.'
+          : 'Right now: ${said.join(' ')}';
     } catch (_) {
       return unknown;
     }
@@ -1270,7 +1296,7 @@ class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
   Widget build(BuildContext context) => FutureBuilder<String>(
     future: _said,
     builder: (context, said) => Text(
-      said.data ?? 'Counting the files that differ…',
+      said.data ?? 'Comparing the two sides…',
       style: TextStyle(
         color: AircloneTheme.of(context).textMuted,
         fontSize: 12,
@@ -1278,31 +1304,6 @@ class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
     ),
   );
 }
-
-Widget _pathRow(AircloneColors c, String label, String value) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 2),
-  child: Row(
-    children: [
-      SizedBox(
-        width: 48,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: c.textFaint,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      Expanded(
-        child: OverflowName(
-          value,
-          style: TextStyle(color: c.textMuted, fontSize: 12),
-        ),
-      ),
-    ],
-  ),
-);
 
 /// "due now" or "next today 18:00" for a scheduled task's status line.
 String _nextLabel(TransferTask task) {

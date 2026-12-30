@@ -1,3 +1,5 @@
+import 'old_copies.dart';
+import 'engine_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -119,13 +121,23 @@ Future<SyncPreview?> buildSyncPreview(
   required TransferOptions options,
   CompareJob? job,
 }) async {
+  final client = ref.read(engineControllerProvider).client;
+  final filter = client == null
+      ? runFilter(options)
+      : await sparingOldCopies(
+          client,
+          options,
+          srcFs,
+          dstFs,
+          runFilter(options),
+        );
   final result = await ref
       .read(fileOpsProvider)
       .compare(
         srcFs,
         dstFs,
         config: previewConfig(options),
-        filter: runFilter(options),
+        filter: filter,
         job: job,
       );
   return result == null ? null : previewFrom(result, options);
