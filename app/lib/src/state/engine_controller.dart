@@ -1289,6 +1289,28 @@ class EngineController extends Notifier<EngineUi> {
     return http;
   }
 
+  /// The client that runs librclone inside the app, with the same guard for
+  /// older versions as in front of a program.
+  @visibleForTesting
+  RcloneClient libraryClient(
+    String path, {
+    String? configPath,
+    String? password,
+    String? previewCacheDir,
+    LibrcloneEngine? engine,
+  }) {
+    final ffi = FfiRcloneClient(
+      libraryPath: path,
+      configPath: configPath,
+      configPassword: password,
+      previewCacheDir: previewCacheDir,
+      logSink: logEngineEvent,
+      engine: engine,
+    );
+    ffi.before = OldEngineGuard(ffi).check;
+    return ffi;
+  }
+
   Future<void> _startOnce({String? password}) async {
     _wrongPassword = false;
     state = const EngineUi(
@@ -1302,12 +1324,11 @@ class EngineController extends Notifier<EngineUi> {
       // own, which it prunes, since there is no rcd file server. No onDied: an
       // in-process engine is as alive as the app.
       unawaited(sweepLegacyPreviewFiles());
-      engine = FfiRcloneClient(
-        libraryPath: libraryPath,
+      engine = libraryClient(
+        libraryPath,
         configPath: configPath,
-        configPassword: password,
+        password: password,
         previewCacheDir: await previewCacheDir(),
-        logSink: logEngineEvent,
       );
     } else {
       engine = programClient(

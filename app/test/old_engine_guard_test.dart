@@ -14,6 +14,23 @@ import 'assistant_rig.dart';
 
 final _exe = Platform.environment['AIRCLONE_RCLONE'] ?? '';
 
+/// librclone as the client sees it: notes what reaches it, answers the version.
+class _Library implements LibrcloneEngine {
+  _Library(this.version);
+  final String version;
+  final reached = <String>[];
+
+  @override
+  Future<(int, String)> rpc(String method, String input) async {
+    if (method == 'core/version') return (200, '{"version":"$version"}');
+    reached.add(method);
+    return (200, '{}');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Engine implements RcloneClient {
   _Engine(this.version, [this.remotes = const {}]);
   final String version;
@@ -308,6 +325,50 @@ void main() {
     for (final (method, params) in onLinks()) {
       await guard.check(method, params);
     }
+  });
+
+  group('in front of the engine inside the app', () {
+    FfiRcloneClient client(_Library library) {
+      final ffi = FfiRcloneClient(libraryPath: '', engine: library);
+      ffi.before = OldEngineGuard(ffi).check;
+      return ffi;
+    }
+
+    test('nothing on a link, and no two-way sync, reaches it', () async {
+      final library = _Library('v1.75.2');
+      final ffi = client(library);
+      final refused = [
+        ...onLinks(),
+        ('sync/bisync', <String, dynamic>{'path1': d, 'path2': outside}),
+        ('job/batch', <String, dynamic>{'inputs': <Object>[]}),
+        ('core/command', <String, dynamic>{'command': 'copy'}),
+      ];
+      for (final (method, params) in refused) {
+        await expectLater(
+          ffi.rpc(method, params),
+          throwsA(isA<RcloneException>()),
+          reason: '$method $params',
+        );
+      }
+      await expectLater(
+        ffi.putObject('$d/', 'way/k', Stream.value([1])),
+        throwsA(isA<RcloneException>()),
+      );
+      expect(library.reached.where((m) => m != 'config/get'), isEmpty);
+    });
+
+    test('ordinary folders and 1.76.1 go on working', () async {
+      final old = _Library('v1.75.2');
+      await client(
+        old,
+      ).rpc('operations/purge', {'fs': '$d/', 'remote': 'plain'});
+      expect(old.reached, ['operations/purge']);
+      final current = _Library('v1.76.1');
+      await client(
+        current,
+      ).rpc('operations/purge', {'fs': '$d/', 'remote': 'way'});
+      expect(current.reached, ['operations/purge']);
+    });
   });
 
   test('the engine: what a link leads to stays, whatever is asked', () async {
