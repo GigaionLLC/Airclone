@@ -138,6 +138,20 @@ chmod +x "$APPDIR/usr/bin/airclone" "$APPDIR/usr/bin/airclone-cli"
 # AppDir while linuxdeploy and patchelf run, then restore it byte for byte.
 CLI_STASH="$WORK/airclone-cli"
 mv "$APPDIR/usr/bin/airclone-cli" "$CLI_STASH"
+# The rclone engines are hash-listed in engines.json; patchelf rewrites every
+# ELF it is given, so keep the current program/library and the whole engines/
+# folder out of linuxdeploy's way and put the exact bytes back afterwards.
+ENGINE_STASH="$WORK/engine-stash"
+rm -rf "${ENGINE_STASH:?}"
+mkdir -p "$ENGINE_STASH"
+for file in rclone librclone.so; do
+  if [ -e "$APPDIR/usr/bin/$file" ]; then
+    mv "$APPDIR/usr/bin/$file" "$ENGINE_STASH/$file"
+  fi
+done
+if [ -d "$APPDIR/usr/bin/engines" ]; then
+  mv "$APPDIR/usr/bin/engines" "$ENGINE_STASH/engines"
+fi
 echo "  staged $(du -sh "$APPDIR/usr/bin" | cut -f1)"
 
 say "Installing desktop entry and icons"
@@ -189,6 +203,18 @@ done
   --icon-file "$PKG/icons/256.png" \
   --icon-filename com.gigaionllc.airclone \
   "${EXTRA[@]}"
+
+say "Restoring the engines after linuxdeploy"
+if [ -d "$ENGINE_STASH/engines" ]; then
+  mv "$ENGINE_STASH/engines" "$APPDIR/usr/bin/engines"
+fi
+for file in rclone librclone.so; do
+  if [ -e "$ENGINE_STASH/$file" ]; then
+    mv "$ENGINE_STASH/$file" "$APPDIR/usr/bin/$file"
+  fi
+done
+rm -rf "${ENGINE_STASH:?}"
+echo "  engine files are untouched beside the app"
 
 say "Letting newer system copies win over the bundled ones"
 # THE CLASS OF BUG. linuxdeploy bundles every library the app links, and puts

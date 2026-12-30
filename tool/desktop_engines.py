@@ -437,6 +437,22 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
         if digest != entry["sha256"]:
             problems.append(f"{path}: SHA-256 {digest}, the list says "
                             f"{entry['sha256']}")
+    # Exact contents of engines/: a stray file (Go's generated .h is the one
+    # that reached a trial package) is not part of this release.
+    expected_inside = {LIST}
+    expected_inside.update(
+        f"licenses/rclone-{item['version']}.txt" for item in versions(data))
+    for _, _, name, path in wanted:
+        if name and path.parent == engines:
+            expected_inside.add(f"{name}")
+    if engines.is_dir():
+        actual_inside = {
+            path.relative_to(engines).as_posix()
+            for path in engines.rglob("*")
+            if path.is_file() or path.is_symlink()
+        }
+        for extra in sorted(actual_inside - expected_inside):
+            problems.append(f"{engines / extra} is not part of this release")
     for item in versions(data):
         version = item["version"]
         lic = engines / LICENSE_DIR / f"rclone-{version}.txt"

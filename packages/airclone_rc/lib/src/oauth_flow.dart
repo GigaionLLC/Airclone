@@ -141,7 +141,15 @@ Future<({Uri? url, bool supported})> fetchAuthUrl(RcloneClient client) async {
 /// rclone's redirect handler pushes a failure onto the same channel the flow is
 /// blocked on for ANY request to `/` that carries no `code`, so a plain GET both
 /// unblocks it and releases the listener (plan §2.1.8, verified §2.2).
-Future<bool> cancelOAuth(RcloneClient client) async {
+///
+/// rclone stops its auth web server as soon as the handler hands the result
+/// over, sometimes before the 400 answer has been flushed; the connection then
+/// closes before the response headers arrive. That closed connection is the
+/// fallback working, not a failure: `http.get` reports it as a [ClientException]
+/// with "Connection closed before full header was received". Only that exact
+/// exception counts as success; a refusal to connect (nothing listening) stays
+/// false.
+Future<bool> cancelOAuth(RcloneClient client, {Uri? probe}) async {
   try {
     await client.rpc('config/oauthstop');
     return true;
@@ -154,9 +162,16 @@ Future<bool> cancelOAuth(RcloneClient client) async {
   }
   try {
     await http
-        .get(Uri.parse('http://$kOAuthHost:$kOAuthPort/'))
+        .get(probe ?? Uri.parse('http://$kOAuthHost:$kOAuthPort/'))
         .timeout(const Duration(seconds: 5));
     return true;
+  } on http.ClientException catch (e) {
+    if (e.message.contains(
+      'Connection closed before full header was received',
+    )) {
+      return true;
+    }
+    return false;
   } catch (_) {
     // Nothing listening is the outcome cancel wanted; anything else is a
     // genuine failure the caller reports rather than swallows.

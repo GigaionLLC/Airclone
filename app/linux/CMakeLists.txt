@@ -141,11 +141,16 @@ endif()
 # The older librclone versions (engines/librclone-vX.Y.Z.so) built by
 # tool/build_desktop_libraries.py, into <bundle>/engines beside the app. The
 # programs, engines.json and licences are added by tool/desktop_engines.py.
+# Only the libraries are installed explicitly: a generated .h or any other
+# stray file in the artifact folder must never reach the package.
 set(LIBRCLONE_ENGINES "${CMAKE_CURRENT_SOURCE_DIR}/librclone/engines")
 if(EXISTS "${LIBRCLONE_ENGINES}")
-  install(DIRECTORY "${LIBRCLONE_ENGINES}/"
-    DESTINATION "${CMAKE_INSTALL_PREFIX}/engines"
-    COMPONENT Runtime)
+  file(GLOB LIBRCLONE_OLDER_SOS "${LIBRCLONE_ENGINES}/librclone-*.so")
+  if(LIBRCLONE_OLDER_SOS)
+    install(FILES ${LIBRCLONE_OLDER_SOS}
+      DESTINATION "${CMAKE_INSTALL_PREFIX}/engines"
+      COMPONENT Runtime)
+  endif()
 endif()
 
 # Copy the native assets provided by the build.dart from all packages.

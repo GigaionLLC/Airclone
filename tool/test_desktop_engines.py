@@ -176,6 +176,33 @@ class Files(unittest.TestCase):
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("SHA-256" in p for p in problems), problems)
 
+    def test_a_c_header_in_engines_is_refused(self):
+        root = self.tree("linux")
+        de.write_list("linux", root, PIN)
+        (root / "engines" / "librclone-v1.75.2.h").write_text("// header")
+        problems = de.verify(root, "linux", data=PIN)
+        self.assertTrue(any("librclone-v1.75.2.h" in p for p in problems),
+                        problems)
+        self.assertTrue(any("not part of this release" in p for p in problems),
+                        problems)
+
+    def test_build_removes_generated_c_headers(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "out"
+            (out / "engines").mkdir(parents=True)
+            (out / "librclone.h").write_text("stale")
+            (out / "engines" / "librclone-v1.75.2.h").write_text("stale")
+
+            def fake_build_one(version, dest, os_name, goarch, cc,
+                               work_root=builder.WORK_ROOT, reuse=False):
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b"lib")
+                dest.with_suffix(".h").write_text("generated")
+
+            with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
+                builder.build_platform("linux", out, data=PIN, uname="x86_64")
+            self.assertEqual(list(out.rglob("*.h")), [])
+
     def test_missing_license_and_beta_in_a_store(self):
         root = self.tree("windows")
         de.write_list("windows", root, PIN)

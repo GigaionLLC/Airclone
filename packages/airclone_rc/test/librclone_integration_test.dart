@@ -239,8 +239,9 @@ void main() {
       // with the local backend (fs = a directory path).
       final src = await Directory.systemTemp.createTemp('airclone-async-src');
       final dst = await Directory.systemTemp.createTemp('airclone-async-dst');
-      await File('${src.path}${Platform.pathSeparator}hello.txt')
-          .writeAsString('phase-4');
+      await File(
+        '${src.path}${Platform.pathSeparator}hello.txt',
+      ).writeAsString('phase-4');
       try {
         await client.start();
         final res = await client.rpc('sync/copy', {
@@ -550,18 +551,32 @@ void main() {
 
       final http = HttpClient();
       try {
-        final req = await http.getUrl(
-          Uri.parse('http://$kOAuthHost:$kOAuthPort/'),
-        );
-        final resp = await req.close();
-        await resp.drain<void>();
-        expect(resp.statusCode, 400, reason: 'a redirect carrying no code');
+        try {
+          final req = await http.getUrl(
+            Uri.parse('http://$kOAuthHost:$kOAuthPort/'),
+          );
+          final resp = await req.close();
+          await resp.drain<void>();
+          expect(resp.statusCode, 400, reason: 'a redirect carrying no code');
+        } on HttpException catch (e) {
+          // rclone's authServer writes the 400 and sends on result; defer
+          // server.Stop() then closes the listener/server, sometimes before
+          // the response headers flush (rclone < 1.75). Accept exactly that
+          // closed-before-header exception; the job end and free port below
+          // are the proof the fallback worked.
+          if (!e.message.contains(
+            'Connection closed before full header was received',
+          )) {
+            rethrow;
+          }
+        }
       } finally {
         http.close(force: true);
       }
 
       final status = await awaitJob(jobid);
       expect('${status['error']}', isNotEmpty);
+      await _expectOAuthPortFree();
     });
   }, skip: skip);
 
@@ -570,8 +585,9 @@ void main() {
       final srcDir = await Directory.systemTemp.createTemp('airclone-src');
       final cacheDir = await Directory.systemTemp.createTemp('airclone-cache');
       final data = List<int>.generate(5000, (i) => i % 256);
-      await File('${srcDir.path}${Platform.pathSeparator}blob.bin')
-          .writeAsBytes(data);
+      await File(
+        '${srcDir.path}${Platform.pathSeparator}blob.bin',
+      ).writeAsBytes(data);
 
       final client = FfiRcloneClient(
         libraryPath: libPath!,
@@ -602,8 +618,9 @@ void main() {
 
         // A name that needs encoding, in a subfolder.
         await Directory('${srcDir.path}/sub dir').create();
-        await File('${srcDir.path}/sub dir/clip #1 100%.bin')
-            .writeAsBytes(data);
+        await File(
+          '${srcDir.path}/sub dir/clip #1 100%.bin',
+        ).writeAsBytes(data);
         final odd = client.objectRef(srcDir.path, 'sub dir/clip #1 100%.bin');
         final oddReq = await http.getUrl(Uri.parse(odd.url));
         odd.headers.forEach(oddReq.headers.set);

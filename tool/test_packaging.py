@@ -21,8 +21,10 @@ class Windows(unittest.TestCase):
     def test_cmake_installs_the_older_libraries_beside_the_app(self):
         text = read("app/windows/CMakeLists.txt")
         self.assertIn('librclone/engines', text)
-        self.assertRegex(text, r'install\(DIRECTORY[^)]*DESTINATION'
+        self.assertIn('file(GLOB LIBRCLONE_OLDER_DLLS', text)
+        self.assertRegex(text, r'install\(FILES[^)]*DESTINATION'
                          r'[^)]*/engines', re.S)
+        self.assertNotRegex(text, r'install\(DIRECTORY[^)]*engines')
 
     def test_installer_includes_sweeps_and_kills_the_new_files(self):
         text = read("app/windows/installer/airclone.iss")
@@ -37,8 +39,19 @@ class Linux(unittest.TestCase):
     def test_cmake_installs_the_older_libraries_into_engines(self):
         text = read("app/linux/CMakeLists.txt")
         self.assertIn("librclone/engines", text)
-        self.assertRegex(text, r'install\(DIRECTORY[^)]*DESTINATION'
+        self.assertIn("file(GLOB LIBRCLONE_OLDER_SOS", text)
+        self.assertRegex(text, r'install\(FILES[^)]*DESTINATION'
                          r'[^)]*/engines', re.S)
+        self.assertNotRegex(text, r'install\(DIRECTORY[^)]*engines')
+
+    def test_appimage_stashes_engine_files_from_patchelf(self):
+        text = read("dev/linux/build-appimage.sh")
+        self.assertIn('ENGINE_STASH="$WORK/engine-stash"', text)
+        self.assertIn('mv "$APPDIR/usr/bin/engines" "$ENGINE_STASH/engines"',
+                      text)
+        self.assertIn('mv "$ENGINE_STASH/engines" "$APPDIR/usr/bin/engines"',
+                      text)
+        self.assertIn('mv "$ENGINE_STASH/$file" "$APPDIR/usr/bin/$file"', text)
 
 
 class Release(unittest.TestCase):

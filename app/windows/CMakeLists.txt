@@ -110,11 +110,16 @@ endif()
 # The older librclone versions (engines/librclone-vX.Y.Z.dll) built by
 # tool/build_desktop_libraries.py, into <app>/engines beside the app. The
 # programs, engines.json and licences are added by tool/desktop_engines.py.
+# Only the libraries are installed explicitly: a generated .h or any other
+# stray file in the artifact folder must never reach the package.
 set(LIBRCLONE_ENGINES "${CMAKE_CURRENT_SOURCE_DIR}/librclone/engines")
 if(EXISTS "${LIBRCLONE_ENGINES}")
-  install(DIRECTORY "${LIBRCLONE_ENGINES}/"
-    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/engines"
-    COMPONENT Runtime)
+  file(GLOB LIBRCLONE_OLDER_DLLS "${LIBRCLONE_ENGINES}/librclone-*.dll")
+  if(LIBRCLONE_OLDER_DLLS)
+    install(FILES ${LIBRCLONE_OLDER_DLLS}
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/engines"
+      COMPONENT Runtime)
+  endif()
 endif()
 
 # Bundle the Microsoft Visual C++ runtime NEXT TO the executable ("app-local
