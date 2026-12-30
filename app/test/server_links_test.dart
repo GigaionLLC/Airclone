@@ -27,7 +27,9 @@ class _Ready extends EngineController {
 class _Engine implements RcloneClient, ObjectUploader {
   _Engine(this.nodes);
 
-  String version = 'v1.76.1';
+  /// As an rclone before 1.76: asked without links about a link, it says that
+  /// there is a file, not that there is nothing.
+  bool older = false;
 
   final Map<String, String> nodes;
   final config = <String, Map<String, Object?>>{
@@ -132,7 +134,6 @@ class _Engine implements RcloneClient, ObjectUploader {
     Map<String, dynamic>? params,
   ]) async {
     final p = params ?? const {};
-    if (method == 'core/version') return {'version': version};
     if (method == 'config/get') return {...?config[p['name']]};
     final fs = '${p['fs'] ?? p['dstFs'] ?? ''}';
     if (method == 'operations/fsinfo') {
@@ -170,6 +171,16 @@ class _Engine implements RcloneClient, ObjectUploader {
           ],
         };
       case 'operations/stat':
+        if (older && !links && _isLink(path)) {
+          return {
+            'item': {
+              'Path': '${p['remote']}',
+              'Name': '${p['remote']}'.split('/').last,
+              'Size': 9,
+              'IsDir': false,
+            },
+          };
+        }
         final there =
             nodes.containsKey(_real(path, last: false)) &&
             (links || !_isLink(path) || nodes[_real(path)]?[0] != '/');
@@ -341,6 +352,20 @@ void main() {
       ]);
     });
 
+    for (final top in ['top', 'box']) {
+      test('$top with an older rclone, which calls a link a file', () async {
+        final e = engine()..older = true;
+        await boxOf(e).read(fileOpsProvider).deleteEntry(srv, _entry(top), '');
+        expect(e.nodes.keys.where((k) => k.startsWith(top)), isEmpty);
+        expect(real(e), untouched);
+      });
+    }
+
+    test('an older rclone still finds a link to a folder', () async {
+      final e = engine()..older = true;
+      expect(await ServerLinks(e).isLink((fs: 'srv:', path: 'top')), isTrue);
+    });
+
     test('a link to nothing', () async {
       final e = engine();
       final ops = boxOf(e).read(fileOpsProvider);
@@ -448,20 +473,6 @@ void main() {
       ...{'real': '/', 'top/39/s/lnk': '>real'},
     });
     const top = (fs: 'srv:', path: 'top');
-
-    test('an older engine refuses a link-sensitive search', () async {
-      final e = wide()..version = 'v1.75.2';
-      await expectLater(
-        ServerLinks(e).linkIn(top),
-        throwsA(
-          isA<RcloneException>().having(
-            (error) => error.message,
-            'message',
-            contains('1.76.1 or newer'),
-          ),
-        ),
-      );
-    });
 
     test('opens no more connections than the engine for one tree', () async {
       final e = wide();

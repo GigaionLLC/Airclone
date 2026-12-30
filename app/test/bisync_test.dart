@@ -40,7 +40,7 @@ void main() {
       expect(normal.params.containsKey('resyncMode'), isFalse);
     });
 
-    test('conflict + maxDelete defaults are omitted, non-defaults sent', () {
+    test('conflict defaults are omitted, maxDelete is always sent', () {
       final dft = buildRcCall(
         const TransferOptions(mode: TransferMode.bisync),
         'a:',
@@ -50,10 +50,11 @@ void main() {
         'conflictResolve',
         'conflictLoser',
         'conflictSuffix',
-        'maxDelete',
       ]) {
         expect(dft.params.containsKey(k), isFalse, reason: k);
       }
+      // Always there: an older rclone takes it for 0 over rc.
+      expect(dft.params['maxDelete'], 50);
       expect(dft.params.containsKey('force'), isFalse); // never auto-forced
 
       final custom = buildRcCall(

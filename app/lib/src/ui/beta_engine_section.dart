@@ -68,8 +68,8 @@ Future<bool> confirmOlderEngine(
           content: Text(
             'Released ${pin.released}. This older version has known security '
             'holes that were fixed in ${currentEngineVersion.version}. '
-            'Archive extraction and actions that depend on newer link handling '
-            'are unavailable while it runs. Some newer clouds may not open. '
+            'Extracting archives is off while it runs. Some newer clouds may '
+            'not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
             '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
