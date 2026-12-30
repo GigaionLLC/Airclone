@@ -18,9 +18,7 @@ Future<List<RcloneFile>> listFolder(
       client: client,
       remote: remote,
       folder: folder,
-      fs: usesServerDates(remote)
-          ? withFsOverride(fs, 'override.use_server_modtime', 'true')
-          : fs,
+      fs: browseListFs(remote, fs: fs),
       opt: browseListOpt(),
     ).run();
   }

@@ -135,6 +135,9 @@ class ColumnLister {
   });
 
   final RcloneClient? Function() _client;
+
+  /// The engine a column can ask for a background date job.
+  RcloneClient? get currentClient => _client();
   final Future<List<RcloneFile>>? Function(Remote, String)? listDevice;
 
   /// How many listings run at once.

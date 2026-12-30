@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browse_listing.dart';
+import 'package:airclone/src/state/folder_lister.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,9 +88,11 @@ list_version = 2
     expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
     // The server date is shown, not a HEAD-read metadata date.
     expect(files.first.modTime, DateTime.utc(2020, 1, 1));
+    // One Fs exists (the salted browse one) after the fast listing.
+    expect((await client.rpc('fscache/entries', {}))['entries'], 1);
     // And the plain remote Fs is not poisoned by the listing Fs: a plain
-    // call still HEADs (it fails under the 1s probe timeout only because
-    // 2000 heads at 30ms take a minute; count > 0 is what matters).
+    // call creates a second entry and still HEADs (it fails under the 1s
+    // probe timeout only because 2000 heads at 30ms take a minute).
     fake.headRequests = 0;
     try {
       await client
@@ -101,6 +104,7 @@ list_version = 2
           .timeout(const Duration(milliseconds: 600));
     } catch (_) {}
     expect(fake.headRequests, greaterThan(0));
+    expect((await client.rpc('fscache/entries', {}))['entries'], 2);
   }, skip: exe.isEmpty ? 'AIRCLONE_RCLONE' : false);
 
   test(
@@ -120,13 +124,15 @@ list_version = 2
       // Server/upload date differs from the file's real date.
       obj.serverDate = DateTime.utc(2020, 1, 1);
 
-      // Fast listing: no HEAD, shows the upload date.
+      // Assistant-style listing (listFolder with remote) is salted too:
+      // no HEAD, shows the upload date, and does not poison the plain Fs.
       fake.headRequests = 0;
-      final listed = await FolderListJob(
-        client: client,
+      final listed = await listFolder(
+        client,
+        _s3Remote.fs,
+        'b',
         remote: _s3Remote,
-        folder: 'b',
-      ).run();
+      );
       expect(fake.headRequests, 0);
       expect(listed.single.name, 'a.txt');
       expect(listed.single.modTime, DateTime.utc(2020, 1, 1));
@@ -150,6 +156,15 @@ list_version = 2
       expect(fake.putRequests, putsBefore);
       expect(utf8.decode(fake.object('b', 'a.txt')!.bytes), 'hello');
 
+      // A changed local file with the SAME size must be copied: the sync still
+      // compares real dates/content, not the server date.
+      file
+        ..writeAsStringSync('world')
+        ..setLastModifiedSync(when.add(const Duration(seconds: 1)));
+      await _sync(client, '${local.path}/', 'F:b');
+      expect(fake.putRequests, putsBefore + 1);
+      expect(utf8.decode(fake.object('b', 'a.txt')!.bytes), 'world');
+
       // And the background date job returns the real date too.
       final dates = await RealDatesJob(
         client: client,
@@ -157,6 +172,56 @@ list_version = 2
         folder: 'b',
       ).run();
       expect(dates['b/a.txt']?.year, 2026);
+    },
+    skip: exe.isEmpty ? 'AIRCLONE_RCLONE' : false,
+  );
+
+  test(
+    'salt works when the user config already sets no_head_object = true',
+    () async {
+      final config2 = File('${temp.path}/salt.conf')
+        ..writeAsStringSync('''
+[F]
+type = s3
+provider = Other
+endpoint = ${fake.endpoint}
+access_key_id = x
+secret_access_key = y
+force_path_style = true
+list_version = 2
+no_head_object = true
+''');
+      final client2 = HttpRcloneClient(
+        instanceTag: 'saltfold',
+        rclonePath: exe,
+        configPath: config2.path,
+      );
+      await client2.start();
+      addTearDown(client2.quit);
+      for (var i = 0; i < 50; i++) {
+        fake.put('b', 'f$i', [1, 2, 3]);
+      }
+      fake.headDelay = const Duration(milliseconds: 30);
+      fake.headRequests = 0;
+      final files = await FolderListJob(
+        client: client2,
+        remote: _s3Remote,
+        folder: 'b',
+      ).run();
+      expect(files, hasLength(50));
+      expect(fake.headRequests, 0);
+      expect((await client2.rpc('fscache/entries', {}))['entries'], 1);
+      try {
+        await client2
+            .rpc('operations/list', {
+              'fs': 'F:b',
+              'remote': '',
+              'opt': browseListOpt(),
+            })
+            .timeout(const Duration(milliseconds: 500));
+      } catch (_) {}
+      expect(fake.headRequests, greaterThan(0));
+      expect((await client2.rpc('fscache/entries', {}))['entries'], 2);
     },
     skip: exe.isEmpty ? 'AIRCLONE_RCLONE' : false,
   );

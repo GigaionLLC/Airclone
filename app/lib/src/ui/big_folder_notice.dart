@@ -28,7 +28,7 @@ class BigFolderNotice extends ConsumerWidget {
       return _NoticeBar(
         icon: Icons.hourglass_top_rounded,
         color: c.info,
-        text: 'Loading folder… ${s.listingCount} items listed.',
+        text: 'Loading folder… at least ${s.listingCount} items listed.',
         action: TextButton(
           onPressed: ref.read(paneProvider(pane).notifier).stop,
           child: const Text('Stop'),

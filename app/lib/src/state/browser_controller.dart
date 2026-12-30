@@ -2169,7 +2169,15 @@ class BrowserController extends Notifier<BrowserState> {
           ),
         ),
       );
-      _replaceDatesInBackground(ses, remote, client, folder, entries, gen);
+      _replaceDatesInBackground(
+        ses,
+        remote,
+        client,
+        folder,
+        entries,
+        gen,
+        tree: true,
+      );
     } on FolderListCancelled {
       return;
     } catch (e) {

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browse_listing.dart';
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/column_lister.dart';
+import 'package:airclone/src/state/column_view.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/mime_types.dart';
 import 'package:airclone/src/ui/big_folder_notice.dart';
@@ -29,28 +32,33 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('listing strings and options', () {
-    test('withFsOverride puts a parameter before the path', () {
+    test('browseListFs keeps path and appends parameters before the colon', () {
+      expect(browseListFs(_drive, fs: 'drive:Folder'), 'drive:Folder');
       expect(
-        withFsOverride('F:', 'override.use_server_modtime', 'true'),
-        'F,override.use_server_modtime=true:',
-      );
-      expect(
-        withFsOverride('F:bucket/dir', 'override.use_server_modtime', 'true'),
-        'F,override.use_server_modtime=true:bucket/dir',
-      );
-      expect(
-        withFsOverride(':local,copy_links=true:/', 'k', 'v'),
-        ':local,copy_links=true,k=v:/',
+        browseListFs(_s3, fs: 'cloud:bucket/dir'),
+        'cloud,override.use_server_modtime=true,no_head_object=true:bucket/dir',
       );
       // Already there: unchanged.
       expect(
-        withFsOverride(
-          'F,override.use_server_modtime=true:',
-          'override.use_server_modtime',
-          'true',
+        browseListFs(
+          _s3,
+          fs: 'cloud,override.use_server_modtime=true,no_head_object=true:',
         ),
-        'F,override.use_server_modtime=true:',
+        'cloud,override.use_server_modtime=true,no_head_object=true:',
       );
+    });
+
+    test('only browse_listing.dart names the server-modtime option', () {
+      final offenders = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final text = f.readAsStringSync();
+        if (text.contains('use_server_modtime') &&
+            !f.path.endsWith('state/browse_listing.dart')) {
+          offenders.add(f.path);
+        }
+      }
+      expect(offenders, isEmpty);
     });
 
     test('S3 browse Fs has server dates and its own cache entry', () {
@@ -267,6 +275,110 @@ void main() {
       },
     );
 
+    test('tree view: two open subfolders both get real dates', () async {
+      final client = _DatesClient(
+        folders: {
+          'bucket': [
+            _entry('a', dir: true, mod: '2020-01-01T00:00:00Z'),
+            _entry('b', dir: true, mod: '2020-01-01T00:00:00Z'),
+          ],
+          'bucket/a': [_entry('a.txt', mod: '2020-01-01T00:00:00Z')],
+          'bucket/b': [_entry('b.txt', mod: '2020-01-01T00:00:00Z')],
+        },
+        realByFolder: {
+          'bucket/a': {'a.txt': '2025-05-01T00:00:00.000000000Z'},
+          'bucket/b': {'b.txt': '2025-06-01T00:00:00.000000000Z'},
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _Engine(client)),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ctrl = container.read(browserAProvider.notifier);
+      unawaited(ctrl.open(_s3, path: 'bucket'));
+      await _until(() => container.read(browserAProvider).entries.length == 2);
+      ctrl.setViewMode(ViewMode.tree);
+      unawaited(ctrl.expandNode('bucket/a'));
+      await _until(
+        () =>
+            container
+                .read(browserAProvider)
+                .tree
+                .children['bucket/a']
+                ?.length ==
+            1,
+      );
+      unawaited(ctrl.expandNode('bucket/b'));
+      await _until(
+        () =>
+            container
+                .read(browserAProvider)
+                .tree
+                .children['bucket/b']
+                ?.length ==
+            1,
+      );
+      client.finishDates();
+      await _until(
+        () =>
+            container
+                    .read(browserAProvider)
+                    .tree
+                    .children['bucket/a']
+                    ?.first
+                    .modTime
+                    ?.year ==
+                2025 &&
+            container
+                    .read(browserAProvider)
+                    .tree
+                    .children['bucket/b']
+                    ?.first
+                    .modTime
+                    ?.year ==
+                2025,
+      );
+      final t = container.read(browserAProvider).tree;
+      expect(t.children['bucket/a']!.single.modTime, DateTime.utc(2025, 5, 1));
+      expect(t.children['bucket/b']!.single.modTime, DateTime.utc(2025, 6, 1));
+    });
+
+    test(
+      'column view: real dates replace server dates up to 1000 rows',
+      () async {
+        final client = _DatesClient(
+          entries: [
+            _entry('a.txt', mod: '2020-01-01T00:00:00Z'),
+            _entry('b.txt', mod: '2020-01-01T00:00:00Z'),
+          ],
+          real: {
+            'a.txt': '2025-05-01T00:00:00.000000000Z',
+            'b.txt': '2025-06-01T00:00:00.000000000Z',
+          },
+        );
+        final lister = ColumnLister(client: () => client);
+        final view = ColumnView(lister, remote: _s3);
+        addTearDown(() {
+          view.dispose();
+          lister.dispose();
+        });
+        view.openAt('bucket');
+        await _until(() => view.state.rowsIn('bucket')?.length == 2);
+        client.finishDates();
+        await _until(
+          () =>
+              view.state.rowsIn('bucket')?.first.modTime?.year == 2025 &&
+              view.state.rowsIn('bucket')?.last.modTime?.year == 2025,
+        );
+        final rows = view.state.rowsIn('bucket')!;
+        expect(rows.first.name, 'a.txt');
+        expect(rows.first.modTime, DateTime.utc(2025, 5, 1));
+        expect(rows.last.modTime, DateTime.utc(2025, 6, 1));
+      },
+    );
+
     test('more than 1000 rows starts no date job', () async {
       final client = _DatesClient(
         entries: [
@@ -317,7 +429,7 @@ void main() {
 
     fake.set(BrowserState(remote: _s3, loading: true, listingCount: 42));
     await tester.pump();
-    expect(find.textContaining('42 items listed'), findsOneWidget);
+    expect(find.textContaining('at least 42 items listed'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
     await tester.tap(find.text('Stop'));
     await tester.pump();
@@ -407,13 +519,17 @@ class _JobClient implements RcloneClient {
 /// Fast listing answers inline; the plain real-date listing is a held job.
 class _DatesClient implements RcloneClient {
   _DatesClient({
-    required this.entries,
-    required this.real,
+    this.entries = const [],
+    this.real = const {},
     this.other = const [],
+    this.folders,
+    this.realByFolder,
   });
   final List<Map<String, dynamic>> entries;
   final Map<String, String> real;
   final List<Map<String, dynamic>> other;
+  final Map<String, List<Map<String, dynamic>>>? folders;
+  final Map<String, Map<String, String>>? realByFolder;
   int dateJobsStarted = 0;
   final dateStops = <int>[];
   final Completer<void> _dates = Completer<void>();
@@ -435,11 +551,10 @@ class _DatesClient implements RcloneClient {
       final remote = p['remote'] as String? ?? '';
       final fast = fs.contains('override.use_server_modtime=true');
       if (fast) {
-        if (p['_async'] == true) {
-          // Inline answer despite _async, like an old/fake engine.
-          return {'list': remote == 'bucket' ? entries : other};
-        }
-        return {'list': remote == 'bucket' ? entries : other};
+        final rows = folders != null
+            ? (folders![remote] ?? const <Map<String, dynamic>>[])
+            : (remote == 'bucket' ? entries : other);
+        return {'list': rows};
       }
       // Real-date job, held until finishDates().
       dateJobsStarted++;
@@ -452,17 +567,16 @@ class _DatesClient implements RcloneClient {
       final id = p['jobid'] as int;
       if (_dateFolder.containsKey(id) && _dates.isCompleted) {
         final folder = _dateFolder[id]!;
-        final rows = folder == 'bucket' ? entries : other;
+        final rows = folders != null
+            ? (folders![folder] ?? const <Map<String, dynamic>>[])
+            : (folder == 'bucket' ? entries : other);
+        final dates = realByFolder?[folder] ?? real;
         return {
           'finished': true,
           'success': true,
           'output': {
             'list': [
-              for (final e in rows)
-                {
-                  ...e,
-                  if (real.containsKey(e['Name'])) 'ModTime': real[e['Name']],
-                },
+              for (final e in rows) {...e, 'ModTime': ?dates[e['Name']]},
             ],
           },
         };

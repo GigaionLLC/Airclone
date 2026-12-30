@@ -59,7 +59,7 @@ bool usesServerDates(Remote remote) =>
 ///
 /// Kept pure and tested: the local backend's `copy_links` parameter uses the
 /// same connection-string mechanism.
-String withFsOverride(String fs, String key, String value) {
+String _withFsOverride(String fs, String key, String value) {
   final eq = '$key=$value';
   final colon = fs.startsWith(':') ? fs.indexOf(':', 1) : fs.indexOf(':');
   if (fs.contains(eq)) return fs;
@@ -79,10 +79,10 @@ String withFsOverride(String fs, String key, String value) {
 /// they still compare real metadata dates. (A per-call `_config` does not work
 /// for synchronous rc calls and can leak into a cached Fs; proved against the
 /// real engine in the big-folder proof.)
-String browseListFs(Remote remote) {
-  final base = remote.listFs;
+String browseListFs(Remote remote, {String? fs}) {
+  final base = fs ?? remote.listFs;
   if (!usesServerDates(remote)) return base;
-  var fs = withFsOverride(base, 'override.use_server_modtime', 'true');
+  var out = _withFsOverride(base, 'override.use_server_modtime', 'true');
   // rclone's Fs cache key (fs.ConfigString) ignores extra config on a named
   // remote ({hash} suffix only for backend options, not global overrides).
   // A backend option that is harmless on this listing-only Fs gives the
@@ -90,13 +90,13 @@ String browseListFs(Remote remote) {
   // remote never get the server-modtime Fs. Tested against a real engine.
   switch (remote.type) {
     case 's3':
-      fs = withFsOverride(fs, 'no_head_object', 'true');
+      out = _withFsOverride(out, 'no_head_object', 'true');
     case 'swift':
-      fs = withFsOverride(fs, 'no_chunk', 'true');
+      out = _withFsOverride(out, 'no_chunk', 'true');
     case 'oracleobjectstorage':
-      fs = withFsOverride(fs, 'disable_checksum', 'false');
+      out = _withFsOverride(out, 'disable_checksum', 'false');
   }
-  return fs;
+  return out;
 }
 
 /// The plain Fs used for the background real-date job: no server-date override.
@@ -146,7 +146,6 @@ class FolderListJob {
   bool _stopped = false;
   bool _done = false;
   Completer<void>? _wake;
-  int? _lastCount;
   DateTime _lastProgressAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   int? get jobId => _jobId;
@@ -190,17 +189,14 @@ class FolderListJob {
       final stats = await RcApi(client).core.stats(group: g);
       final listed = stats['listed'];
       if (listed is num) {
-        var n = listed.toInt();
-        if (n > 0) {
+        final raw = listed.toInt();
+        if (raw > 0) {
           // rclone's WithListP counts each page, then DirSorted adds the whole
-          // list once more at the end (2N). While a job runs, do not report
-          // that doubled final jump as progress; the finished answer reports
-          // the true row count.
-          final last = _lastCount;
-          if (last != null && last >= 10000 && n >= last * 2) {
-            n = last;
-          }
-          _lastCount = n;
+          // list once more at the end (2N). Until the job answers, report a
+          // lower bound that is never above the true count: ceil(raw / 2) is
+          // <= N both while pages are counted (raw <= N) and after DirSorted
+          // doubles it (raw = 2N -> N). The finished answer reports exact N.
+          final n = (raw + 1) ~/ 2;
           cb(n);
         }
       }
