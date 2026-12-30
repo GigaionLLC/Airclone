@@ -132,6 +132,7 @@ class SettingsContent extends ConsumerWidget {
         HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux;
     // Only an engine that Airclone starts itself takes them: not the one inside
     // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
+    final engineChoice = ref.watch(engineChoiceAllowedProvider);
     final engineFlags =
         advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
@@ -212,7 +213,9 @@ class SettingsContent extends ConsumerWidget {
           const _GroupHeader('Assistant access'),
           const AssistantSection(),
         ],
-        if (desktop || engineFlags) ...[
+        // A phone has the version choice only where the build came with older
+        // engines, and it needs no Advanced mode.
+        if (desktop || engineFlags || engineChoice) ...[
           const SizedBox(height: Space.x5),
           const _GroupHeader('Engine'),
           if (desktop) ...[
@@ -224,8 +227,9 @@ class SettingsContent extends ConsumerWidget {
             ],
             _EngineVersionSection(),
           ],
+          if (!desktop && engineChoice) _EngineVersionSection(),
           if (engineFlags) ...[
-            if (desktop) const SizedBox(height: Space.x4),
+            if (desktop || engineChoice) const SizedBox(height: Space.x4),
             _EngineFlagsSection(),
           ],
         ],
@@ -1947,7 +1951,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     // it updates only when the app itself updates. Every build now bundles the
     // engine, so the signal is "am I the packaged Store build?" ([isStoreManaged]),
     // not merely "is a binary beside the app?". Resolved once (sync, cached).
-    _bundled = RcloneEngine.isStoreManaged();
+    // An Android engine only ever comes with the app.
+    _bundled = HostPlatform.isAndroid || RcloneEngine.isStoreManaged();
   }
 
   Future<void> _check() async {
