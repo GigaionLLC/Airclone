@@ -462,6 +462,33 @@ void main() {
         expect(Directory('${root.path}/phone/$name').existsSync(), isFalse);
       });
 
+      // Seen on a phone: an unchanged file that had once been copied there.
+      test(
+        'files that are the same but for their time are left right',
+        () async {
+          write('pc/same.txt', 'the same', at(8));
+          write('pc/sub/same [1] *?.txt', 'the same too', at(8));
+          write('pc/doc.txt', 'first', at(8));
+          save();
+          expect((await first('path1')).status, JobStatus.success);
+          // What an older engine left: the time of the copy.
+          for (final name in ['same.txt', 'sub/same [1] *?.txt']) {
+            file('phone/$name').setLastModifiedSync(at(20));
+          }
+          write('phone/doc.txt', 'changed on the phone', at(11));
+          update();
+          final job = await first('newer');
+          expect(job.status, JobStatus.success, reason: job.error);
+          for (final name in ['same.txt', 'sub/same [1] *?.txt']) {
+            expect(file('pc/$name').lastModifiedSync(), at(8), reason: name);
+            expect(file('phone/$name').lastModifiedSync(), at(8), reason: name);
+          }
+          expect(read('pc/doc.txt'), 'changed on the phone');
+          expect(kept('pc', 'doc.txt'), 'first');
+          expect((await run()).status, JobStatus.success);
+        },
+      );
+
       test('a task made after the update is not asked again', () async {
         update();
         write('pc/doc.txt', 'first', at(8));

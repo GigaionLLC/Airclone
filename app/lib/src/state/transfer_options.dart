@@ -670,11 +670,6 @@ bool needsFirstSyncAgain(
   if (resync && o.keepsReplaced && o.keptFolders.isNotEmpty) {
     params['backupDir1'] = insideFs(path1, o.keptFolders.last);
     params['backupDir2'] = insideFs(path2, o.keptFolders.last);
-    // Nor may such a time be written over that of the same contents.
-    params['_config'] = {
-      ...?params['_config'] as Map<String, dynamic>?,
-      'NoUpdateModTime': true,
-    };
   }
 
   var filter = filterBlock(o);

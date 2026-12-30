@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory, File;
 import 'dart:math' show max;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -2126,6 +2127,25 @@ class TransferService {
             logDiagnostic(DiagLevel.warning, 'task', kept!);
             return '$error${Job.note}$kept';
           });
+          if (times == FileTimes.kept) {
+            try {
+              await _takeTrueTimes(
+                client,
+                srcFs,
+                dstFs,
+                filter: params['_filter'],
+                keep: name,
+              );
+            } catch (e) {
+              jobs.markDone(
+                job.id,
+                JobStatus.failed,
+                error: 'The first sync was not started: $e${Job.note}$kept',
+              );
+              return;
+            }
+            if (!jobs.isUnderWay(job.id, attempt)) return;
+          }
         }
       }
       // Always asked: what looks apart may have become one meanwhile.
@@ -2269,6 +2289,110 @@ class TransferService {
       return can is Map && (can['Move'] == true || can['Copy'] == true);
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Gives the files of this device that the other side has with the same
+  /// contents the time that they have there. An older engine gave them the time
+  /// of their copy. Left like that, the first sync would write that time over
+  /// the right one, or be refused for listings that do not agree.
+  ///
+  /// Only files whose checksums are the same, and by the engine itself, which
+  /// then sends nothing. Where the two have no checksum in common it sends such
+  /// a file anyway.
+  Future<void> _takeTrueTimes(
+    RcloneClient client,
+    String a,
+    String b, {
+    required Object? filter,
+    required String keep,
+  }) async {
+    final (phone, other) = a.startsWith('/') ? (a, b) : (b, a);
+    if (!phone.startsWith('/')) return;
+    Future<Set<Object?>> hashes(String fs) async => {
+      ...?(await client.rpc('operations/fsinfo', {'fs': fs}))['Hashes']
+          as List<Object?>?,
+    };
+    final common = (await hashes(phone)).intersection(await hashes(other));
+    if (common.isEmpty) return;
+    final type = common.first;
+
+    Future<Map<String, Map<dynamic, dynamic>>> files(String fs) async {
+      final out = await _asJob(client, 'operations/list', {
+        'fs': fs,
+        'remote': '',
+        'opt': {
+          'recurse': true,
+          'filesOnly': true,
+          'showHash': true,
+          'hashTypes': [type],
+        },
+        '_filter': ?filter,
+      });
+      return {
+        for (final e in (out['list'] as List<Object?>).whereType<Map>())
+          e['Path'] as String: e,
+      };
+    }
+
+    final theirs = await files(other);
+    final same = <String>[];
+    for (final MapEntry(key: path, value: mine) in (await files(
+      phone,
+    )).entries) {
+      final its = theirs[path];
+      final hash = (mine['Hashes'] as Map?)?[type];
+      if (its != null &&
+          mine['Size'] == its['Size'] &&
+          hash is String &&
+          hash.isNotEmpty &&
+          hash == (its['Hashes'] as Map?)?[type] &&
+          mine['ModTime'] != its['ModTime'] &&
+          // A list of names is read line by line.
+          !path.contains('\n') &&
+          !path.contains('\r')) {
+        same.add(path);
+      }
+    }
+    if (same.isEmpty) return;
+    final dir = await Directory.systemTemp.createTemp('airclone-times');
+    try {
+      final list = File('${dir.path}/same');
+      await list.writeAsString(same.map((p) => '$p\n').join());
+      await _asJob(client, 'sync/copy', {
+        'srcFs': other,
+        'dstFs': phone,
+        // What was changed this very moment is kept like all the rest.
+        '_config': {'BackupDir': insideFs(phone, keep)},
+        '_filter': {
+          'FilesFromRaw': [list.path],
+        },
+      });
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  /// Runs [method] as a job of the engine, which takes as long as it takes, and
+  /// gives what it answered.
+  Future<Map<String, dynamic>> _asJob(
+    RcloneClient client,
+    String method,
+    Map<String, dynamic> params,
+  ) async {
+    final started = await client.rpc(method, {...params, '_async': true});
+    final jobid = (started['jobid'] as num?)?.toInt();
+    if (jobid == null) return started;
+    while (true) {
+      final st = await RcApi(client).job.status(jobid);
+      if (st['finished'] == true) {
+        if (st['success'] != true) {
+          throw RcloneException(method, '${st['error'] ?? 'failed'}');
+        }
+        final out = st['output'];
+        return out is Map ? out.cast<String, dynamic>() : {};
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     }
   }
 
