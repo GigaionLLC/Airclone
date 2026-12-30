@@ -69,7 +69,10 @@ class _Client implements RcloneClient {
       };
     }
     if (method != 'operations/list') return const {};
-    if (params?['_async'] == true) return const {'jobid': 7};
+    final opt = params?['opt'];
+    if (params?['_async'] == true && opt is Map && opt['recurse'] == true) {
+      return const {'jobid': 7};
+    }
     final path = params?['remote'] as String;
     asked.add('${params?['fs']}|$path');
     await hold[path]?.future;

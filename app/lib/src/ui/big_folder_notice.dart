@@ -22,7 +22,9 @@ class BigFolderNotice extends ConsumerWidget {
     final s = ref.watch(paneProvider(pane));
     final remote = s.remote;
     if (remote == null) return const SizedBox.shrink();
-    final c = AircloneTheme.of(context);
+    final c =
+        Theme.of(context).extension<AircloneTheme>()?.colors ??
+        AircloneColors.light;
 
     if (s.loading && s.listingCount != null) {
       return _NoticeBar(

@@ -41,7 +41,11 @@ class _HeldClient implements RcloneClient {
   ]) {
     if (method == 'job/stop') stopped.add(params?['jobid']);
     if (method != 'operations/list') return Future.value(const {});
-    if (params?['_async'] == true) return Future.value(const {'jobid': 7});
+    final opt = params?['opt'];
+    final scan = opt is Map && opt['recurse'] == true;
+    if (params?['_async'] == true && scan) {
+      return Future.value(const {'jobid': 7});
+    }
     asked.add('${params?['fs']}|${params?['remote']}');
     final reply = Completer<Map<String, dynamic>>();
     waiting.add(reply);
