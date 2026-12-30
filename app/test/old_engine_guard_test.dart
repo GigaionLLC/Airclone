@@ -69,6 +69,9 @@ void main() {
     };
     return [
       ('operations/deletefile', at('way/k')),
+      // Only two-way sync knows a dry run of its own: these would be done.
+      ('operations/deletefile', {...at('way/k'), 'dryRun': true}),
+      ('sync/copy', {'srcFs': '$d/plain', 'dstFs': '$d/way', 'dryRun': true}),
       ('operations/deletefile', at('way')),
       ('operations/rmdir', at('way/sub')),
       ('operations/rmdir', at('dir/in')),
@@ -175,6 +178,14 @@ void main() {
     });
   });
 
+  test('a dry run of two-way sync changes nothing and runs', () async {
+    await OldEngineGuard(_Engine('v1.75.2')).check('sync/bisync', {
+      'path1': '$d/way',
+      'path2': '$d/plain',
+      'dryRun': true,
+    });
+  });
+
   group('a command in the words of rclone', () {
     Future<void> ask(List<String> words, {Object? opt}) =>
         OldEngineGuard(_Engine('v1.75.2')).check('core/command', {
@@ -209,6 +220,11 @@ void main() {
         ['delete', 'a'],
         ['archive', 'create', 'a', 'b'],
         ['BISYNC', 'a', 'b'],
+        ['ncdu', 'a:'],
+        ['ls', 'a:', '--rc'],
+        ['ls', 'a:', '--rc=true'],
+        ['ls', 'a:', '--rc-addr=x'],
+        ['ls', 'a:', '--rc', '--rc-addr', 'x', '--rc-no-auth'],
         ['ls', 'a:', '--log-file', 'way/k'],
         ['ls', 'a:', '--log-file=way/k'],
         ['check', 'a:', 'b:', '--combined', 'way/k'],

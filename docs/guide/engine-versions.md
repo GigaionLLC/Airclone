@@ -17,7 +17,7 @@ rclone 1.76.0 and 1.76.1 closed ways in which work through a link could reach ou
 
 Files and folders without links work as usual, and so do clouds. Links on an SFTP server are handled as on 1.76.1. A drive that you mount writes through your system, which these checks do not see.
 
-From the console, the command line and saved commands, only commands that just read are run below 1.76.1: about, cat, check, cryptcheck, hashsum, help, listremotes, ls, lsd, lsf, lsjson, lsl, md5sum, ncdu, sha1sum, size, tree and version, with the command first and no switch that writes a file.
+From the console, the command line and saved commands, only commands that just read are run below 1.76.1: about, cat, check, cryptcheck, hashsum, help, listremotes, ls, lsd, lsf, lsjson, lsl, md5sum, sha1sum, size, tree and version, with the command first, no switch that writes a file and no `--rc` switch.
 
 Looking through a folder for links takes at most 30 seconds, and Stop ends it. A folder that is not done by then is refused.
 
