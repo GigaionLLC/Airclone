@@ -129,6 +129,17 @@
           where both sides support them. It is off unless you tick it, and the
           choice can be remembered for new tasks.
         </p>
+        <p>
+          Backups and "Keep replaced files" now keep every replaced version of a
+          file, with its date and time in the name, until you clean up. Clean up
+          old versions works above 500, has a Stop button and leaves files
+          without a date alone unless you say so.
+        </p>
+        <p>
+          Also fixed: editing a saved task keeps its folders, and single files
+          can be picked for Copy, Move and Sync. The Web UI can export your
+          config.
+        </p>
       </description>
     </release>
     <release version="1.4.2" date="2026-12-28">

@@ -212,8 +212,14 @@ To try it without configuring a real cloud account: no folder of the Mac is list
 To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macOS Style: "Add a remote…" in the side bar, under Cloud), and pick any provider.
 
 NEW IN 1.5.0
-- "Keep file details (metadata)" in the Transfer options window, off by default, with "Use this choice for new tasks".
-- The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
+- "Keep file details (metadata)" in Transfer options, off by default, with "Use this choice for new tasks".
+- The Web UI (Settings, Remote access) can export the config, as a file or a QR code.
+- Backups and "Keep replaced files" keep every replaced version, dated.
+- "Clean up old versions": 500 at a time, a Stop button, and a "Delete these too" box.
+- "Edit" on a saved task keeps its folders and says "Save".
+- "Copy / Move / Sync selection…" works with single files.
+
+The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
 
