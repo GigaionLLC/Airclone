@@ -74,19 +74,27 @@ class _TasksDialog extends ConsumerWidget {
                 children: [
                   Icon(Icons.checklist_rounded, size: 20, color: c.primary),
                   const SizedBox(width: Space.x2),
-                  Text(
-                    'Saved tasks',
-                    style: TextStyle(
-                      color: c.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    // The button moves under the title when both do not fit.
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Saved tasks',
+                          style: TextStyle(
+                            color: c.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => _newTask(context, ref),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('New task'),
+                        ),
+                      ],
                     ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: () => _newTask(context, ref),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('New task'),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -98,101 +106,144 @@ class _TasksDialog extends ConsumerWidget {
               ),
             ),
             Divider(height: 1, color: c.border),
-            if (paused != null) _PausedBanner(pause: paused),
             Expanded(
-              child: tasks.isEmpty
-                  ? _empty(c)
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: Space.x1),
-                      itemCount: tasks.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: c.border),
-                      itemBuilder: (_, i) => _TaskRow(task: tasks[i]),
-                    ),
-            ),
-            if (tasks.any((t) => t.schedule != null)) ...[
-              Divider(height: 1, color: c.border),
-              if (sched.skippedWhileUnavailable != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.x5,
-                    Space.x2,
-                    Space.x5,
-                    0,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 13,
-                        color: c.warning,
-                      ),
-                      const SizedBox(width: Space.x2),
-                      Expanded(
-                        child: Text(
-                          'A scheduled task was due while the engine was '
-                          'locked — unlock to let it run.',
-                          style: TextStyle(color: c.warning, fontSize: 11),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final banner = [
+                    if (paused != null) _PausedBanner(pause: paused),
+                  ];
+                  final notes = <Widget>[
+                    if (tasks.any((t) => t.schedule != null)) ...[
+                      Divider(height: 1, color: c.border),
+                      if (sched.skippedWhileUnavailable != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.x5,
+                            Space.x2,
+                            Space.x5,
+                            0,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 13,
+                                color: c.warning,
+                              ),
+                              const SizedBox(width: Space.x2),
+                              Expanded(
+                                child: Text(
+                                  'A scheduled task was due while the engine was '
+                                  'locked — unlock to let it run.',
+                                  style: TextStyle(
+                                    color: c.warning,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      // A due task held back because its previous run is still going.
+                      // Not a warning: nothing is wrong, the slot just waits for it.
+                      if (sched.skippedWhileRunning.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.x5,
+                            Space.x2,
+                            Space.x5,
+                            0,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.hourglass_top_rounded,
+                                size: 13,
+                                color: c.textFaint,
+                              ),
+                              const SizedBox(width: Space.x2),
+                              Expanded(
+                                child: Text(
+                                  skippedWhileRunningMessage([
+                                    for (final t in tasks)
+                                      if (sched.skippedWhileRunning.contains(
+                                        t.id,
+                                      ))
+                                        t.name,
+                                  ]),
+                                  style: TextStyle(
+                                    color: c.textFaint,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.x5,
+                          vertical: Space.x2,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 13,
+                              color: c.textFaint,
+                            ),
+                            const SizedBox(width: Space.x2),
+                            Expanded(
+                              child: Text(
+                                // Per-platform, not a fixed sentence: on Windows and
+                                // Android a schedule DOES fire with the app closed, and
+                                // this panel used to tell those users the opposite —
+                                // contradicting the Settings section a few pixels away,
+                                // which has always used this same helper.
+                                schedulingSummary,
+                                style: TextStyle(
+                                  color: c.textFaint,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-              // A due task held back because its previous run is still going.
-              // Not a warning: nothing is wrong, the slot just waits for it.
-              if (sched.skippedWhileRunning.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.x5,
-                    Space.x2,
-                    Space.x5,
-                    0,
-                  ),
-                  child: Row(
+                  ];
+                  // A phone held sideways, or very large text: fixed notes
+                  // would leave the list no room, so they scroll with it.
+                  final short =
+                      box.maxHeight <
+                      MediaQuery.textScalerOf(context).scale(300);
+                  final list = tasks.isEmpty
+                      ? _empty(c)
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Space.x1,
+                          ),
+                          shrinkWrap: short,
+                          physics: short
+                              ? const NeverScrollableScrollPhysics()
+                              : null,
+                          itemCount: tasks.length,
+                          separatorBuilder: (_, _) =>
+                              Divider(height: 1, color: c.border),
+                          itemBuilder: (_, i) => _TaskRow(task: tasks[i]),
+                        );
+                  final all = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.hourglass_top_rounded,
-                        size: 13,
-                        color: c.textFaint,
-                      ),
-                      const SizedBox(width: Space.x2),
-                      Expanded(
-                        child: Text(
-                          skippedWhileRunningMessage([
-                            for (final t in tasks)
-                              if (sched.skippedWhileRunning.contains(t.id))
-                                t.name,
-                          ]),
-                          style: TextStyle(color: c.textFaint, fontSize: 11),
-                        ),
-                      ),
+                      ...banner,
+                      short ? list : Expanded(child: list),
+                      ...notes,
                     ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.x5,
-                  vertical: Space.x2,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 13, color: c.textFaint),
-                    const SizedBox(width: Space.x2),
-                    Expanded(
-                      child: Text(
-                        // Per-platform, not a fixed sentence: on Windows and
-                        // Android a schedule DOES fire with the app closed, and
-                        // this panel used to tell those users the opposite —
-                        // contradicting the Settings section a few pixels away,
-                        // which has always used this same helper.
-                        schedulingSummary,
-                        style: TextStyle(color: c.textFaint, fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                  return short ? SingleChildScrollView(child: all) : all;
+                },
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -576,6 +627,36 @@ class _AutomationRow extends StatelessWidget {
   }
 }
 
+/// A task's text beside its controls, or above them where the controls would
+/// leave it one letter a line (a phone, very large text).
+///
+/// [children] are the row's: the [Expanded] text, the gap, then the controls.
+class _BesideOrBelow extends StatelessWidget {
+  const _BesideOrBelow({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(440)) {
+        return Row(children: children);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          (children.first as Expanded).child,
+          const SizedBox(height: Space.x2),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children.sublist(2),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 /// Shown while the delete-cap circuit breaker is tripped, or while the tasks came
 /// back with a copy of the settings and nobody has looked at them.
 ///
@@ -680,7 +761,7 @@ class _TaskRow extends ConsumerWidget {
         horizontal: Space.x4,
         vertical: Space.x3,
       ),
-      child: Row(
+      child: _BesideOrBelow(
         children: [
           Expanded(
             child: Column(
@@ -712,12 +793,14 @@ class _TaskRow extends ConsumerWidget {
                         color: c.warning,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Needs first run — baseline not established',
-                        style: TextStyle(
-                          color: c.warning,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          'Needs first run — baseline not established',
+                          style: TextStyle(
+                            color: c.warning,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -738,7 +821,7 @@ class _TaskRow extends ConsumerWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -955,7 +1038,7 @@ class _TaskRow extends ConsumerWidget {
                 color: last.ok ? c.textFaint : c.error,
                 fontSize: 11,
               ),
-              maxLines: 1,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),
