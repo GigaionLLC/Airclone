@@ -90,7 +90,3 @@ well under Apple's 500 MB executable limit.
   the iOS Simulator on an iPhone; a real iPhone or iPad has not run this build.
 - **Store-processed sizes were not measured.** The IPA is unsigned and the Mac app is a
   CI test-signed build; Apple re-signs and may thin what it delivers.
-- The `airclone-ios-unsigned` artifact of run 52845909196 could not be read without a
-  GitHub sign-in: its download answered HTTP 401 and the job page says "Sign in to view
-  logs". Its public metadata gives a 47,957,008-byte artifact zip; the contents were not
-  measured.
