@@ -26,6 +26,7 @@ import 'file_times.dart';
 import 'host_platform.dart';
 import 'in_browser.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'replacement_check.dart';
@@ -1508,7 +1509,10 @@ class TransferService {
     bool Function()? stops,
   }) async {
     if (stops?.call() ?? false) throw _CutShort();
-    final started = await client.rpc(method, {...params, '_async': true});
+    final started = await runZoned(
+      () => client.rpc(method, {...params, '_async': true}),
+      zoneValues: {kLookStopped: stops},
+    );
     final jobid = started['jobid'];
     if (jobid is! num) return started;
     var wait = const Duration(milliseconds: 50);
@@ -1823,7 +1827,11 @@ class TransferService {
     _sent++;
     jobs.update(jobId, rcMethod: method, rcParams: call);
     try {
-      final res = await client.rpc(method, call);
+      // A look for links before the call ends when this row is stopped.
+      final res = await runZoned(
+        () => client.rpc(method, call),
+        zoneValues: {kLookStopped: () => !jobs.isUnderWay(jobId, attempt)},
+      );
       final jobid = (res['jobid'] as num?)?.toInt();
       if (!jobs.isUnderWay(jobId, attempt)) {
         if (stops && jobid != null) await RcApi(client).job.stop(jobid);

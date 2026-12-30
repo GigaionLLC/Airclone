@@ -9,6 +9,9 @@ import '../rclone/engine_versions.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
 import '../state/engine_controller.dart';
+import '../state/task_runner.dart';
+import '../state/tasks_controller.dart';
+import '../state/transfer_options.dart';
 import '../state/engine_mode.dart';
 import '../state/settings_controller.dart';
 import 'engine_restart_dialog.dart';
@@ -60,6 +63,7 @@ Future<bool> confirmOlderEngine(
   List<String> unavailable, {
   required bool downloads,
   bool fromStore = false,
+  int twoWayTasks = 0,
 }) async =>
     await showDialog<bool>(
       context: context,
@@ -70,10 +74,19 @@ Future<bool> confirmOlderEngine(
           scrollable: true,
           content: Text(
             'Released ${pin.released}. This older version has known security '
-            'holes that were fixed in ${currentEngineVersion.version}. '
-            'While it runs, Airclone does not extract archives, does not do '
-            'two-way sync and does not act on links on this computer. Some '
-            'newer clouds may not open. '
+            'holes that were fixed in ${currentEngineVersion.version}.\n\n'
+            'While it runs, these are off:\n'
+            '• Two-way sync. ${switch (twoWayTasks) {
+              0 => 'You have no saved two-way sync tasks.',
+              1 => 'Your saved two-way sync task does not run until you are back on ${currentEngineVersion.version}.',
+              _ => 'Your $twoWayTasks saved two-way sync tasks do not run until you are back on ${currentEngineVersion.version}.',
+            }}\n'
+            '• Extracting archives.\n'
+            '• Anything done to a link on this computer, or to a folder that '
+            'holds one.\n\n'
+            'Do not use it on folders that other people can write to: a link '
+            'put there at the right moment gets past this.\n\n'
+            'Some newer clouds may not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
             '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'
@@ -232,6 +245,10 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
             downloads: !delivered,
             fromStore:
                 BetaEngines.platformSource()?.delivery == EngineDelivery.store,
+            twoWayTasks: container
+                .read(tasksProvider)
+                .where((t) => optionsToRun(t).mode == TransferMode.bisync)
+                .length,
           ),
         )) {
       return _say();

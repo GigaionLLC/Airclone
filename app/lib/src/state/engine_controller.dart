@@ -166,6 +166,11 @@ String programPathFrom(String typed) {
       : text;
 }
 
+/// Said instead of starting an engine whose program is not what it was.
+const kEngineChanged =
+    'This rclone is not the file that was downloaded, so it was not started. '
+    'Choose the version again in Settings to download it anew.';
+
 /// Owns the rclone engine lifecycle: locate/provision the binary, detect an
 /// encrypted config and gate on its password, spawn `rcd`, and expose the live
 /// [RcloneClient]. The rest of the app reads `state.client`.
@@ -640,16 +645,12 @@ class EngineController extends Notifier<EngineUi> {
     return _findEngine();
   }
 
-  static const _kChanged =
-      'This rclone is not the file that was downloaded, so it was not started. '
-      'Choose the version again in Settings to download it anew.';
-
   /// The downloaded program in use has changed: it is given up and left where it
   /// is, and the engine of Airclone takes over.
   Future<void> _notIntact() async {
     final selected = _beta ?? _selectedStable;
     if (selected == null) return;
-    await _noteBetaGivenUp(selected, _kChanged);
+    await _noteBetaGivenUp(selected, kEngineChanged);
     if (!_quiescing && !_changing) unawaited(_changeEngine());
   }
 
@@ -1281,7 +1282,7 @@ class EngineController extends Notifier<EngineUi> {
       if (await BetaEngines.mayStart(path)) return;
       // Not while it is being started: the start falls back by itself.
       if (state.isReady) await _notIntact();
-      throw RcloneException('core/command', _kChanged);
+      throw RcloneException('core/command', kEngineChanged);
     };
     http.onDied = () =>
         engineDied(http, closedByOs: http.lastExit?.closedByOs ?? false);

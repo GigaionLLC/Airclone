@@ -2090,8 +2090,9 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
           const SizedBox(height: Space.x1),
           Text(
             '${oldPin.version} was released ${oldPin.released}. It has known '
-            'security holes fixed in newer rclone releases. Extracting '
-            'archives is off.',
+            'security holes fixed in newer rclone releases. Until you go '
+            'back, extracting archives, two-way sync and actions on links on '
+            'this computer are off.',
             style: TextStyle(color: c.warning, fontSize: 12),
           ),
         ],

@@ -11,6 +11,7 @@ import '../state/file_times.dart';
 import '../state/engine_flags.dart';
 import '../state/file_ops.dart';
 import '../state/jobs_controller.dart';
+import '../state/old_engine_guard.dart';
 import '../state/poll_cadence.dart';
 import '../state/registration_policy.dart';
 import '../state/scheduler_controller.dart';
@@ -545,6 +546,30 @@ Future<int> runSelected(
           name: t.name,
           ok: false,
           error: why,
+        );
+        return;
+      }
+      final off = await twoWayOff(
+        container.read(engineControllerProvider).client,
+        optionsToRun(t),
+      );
+      if (off != null) {
+        // As in the app: not stamped as run, and said in its history once.
+        await tasksCtrl.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: off,
+            duration: Duration.zero,
+          ),
+          onlyOnce: true,
+        );
+        results[t.id] = HeadlessTaskResult(
+          taskId: t.id,
+          name: t.name,
+          ok: false,
+          error: off,
         );
         return;
       }
