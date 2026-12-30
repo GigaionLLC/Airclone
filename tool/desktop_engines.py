@@ -316,6 +316,17 @@ def read_list(path: Path) -> list[dict]:
     return entries
 
 
+class RcloneRpcResult(ctypes.Structure):
+    """The C `struct RcloneRPCResult { char* Output; int Status; }` by value.
+
+    RcloneRPC returns the struct by value, not a pointer. On Windows x64 a
+    16-byte struct is returned through a hidden first argument, so declaring
+    `restype = c_void_p` shifted every argument by one and produced
+    `couldn't find method "{}"`. Field names mirror librclone.h.
+    """
+    _fields_ = [("Output", ctypes.c_void_p), ("Status", ctypes.c_int)]
+
+
 def library_version(path: Path) -> str:
     """Start a librclone in this process, ask core/version, stop it.
 
@@ -325,18 +336,21 @@ def library_version(path: Path) -> str:
     lib.RcloneInitialize.argtypes = [ctypes.c_char_p]
     lib.RcloneInitialize.restype = None
     lib.RcloneRPC.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-    lib.RcloneRPC.restype = ctypes.c_void_p
+    lib.RcloneRPC.restype = RcloneRpcResult
     lib.RcloneFreeString.argtypes = [ctypes.c_void_p]
     lib.RcloneFinalize.argtypes = []
     lib.RcloneInitialize(b"{}")
     try:
-        raw = lib.RcloneRPC(b"core/version", b"{}")
-        if not raw:
-            raise RuntimeError("core/version returned nothing")
+        result = lib.RcloneRPC(b"core/version", b"{}")
+        raw = result.Output
         try:
-            text = ctypes.string_at(raw).decode("utf-8")
+            text = ctypes.string_at(raw).decode("utf-8") if raw else ""
         finally:
-            lib.RcloneFreeString(raw)
+            if raw:
+                lib.RcloneFreeString(raw)
+        if result.Status != 200:
+            raise RuntimeError(
+                f"core/version returned status {result.Status}: {text}")
         return str(json.loads(text).get("version", ""))
     finally:
         lib.RcloneFinalize()

@@ -13,6 +13,51 @@ const _lockedConfig = '''
 RCLONE_ENCRYPT_V0:
 KfsFgVilUb0SjbzSJdqEQ5qYlrLTULCdlp0EFoMRAVD4Eiv1L9IRlshwad8UA4foLOYOSaS+BcyOJA==''';
 
+/// Whether this rclone version has the `config/oauthstatus` and
+/// `config/oauthstop` RC methods: added in 1.75. Decided from the version the
+/// library itself reports, so an older pinned engine tests its fallback path
+/// instead of the current engine's route.
+bool _hasOAuthStatusRc(String version) {
+  final m = RegExp(r'v?(\d+)\.(\d+)\.(\d+)').firstMatch(version);
+  if (m == null) return false;
+  final parts = [for (var i = 1; i <= 3; i++) int.parse(m.group(i)!)];
+  return parts[0] > 1 || (parts[0] == 1 && parts[1] >= 75);
+}
+
+/// librclone's Go package does not register the `serve/*` RC commands on any
+/// pinned version (the program kind does); `serve/start` therefore always
+/// fails and the object server uses its copy fallback. Kept as a named fact so
+/// the test says what librclone can do.
+bool _librcloneHasServeRc(String version) => false;
+
+Future<void> _waitForOAuthListener() async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(deadline)) {
+    try {
+      final s = await Socket.connect(
+        kOAuthHost,
+        kOAuthPort,
+        timeout: const Duration(seconds: 1),
+      );
+      await s.close();
+      return;
+    } on SocketException {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+  fail('rclone never bound $kOAuthHost:$kOAuthPort');
+}
+
+Future<void> _expectOAuthPortFree() async {
+  await expectLater(
+    Socket.connect(kOAuthHost, kOAuthPort, timeout: const Duration(seconds: 2)),
+    throwsA(isA<SocketException>()),
+    reason:
+        'the listener must let go of the port, or the NEXT sign-in fails to '
+        'bind',
+  );
+}
+
 /// Live integration against a real, locally-built librclone. OPT-IN: set
 /// `AIRCLONE_LIBRCLONE` to the absolute path of a built
 /// `librclone.dll`/`.dylib`/`.so` and ensure its runtime deps are resolvable
@@ -194,9 +239,8 @@ void main() {
       // with the local backend (fs = a directory path).
       final src = await Directory.systemTemp.createTemp('airclone-async-src');
       final dst = await Directory.systemTemp.createTemp('airclone-async-dst');
-      await File(
-        '${src.path}${Platform.pathSeparator}hello.txt',
-      ).writeAsString('phase-4');
+      await File('${src.path}${Platform.pathSeparator}hello.txt')
+          .writeAsString('phase-4');
       try {
         await client.start();
         final res = await client.rpc('sync/copy', {
@@ -352,58 +396,76 @@ void main() {
       'the auth URL is reported, the port is bound, and stop frees both',
       () async {
         await client.start();
-        expect(
-          (await client.rpc('config/oauthstatus'))['status'],
-          'stopped',
-          reason: 'nothing should be waiting before we start',
-        );
+        final version = (await client.rpc('core/version'))['version'] as String;
+        if (_hasOAuthStatusRc(version)) {
+          expect(
+            (await client.rpc('config/oauthstatus'))['status'],
+            'stopped',
+            reason: 'nothing should be waiting before we start',
+          );
 
-        final jobid = await beginSignIn();
-        final url = await awaitAuthUrl();
+          final jobid = await beginSignIn();
+          final url = await awaitAuthUrl();
 
-        expect(
-          url,
-          isNotNull,
-          reason: 'config/oauthstatus never handed back a usable auth URL',
-        );
-        expect(url!.host, kOAuthHost);
-        expect(url.port, kOAuthPort);
-        expect(url.queryParameters['state'], isNotEmpty);
+          expect(
+            url,
+            isNotNull,
+            reason: 'config/oauthstatus never handed back a usable auth URL',
+          );
+          expect(url!.host, kOAuthHost);
+          expect(url.port, kOAuthPort);
+          expect(url.queryParameters['state'], isNotEmpty);
 
-        // The engine is still answering while the sign-in waits. That is the
-        // whole reason this runs as a job.
-        expect((await client.rpc('core/version'))['version'], isNotNull);
+          // The engine is still answering while the sign-in waits. That is the
+          // whole reason this runs as a job.
+          expect((await client.rpc('core/version'))['version'], isNotNull);
 
-        // The listener the provider would be redirected to is really there.
-        final probe = await Socket.connect(
-          kOAuthHost,
-          kOAuthPort,
-          timeout: const Duration(seconds: 5),
-        );
-        await probe.close();
-
-        await client.rpc('config/oauthstop');
-
-        final status = await awaitJob(jobid);
-        expect(
-          '${status['error']}',
-          contains('cancel'),
-          reason: 'the job should end because it was cancelled',
-        );
-        expect((await client.rpc('config/oauthstatus'))['status'], 'stopped');
-
-        // And the port is free, so a second attempt can bind it.
-        await expectLater(
-          Socket.connect(
+          // The listener the provider would be redirected to is really there.
+          final probe = await Socket.connect(
             kOAuthHost,
             kOAuthPort,
-            timeout: const Duration(seconds: 2),
-          ),
-          throwsA(isA<SocketException>()),
-          reason:
-              'the listener must let go of the port, or the NEXT sign-in '
-              'fails to bind',
-        );
+            timeout: const Duration(seconds: 5),
+          );
+          await probe.close();
+
+          await client.rpc('config/oauthstop');
+
+          final status = await awaitJob(jobid);
+          expect(
+            '${status['error']}',
+            contains('cancel'),
+            reason: 'the job should end because it was cancelled',
+          );
+          expect((await client.rpc('config/oauthstatus'))['status'], 'stopped');
+          await _expectOAuthPortFree();
+        } else {
+          // Below 1.75 the RC method is absent: the app's fallback is the
+          // loopback redirect and cancelOAuth's plain GET to it.
+          await expectLater(
+            client.rpc('config/oauthstatus'),
+            throwsA(
+              isA<RcloneException>().having(
+                (e) => e.statusCode,
+                'statusCode',
+                404,
+              ),
+            ),
+          );
+          final probe = await fetchAuthUrl(client);
+          expect(probe.supported, isFalse);
+          expect(probe.url, isNull);
+
+          final jobid = await beginSignIn();
+          await _waitForOAuthListener();
+          expect(
+            await cancelOAuth(client),
+            isTrue,
+            reason: 'the fallback GET must unblock a waiting sign-in',
+          );
+          final status = await awaitJob(jobid);
+          expect('${status['error']}', isNotEmpty);
+          await _expectOAuthPortFree();
+        }
       },
     );
 
@@ -411,16 +473,53 @@ void main() {
       'cancelOAuth() ends a real flow, and says so when there is none',
       () async {
         await client.start();
-        // Nothing running: rclone answers HTTP 500 "no oauth authentication is
-        // in progress", which is the state cancel wanted, not a failure.
-        expect(await cancelOAuth(client), isTrue);
+        final version = (await client.rpc('core/version'))['version'] as String;
+        if (_hasOAuthStatusRc(version)) {
+          // Nothing running: rclone answers HTTP 500 "no oauth authentication
+          // is in progress", which is the state cancel wanted, not a failure.
+          expect(await cancelOAuth(client), isTrue);
 
-        final jobid = await beginSignIn();
-        expect(await awaitAuthUrl(), isNotNull);
+          final jobid = await beginSignIn();
+          expect(await awaitAuthUrl(), isNotNull);
 
-        expect(await cancelOAuth(client), isTrue);
-        await awaitJob(jobid);
-        expect(await cancelOAuth(client), isTrue, reason: 'idempotent');
+          expect(await cancelOAuth(client), isTrue);
+          await awaitJob(jobid);
+          expect(await cancelOAuth(client), isTrue, reason: 'idempotent');
+        } else {
+          // Below 1.75 there is no config/oauthstop: cancelOAuth falls back to
+          // a plain GET of the redirect listener. It can only succeed when a
+          // flow is actually waiting on that port.
+          await expectLater(
+            client.rpc('config/oauthstop'),
+            throwsA(
+              isA<RcloneException>().having(
+                (e) => e.statusCode,
+                'statusCode',
+                404,
+              ),
+            ),
+          );
+          expect(
+            await cancelOAuth(client),
+            isFalse,
+            reason: 'nothing is listening, so the fallback cannot release it',
+          );
+          final jobid = await beginSignIn();
+          await _waitForOAuthListener();
+          expect(
+            await cancelOAuth(client),
+            isTrue,
+            reason: 'the fallback GET unblocks the waiting flow',
+          );
+          final status = await awaitJob(jobid);
+          expect('${status['error']}', isNotEmpty);
+          await _expectOAuthPortFree();
+          expect(
+            await cancelOAuth(client),
+            isFalse,
+            reason: 'after the flow the listener is gone too',
+          );
+        }
       },
     );
 
@@ -436,8 +535,18 @@ void main() {
       // redirect would mean handing a code to Google, which needs an account
       // and a person; this covers everything on our side of that.
       await client.start();
+      final version = (await client.rpc('core/version'))['version'] as String;
       final jobid = await beginSignIn();
-      expect(await awaitAuthUrl(), isNotNull);
+      if (_hasOAuthStatusRc(version)) {
+        expect(await awaitAuthUrl(), isNotNull);
+      } else {
+        // No config/oauthstatus: the flow is found on the fixed loopback port
+        // (the app's fallback reads the URL from the log on program engines;
+        // in-process has no log stream, so we check the port directly).
+        final probe = await fetchAuthUrl(client);
+        expect(probe.supported, isFalse);
+        await _waitForOAuthListener();
+      }
 
       final http = HttpClient();
       try {
@@ -461,9 +570,8 @@ void main() {
       final srcDir = await Directory.systemTemp.createTemp('airclone-src');
       final cacheDir = await Directory.systemTemp.createTemp('airclone-cache');
       final data = List<int>.generate(5000, (i) => i % 256);
-      await File(
-        '${srcDir.path}${Platform.pathSeparator}blob.bin',
-      ).writeAsBytes(data);
+      await File('${srcDir.path}${Platform.pathSeparator}blob.bin')
+          .writeAsBytes(data);
 
       final client = FfiRcloneClient(
         libraryPath: libPath!,
@@ -494,9 +602,8 @@ void main() {
 
         // A name that needs encoding, in a subfolder.
         await Directory('${srcDir.path}/sub dir').create();
-        await File(
-          '${srcDir.path}/sub dir/clip #1 100%.bin',
-        ).writeAsBytes(data);
+        await File('${srcDir.path}/sub dir/clip #1 100%.bin')
+            .writeAsBytes(data);
         final odd = client.objectRef(srcDir.path, 'sub dir/clip #1 100%.bin');
         final oddReq = await http.getUrl(Uri.parse(odd.url));
         odd.headers.forEach(oddReq.headers.set);
@@ -508,11 +615,23 @@ void main() {
           equals(data.sublist(4990)),
         );
 
-        // A librclone with rclone's serve http (the iOS build, #45) streams,
-        // and copies nothing into the cache; one without it copies.
-        final streams = await client
-            .rpc('serve/list')
-            .then((r) => (r['list'] as List).isNotEmpty, onError: (_) => false);
+        // librclone's package registers no serve/* RC commands on any pinned
+        // version (the program kind has them), so serve/start fails and the
+        // bridge must use its copy fallback; on a build that does have them
+        // this assertion records the streaming route instead.
+        final version = (await client.rpc('core/version'))['version'] as String;
+        final hasServe = _librcloneHasServeRc(version);
+        if (!hasServe) {
+          await expectLater(
+            client.rpc('serve/list'),
+            throwsA(
+              isA<RcloneException>()
+                  .having((e) => e.statusCode, 'statusCode', 404)
+                  .having((e) => e.message, 'message', contains('serve/list')),
+            ),
+          );
+        }
+        final streams = hasServe;
         final cached = cacheDir.listSync().whereType<File>().isNotEmpty;
         expect(
           cached,

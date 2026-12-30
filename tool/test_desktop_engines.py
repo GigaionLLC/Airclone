@@ -6,6 +6,7 @@ Run from the repo root: python tool/test_desktop_engines.py
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import hashlib
 import io
 import json
@@ -85,6 +86,47 @@ class Files(unittest.TestCase):
         self.assertEqual(de.library_name("linux", "v1.75.2"),
                          "librclone-v1.75.2.so")
         self.assertEqual(de.library_name("macos", None), "librclone.dylib")
+
+    def test_rclone_rpc_returns_the_c_struct_by_value(self):
+        # On Windows x64 this 16-byte struct is returned through a hidden
+        # pointer; declaring c_void_p shifted every argument and produced
+        # `couldn't find method "{}"`.
+        self.assertEqual([f[0] for f in de.RcloneRpcResult._fields_],
+                         ["Output", "Status"])
+        self.assertGreaterEqual(ctypes.sizeof(de.RcloneRpcResult),
+                                ctypes.sizeof(ctypes.c_void_p) + 4)
+
+    def test_library_version_checks_status_and_frees_the_string(self):
+        import ctypes
+        buf = ctypes.create_string_buffer(b'{"version":"v1.75.2"}')
+        freed = []
+        calls = []
+
+        class Fn:
+            argtypes = None
+            restype = None
+
+            def __init__(self, fn):
+                self.fn = fn
+
+            def __call__(self, *args):
+                calls.append(args)
+                return self.fn(*args)
+
+        class Lib:
+            def __init__(self, status):
+                self.RcloneInitialize = Fn(lambda *_: None)
+                self.RcloneRPC = Fn(lambda *_: de.RcloneRpcResult(
+                    Output=ctypes.addressof(buf), Status=status))
+                self.RcloneFreeString = Fn(lambda p: freed.append(p))
+                self.RcloneFinalize = Fn(lambda *_: None)
+
+        with mock.patch.object(de.ctypes, "CDLL", return_value=Lib(200)):
+            self.assertEqual(de.library_version(Path("/fake.so")), "v1.75.2")
+        self.assertEqual(len(freed), 1)
+        with mock.patch.object(de.ctypes, "CDLL", return_value=Lib(404)):
+            with self.assertRaises(RuntimeError):
+                de.library_version(Path("/fake.so"))
 
     def test_write_list_and_verify_on_every_platform(self):
         for platform in de.PLATFORMS:
