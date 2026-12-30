@@ -1,5 +1,11 @@
 import 'dart:async';
-import 'dart:io' show File, FileSystemEntityType, FileSystemException;
+import 'dart:io'
+    show
+        Directory,
+        File,
+        FileSystemEntity,
+        FileSystemEntityType,
+        FileSystemException;
 import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -2175,9 +2181,8 @@ class TransferService {
                 job.id,
                 JobStatus.failed,
                 error:
-                    'The first sync did not run: $failed. No file was changed; '
-                    'some on this device may already carry the time of the '
-                    'same file on the other side.',
+                    'The first sync did not run: $failed. No file contents were '
+                    'changed; some files on this device may carry a new time.',
               );
               return;
             }
@@ -2331,9 +2336,19 @@ class TransferService {
   /// Before the first sync again: a file of this device whose contents the
   /// other side has too takes that side's time, so that the sync finds it
   /// unchanged. Only the time is set, never anything in a file, so there is
-  /// nothing to keep and nothing that can be lost. A file that is no longer as
-  /// it was listed is left alone. Where the two have no checksum in common the
-  /// sync sends such a file anyway.
+  /// nothing to keep. A file given the other side's time must not look
+  /// unchanged when it is not, so:
+  ///
+  ///  * one written in the last [_justWritten] is left alone (the time of a copy
+  ///    made before the update is older). The sync then gives its time to the
+  ///    other side where the contents are the same, and else replaces the loser
+  ///    and keeps it;
+  ///  * the checksums of the files that were set are asked for once more, and
+  ///    any that is not confirmed, also because of a failure or a Stop, gets
+  ///    the present time: it counts as changed;
+  ///  * links are never followed (see [_plainFile]).
+  ///
+  /// Where the two have no checksum in common the sync sends such a file anyway.
   Future<void> _takeTrueTimes(
     RcloneClient client,
     String a,
@@ -2351,7 +2366,10 @@ class TransferService {
     if (common.isEmpty) return;
     final type = common.first;
 
-    Future<Map<String, Map<dynamic, dynamic>>> files(String fs) async {
+    Future<Map<String, Map<dynamic, dynamic>>> files(
+      String fs,
+      Object? only,
+    ) async {
       final out = await _asJob(client, 'operations/list', {
         'fs': fs,
         'remote': '',
@@ -2361,7 +2379,7 @@ class TransferService {
           'showHash': true,
           'hashTypes': [type],
         },
-        '_filter': ?filter,
+        '_filter': ?only,
       }, stop);
       return {
         for (final e in (out['list'] as List<Object?>).whereType<Map>())
@@ -2375,47 +2393,103 @@ class TransferService {
       return at == null ? null : at.millisecondsSinceEpoch ~/ 1000;
     }
 
-    final theirs = await files(other);
-    final mine = await files(phone);
+    final theirs = await files(other, filter);
+    final mine = await files(phone, filter);
     await trueTimesListed?.call();
-    for (final MapEntry(key: path, value: here) in mine.entries) {
-      if (stop.asked) return;
-      final its = theirs[path];
-      final hash = (here['Hashes'] as Map?)?[type];
-      final listed = second(here['ModTime']);
-      final wanted = second(its?['ModTime']);
-      if (its == null ||
-          here['Size'] != its['Size'] ||
-          hash is! String ||
-          hash.isEmpty ||
-          hash != (its['Hashes'] as Map?)?[type] ||
-          listed == null ||
-          wanted == null ||
-          listed == wanted) {
-        continue;
-      }
-      final file = File('${phone.endsWith('/') ? phone : '$phone/'}$path');
-      try {
-        final now = await file.stat();
-        if (now.type != FileSystemEntityType.file ||
-            now.size != here['Size'] ||
-            now.modified.millisecondsSinceEpoch ~/ 1000 != listed) {
+    String below(String path) =>
+        '${phone.endsWith('/') ? phone : '$phone/'}$path';
+    // Set, and not yet seen to hold the contents it was listed with.
+    final unconfirmed = <String, String>{};
+    try {
+      for (final MapEntry(key: path, value: here) in mine.entries) {
+        if (stop.asked) return;
+        final its = theirs[path];
+        final hash = (here['Hashes'] as Map?)?[type];
+        final listed = second(here['ModTime']);
+        final wanted = second(its?['ModTime']);
+        if (its == null ||
+            here['Size'] != its['Size'] ||
+            hash is! String ||
+            hash.isEmpty ||
+            hash != (its['Hashes'] as Map?)?[type] ||
+            listed == null ||
+            wanted == null ||
+            listed == wanted ||
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 - listed <
+                _justWritten.inSeconds ||
+            // A list of names is read line by line.
+            path.contains('\n') ||
+            path.contains('\r')) {
           continue;
         }
-        await file.setLastModified(
-          DateTime.fromMillisecondsSinceEpoch(wanted * 1000),
-        );
-      } on FileSystemException {
-        // The sync then sends it, and keeps what it replaces.
+        try {
+          if (!await _plainFile(phone, path)) continue;
+          final file = File(below(path));
+          final now = await file.stat();
+          if (now.size != here['Size'] ||
+              now.modified.millisecondsSinceEpoch ~/ 1000 != listed) {
+            continue;
+          }
+          unconfirmed[path] = hash;
+          await file.setLastModified(
+            DateTime.fromMillisecondsSinceEpoch(wanted * 1000),
+          );
+        } on FileSystemException {
+          // The sync then sends it, and keeps what it replaces.
+        }
+      }
+      await trueTimesUnchecked?.call();
+      if (unconfirmed.isNotEmpty) {
+        final dir = await Directory.systemTemp.createTemp('airclone-times');
+        try {
+          final list = File('${dir.path}/set');
+          await list.writeAsString(unconfirmed.keys.map((p) => '$p\n').join());
+          final seen = await files(phone, {
+            'FilesFromRaw': [list.path],
+          });
+          unconfirmed.removeWhere(
+            (path, hash) => (seen[path]?['Hashes'] as Map?)?[type] == hash,
+          );
+        } finally {
+          await dir.delete(recursive: true);
+        }
+      }
+    } finally {
+      for (final path in unconfirmed.keys) {
+        try {
+          if (await _plainFile(phone, path)) {
+            await File(below(path)).setLastModified(DateTime.now());
+          }
+        } on FileSystemException {
+          // Gone meanwhile, or nothing this app may touch.
+        }
       }
     }
     await trueTimesSet?.call();
   }
 
-  /// For a test: called when both sides have been listed, and when the times
-  /// have been set.
+  static const _justWritten = Duration(minutes: 10);
+
+  /// Whether [path] below [root] is a file in folders, with no link on the way:
+  /// what a link leads to can be anywhere.
+  Future<bool> _plainFile(String root, String path) async {
+    final parts = path.split('/');
+    var at = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+    for (var i = 0; i < parts.length; i++) {
+      at = '$at/${parts[i]}';
+      final type = await FileSystemEntity.type(at, followLinks: false);
+      final wanted = i == parts.length - 1
+          ? FileSystemEntityType.file
+          : FileSystemEntityType.directory;
+      if (type != wanted) return false;
+    }
+    return true;
+  }
+
+  /// For a test: called when both sides have been listed, when the times have
+  /// been set, and when they have been checked.
   @visibleForTesting
-  Future<void> Function()? trueTimesListed, trueTimesSet;
+  Future<void> Function()? trueTimesListed, trueTimesUnchecked, trueTimesSet;
 
   /// Runs [method] as a job of the engine, which takes as long as it takes, and
   /// gives what it answered. Over only when the engine says the job is.

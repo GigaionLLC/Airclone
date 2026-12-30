@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `two_way_first_sync_again_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Files written in the last 10 minutes are left alone, set files have their checksums asked for again (unconfirmed ones get the present time), and links are never followed.
+
 ## [2026-12-30 05:10] - Every replaced version is kept, with its time
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

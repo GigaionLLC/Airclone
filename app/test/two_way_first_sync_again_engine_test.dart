@@ -349,14 +349,6 @@ void main() {
         }
       }
 
-      /// Every content of every file below [side].
-      List<String> everything(String side) => [
-        for (final f in Directory(
-          '${root.path}/$side',
-        ).listSync(recursive: true))
-          if (f is File) f.readAsStringSync(),
-      ];
-
       /// A folder that cannot be written to makes a run fail half way.
       void lock(String path, {required bool on}) =>
           Process.runSync('chmod', [on ? '500' : '700', '${root.path}/$path']);
@@ -379,6 +371,14 @@ void main() {
         write('phone/sub/held.txt', 'phone, held edit, longer', at(11));
         update();
       }
+
+      /// Every content of every file below [side].
+      List<String> everything(String side) => [
+        for (final f in Directory(
+          '${root.path}/$side',
+        ).listSync(recursive: true))
+          if (f is File) f.readAsStringSync(),
+      ];
 
       /// Ends when the job is over in any way.
       Future<Job> over(int id) async {
@@ -441,6 +441,100 @@ void main() {
           expect(read('pc/same.txt'), 'changed meanwhile');
           expect(kept('pc', 'same.txt'), 'the same');
         });
+      }
+
+      test('other bytes of the same size in the same second count as '
+          'changed', () async {
+        // The engine refuses a run in which every file has changed.
+        write('pc/untouched.txt', 'untouched', at(8));
+        await oldPair();
+        service().trueTimesListed = () async =>
+            write('phone/same.txt', 'THE SAME', at(20));
+        final done = await first('newer');
+        expect(done.status, JobStatus.success, reason: done.error);
+        // The unseen change reached the cloud, and what it replaced is kept.
+        expect(read('phone/same.txt'), 'THE SAME');
+        expect(read('pc/same.txt'), 'THE SAME');
+        expect(kept('pc', 'same.txt'), 'the same');
+        // So an edit made in the cloud later is one on top of it.
+        write('pc/same.txt', 'an edit in the cloud', DateTime.now());
+        final later = await run();
+        expect(later.status, JobStatus.success, reason: '${later.error}');
+        expect(read('phone/same.txt'), 'an edit in the cloud');
+        expect(kept('pc', 'same.txt'), 'the same');
+      });
+
+      test('times that are set and not checked count as changed', () async {
+        await oldPair();
+        service().trueTimesUnchecked = () async {
+          expect(file('phone/same.txt').lastModifiedSync(), at(8));
+          await c.read(jobsControllerProvider.notifier).stop(newest());
+        };
+        await c.read(taskRunGateProvider.notifier).tryClaim('t');
+        await startBaselineRun(c, task(), resyncMode: 'newer', dryRun: false);
+        expect((await over(newest())).status, JobStatus.canceled);
+        expect(
+          DateTime.now().difference(file('phone/same.txt').lastModifiedSync()),
+          lessThan(const Duration(minutes: 1)),
+        );
+      });
+
+      test('a file written just now keeps its time until the sync', () async {
+        await oldPair();
+        final just = DateTime.now().subtract(const Duration(minutes: 2));
+        file('phone/same.txt').setLastModifiedSync(just);
+        service().trueTimesSet = () async => expect(
+          file('phone/same.txt').lastModifiedSync().difference(just).inSeconds,
+          0,
+        );
+        final done = await first('newer');
+        expect(done.status, JobStatus.success, reason: done.error);
+        expect(read('phone/same.txt'), 'the same');
+        expect(read('pc/same.txt'), 'the same');
+        expect((await run()).status, JobStatus.success);
+      });
+
+      for (final (what, linked) in [('file', 'same.txt'), ('folder', 'sub')]) {
+        test(
+          'a $what swapped for a link keeps the time of its target',
+          () async {
+            write('pc/sub/same.txt', 'the same', at(8));
+            await oldPair();
+            file('phone/sub/same.txt').setLastModifiedSync(at(20));
+            // Outside the task, alike in size and time.
+            final target = linked == 'sub'
+                ? 'outside/same.txt'
+                : 'outside/target.txt';
+            write(target, 'the same', at(20));
+            service().trueTimesListed = () async {
+              if (linked == 'sub') {
+                Directory('${root.path}/phone/sub').deleteSync(recursive: true);
+                Link(
+                  '${root.path}/phone/sub',
+                ).createSync('${root.path}/outside');
+              } else {
+                file('phone/same.txt').deleteSync();
+                Link(
+                  '${root.path}/phone/same.txt',
+                ).createSync('${root.path}/$target');
+              }
+            };
+            await c.read(taskRunGateProvider.notifier).tryClaim('t');
+            await startBaselineRun(
+              c,
+              task(),
+              resyncMode: 'newer',
+              dryRun: false,
+            );
+            DateTime? afterStep;
+            service().trueTimesSet = () async =>
+                afterStep = file(target).lastModifiedSync();
+            await over(newest());
+            // Right after the step: the sync that follows is the engine's, and
+            // it writes into a folder that is a link like into any other.
+            expect(afterStep, at(20));
+          },
+        );
       }
 
       test('Stop keeps the task taken until the step is over', () async {
