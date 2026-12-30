@@ -167,6 +167,13 @@ class Release(unittest.TestCase):
         self.assertIn("flatpak-builder-lint", text)
         self.assertIn("manifest /mnt/com.gigaionllc.airclone.yaml", text)
 
+    def test_ci_checks_the_fdroid_recipe_and_hooks_against_the_pins(self):
+        text = read(".github/workflows/ci.yml")
+        self.assertIn("python tool/test_fdroid_hooks.py", text)
+        self.assertIn("python tool/test_fdroid_recipe.py", text)
+        self.assertIn("dev/fdroid/com.gigaionllc.airclone.yml",
+                      read("tool/fdroid_recipe.py"))
+
 
 if __name__ == "__main__":
     unittest.main()

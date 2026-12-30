@@ -31,9 +31,10 @@ val releaseSigningReady = releaseStorePath != null && releaseStorePassword != nu
     releaseKeyAlias != null && releaseKeyPassword != null
 
 // The older rclone engines (tool/build_android_engines.py). An APK carries them
-// inside it. The Google Play bundle (AIRCLONE_PLAY_BUNDLE=true) offers each as
-// an on-demand module and is the only build with the Play library. A tree with
-// no engines/ folder, such as F-Droid's, has the current engine only.
+// inside it, including the F-Droid recipe's APK. The Google Play bundle
+// (AIRCLONE_PLAY_BUNDLE=true) offers each as an on-demand module and is the only
+// build with the Play library. A tree without an engines/ folder has only the
+// current engine.
 val playBundle = System.getenv("AIRCLONE_PLAY_BUNDLE") == "true"
 val olderEngines = rootProject.file("engines").listFiles()
     ?.filter { it.isDirectory }?.sorted() ?: emptyList()

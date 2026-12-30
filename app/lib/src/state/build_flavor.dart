@@ -43,9 +43,9 @@ const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
 
 /// An Android build that comes with the older rclone engines, inside the APK or
-/// as Google Play modules: the release builds after
-/// tool/build_android_engines.py. F-Droid and a plain build from source have the
-/// current engine only and offer no choice.
+/// as Google Play modules: the release builds and the F-Droid recipe, both after
+/// tool/build_android_engines.py. A plain build from source without that script
+/// has the current engine only and offers no choice.
 const bool kOlderEnginesBuild = bool.fromEnvironment('AIRCLONE_OLDER_ENGINES');
 
 /// True only in the Web UI files that the Mac App Store app has inside it

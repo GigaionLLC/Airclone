@@ -14,8 +14,8 @@ const _mac = 'AIRCLONE_MAS';
 const _macWeb = 'AIRCLONE_MAS_WEB';
 const _ios = 'AIRCLONE_IOS_STORE';
 
-/// Not a store's mark: the Android files of a release come with the older
-/// engines and offer the choice. F-Droid and a plain build do not.
+/// The Android files of a release and the F-Droid recipe come with the older
+/// engines and offer the choice. A plain build from source does not.
 const _older = 'AIRCLONE_OLDER_ENGINES';
 
 /// The mark that the build in [command] has to have, or null for none.

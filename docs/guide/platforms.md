@@ -248,17 +248,18 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** The current version comes with Airclone. A direct desktop download, the Mac App Store and iPhone and iPad apps, and Android from the Releases page or Google Play can also choose one of the three earlier series in Settings. All four come inside the app; on the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts, and Google Play downloads the chosen older one. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Which rclone runs.** The current version comes with Airclone. A direct desktop download, the Mac App Store and iPhone and iPad apps, and Android from the Releases page, F-Droid or Google Play can also choose one of the three earlier series in Settings. All four come inside the app; on the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts, and Google Play downloads the chosen older one. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build updates its engine only when the app itself updates, through
   the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
-  Flatpak cannot. iPhone, iPad and the F-Droid version always use the engine that shipped with the app.
+  Flatpak cannot. iPhone, iPad and the F-Droid version never download an engine at run time: they
+  only use the engines that shipped with the app.
 - **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
   macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
   [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
