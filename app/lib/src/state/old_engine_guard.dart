@@ -77,7 +77,7 @@ class OldEngineGuard {
   /// anything by itself; what a switch of theirs would write is refused apart.
   static const _reading = {
     'about', 'cat', 'check', 'cryptcheck', 'hashsum', 'help', 'listremotes',
-    'ls', 'lsd', 'lsf', 'lsjson', 'lsl', 'md5sum', 'ncdu', 'sha1sum', 'size',
+    'ls', 'lsd', 'lsf', 'lsjson', 'lsl', 'md5sum', 'sha1sum', 'size',
     'tree', 'version', //
   };
 
@@ -95,6 +95,9 @@ class OldEngineGuard {
     if (words.isEmpty || !_reading.contains(words.first)) return false;
     for (final word in words.skip(1)) {
       if (word == '--') return false;
+      // `--rc`, `--rc=true`, `--rc-addr` and the rest open a remote control in
+      // the new process, with nothing in front of it.
+      if (RegExp(r'^--rc($|[=-])').hasMatch(word)) return false;
       if (_writing.contains(word.split('=').first)) return false;
       // `-o` of `tree`, also among other one-letter switches.
       if (words.first == 'tree' && RegExp('^-[^-]*o').hasMatch(word)) {
@@ -215,8 +218,11 @@ class OldEngineGuard {
     if (method == 'job/batch' || method == 'backend/command') {
       return no('This is not safe');
     }
-    if (p['dryRun'] == true) return null;
-    if (method == 'sync/bisync') return no('Two-way sync is not safe');
+    // Only two-way sync knows a `dryRun` of its own. Any other call carries it
+    // out for real, so it is looked at like every other.
+    if (method == 'sync/bisync') {
+      return p['dryRun'] == true ? null : no('Two-way sync is not safe');
+    }
     final places = switch (method) {
       'operations/deletefile' ||
       'operations/rmdir' ||
