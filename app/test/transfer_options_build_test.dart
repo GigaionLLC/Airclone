@@ -32,7 +32,10 @@ void main() {
     test('preview shows the suffix flags when keepReplaced', () {
       const o = TransferOptions(mode: TransferMode.move, keepReplaced: true);
       final cmd = rcloneCmdPreview(o, 'a:', 'b:');
-      expect(cmd, contains('--suffix .replaced --suffix-keep-extension'));
+      expect(
+        cmd,
+        contains('--suffix .replaced-DATE-TIME --suffix-keep-extension'),
+      );
     });
   });
 

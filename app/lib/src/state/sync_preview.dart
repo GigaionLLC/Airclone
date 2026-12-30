@@ -125,7 +125,7 @@ Future<SyncPreview?> buildSyncPreview(
         srcFs,
         dstFs,
         config: previewConfig(options),
-        filter: filterBlock(options),
+        filter: runFilter(options),
         job: job,
       );
   return result == null ? null : previewFrom(result, options);

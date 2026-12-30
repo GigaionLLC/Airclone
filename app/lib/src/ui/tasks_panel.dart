@@ -551,7 +551,7 @@ class AutomationSettingsSection extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Keep replaced file versions for',
+                  'Clean up may delete replaced files older than',
                   style: TextStyle(color: c.textMuted, fontSize: 12),
                 ),
               ),
@@ -562,10 +562,7 @@ class AutomationSettingsSection extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(Radii.md),
                 items: [
                   for (final d in kRetentionDayChoices)
-                    DropdownMenuItem(
-                      value: d,
-                      child: Text(d == 0 ? 'no versions' : '$d days'),
-                    ),
+                    DropdownMenuItem(value: d, child: Text('$d days')),
                 ],
                 onChanged: (v) => v == null
                     ? null
@@ -575,8 +572,9 @@ class AutomationSettingsSection extends ConsumerWidget {
           ),
           Text(
             'A file that gets overwritten is kept beside the new one so you '
-            'can restore it. Cleaning them up is per backup, from the button '
-            'on its row — nothing is deleted on a timer.',
+            'can restore it. Every earlier one is kept and takes up space in '
+            'your storage until you clean up, per backup, from the button on '
+            'its row. Nothing is deleted on a timer.',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
         ],
@@ -852,6 +850,15 @@ class _TaskRow extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ),
+                ],
+                if (comparesSizeOnly(task, ref.watch(fileTimesProvider))) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Only file sizes are compared, so a change that keeps the '
+                    'size is missed. "Re-establish baseline" compares contents '
+                    'where both sides can.',
+                    style: TextStyle(color: c.warning, fontSize: 11),
                   ),
                 ],
                 if (task.schedule != null) ...[

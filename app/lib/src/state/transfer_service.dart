@@ -1,7 +1,14 @@
 import 'dart:async';
-import 'dart:io' show Directory, File;
+import 'dart:io'
+    show
+        Directory,
+        File,
+        FileSystemEntity,
+        FileSystemEntityType,
+        FileSystemException;
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
@@ -1808,7 +1815,11 @@ class TransferService {
     bool stops = false,
   }) async {
     final attempt = _attemptOf(jobId);
-    final call = {...params, '_group': _groupOf(jobId)};
+    // Stamped here, where every attempt and every Retry passes.
+    final call = {
+      ...stampedNow(params, DateTime.now()),
+      '_group': _groupOf(jobId),
+    };
     _sent++;
     jobs.update(jobId, rcMethod: method, rcParams: call);
     try {
@@ -2114,7 +2125,20 @@ class TransferService {
         params = buildRcCall(options, srcFs, dstFs, resync: resync).params;
         jobs.update(job.id, rcParams: params);
         if (!options.dryRun) {
-          await keeping?.call(name);
+          // Written before anything is put in it: a run after a restart has
+          // to know the folder to leave it alone.
+          try {
+            await keeping?.call(name);
+          } catch (e) {
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error:
+                  'Nothing was done: the name of the folder for replaced files '
+                  'could not be saved. $e',
+            );
+            return;
+          }
           kept =
               'What this first sync replaced is kept in '
               '"${insideFs(srcLabel, name)}" and "${insideFs(dstLabel, name)}". '
@@ -2127,24 +2151,41 @@ class TransferService {
             logDiagnostic(DiagLevel.warning, 'task', kept!);
             return '$error${Job.note}$kept';
           });
+          // Stopped before there was anything to wait for.
+          if (!jobs.isUnderWay(job.id, attempt)) return;
           if (times == FileTimes.kept) {
+            // Stop ends what the engine is doing for this and waits for it;
+            // the job stays under way, and its task taken, until then.
+            final stop = _Stop(client);
+            jobs.registerCancel(job.id, stop.ask);
+            Object? failed;
             try {
               await _takeTrueTimes(
                 client,
                 srcFs,
                 dstFs,
                 filter: params['_filter'],
-                keep: name,
+                stop: stop,
               );
             } catch (e) {
+              failed = e;
+            }
+            jobs.unregisterCancel(job.id);
+            if (!jobs.isUnderWay(job.id, attempt)) return;
+            if (stop.asked) {
+              jobs.markDone(job.id, JobStatus.canceled);
+              return;
+            }
+            if (failed != null) {
               jobs.markDone(
                 job.id,
                 JobStatus.failed,
-                error: 'The first sync was not started: $e${Job.note}$kept',
+                error:
+                    'The first sync did not run: $failed. No file contents were '
+                    'changed; some files on this device may carry a new time.',
               );
               return;
             }
-            if (!jobs.isUnderWay(job.id, attempt)) return;
           }
         }
       }
@@ -2292,20 +2333,28 @@ class TransferService {
     }
   }
 
-  /// Gives the files of this device that the other side has with the same
-  /// contents the time that they have there. An older engine gave them the time
-  /// of their copy. Left like that, the first sync would write that time over
-  /// the right one, or be refused for listings that do not agree.
+  /// Before the first sync again: a file of this device whose contents the
+  /// other side has too takes that side's time, so that the sync finds it
+  /// unchanged. Only the time is set, never anything in a file, so there is
+  /// nothing to keep. A file given the other side's time must not look
+  /// unchanged when it is not, so:
   ///
-  /// Only files whose checksums are the same, and by the engine itself, which
-  /// then sends nothing. Where the two have no checksum in common it sends such
-  /// a file anyway.
+  ///  * one written in the last [_justWritten] is left alone (the time of a copy
+  ///    made before the update is older). The sync then gives its time to the
+  ///    other side where the contents are the same, and else replaces the loser
+  ///    and keeps it;
+  ///  * the checksums of the files that were set are asked for once more, and
+  ///    any that is not confirmed, also because of a failure or a Stop, gets
+  ///    the present time: it counts as changed;
+  ///  * links are never followed (see [_plainFile]).
+  ///
+  /// Where the two have no checksum in common the sync sends such a file anyway.
   Future<void> _takeTrueTimes(
     RcloneClient client,
     String a,
     String b, {
     required Object? filter,
-    required String keep,
+    required _Stop stop,
   }) async {
     final (phone, other) = a.startsWith('/') ? (a, b) : (b, a);
     if (!phone.startsWith('/')) return;
@@ -2317,7 +2366,10 @@ class TransferService {
     if (common.isEmpty) return;
     final type = common.first;
 
-    Future<Map<String, Map<dynamic, dynamic>>> files(String fs) async {
+    Future<Map<String, Map<dynamic, dynamic>>> files(
+      String fs,
+      Object? only,
+    ) async {
       final out = await _asJob(client, 'operations/list', {
         'fs': fs,
         'remote': '',
@@ -2327,72 +2379,147 @@ class TransferService {
           'showHash': true,
           'hashTypes': [type],
         },
-        '_filter': ?filter,
-      });
+        '_filter': ?only,
+      }, stop);
       return {
         for (final e in (out['list'] as List<Object?>).whereType<Map>())
           e['Path'] as String: e,
       };
     }
 
-    final theirs = await files(other);
-    final same = <String>[];
-    for (final MapEntry(key: path, value: mine) in (await files(
-      phone,
-    )).entries) {
-      final its = theirs[path];
-      final hash = (mine['Hashes'] as Map?)?[type];
-      if (its != null &&
-          mine['Size'] == its['Size'] &&
-          hash is String &&
-          hash.isNotEmpty &&
-          hash == (its['Hashes'] as Map?)?[type] &&
-          mine['ModTime'] != its['ModTime'] &&
-          // A list of names is read line by line.
-          !path.contains('\n') &&
-          !path.contains('\r')) {
-        same.add(path);
+    // A file's time is set, and compared here, to the second.
+    int? second(Object? time) {
+      final at = DateTime.tryParse('$time');
+      return at == null ? null : at.millisecondsSinceEpoch ~/ 1000;
+    }
+
+    final theirs = await files(other, filter);
+    final mine = await files(phone, filter);
+    await trueTimesListed?.call();
+    String below(String path) =>
+        '${phone.endsWith('/') ? phone : '$phone/'}$path';
+    // Set, and not yet seen to hold the contents it was listed with.
+    final unconfirmed = <String, String>{};
+    try {
+      for (final MapEntry(key: path, value: here) in mine.entries) {
+        if (stop.asked) return;
+        final its = theirs[path];
+        final hash = (here['Hashes'] as Map?)?[type];
+        final listed = second(here['ModTime']);
+        final wanted = second(its?['ModTime']);
+        if (its == null ||
+            here['Size'] != its['Size'] ||
+            hash is! String ||
+            hash.isEmpty ||
+            hash != (its['Hashes'] as Map?)?[type] ||
+            listed == null ||
+            wanted == null ||
+            listed == wanted ||
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 - listed <
+                _justWritten.inSeconds ||
+            // A list of names is read line by line.
+            path.contains('\n') ||
+            path.contains('\r')) {
+          continue;
+        }
+        try {
+          if (!await _plainFile(phone, path)) continue;
+          final file = File(below(path));
+          final now = await file.stat();
+          if (now.size != here['Size'] ||
+              now.modified.millisecondsSinceEpoch ~/ 1000 != listed) {
+            continue;
+          }
+          unconfirmed[path] = hash;
+          await file.setLastModified(
+            DateTime.fromMillisecondsSinceEpoch(wanted * 1000),
+          );
+        } on FileSystemException {
+          // The sync then sends it, and keeps what it replaces.
+        }
+      }
+      await trueTimesUnchecked?.call();
+      if (unconfirmed.isNotEmpty) {
+        final dir = await Directory.systemTemp.createTemp('airclone-times');
+        try {
+          final list = File('${dir.path}/set');
+          await list.writeAsString(unconfirmed.keys.map((p) => '$p\n').join());
+          final seen = await files(phone, {
+            'FilesFromRaw': [list.path],
+          });
+          unconfirmed.removeWhere(
+            (path, hash) => (seen[path]?['Hashes'] as Map?)?[type] == hash,
+          );
+        } finally {
+          await dir.delete(recursive: true);
+        }
+      }
+    } finally {
+      for (final path in unconfirmed.keys) {
+        try {
+          if (await _plainFile(phone, path)) {
+            await File(below(path)).setLastModified(DateTime.now());
+          }
+        } on FileSystemException {
+          // Gone meanwhile, or nothing this app may touch.
+        }
       }
     }
-    if (same.isEmpty) return;
-    final dir = await Directory.systemTemp.createTemp('airclone-times');
-    try {
-      final list = File('${dir.path}/same');
-      await list.writeAsString(same.map((p) => '$p\n').join());
-      await _asJob(client, 'sync/copy', {
-        'srcFs': other,
-        'dstFs': phone,
-        // What was changed this very moment is kept like all the rest.
-        '_config': {'BackupDir': insideFs(phone, keep)},
-        '_filter': {
-          'FilesFromRaw': [list.path],
-        },
-      });
-    } finally {
-      await dir.delete(recursive: true);
-    }
+    await trueTimesSet?.call();
   }
 
+  static const _justWritten = Duration(minutes: 10);
+
+  /// Whether [path] below [root] is a file in folders, with no link on the way:
+  /// what a link leads to can be anywhere.
+  Future<bool> _plainFile(String root, String path) async {
+    final parts = path.split('/');
+    var at = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+    for (var i = 0; i < parts.length; i++) {
+      at = '$at/${parts[i]}';
+      final type = await FileSystemEntity.type(at, followLinks: false);
+      final wanted = i == parts.length - 1
+          ? FileSystemEntityType.file
+          : FileSystemEntityType.directory;
+      if (type != wanted) return false;
+    }
+    return true;
+  }
+
+  /// For a test: called when both sides have been listed, when the times have
+  /// been set, and when they have been checked.
+  @visibleForTesting
+  Future<void> Function()? trueTimesListed, trueTimesUnchecked, trueTimesSet;
+
   /// Runs [method] as a job of the engine, which takes as long as it takes, and
-  /// gives what it answered.
+  /// gives what it answered. Over only when the engine says the job is.
   Future<Map<String, dynamic>> _asJob(
     RcloneClient client,
     String method,
     Map<String, dynamic> params,
+    _Stop stop,
   ) async {
+    if (stop.asked) throw _CutShort();
     final started = await client.rpc(method, {...params, '_async': true});
     final jobid = (started['jobid'] as num?)?.toInt();
     if (jobid == null) return started;
-    while (true) {
-      final st = await RcApi(client).job.status(jobid);
-      if (st['finished'] == true) {
-        if (st['success'] != true) {
-          throw RcloneException(method, '${st['error'] ?? 'failed'}');
+    stop.engineJob = jobid;
+    // Asked for while the engine was still giving the job its number.
+    if (stop.asked) await stop.ask();
+    try {
+      while (true) {
+        final st = await RcApi(client).job.status(jobid);
+        if (st['finished'] == true) {
+          if (st['success'] != true) {
+            throw RcloneException(method, '${st['error'] ?? 'failed'}');
+          }
+          final out = st['output'];
+          return out is Map ? out.cast<String, dynamic>() : {};
         }
-        final out = st['output'];
-        return out is Map ? out.cast<String, dynamic>() : {};
+        await Future<void>.delayed(const Duration(milliseconds: 200));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+    } finally {
+      stop.engineJob = null;
     }
   }
 
@@ -2550,6 +2677,27 @@ class TransferService {
 
 /// The user has pressed Stop while something was looked at for a job.
 class _CutShort implements Exception {}
+
+/// The user's Stop, for work that runs as jobs of the engine before the job in
+/// the list has one of its own.
+class _Stop {
+  _Stop(this._client);
+
+  final RcloneClient _client;
+  bool asked = false;
+  int? engineJob;
+
+  Future<void> ask() async {
+    asked = true;
+    final id = engineJob;
+    if (id == null) return;
+    try {
+      await RcApi(_client).job.stop(id);
+    } catch (_) {
+      // It may have ended already.
+    }
+  }
+}
 
 /// How the engine ended a job that it was told to stop.
 enum _Halt {

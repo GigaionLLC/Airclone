@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'file_times.dart';
+import 'task_kind.dart';
 
 /// How a transfer reconciles source and destination. [bisync] is two-way
 /// (keeps both locations mirrored); the rest are one-way.
@@ -403,7 +404,13 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
       break;
   }
   if (o.dryRun) parts.add('--dry-run');
-  if (o.keepReplaced) parts.add('--suffix .replaced --suffix-keep-extension');
+  if (o.keepReplaced) {
+    // The app adds the date and time of each run.
+    parts.add('--suffix .replaced-DATE-TIME --suffix-keep-extension');
+    if (o.mode == TransferMode.sync) {
+      parts.add("--exclude '$kStampedPattern'");
+    }
+  }
   if (o.keepFileDetails) parts.add('--metadata');
   if (o.transfers > 0) parts.add('--transfers ${o.transfers}');
   if (o.checkers > 0) parts.add('--checkers ${o.checkers}');
@@ -512,7 +519,8 @@ List<String> _clean(List<String> patterns) => [
   if (moves) config['IgnoreTimes'] = true;
   // Recoverable transfer: rename (don't delete/overwrite) replaced files.
   if (o.keepReplaced) {
-    config['Suffix'] = '.replaced';
+    // The time of the attempt is added when it starts, see [stampedNow].
+    config['Suffix'] = kReplacedSuffix;
     config['SuffixKeepExtension'] = true;
   }
   if (o.keepFileDetails) config['Metadata'] = true;
@@ -548,10 +556,22 @@ List<String> _clean(List<String> patterns) => [
     '_async': true,
   };
   if (config.isNotEmpty) params['_config'] = config;
-  final filter = filterBlock(o);
+  final filter = runFilter(o);
   if (filter != null) params['_filter'] = filter;
 
   return (method: method, params: params);
+}
+
+/// [params] with the time [at] in the names of what it replaces.
+Map<String, dynamic> stampedNow(Map<String, dynamic> params, DateTime at) {
+  final config = params['_config'];
+  if (config is! Map || !'${config['Suffix']}'.startsWith(kReplacedSuffix)) {
+    return params;
+  }
+  return {
+    ...params,
+    '_config': {...config, 'Suffix': replacedSuffix(at)},
+  };
 }
 
 /// The `_filter` block (include/exclude/filter rule lists), or null when empty.
@@ -571,10 +591,23 @@ Map<String, dynamic>? filterBlock(TransferOptions o) {
   return filter.isEmpty ? null : filter;
 }
 
+/// What a run of [o] leaves out: [filterBlock], and for a Sync that keeps what
+/// it replaces the files kept before. They are in the destination only, so the
+/// engine would take each of them for one to delete and rename it again.
+Map<String, dynamic>? runFilter(TransferOptions o) {
+  final filter = filterBlock(o);
+  return o.mode == TransferMode.sync && o.keepReplaced
+      ? _ruleFirst(filter, '- $kStampedPattern')
+      : filter;
+}
+
 /// [filter] (see [filterBlock]) with a rule in front of all others that leaves
 /// the folder [name] at the top of both sides alone. The rules are written in
 /// the order in which the engine reads the lists: first one that fits, wins.
-Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
+Map<String, dynamic> filterLeavingOut(Object? filter, String name) =>
+    _ruleFirst(filter, '- /$name/**');
+
+Map<String, dynamic> _ruleFirst(Object? filter, String first) {
   List<String> rules(String key) => [
     if (filter is Map)
       if (filter[key] case final List<Object?> l) ...l.whereType<String>(),
@@ -587,7 +620,7 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   ];
   return {
     'FilterRule': [
-      '- /$name/**',
+      first,
       // A `!` forgets the rules before it.
       ...all.skip(all.lastIndexOf('!') + 1),
       if (includes.isNotEmpty) '- /**',

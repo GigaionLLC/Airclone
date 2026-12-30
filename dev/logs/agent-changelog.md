@@ -13,6 +13,36 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `two_way_first_sync_again_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Files written in the last 10 minutes are left alone, set files have their checksums asked for again (unconfirmed ones get the present time), and links are never followed.
+
+## [2026-12-30 05:10] - Every replaced version is kept, with its time
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `task_kind.dart`, `backup_retention.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_preview_dialog.dart`, tests, `dev/releases/v1.5.0.md`, `wiki/features/feat-backup.md`
+
+**Database/API Changes:** none; new names are `name.replaced-YYYYMMDD-HHMMSSmmm.ext`
+
+**Summary:** The fixed `.replaced` suffix let each replacement overwrite the one before. Each attempt now has its own suffix, Sync leaves stamped names alone, and cleanup counts from the stamp.
+
+## [2026-12-30 05:00] - Fixes after review of the first sync again
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `task_runner.dart`, `tasks_controller.dart`, `tasks_panel.dart`, `two_way_first_sync_again_engine_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** none
+
+**Summary:** The kept folder's name is saved before anything is replaced, or the run is refused. The time step sets only the file time (no copy, so nothing can be overwritten), and Stop ends it before the task is free again. An old size-only task says so in its row and keeps what it replaces when made anew.
+
 ## [2026-12-30 03:30] - Saved tasks row on a phone
 **Agent:** Claude Code (Claude Sonnet 5.6)
 **Files Modified:**

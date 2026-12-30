@@ -288,7 +288,7 @@ Future<_Effect> _tryOut(
     task.srcFs,
     task.dstFs,
     config: previewConfig(options),
-    filter: filterBlock(options),
+    filter: runFilter(options),
     job: job,
   );
   if (stop.stopped) throw AssistantError(stop.why!);

@@ -554,8 +554,9 @@ class _SettingsTab extends ConsumerWidget {
     _check(
       c,
       'Keep replaced files',
-      'Rename overwritten/deleted files (.replaced) instead of losing '
-          'them — makes Move/Sync recoverable (--suffix).',
+      'A file that would be overwritten or deleted is renamed instead, with '
+          '".replaced" and the date and time in its name. Every one is kept, '
+          'and each takes up space until you delete it (--suffix).',
       options.keepReplaced,
       (v) => onChanged(options.copyWith(keepReplaced: v)),
     ),

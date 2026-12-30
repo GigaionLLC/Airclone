@@ -27,6 +27,19 @@ enum TaskKind {
 /// file, and the only thing distinguishing them is this suffix.
 const String kReplacedSuffix = '.replaced';
 
+/// The suffix of one attempt: [kReplacedSuffix] and the local time, so that no
+/// later run renames a file to a name an earlier one has used.
+String replacedSuffix(DateTime at) {
+  String n(int v, int width) => '$v'.padLeft(width, '0');
+  return '$kReplacedSuffix-${n(at.year, 4)}${n(at.month, 2)}${n(at.day, 2)}'
+      '-${n(at.hour, 2)}${n(at.minute, 2)}${n(at.second, 2)}'
+      '${n(at.millisecond, 3)}';
+}
+
+/// The engine's filter pattern for the names [replacedSuffix] leaves.
+const String kStampedPattern =
+    r'{{[^/]*\.replaced-[0-9]{8}-[0-9]{9}(\.[^/]*)?}}';
+
 /// The options that make a task a backup rather than a transfer.
 ///
 /// Applied at definition AND enforced at run time, for the same reason the

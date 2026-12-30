@@ -1,3 +1,5 @@
+import 'package:airclone/src/state/transfer_options.dart';
+import 'package:airclone/src/state/task_kind.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/state/backup_retention.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -304,6 +306,37 @@ void main() {
       c.read(backupRetentionProvider);
       await Future<void>.delayed(Duration.zero);
       expect(c.read(backupRetentionProvider), 0);
+    });
+  });
+
+  group('names with the time of the replacement', () {
+    final at = DateTime(2026, 1, 2, 3, 4, 5, 6);
+
+    test('carry it, and are versions of the file', () {
+      expect(replacedSuffix(at), '.replaced-20260102-030405006');
+      for (final name in [
+        'a${replacedSuffix(at)}.txt',
+        'a.txt${replacedSuffix(at)}',
+      ]) {
+        expect(isReplacedVersion(name), isTrue, reason: name);
+        expect(liveNameFor(name), 'a.txt', reason: name);
+        expect(replacedAt(name), at, reason: name);
+      }
+      expect(replacedAt('a.replaced.txt'), isNull);
+      expect(isReplacedVersion('a.replaced-by-me.txt'), isFalse);
+    });
+
+    test('are new for every attempt', () {
+      const options = TransferOptions(keepReplaced: true);
+      final params = buildRcCall(options, 'a:', 'b:').params;
+      String suffix(Map<String, dynamic> p) =>
+          '${(p['_config'] as Map)['Suffix']}';
+      final first = stampedNow(params, at);
+      final again = stampedNow(first, at.add(const Duration(seconds: 1)));
+      expect(suffix(first), '.replaced-20260102-030405006');
+      expect(suffix(again), '.replaced-20260102-030406006');
+      final plain = buildRcCall(const TransferOptions(), 'a:', 'b:').params;
+      expect(stampedNow(plain, at), plain);
     });
   });
 }

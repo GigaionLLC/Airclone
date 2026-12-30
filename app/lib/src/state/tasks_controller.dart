@@ -305,15 +305,16 @@ class TasksController extends Notifier<List<TransferTask>> {
     await _persist();
   }
 
-  Future<void> _persist() async {
+  /// Whether the list is on the disk now. Only [updateSaved] has to know.
+  Future<bool> _persist() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(
+      return await p.setString(
         _key,
         jsonEncode(state.map((t) => t.toJson()).toList()),
       );
     } catch (_) {
-      // best-effort
+      return false;
     }
   }
 
@@ -327,6 +328,13 @@ class TasksController extends Notifier<List<TransferTask>> {
   void update(TransferTask t) {
     state = [for (final x in state) x.id == t.id ? t : x];
     _persist();
+  }
+
+  /// [update] for what a restart must not forget: over once it is written, and
+  /// false when it could not be.
+  Future<bool> updateSaved(TransferTask t) {
+    state = [for (final x in state) x.id == t.id ? t : x];
+    return _persist();
   }
 
   void remove(String id) {
