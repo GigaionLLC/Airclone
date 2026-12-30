@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""The packaging rules for the four rclone engines, checked in the repo.
+
+Run from the repo root: python tool/test_packaging.py
+"""
+from __future__ import annotations
+
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(path: str) -> str:
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+
+class Windows(unittest.TestCase):
+    def test_cmake_installs_the_older_libraries_beside_the_app(self):
+        text = read("app/windows/CMakeLists.txt")
+        self.assertIn('librclone/engines', text)
+        self.assertRegex(text, r'install\(DIRECTORY[^)]*DESTINATION'
+                         r'[^)]*/engines', re.S)
+
+    def test_installer_includes_sweeps_and_kills_the_new_files(self):
+        text = read("app/windows/installer/airclone.iss")
+        self.assertIn("[InstallDelete]", text)
+        self.assertRegex(text, r'\[InstallDelete\][^\[]*engines')
+        self.assertRegex(text, r'Source: "\{#SourceDir\}\\?\*"[^\n]*recursesubdirs')
+        self.assertIn('Type: filesandordirs; Name: "{app}"', text)
+        self.assertIn("TerminateProcessesInAppDir", text)
+
+
+class Linux(unittest.TestCase):
+    def test_cmake_installs_the_older_libraries_into_engines(self):
+        text = read("app/linux/CMakeLists.txt")
+        self.assertIn("librclone/engines", text)
+        self.assertRegex(text, r'install\(DIRECTORY[^)]*DESTINATION'
+                         r'[^)]*/engines', re.S)
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        self.text = read(".github/workflows/release.yml")
+
+    def test_librclone_builds_four_versions_and_caches_by_go_and_script(self):
+        text = self.text
+        self.assertIn("tool/build_desktop_libraries.py --platform", text)
+        self.assertIn("--reuse", text)
+        self.assertIn("steps.go.outputs.version", text)
+        self.assertIn("hashFiles('dev/rclone-versions.json', "
+                      "'tool/build_desktop_libraries.py')", text)
+        self.assertIn("tool/desktop_engines.py check-libraries", text)
+        self.assertIn("tool/desktop_engines.py programs --triple windows-amd64",
+                      text)
+        self.assertIn('tool/desktop_engines.py programs --triple "linux-', text)
+        self.assertIn("tool/desktop_engines.py programs --triple osx-universal",
+                      text)
+
+    def test_every_finished_package_is_verified_from_what_is_shipped(self):
+        text = self.text
+        # Windows zip, installer, MSIX.
+        self.assertIn('desktop_engines.py verify --platform windows --root "$dir" --run',
+                      text)
+        self.assertIn('desktop_engines.py verify --platform windows --root "$dir" --store --run',
+                      text)
+        # Linux tar.gz, AppImage, installed Flatpak.
+        self.assertIn('desktop_engines.py verify --platform linux --root "$tmp" --run',
+                      text)
+        self.assertIn('desktop_engines.py verify --platform linux --root squashfs-root/usr/bin --run',
+                      text)
+        self.assertIn('desktop_engines.py verify --platform linux --root "$root" --store --run',
+                      text)
+        # macOS zip, stapled zip, DMG.
+        self.assertGreaterEqual(
+            text.count('desktop_engines.py verify --platform macos --root'), 3)
+
+    def test_hashes_are_written_after_signing(self):
+        text = self.text
+        windows = text.index("        run: python tool/desktop_engines.py write-list --platform windows")
+        signing = text.index("Sign app binary (Azure Trusted Signing)")
+        self.assertLess(signing, windows)
+        # On macOS the write happens inside the codesign step BEFORE the outer
+        # app is signed (otherwise engines.json would break the app's seal).
+        codesign = text.index("- name: Codesign (Hardened Runtime)")
+        write = text.index("write-list --platform macos", codesign)
+        outer = text.index('--sign "$CODESIGN_IDENTITY" "$APP"', codesign)
+        self.assertLess(write, outer)
+        self.assertIn("write-list --platform macos", text)
+
+    def test_notarization_bounds_are_raised_to_45_minutes(self):
+        text = self.text
+        self.assertEqual(text.count("timeout-minutes: 45"), 2)
+        self.assertEqual(text.count("NOTARY_TIMEOUT: 35m"), 2)
+        self.assertNotIn("NOTARY_TIMEOUT: 20m", text)
+        macos = text[text.index("  macos:"):text.index("  android:")]
+        self.assertIn("timeout-minutes: 120", macos)
+
+    def test_a_test_beta_stays_out_of_the_flatpak(self):
+        text = self.text
+        self.assertIn("Keep the stable rclone for the Flatpak", text)
+        self.assertIn("Keep a test beta out of the Flatpak", text)
+        self.assertIn("rm -f \"$BUNDLE/rclone-beta.json\"", text)
+
+    def test_librclone_standalone_gate_covers_all_four(self):
+        text = read(".github/workflows/librclone.yml")
+        self.assertIn("tool/build_desktop_libraries.py", text)
+        self.assertIn("tool/desktop_engines.py check-libraries", text)
+        self.assertIn("librclone_integration_test.dart", text)
+        self.assertIn(r'librclone-*.${{ matrix.ext }}', text)
+
+    def test_ci_runs_the_new_tool_tests_and_windows_fetch(self):
+        text = read(".github/workflows/ci.yml")
+        self.assertIn("python tool/test_desktop_engines.py", text)
+        self.assertIn("python tool/test_packaging.py", text)
+        self.assertIn("The four pinned Windows engines fetch", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -138,6 +138,16 @@ if(EXISTS "${LIBRCLONE_SO}")
     COMPONENT Runtime)
 endif()
 
+# The older librclone versions (engines/librclone-vX.Y.Z.so) built by
+# tool/build_desktop_libraries.py, into <bundle>/engines beside the app. The
+# programs, engines.json and licences are added by tool/desktop_engines.py.
+set(LIBRCLONE_ENGINES "${CMAKE_CURRENT_SOURCE_DIR}/librclone/engines")
+if(EXISTS "${LIBRCLONE_ENGINES}")
+  install(DIRECTORY "${LIBRCLONE_ENGINES}/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/engines"
+    COMPONENT Runtime)
+endif()
+
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"

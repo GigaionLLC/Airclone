@@ -243,10 +243,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, out: app/windows/librclone/librclone.dll, artifact: librclone-windows }
-          - { os: macos-latest, out: app/macos/librclone/librclone.dylib, artifact: librclone-macos }
-          - { os: ubuntu-latest, out: app/linux/librclone/librclone.so, artifact: librclone-linux }
-          - { os: ubuntu-24.04-arm, out: app/linux/librclone/librclone.so, artifact: librclone-linux-arm64 }
+          - { os: windows-latest, platform: windows, dir: app/windows/librclone, artifact: librclone-windows }
+          - { os: macos-latest, platform: macos, dir: app/macos/librclone, artifact: librclone-macos }
+          - { os: ubuntu-latest, platform: linux, dir: app/linux/librclone, artifact: librclone-linux }
+          - { os: ubuntu-24.04-arm, platform: linux, dir: app/linux/librclone, artifact: librclone-linux-arm64 }
     runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -256,22 +256,41 @@ jobs:
         # cache:false — no committed go.sum (the build script synthesizes the
         # pinning module in /tmp), so the default cache lookup warns + caches nothing.
         with: { go-version: 'stable', cache: false }
+      - name: Go version for the cache key
+        id: go
+        shell: bash
+        run: echo "version=$(go version | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      # The key names the Go version, the build script and the pinned list, so
+      # a cached library is only reused for exactly the same build. A cached
+      # file is still started below and must say its pinned version.
+      - name: Keep libraries built from the same pins
+        uses: actions/cache@v6
+        with:
+          path: ${{ matrix.dir }}
+          key: librclone-${{ matrix.artifact }}-${{ steps.go.outputs.version }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
       - name: Set up mingw-w64 (cgo compiler)
         if: runner.os == 'Windows'
         uses: ./.github/actions/ensure-mingw
-      - name: Build librclone (Windows)
+      - name: Build librclone for all four pinned rclone versions (Windows)
         if: runner.os == 'Windows'
         working-directory: .
         shell: pwsh
-        run: ./dev/desktop/build-librclone.ps1
-      - name: Build librclone (macOS/Linux)
+        run: python tool/build_desktop_libraries.py --platform windows --out "${{ matrix.dir }}" --reuse
+      - name: Build librclone for all four pinned rclone versions (macOS/Linux)
         if: runner.os != 'Windows'
         working-directory: .
-        run: bash dev/desktop/build-librclone.sh
+        run: python3 tool/build_desktop_libraries.py --platform ${{ matrix.platform }} --out "${{ matrix.dir }}" --reuse
+      - name: Every built library says its pinned version
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then py=python; else py=python3; fi
+          "$py" tool/desktop_engines.py check-libraries --platform ${{ matrix.platform }} --out "${{ matrix.dir }}"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.out }}
+          path: ${{ matrix.dir }}
           if-no-files-found: error
 
   windows:
@@ -390,42 +409,16 @@ jobs:
             }
           }
           Get-ChildItem $rel -Filter '*140*.dll' | ForEach-Object { Write-Output "bundled MSVC runtime: $($_.Name) ($($_.Length) bytes)" }
-      # Bundle a SHA256-verified rclone.exe into EVERY Windows artifact (portable
-      # zip, Inno installer, AND the Store MSIX). Done HERE — before signing and
-      # packaging — so (a) the Trusted Signing step below also signs rclone.exe,
-      # and (b) all three artifacts are self-contained and never download the
-      # engine on first run. The app uses this bundled engine by default;
-      # unpackaged builds may still update it in-app, while the MSIX (detected at
-      # runtime via GetCurrentPackageFullName) never downloads — Store policy.
-      # FATAL (with download retries): a self-contained installer is the whole point
-      # now, so a bundling failure must stop the build loudly rather than silently
-      # ship an engine-less one. (This was `continue-on-error` and it HID a real bug
-      # across many releases — no artifact ever actually bundled rclone.) SHA256SUMS
-      # is read from a FILE via Get-Content, NOT `(...).Content -split`: the server's
-      # content-type made the in-memory parse yield $null, so nothing was copied.
-      - name: Bundle rclone into the Windows build (verified)
+      # Bundle ALL FOUR pinned rclone programs (the current rclone.exe beside the
+      # app and the three older ones in engines\), each checked against the
+      # archive SHA-256 AND the program SHA-256 in dev/rclone-versions.json.
+      # Done HERE — before signing and packaging — so rclone.exe is signed too
+      # and every Windows file (portable zip, Inno installer, Store MSIX) is
+      # self-contained. Fatally stops on any mismatch or missing file.
+      - name: Bundle all four rclone programs into the Windows build (pinned)
+        working-directory: .
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $ver = "${env:RCLONE_VERSION}"          # workflow-level pin, e.g. v1.74.4
-          $triple = "windows-amd64"
-          $zip = "rclone-$ver-$triple.zip"
-          $base = "https://downloads.rclone.org/$ver"
-          Invoke-WebRequest "$base/$zip" -OutFile $zip -MaximumRetryCount 3 -RetryIntervalSec 5
-          Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS.txt -MaximumRetryCount 3 -RetryIntervalSec 5
-          $expected = $null
-          foreach ($l in (Get-Content SHA256SUMS.txt)) {
-            $parts = $l -split '\s+'
-            if ($parts.Count -ge 2 -and ($parts[-1].TrimStart('*', '.', '/')) -eq $zip) { $expected = $parts[0].ToUpper(); break }
-          }
-          if (-not $expected) { throw "no checksum for $zip in SHA256SUMS" }
-          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToUpper()
-          if ($actual -ne $expected) { throw "rclone checksum mismatch (expected $expected, got $actual)" }
-          Expand-Archive $zip -DestinationPath rclone-extract -Force
-          $rel = "build/windows/x64/runner/Release"
-          Copy-Item "rclone-extract/rclone-$ver-$triple/rclone.exe" "$rel/rclone.exe" -Force
-          if (-not (Test-Path "$rel/rclone.exe")) { throw "rclone.exe was not copied into $rel" }
-          Write-Output "Bundled rclone $ver into $rel ($((Get-Item "$rel/rclone.exe").Length) bytes) for zip + installer + MSIX."
+        run: python tool/desktop_engines.py programs --triple windows-amd64 --dest app/build/windows/x64/runner/Release
       # Does nothing unless a beta is pinned. Before signing, like the step above.
       - name: Put the pinned beta of rclone in its place (test releases only)
         id: beta
@@ -451,6 +444,10 @@ jobs:
           files-folder: app/build/windows/x64/runner/Release
           files-folder-filter: exe
           files-folder-recurse: false
+      - name: Write engines/engines.json with the shipped (signed) hashes
+        working-directory: .
+        shell: pwsh
+        run: python tool/desktop_engines.py write-list --platform windows --root app/build/windows/x64/runner/Release
       - name: Package (portable zip)
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath airclone-windows-x64.zip
@@ -476,6 +473,11 @@ jobs:
             throw "airclone-cli.exe --help did not print the command help"
           }
           Write-Output "airclone-cli.exe lies beside airclone.exe in the zip and prints help"
+          # The finished zip is asked, not the build folder: hashes in
+          # engines.json must match the bytes inside, and all four versions of
+          # both kinds are really started from it.
+          python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
+          if ($LASTEXITCODE -ne 0) { throw "the finished Windows zip does not have or start every engine" }
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |
@@ -525,12 +527,28 @@ jobs:
               throw "installed airclone-cli.exe --help did not print the command help"
             }
             Write-Output "installer placed airclone-cli.exe beside airclone.exe and --help works"
+            python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
+            if ($LASTEXITCODE -ne 0) { throw "the installed copy does not have or start every engine" }
+            # A reinstall is the in-app updater's path: a file of a former
+            # engine version left in engines\ must be swept by [InstallDelete],
+            # never stay beside the new set.
+            $stale = Join-Path $dir 'engines\rclone-v1.60.0.exe'
+            Set-Content -Path $stale -Value 'stale'
+            $p2 = Start-Process -FilePath $setup `
+              -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$dir" `
+              -Wait -PassThru
+            if ($p2.ExitCode -ne 0) { throw "second installer run exited $($p2.ExitCode)" }
+            if (Test-Path $stale) { throw "installer left a stale file in engines\ on reinstall" }
+            python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
+            if ($LASTEXITCODE -ne 0) { throw "the reinstalled copy does not have or start every engine" }
+            Write-Output "installer upgrade sweeps engines\ and installs the new set"
           } finally {
             $un = Join-Path $dir 'unins000.exe'
             if (Test-Path $un) {
               Start-Process -FilePath $un `
                 -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait | Out-Null
             }
+            if (Test-Path (Join-Path $dir 'engines')) { throw "uninstaller left engines\ behind" }
             Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
           }
       - uses: actions/upload-artifact@v7
@@ -656,6 +674,8 @@ jobs:
             throw "airclone-cli.exe from the MSIX did not print the command help"
           }
           Write-Output "airclone-cli.exe is inside the MSIX beside airclone.exe and prints help"
+          python ../tool/desktop_engines.py verify --platform windows --root "$dir" --store --run
+          if ($LASTEXITCODE -ne 0) { throw "the finished MSIX does not have or start every engine, or carries a beta" }
       # Also publish the MSIX as a run artifact, so a workflow_dispatch run can
       # produce a corrected Store package (e.g. after an identity fix) WITHOUT
       # minting a new tag/release. The release upload below is tag-only.
@@ -784,35 +804,18 @@ jobs:
       # Checksum-verified against upstream's SHA256SUMS, and FATAL on any
       # failure. Shipping an unverified engine is worse than shipping none, and
       # a soft failure here would put us straight back to a silent download.
-      - name: Bundle rclone into the Linux build (verified)
-        run: |
-          set -euo pipefail
-          ver="${RCLONE_VERSION}"
-          zip="rclone-${ver}-linux-${{ matrix.rclone_arch }}.zip"
-          base="https://downloads.rclone.org/${ver}"
-          curl -fsSL --retry 3 -o "$zip" "$base/$zip"
-          curl -fsSL --retry 3 -o SHA256SUMS.txt "$base/SHA256SUMS"
-          expected="$(awk -v f="$zip" '{ n=$NF; sub(/^[*.\/]+/, "", n); if (n == f) { print $1; exit } }' SHA256SUMS.txt)"
-          [ -n "$expected" ] || { echo "no checksum for $zip in SHA256SUMS"; exit 1; }
-          actual="$(sha256sum "$zip" | awk '{print $1}')"
-          [ "$actual" = "$expected" ] || { echo "rclone checksum mismatch (expected $expected, got $actual)"; exit 1; }
-          unzip -q "$zip" -d rclone-extract
-          dest="$BUNDLE"
-          install -Dm755 "rclone-extract/rclone-${ver}-linux-${{ matrix.rclone_arch }}/rclone" "$dest/rclone"
-          # Assert the packaged output, and that it actually runs on this arch.
-          #
-          # `env -u RCLONE_VERSION` is load-bearing. rclone maps every --flag to
-          # an RCLONE_<FLAG> environment variable, so this job's own pin
-          # variable IS the env form of rclone's `--version` flag — and rclone
-          # parses that one as a bool. Running it with the variable set dies
-          # with "invalid argument \"v1.75.1\" for \"--version\" flag". The name
-          # collision is real and cost this step a CI run to find.
-          test -s "$dest/rclone" || { echo "rclone was not copied into $dest"; exit 1; }
-          env -u RCLONE_VERSION "$dest/rclone" version > "$RUNNER_TEMP/rclone-version.txt"
-          head -1 "$RUNNER_TEMP/rclone-version.txt"  # not a pipe: head ends first, and pipefail makes that a failure
-          echo "Bundled rclone $ver into $dest for the tarball, AppImage and Flatpak."
+      # All FOUR pinned versions: the current program in the bundle root and
+      # the three older ones in engines/, each checked against both pinned
+      # hashes (archive and program) in dev/rclone-versions.json.
+      - name: Bundle all four rclone programs into the Linux build (pinned)
+        run: python3 ../tool/desktop_engines.py programs --triple "linux-${{ matrix.rclone_arch }}" --dest "$BUNDLE"
+      # Kept for the Flatpak: a test release's beta may go in the direct files
+      # (tar.gz, AppImage) but never in the Flatpak (a store build).
+      - name: Keep the stable rclone for the Flatpak
+        run: cp "$BUNDLE/rclone" "$RUNNER_TEMP/rclone-stable"
       # Does nothing unless a beta is pinned.
       - name: Put the pinned beta of rclone in its place (test releases only)
+        id: beta
         run: python3 ../tool/beta_pin.py bundle --platform "linux-${{ matrix.rclone_arch }}" --dest "$BUNDLE"
       # The Web UI's interface files, for `airclone --webui` and
       # Settings -> Remote access. Built here rather than shipped as a Flutter
@@ -854,6 +857,8 @@ jobs:
           done
           dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
+      - name: Write engines/engines.json with the shipped hashes
+        run: python3 ../tool/desktop_engines.py write-list --platform linux --root "$BUNDLE"
       - name: Package
         run: tar -czf ${{ matrix.tarball }} -C $BUNDLE .
       # The AppImage, the Flatpak and the Docker image are made from the same folder.
@@ -873,6 +878,7 @@ jobs:
             *) echo "::error::airclone-cli in the tarball did not print its help"; exit 1 ;;
           esac
           echo "tarball has airclone-cli beside airclone and --help works"
+          python3 ../tool/desktop_engines.py verify --platform linux --root "$tmp" --run
       # The tarball is the raw bundle and links against libraries a desktop may
       # not have — on a stock Ubuntu 24.04 it fails to start, missing
       # libsecret-1, libmpv and libasound. The AppImage carries those with it and
@@ -919,6 +925,9 @@ jobs:
             *) echo "::error::the AppRun named airclone-cli did not print the console help"; exit 1 ;;
           esac
           echo "airclone-cli is in the AppImage and answers --help through AppRun"
+          # The finished AppImage's engines: hashes against engines.json, then
+          # all four versions of both kinds started from the extracted image.
+          python3 ../tool/desktop_engines.py verify --platform linux --root squashfs-root/usr/bin --run
           # Assert the libraries a user's distro may not have are actually INSIDE
           # the artifact. Running it here proves nothing about this: the runner
           # installed all of them to build, so the app would start either way.
@@ -975,6 +984,17 @@ jobs:
       # one a Linux user wants is a matter of how their distribution works.
       - name: Install Flatpak tooling
         run: sudo apt-get install -y flatpak flatpak-builder dbus xvfb
+      # Our own Flatpak is a store build: a test release's beta does not go in
+      # it. Put the stable program saved before the beta step back, so the
+      # tar.gz and AppImage keep the beta (direct files) and this does not.
+      - name: Keep a test beta out of the Flatpak
+        if: steps.beta.outputs.version != ''
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/rclone-stable" "$BUNDLE/rclone"
+          chmod 755 "$BUNDLE/rclone"
+          rm -f "$BUNDLE/rclone-beta.json"
+          python3 ../tool/desktop_engines.py write-list --platform linux --root "$BUNDLE"
       - name: Build Flatpak
         run: test -s ../dev/linux/build-flatpak.sh &&
           bash ../dev/linux/build-flatpak.sh
@@ -990,6 +1010,14 @@ jobs:
           flatpak run --command=sh com.gigaionllc.airclone -c \
             'test -x /app/airclone/airclone-cli && test -x /app/bin/airclone-cli' \
             || { echo "::error::the Flatpak has no airclone-cli beside the app"; exit 1; }
+          flatpak run --command=sh com.gigaionllc.airclone -c \
+            'test -f /app/airclone/engines/engines.json && test -x /app/airclone/engines/rclone-v1.75.2 && test ! -f /app/airclone/rclone-beta.json' \
+            || { echo "::error::the Flatpak does not carry the engines or carries a beta"; exit 1; }
+          # Re-read the hashes from the installed deployment (not the build
+          # folder) and start all four versions of both kinds from it.
+          root="$(find -L "$HOME/.local/share/flatpak/app/com.gigaionllc.airclone" -path '*/files/airclone' -type d | head -1)"
+          test -n "$root" || { echo "::error::installed Flatpak files not found"; exit 1; }
+          python3 ../tool/desktop_engines.py verify --platform linux --root "$root" --store --run
           help="$(flatpak run --command=airclone-cli com.gigaionllc.airclone --help)"
           case "$help" in
             *"Airclone command line."*) ;;
@@ -1280,7 +1308,7 @@ jobs:
     runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
     needs: [release, librclone, macos-cli]
     if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       # Job-level so step `if:`s can test them; empty on forks (which then build
       # ad-hoc-signed artifacts only — the tag guard below keeps releases signed).
@@ -1364,56 +1392,44 @@ jobs:
           done
           dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
-      - name: Bundle librclone into the app (Frameworks)
-        # BEFORE codesign, so the inside-out pass seals the dylib (notarization-safe).
+      - name: Bundle librclone into the app (current in Frameworks, older in engines/)
+        # BEFORE codesign, so the inside-out pass seals the dylibs (notarization-safe).
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
           lib="$APP/Contents/Frameworks/librclone.dylib"
-          mkdir -p "$APP/Contents/Frameworks"
+          mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/MacOS/engines"
           cp macos/librclone/librclone.dylib "$lib"
-          lipo -info "$lib"
-          # Not -verify_arch: newer versions of lipo refuse more than one kind there.
-          for arch in arm64 x86_64; do
-            [[ " $(lipo -archs "$lib") " == *" $arch "* ]] \
-              || { echo "::error::librclone.dylib is not for both kinds of Mac ($arch)"; exit 1; }
+          cp macos/librclone/engines/librclone-v*.dylib "$APP/Contents/MacOS/engines/"
+          for f in "$lib" "$APP/Contents/MacOS/engines"/librclone-v*.dylib; do
+            lipo -info "$f"
+            # Not -verify_arch: newer versions of lipo refuse more than one kind there.
+            for arch in arm64 x86_64; do
+              [[ " $(lipo -archs "$f") " == *" $arch "* ]] \
+                || { echo "::error::$(basename "$f") is not for both kinds of Mac ($arch)"; exit 1; }
+            done
           done
-      # The rclone PROGRAM, as in the Windows, Linux and Android files. Without it a
-      # new user's first sight of the Mac app was a card that wants to download
-      # something. It goes beside the app's own program, where
-      # RcloneEngine.bundledDesktopBinary() looks. The official files are for one
-      # kind of Mac each; joined here, before the codesign pass.
-      - name: Bundle rclone into the app (universal, verified, before codesign)
+      # The rclone PROGRAMS, as in the Windows, Linux and Android files: the
+      # current universal one beside the app and the three older universal ones
+      # in engines/, all four pinned in dev/rclone-versions.json (archive and
+      # program SHA-256 checked before lipo joins each pair of Mac slices).
+      - name: Bundle all four rclone programs into the app (universal, pinned, before codesign)
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
-          ver="$RCLONE_VERSION"
-          base="https://downloads.rclone.org/$ver"
-          work="$(mktemp -d)"
-          trap 'rm -rf "$work"' EXIT
-          curl -fsSL --retry 3 -o "$work/SHA256SUMS" "$base/SHA256SUMS"
-          for arch in arm64 amd64; do
-            zip="rclone-$ver-osx-$arch.zip"
-            curl -fsSL --retry 3 -o "$work/$zip" "$base/$zip"
-            expected="$(awk -v f="$zip" '{ n=$NF; sub(/^[*.\/]+/, "", n); if (n == f) { print $1; exit } }' "$work/SHA256SUMS")"
-            [ -n "$expected" ] || { echo "::error::no checksum for $zip in SHA256SUMS"; exit 1; }
-            actual="$(shasum -a 256 "$work/$zip" | awk '{print $1}')"
-            [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch for $zip (expected $expected, got $actual)"; exit 1; }
-            unzip -q "$work/$zip" -d "$work"
+          python3 ../tool/desktop_engines.py programs --triple osx-universal --dest "$APP/Contents/MacOS"
+          for f in "$APP/Contents/MacOS/rclone" "$APP/Contents/MacOS/engines"/rclone-v*; do
+            test -x "$f" || { echo "::error::$(basename "$f") is not executable"; exit 1; }
+            for arch in arm64 x86_64; do
+              [[ " $(lipo -archs "$f") " == *" $arch "* ]] \
+                || { echo "::error::$(basename "$f") is not for both kinds of Mac ($arch)"; exit 1; }
+            done
+            # So it can run below; the Developer ID signature replaces this one.
+            codesign --force --sign - "$f"
           done
-          dest="$APP/Contents/MacOS/rclone"
-          lipo -create "$work/rclone-$ver-osx-arm64/rclone" "$work/rclone-$ver-osx-amd64/rclone" -output "$dest"
-          chmod 755 "$dest"
-          # So it can run below; the Developer ID signature replaces this one.
-          codesign --force --sign - "$dest"
-          for arch in arm64 x86_64; do
-            [[ " $(lipo -archs "$dest") " == *" $arch "* ]] \
-              || { echo "::error::rclone is not for both kinds of Mac ($arch)"; exit 1; }
-          done
-          # Without RCLONE_VERSION, which rclone reads as its --version flag.
-          out="$(env -u RCLONE_VERSION "$dest" version)"
+          out="$(env -u RCLONE_VERSION "$APP/Contents/MacOS/rclone" version)"
           case "$out" in
-            "rclone $ver"*) echo "Bundled rclone $ver for both kinds of Mac" ;;
+            "rclone $RCLONE_VERSION"*) echo "Bundled rclone $RCLONE_VERSION for both kinds of Mac" ;;
             *) echo "::error::the bundled rclone says: $out"; exit 1 ;;
           esac
       - name: Download arm64 airclone-cli slice
@@ -1526,10 +1542,33 @@ jobs:
           codesign --force --timestamp --options runtime \
             --entitlements "$GITHUB_WORKSPACE/dev/macos/rclone.entitlements" \
             --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/rclone"
+          # The older engines in Contents/MacOS/engines: their librclone dylibs
+          # and rclone programs are nested code too, signed BEFORE the outer
+          # app is sealed. The rclone programs get the mount entitlement; the
+          # dylibs are plain loadable libraries like the current one.
+          for f in "$APP/Contents/MacOS/engines"/*; do
+            [ -f "$f" ] || continue
+            [[ "$(file -b "$f")" == *Mach-O* ]] || continue
+            case "$(basename "$f")" in
+              rclone-*)
+                codesign --force --timestamp --options runtime \
+                  --entitlements "$GITHUB_WORKSPACE/dev/macos/rclone.entitlements" \
+                  --sign "$CODESIGN_IDENTITY" "$f" ;;
+              *)
+                codesign --force --timestamp --options runtime \
+                  --sign "$CODESIGN_IDENTITY" "$f" ;;
+            esac
+          done
+          # The SHA-256 in engines.json is of the bytes as shipped: written now,
+          # after every nested engine is signed, and before the app seals it.
+          python3 ../tool/desktop_engines.py write-list --platform macos --root "$APP/Contents/MacOS"
           codesign --force --timestamp --options runtime \
             --entitlements macos/Runner/Release.entitlements \
             --sign "$CODESIGN_IDENTITY" "$APP"
           codesign --verify --strict --verbose=2 "$APP"
+      - name: Write engines/engines.json with the shipped hashes (no signing certificate)
+        if: env.HAS_SIGNING_CERT != 'true'
+        run: python3 ../tool/desktop_engines.py write-list --platform macos --root build/macos/Build/Products/Release/Airclone.app/Contents/MacOS
       - name: Verify airclone-cli in the app
         run: |
           set -euo pipefail
@@ -1566,7 +1605,8 @@ jobs:
         # Again after signing: the Hardened Runtime decides at launch.
         run: |
           set -euo pipefail
-          helper="build/macos/Build/Products/Release/Airclone.app/Contents/MacOS/rclone"
+          APP="build/macos/Build/Products/Release/Airclone.app"
+          helper="$APP/Contents/MacOS/rclone"
           out="$(env -u RCLONE_VERSION "$helper" version)"
           case "$out" in
             "rclone $RCLONE_VERSION"*) ;;
@@ -1582,8 +1622,23 @@ jobs:
             ent="$(codesign -d --entitlements :- "$helper" 2>/dev/null)"
             grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ent" \
               || { echo "::error::rclone is missing the entitlement it needs to mount"; exit 1; }
+            for f in "$APP/Contents/MacOS/engines"/rclone-v*; do
+              codesign --verify --strict --verbose=2 "$f"
+              details="$(codesign -d --verbose=4 "$f" 2>&1)"
+              grep -q 'flags=0x10000(runtime)' <<<"$details" \
+                || { echo "::error::$(basename "$f") is not signed with the hardened runtime"; exit 1; }
+              ent="$(codesign -d --entitlements :- "$f" 2>/dev/null)"
+              grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ent" \
+                || { echo "::error::$(basename "$f") is missing its mount entitlement"; exit 1; }
+            done
+            for f in "$APP/Contents/MacOS/engines"/librclone-v*.dylib; do
+              codesign --verify --strict --verbose=2 "$f"
+              details="$(codesign -d --verbose=4 "$f" 2>&1)"
+              grep -q 'flags=0x10000(runtime)' <<<"$details" \
+                || { echo "::error::$(basename "$f") is not signed with the hardened runtime"; exit 1; }
+            done
           fi
-          echo "rclone in Airclone.app starts and is signed as it should be"
+          echo "rclone in Airclone.app and the older engines start and are signed as they should be"
       - name: Package (zip)
         # ditto (not zip) preserves symlinks/metadata the way notarization expects.
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/Airclone.app airclone-macos.zip
@@ -1604,6 +1659,9 @@ jobs:
             *) echo "::error::airclone-cli extracted from the zip did not print its help"; exit 1 ;;
           esac
           echo "the zip holds Airclone.app/Contents/MacOS/airclone-cli and --help works"
+          # The finished zip, not the build folder: hashes in engines.json match
+          # the bytes inside and all four versions of both kinds start from it.
+          python3 ../tool/desktop_engines.py verify --platform macos --root "$tmp/Airclone.app/Contents/MacOS" --run
       - uses: actions/upload-artifact@v7
         with:
           name: airclone-macos
@@ -1629,12 +1687,12 @@ jobs:
         # only fast unregistered failures — a timed-out submission keeps
         # processing at Apple, so a later run can still staple it.
         continue-on-error: true
-        timeout-minutes: 30 # safety net only — the real guard is NOTARY_TIMEOUT
+        timeout-minutes: 45 # safety net only — the real guard is NOTARY_TIMEOUT
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NOTARY_TIMEOUT: 20m
+          NOTARY_TIMEOUT: 35m
           NOTARY_RETRIES: '2'
         run: |
           set -euo pipefail
@@ -1645,6 +1703,14 @@ jobs:
           # Rebuild the zip so the published asset carries the stapled ticket.
           rm -f airclone-macos.zip
           ditto -c -k --keepParent "$APP" airclone-macos.zip
+      - name: The finished zip still has every engine and starts them
+        if: steps.notarize.outcome == 'success'
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          ditto -x -k airclone-macos.zip "$tmp"
+          python3 ../tool/desktop_engines.py verify --platform macos --root "$tmp/Airclone.app/Contents/MacOS" --run
       - name: Package DMG
         id: dmg
         if: steps.notarize.outcome == 'success'
@@ -1678,6 +1744,7 @@ jobs:
             *) echo "::error::airclone-cli from the DMG did not print its help"; exit 1 ;;
           esac
           echo "the DMG holds Airclone.app/Contents/MacOS/airclone-cli and --help works"
+          python3 ../tool/desktop_engines.py verify --platform macos --root "$mnt/Airclone.app/Contents/MacOS" --run
       - name: Notarize + staple DMG
         # Also best-effort: the app inside is already stapled, so even an
         # un-notarized DMG container passes Gatekeeper once the app is copied out.
@@ -1686,12 +1753,12 @@ jobs:
         # prompts — worth the second bounded wait.)
         if: steps.dmg.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NOTARY_TIMEOUT: 20m
+          NOTARY_TIMEOUT: 35m
           NOTARY_RETRIES: '2'
         run: |
           set -euo pipefail

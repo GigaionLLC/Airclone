@@ -13,8 +13,9 @@ What it does for an F-Droid build (after `flutter pub get`):
     prebuilt libmpv jars; the recipe builds and copies them itself;
   * turns off the dependency metadata block that Gradle adds to the APK;
   * removes the Google Play library and the code that uses it (the older
-    engines as Play modules), which is not free software; an F-Droid build has
-    no app/android/engines and so only the current engine;
+    engines as Play modules), which is not free software; an F-Droid build
+    builds all four rclone versions from source into the APK instead
+    (tool/build_android_engines.py), with no Play library;
   * removes the cloud service logo assets, which are trademarks of their
     owners and not under Airclone's license (the app falls back to its own
     cloud icon), and drops their entries from app/pubspec.yaml.
