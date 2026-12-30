@@ -454,8 +454,9 @@ jobs:
       - name: Lint the Flatpak manifest
         working-directory: .
         run: |
-          docker run --rm -v "$PWD/app/linux/flathub:/mnt" \
-            ghcr.io/flathub/flatpak-builder-lint:latest \
+          # Pinned: a new version of the linter must not stop a release day.
+          docker run --rm -v "$PWD/app/linux/flathub:/mnt:ro" \
+            ghcr.io/flathub/flatpak-builder-lint@sha256:cdcbeadb16bd4d062298fdbfc739c478e504d3d213c08eec262ed366cab41b2e \
             manifest /mnt/com.gigaionllc.airclone.yaml
 
   rclone-pin:
