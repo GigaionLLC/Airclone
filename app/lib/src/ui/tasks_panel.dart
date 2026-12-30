@@ -31,6 +31,7 @@ import '../state/task_kind.dart';
 import '../state/task_run_gate.dart';
 import '../state/backup_retention.dart';
 import 'backup_actions.dart';
+import 'two_way_off_dialog.dart';
 import 'backup_wizard.dart';
 import 'dialog_body.dart';
 import 'from_to_picker.dart';
@@ -1064,7 +1065,38 @@ class _TaskRow extends ConsumerWidget {
         (!effectiveOptions.baselineEstablished || again);
 
     try {
-      if (!needsBaseline && !reestablish) {
+      final dry = await askTwoWayOff(
+        context,
+        container.read(engineControllerProvider).client,
+        effectiveOptions,
+      );
+      if (!context.mounted || dry == false) {
+        gate.release(task.id);
+        return;
+      }
+      if (dry == true) {
+        if (needsBaseline || reestablish) {
+          await startBaselineRun(
+            container,
+            task,
+            resyncMode: again ? 'newer' : task.options.resyncMode,
+            dryRun: true,
+          );
+        } else {
+          await startClaimedTask(
+            container.read,
+            task,
+            effectiveOptions.copyWith(dryRun: true),
+          );
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Trying "${displayName(task.name)}"; nothing is changed',
+            ),
+          ),
+        );
+      } else if (!needsBaseline && !reestablish) {
         await startClaimedTask(container.read, task, effectiveOptions);
         messenger.showSnackBar(
           SnackBar(content: Text('Started "${displayName(task.name)}"')),

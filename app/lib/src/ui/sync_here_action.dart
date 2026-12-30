@@ -19,6 +19,7 @@ import 'op_failure.dart';
 import 'sync_preview_dialog.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
+import 'two_way_off_dialog.dart';
 
 /// True while a [runMarkedSyncInto] call is in flight, so a double right-click
 /// cannot stack two option dialogs or dispatch the same sync twice. Mirrors the
@@ -202,11 +203,19 @@ Future<void> runMarkedSyncInto(
       // An ad-hoc pair has no baseline, so TransferService would silently fire
       // --resync — the run that lets one side overwrite the other on conflict.
       // Same trap the two-pane flow documents; same confirm.
-      final choice = await showBisyncBaselineConfirm(
+      final dry = await askTwoWayOff(
         context,
-        path1Label: src.label,
-        path2Label: dstLabel,
+        ref.read(engineControllerProvider).client,
+        effective,
       );
+      if (!context.mounted || dry == false) return;
+      final choice = dry == true
+          ? (dryRun: true)
+          : await showBisyncBaselineConfirm(
+              context,
+              path1Label: src.label,
+              path2Label: dstLabel,
+            );
       if (choice == null) return;
       if (choice.dryRun) effective = effective.copyWith(dryRun: true);
     }

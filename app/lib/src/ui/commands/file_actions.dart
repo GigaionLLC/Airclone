@@ -29,6 +29,7 @@ import '../../state/transfer_options.dart';
 import '../../state/transfer_service.dart';
 import '../../state/window_tabs.dart';
 import '../bisync_confirm.dart';
+import '../two_way_off_dialog.dart';
 import '../browser_transfer_actions.dart';
 import '../change_failure.dart';
 import '../checksum_dialog.dart';
@@ -958,12 +959,21 @@ Future<void> runAdvancedTransfer(
   // destination-folder pair, behind a baseline confirm.
   if (options.mode == TransferMode.bisync) {
     if (!context.mounted) return;
-    final choice = await showBisyncBaselineConfirm(
+    final dry = await askTwoWayOff(
       context,
-      path1Label:
-          '${displayName(from.remote!.name)}:${displayName(from.openFolder)}',
-      path2Label: '${displayName(dstRemote.name)}:${displayName(dstPath)}',
+      ref.read(engineControllerProvider).client,
+      options,
     );
+    if (!context.mounted || dry == false) return;
+    final choice = dry == true
+        ? (dryRun: true)
+        : await showBisyncBaselineConfirm(
+            context,
+            path1Label:
+                '${displayName(from.remote!.name)}:${displayName(from.openFolder)}',
+            path2Label:
+                '${displayName(dstRemote.name)}:${displayName(dstPath)}',
+          );
     if (choice == null) return;
     await svc.transferAdvanced(
       srcRemote: from.remote!,

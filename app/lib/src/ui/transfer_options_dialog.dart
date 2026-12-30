@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
+import '../state/old_engine_guard.dart';
+import '../state/engine_controller.dart';
 import '../state/file_times.dart';
 import '../state/display_name.dart';
 
@@ -195,6 +197,12 @@ class _TransferOptionsDialogState
     }
   }
 
+  /// Why a two-way run is off with the engine in use, if it is.
+  late final Future<String?> _twoWayOffNote = twoWayOff(
+    ref.read(engineControllerProvider).client,
+    const TransferOptions(mode: TransferMode.bisync),
+  );
+
   @override
   void dispose() {
     _defaultSub?.close();
@@ -316,6 +324,7 @@ class _TransferOptionsDialogState
       children: [
         _SettingsTab(
           note: widget.note,
+          twoWayOffNote: _twoWayOffNote,
           noDetails: widget.noDetails,
           fromPhone: widget.fromPhone,
           options: _o,
@@ -476,6 +485,7 @@ class _SettingsTab extends ConsumerWidget {
     required this.useForNew,
     required this.onUseForNew,
     required this.note,
+    required this.twoWayOffNote,
     required this.noDetails,
     required this.fromPhone,
   });
@@ -484,6 +494,7 @@ class _SettingsTab extends ConsumerWidget {
 
   final ({bool from, bool to}) noDetails;
   final Future<String?>? note;
+  final Future<String?> twoWayOffNote;
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
   final bool useForNew;
@@ -516,6 +527,19 @@ class _SettingsTab extends ConsumerWidget {
         const SizedBox(height: Space.x2),
         for (final m in TransferMode.values)
           if (m != TransferMode.bisync || advanced) _modeRadio(c, m),
+        if (bisync && !options.dryRun)
+          FutureBuilder<String?>(
+            future: twoWayOffNote,
+            builder: (context, said) => said.data == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: Space.x2),
+                    child: Text(
+                      said.data!,
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                  ),
+          ),
         const SizedBox(height: Space.x4),
         if (bisync) ..._bisyncSection(c) else ..._oneWaySection(c),
       ],

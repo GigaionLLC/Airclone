@@ -13,6 +13,14 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 11:00] - Older engine: two-way sync says it is off before a first sync
+**Agent:** Claude Code (Claude Sonnet 5.6)
+**Files Modified:**
+- `app/lib/src/ui/two_way_off_dialog.dart` (new), `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_here_action.dart`, `commands/file_actions.dart`
+- `app/test/two_way_off_dialog_test.dart`
+**Database/API Changes:** None
+**Summary:** With rclone before 1.76.1, a two-way run started by hand now says that two-way sync is off before any first-sync window, the transfer window says it when Two-way is chosen, and a dry run stays possible.
+
 ## [2026-12-30 08:45] - Saved tasks title with large text
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
