@@ -72,9 +72,10 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
   computer, and [more than 70 kinds of storage](https://rclone.org/overview/) in all.
 - **Copy from one cloud to another.** Drag files across, or copy and paste them.
 - **Look before you download.** Pictures, PDFs, videos and music open inside Airclone.
-- **Back up a folder.** Choose what, where and how often. Older versions of changed files are kept.
+- **Back up a folder.** Choose what, where and how often. Every replaced version of a changed file is kept, until you clean up.
 - **Save your phone's photos** to a cloud automatically (Android).
 - **Keep two folders the same.** This is called *sync*.
+- **Choose the rclone version** on the direct Windows, Mac and Linux downloads and on Android (not from F-Droid). The store versions for Windows, Mac, iPhone and iPad, and Flathub, have no choice. [More](docs/guide/engine-versions.md)
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.
@@ -159,7 +160,7 @@ for you.
 | **Linux** (most PCs) | **[AppImage](https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-x86_64.AppImage)** · [Flatpak](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone.flatpak) · [.tar.gz](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-linux-x64.tar.gz) | |
 | **Linux on ARM** (such as Raspberry Pi 4 or 5) | **[AppImage](https://github.com/GigaionLLC/Airclone/releases/latest/download/Airclone-aarch64.AppImage)** · [Flatpak](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-aarch64.flatpak) · [.tar.gz](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-linux-arm64.tar.gz) | |
 | **Android** phone, tablet, TV | **[.apk](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-universal.apk)** · smaller: [arm64](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-arm64-v8a.apk), [arm32](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-armeabi-v7a.apk), [x86_64](https://github.com/GigaionLLC/Airclone/releases/latest/download/airclone-android-x86_64.apk) | [Google Play](https://play.google.com/store/apps/details?id=com.gigaionllc.airclone) |
-| **iPhone and iPad** (iOS 13 or newer) | [TestFlight beta](https://testflight.apple.com/join/kHRBzZnc) · [.ipa to sideload](https://github.com/GigaionLLC/Airclone/releases) | [App Store](https://apps.apple.com/app/id6790176897), one purchase with the Mac |
+| **iPhone and iPad** (iOS 15 or newer) | [TestFlight beta](https://testflight.apple.com/join/kHRBzZnc) · [.ipa to sideload](https://github.com/GigaionLLC/Airclone/releases) | [App Store](https://apps.apple.com/app/id6790176897), one purchase with the Mac |
 | **Server** | [Docker image](docs/guide/docker.md) `ghcr.io/gigaionllc/airclone` | |
 
 Not sure? Take the one in bold. [Which download to pick](docs/guide/installing.md) explains the

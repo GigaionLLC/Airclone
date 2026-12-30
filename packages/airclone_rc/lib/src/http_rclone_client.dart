@@ -536,7 +536,24 @@ class HttpRcloneClient
   @override
   Future<void> start() async {
     if (_process != null) return;
+    _starting = true;
+    try {
+      await _startEngine();
+    } finally {
+      _starting = false;
+    }
+  }
 
+  /// True while [start] runs. The engine is not listening yet, so a refused
+  /// connection is expected and is no news; [_awaitReady] reports a start that
+  /// never gets there.
+  bool _starting = false;
+
+  /// How long [start] waits for the engine to answer.
+  @visibleForTesting
+  static Duration readyTimeout = const Duration(seconds: 15);
+
+  Future<void> _startEngine() async {
     // Reap any rcd child orphaned by a prior hard exit before spawning a new one.
     await _reapPreviousRcd();
 
@@ -875,13 +892,15 @@ class HttpRcloneClient
 
   Future<void> _awaitReady() async {
     final elapsed = Stopwatch()..start();
-    while (elapsed.elapsed < const Duration(seconds: 15)) {
+    Object? last;
+    while (elapsed.elapsed < readyTimeout) {
       if (_process == null) break;
       try {
         final res = await rpc('core/version');
         _version = res['version'] as String?;
         return;
-      } catch (_) {
+      } catch (e) {
+        last = e;
         final wait = switch (elapsed.elapsedMilliseconds) {
           < 250 => 25,
           < 1000 => 75,
@@ -889,6 +908,15 @@ class HttpRcloneClient
         };
         await Future<void>.delayed(Duration(milliseconds: wait));
       }
+    }
+    // An engine that exited has its own entry, with the exit code.
+    if (_process != null) {
+      logSink(
+        RcloneLogLevel.warning,
+        'engine',
+        'the engine did not become ready',
+        detail: redactEngineLine('$last', sessionSecrets: _sessionSecrets),
+      );
     }
     throw RcloneException('start', 'rclone rcd did not become ready in time');
   }
@@ -938,6 +966,8 @@ class HttpRcloneClient
         error: RcloneException(method, 'engine not started'),
       );
     }
+    // Asked when the call is made: it may fail only after the start is over.
+    final duringStart = _starting;
     http.Response res;
     try {
       res = await sendWithConnectionRetry(
@@ -952,8 +982,10 @@ class HttpRcloneClient
               body: jsonEncode(params),
             )
             .timeout(requestTimeout),
-        onTransportFailure: (e, {required recovered}) =>
-            _noteTransportFailure(method, e, recovered: recovered),
+        onTransportFailure: (e, {required recovered}) {
+          if (duringStart) return;
+          _noteTransportFailure(method, e, recovered: recovered);
+        },
       );
     } on Object catch (e) {
       return (
