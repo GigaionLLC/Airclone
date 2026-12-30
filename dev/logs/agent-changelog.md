@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 08:45] - Saved tasks title with large text
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tasks_panel.dart`
+
+**Database/API Changes:** none
+
+**Summary:** On a narrow phone with large text the list icon stays on the title's line when New task moves under it.
+
 ## [2026-12-30 08:35] - Clean up takes the 500 oldest instead of refusing
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

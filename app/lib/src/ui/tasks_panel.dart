@@ -186,21 +186,34 @@ class _TasksDialog extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.checklist_rounded, size: 20, color: c.primary),
-                      const SizedBox(width: Space.x2),
                       Expanded(
                         // The button moves under the title when both do not fit.
                         child: Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              'Saved tasks',
-                              style: TextStyle(
-                                color: c.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            // The icon stays with the title when the button
+                            // goes under them.
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.checklist_rounded,
+                                  size: 20,
+                                  color: c.primary,
+                                ),
+                                const SizedBox(width: Space.x2),
+                                Flexible(
+                                  child: Text(
+                                    'Saved tasks',
+                                    style: TextStyle(
+                                      color: c.text,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             TextButton.icon(
                               onPressed: () => _newTask(context, ref),
