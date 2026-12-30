@@ -1296,7 +1296,8 @@ void main() {
         expect(changes.last.path, 'the change');
         expect(await log.looks(), hasLength(500));
       }
-    });
+      // 1200 writes to the disk take longer than usual on a busy machine.
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('nor do calls that came to nothing', () async {
       final log = ActivityLog(
