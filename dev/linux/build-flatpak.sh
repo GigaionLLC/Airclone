@@ -14,18 +14,19 @@
 #
 # WHY IT BUILDS FROM THE PREBUILT BUNDLE. The GNOME SDK has no Flutter
 # toolchain, and teaching the manifest to fetch one so it can rebuild what CI
-# just built serves nobody for a direct download. FLATHUB WOULD DIFFER: it
-# requires an offline build from source, among other things — see
-# dev/plans/flathub-plan.md for the full list.
+# just built serves nobody for a direct download. Our own offline source recipe
+# lives in app/linux/flathub/ and is separate from this release Flatpak. It is
+# not submitted while Flathub does not accept AI-assisted packaging — see
+# dev/plans/flathub-plan.md.
 #
-# THE APP ID IS `com.gigaionllc.airclone`, AND IT IS THE ONE FLATHUB WILL GET.
-# Its domain is gigaionllc.com, which Gigaion, LLC controls, and it is already the
-# Android, iOS and macOS identifier. Flathub cannot rename an ID after
-# acceptance without a resubmission, so it does not move. It is written in
-# several files that must agree — APPLICATION_ID in linux/CMakeLists.txt (what
-# the running window reports), the manifest, and the .desktop, .metainfo.xml and
-# icon file names — or the app loses its icon in the dock;
-# app/test/linux_app_id_test.dart holds them together.
+# THE APP ID IS `com.gigaionllc.airclone`, AND IT IS ALSO THE ONE IN OUR OWN
+# SOURCE RECIPE (app/linux/flathub/). Its domain is gigaionllc.com, which
+# Gigaion, LLC controls, and it is already the Android, iOS and macOS
+# identifier. An ID cannot be renamed without a resubmission, so it does not
+# move. It is written in several files that must agree — APPLICATION_ID in
+# linux/CMakeLists.txt (what the running window reports), the manifests, and
+# the .desktop, .metainfo.xml and icon file names — or the app loses its icon
+# in the dock; app/test/linux_app_id_test.dart holds them together.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

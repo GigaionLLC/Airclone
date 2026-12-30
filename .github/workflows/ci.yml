@@ -435,6 +435,29 @@ jobs:
           pip install --quiet pyyaml
           python tool/check-workflows.py
 
+  flathub:
+    # A cheap guard for the source Flatpak recipe in app/linux/flathub/: no
+    # build, only the manifest linter and the pins/offline source lists checked
+    # against dev/rclone-versions.json and the pubspec locks. A full build is a
+    # manual release step (dev/store-release-playbook.md).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - name: Check the recipe against the pins and the locks
+        working-directory: .
+        run: |
+          pip install --quiet pyyaml
+          python tool/flathub_recipe.py check
+          python tool/test_flathub_recipe.py
+      - name: Lint the Flatpak manifest
+        working-directory: .
+        run: |
+          docker run --rm -v "$PWD/app/linux/flathub:/mnt" \
+            ghcr.io/flathub/flatpak-builder-lint:latest \
+            manifest /mnt/com.gigaionllc.airclone.yaml
+
   rclone-pin:
     # Warns (never fails) when the Android rclone pin drifts between its two
     # definition sites, or falls behind the latest upstream release — rclone

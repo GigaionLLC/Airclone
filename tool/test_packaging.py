@@ -160,6 +160,13 @@ class Release(unittest.TestCase):
         self.assertIn("python tool/test_packaging.py", text)
         self.assertIn("The four pinned Windows engines fetch", text)
 
+    def test_ci_checks_the_source_flatpak_recipe_cheaply(self):
+        text = read(".github/workflows/ci.yml")
+        self.assertIn("python tool/flathub_recipe.py check", text)
+        self.assertIn("python tool/test_flathub_recipe.py", text)
+        self.assertIn("flatpak-builder-lint", text)
+        self.assertIn("manifest /mnt/com.gigaionllc.airclone.yaml", text)
+
 
 if __name__ == "__main__":
     unittest.main()
