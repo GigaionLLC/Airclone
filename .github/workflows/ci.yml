@@ -258,6 +258,35 @@ jobs:
           AIRCLONE_WINDOWS_GUARD="$ver" \
             AIRCLONE_RCLONE="$(cygpath -m "$work/extract/rclone-${ver}-windows-amd64/rclone.exe")" \
             flutter test test/old_engine_guard_windows_test.dart
+      - name: The four pinned Windows engines fetch, verify and say their versions
+        # The packaging path on Windows, beside the guard test above: all four
+        # programs are downloaded with both pinned SHA-256 checks, and each one
+        # is started to confirm it says its own version.
+        if: runner.os == 'Windows'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          msys="$(mktemp -d)"
+          win="$(cygpath -m "$msys")"
+          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win"
+          python - "$win" <<'PY'
+          import json, os, subprocess, sys
+          dest = sys.argv[1]
+          data = json.load(open('dev/rclone-versions.json'))
+          versions = [data['current']['version']] + [v['version'] for v in data['older']]
+          for version in versions:
+              path = os.path.join(dest, 'rclone.exe' if version == versions[0]
+                                  else os.path.join('engines', f'rclone-{version}.exe'))
+              env = {k: v for k, v in os.environ.items() if k != 'RCLONE_VERSION'}
+              env['RCLONE_CONFIG'] = os.devnull
+              out = subprocess.run([path, 'version'], capture_output=True,
+                                   text=True, env=env, timeout=120).stdout
+              first = out.splitlines()[0].strip() if out else ''
+              assert first == f'rclone {version}', (path, first)
+              print(first, path)
+          PY
+          rm -rf "$msys"
       - name: The app changes its engine, with a real rclone
         # Here because this job has one. Without it these tests skip themselves,
         # and nothing else shows what a running archive job does when the engine
@@ -374,6 +403,14 @@ jobs:
         # test also reads the workflows: no release job may go on without its
         # library, and none may ask for our own Mac for a fork or Dependabot.
         run: python tool/test_release_engine.py
+      - name: Test the desktop engine files, hashes and checks
+        working-directory: .
+        # tool/desktop_engines.py fills engines/ and writes engines.json;
+        # tool/build_desktop_libraries.py builds the four librclone versions.
+        run: python tool/test_desktop_engines.py
+      - name: Test the packaging layout of Windows, Linux and macOS
+        working-directory: .
+        run: python tool/test_packaging.py
       - name: Test the engine version check of a release
         working-directory: .
         run: python tool/test_check_engine_version.py
