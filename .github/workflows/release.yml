@@ -1751,6 +1751,17 @@ jobs:
       # "release" carries an ephemeral/unknown key and can't update in place over
       # a previously release-signed install (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
       # Untagged/dispatch runs and forks are unaffected (they debug-sign by design).
+      # Four engines for three ABIs, and three builds that each carry them, need
+      # more than the runner may have: it promises 14 GB. None of what goes here
+      # is used by this job.
+      - name: Make room on the disk
+        if: runner.environment == 'github-hosted'
+        working-directory: .
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /usr/local/share/powershell
+          sudo docker image prune --all --force >/dev/null || true
+          df -h /
       - name: Require release signing on tagged builds
         if: startsWith(github.ref, 'refs/tags/') && env.AIRCLONE_KEYSTORE_BASE64 == ''
         run: |
@@ -1782,6 +1793,15 @@ jobs:
           python3 ../tool/build_android_engines.py \
             --ndk "$ANDROID_HOME/ndk/${NDK_VERSION}" --api "${NDK_API}"
           du -h android/app/src/main/jniLibs/*/*.so android/engines/*/*/*.so
+          # The sources and the build cache of the engines are done with.
+          go clean -cache -modcache
+          df -h /
+      # gradle.properties asks for 8 GB of heap. With that the bundle ran out of
+      # memory under a 10 GB limit and 4 GB was enough; the runner has 16.
+      - name: Give Gradle less memory
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:ReservedCodeCacheSize=512m' >> ~/.gradle/gradle.properties
       - run: flutter pub get
       # Decode the release keystore and export the AIRCLONE_* env vars that
       # build.gradle.kts reads. Skipped when the secret is absent (forks / PRs),
@@ -1869,6 +1889,9 @@ jobs:
       #
       # Open testing:  .github/workflows/publish-play.yml  (this AAB, by tag)
       # Production:    .github/workflows/promote-play.yml  (promotes that code)
+      - name: Room left after the builds
+        if: always()
+        run: df -h /
       - name: Stage for the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |

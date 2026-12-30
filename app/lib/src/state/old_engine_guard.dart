@@ -357,16 +357,28 @@ class OldEngineGuard {
         await FileSystemEntity.type(path, followLinks: false) ==
         FileSystemEntityType.link;
     var at = spot.root.replaceAll('\\', '/');
+    // `\\?\` in front of a path of Windows is looked past: behind it Windows
+    // takes a path only with `\`, and the look uses `/`.
+    if (Platform.isWindows) {
+      at = at
+          .replaceFirst(RegExp(r'^//[?.]/UNC/', caseSensitive: false), '//')
+          .replaceFirst(RegExp(r'^//[?.]/(?=[A-Za-z]:)'), '');
+    }
     while (at.length > 1 && at.endsWith('/') && !at.endsWith(':/')) {
       at = at.substring(0, at.length - 1);
     }
     // The folders of the path to the root, but not one directly in `/`, which
-    // is the system's (`/tmp` on a Mac).
+    // is the system's (`/tmp` on a Mac). On a drive of Windows every one.
     final way = at.split('/');
-    for (var i = 3; i <= way.length; i++) {
+    final first = Platform.isWindows && at.indexOf(':') == 1 ? 2 : 3;
+    for (var i = first; i <= way.length; i++) {
       if (await isLink(way.take(i).join('/'))) return true;
     }
-    for (final part in spot.below.split('/')) {
+    // There `\` parts folders too; anywhere else it is part of a name.
+    final below = Platform.isWindows
+        ? spot.below.replaceAll('\\', '/')
+        : spot.below;
+    for (final part in below.split('/')) {
       if (part.isEmpty) continue;
       at = at.endsWith('/') ? '$at$part' : '$at/$part';
       if (await isLink(at)) return true;

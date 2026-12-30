@@ -232,6 +232,30 @@ jobs:
           echo "testing against $("$bin" version | head -1)"
           AIRCLONE_RCLONE="$bin" dart test test/rcd_integration_test.dart
           echo "AIRCLONE_RCLONE=$bin" >> "$GITHUB_ENV"
+      - name: The guard for an older engine, with the links of Windows
+        # An rclone before 1.76.1 is kept away from links by the app, and only
+        # Windows has junctions. The newest older version of the app's own list,
+        # checked against the SHA256 that the list has, not one fetched with it.
+        # The test fails, and does not skip, when its Windows cases did not run.
+        if: runner.os == 'Windows'
+        working-directory: app
+        run: |
+          set -euo pipefail
+          read -r ver expected < <(python -c '
+          import json
+          data = json.load(open("../dev/rclone-versions.json"))
+          old = max(data["older"], key=lambda v: [int(n) for n in v["version"][1:].split(".")])
+          print(old["version"], old["sha256"]["windows-amd64"])' | tr -d '\r')
+          work="$(mktemp -d)"
+          zip="rclone-${ver}-windows-amd64.zip"
+          curl -fsSL --retry 3 -o "$work/$zip" "https://downloads.rclone.org/${ver}/$zip"
+          actual="$(sha256sum "$work/$zip" | awk '{print $1}')"
+          [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch (expected $expected, got $actual)"; exit 1; }
+          7z x -y -bd -o"$work/extract" "$work/$zip" >/dev/null
+          flutter pub get
+          AIRCLONE_WINDOWS_GUARD="$ver" \
+            AIRCLONE_RCLONE="$(cygpath -m "$work/extract/rclone-${ver}-windows-amd64/rclone.exe")" \
+            flutter test test/old_engine_guard_windows_test.dart
       - name: The app changes its engine, with a real rclone
         # Here because this job has one. Without it these tests skip themselves,
         # and nothing else shows what a running archive job does when the engine

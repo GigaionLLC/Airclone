@@ -73,7 +73,7 @@ abstract final class ProgramHashes {
       if (windows == null) return null;
       said = await _run('$windows\\System32\\certutil.exe', [
         '-hashfile',
-        path,
+        path.replaceAll('/', r'\'),
         'SHA256',
       ]);
     } else if (Platform.isMacOS) {
