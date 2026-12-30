@@ -5,8 +5,8 @@ Airclone 1.5.0 includes rclone 1.76.1 and the last three earlier series: 1.75.2 
 The engines come inside the app:
 
 - **Direct Windows, macOS and Linux downloads, and the Microsoft Store build:** all four programs and libraries are inside the app and the choice takes effect at once.
-- **Mac App Store:** all four libraries are inside the app. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app.
-- **iPhone and iPad:** all four engine libraries are inside the app. A different version takes effect after Airclone restarts.
+- **Mac App Store:** all four libraries are inside the app. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app. The app is about 159 MB larger zipped with all four (about 260 MB instead of 101 MB).
+- **iPhone and iPad:** all four engine libraries are inside the app. A different version takes effect after Airclone restarts. The app is about 66 MB larger with all four (about 115 MB instead of 49 MB, unsigned).
 - **Android:** the APKs from the Releases page carry all four versions; Google Play delivers an earlier one when you pick it (about 25 to 35 MB). F-Droid has the current one only.
 
 If the chosen engine is missing or cannot start, Airclone goes back to the current stable engine and shows a message. A scheduled or background run uses the same chosen engine. A beta remains available only where Airclone already permits it; see [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).

@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 23:05] - Apple engine proof numbers recorded
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/apple-engines/README.md` (new), `dev/README.md`, `wiki/core/08-core-architecture.md`, `docs/guide/engine-versions.md`
+
+**Database/API Changes:** none
+
+**Summary:** The passed Apple proof (run 52840983838, commit 2237d226) is written down per version: five Mac App Store starts took 5.06-6.18 s and added 42-46 MB RSS (mean 43.2 MB; current-only copy 5.58 s and +49 MB); five iPhone simulator starts took 0.23-0.34 s, and simulator memory is labelled as not comparable with a phone. The unsigned iPhone/iPad IPA grew by 66,342,471 bytes (114,976,211 vs 48,633,740 bytes), cross-checked against the three older engine binaries' gzip sizes; the Mac app is 159.0 MB larger zipped. The `airclone-ios-unsigned` artifact of run 52845909196 could not be downloaded without a GitHub sign-in (HTTP 401, logs gated); its public metadata reports 47,957,008 bytes.
+
 ## [2026-12-30 22:05] - Background engine starts on iOS do not leave false start markers
 
 **Agent:** DeepSeek (V4.1 Flash)

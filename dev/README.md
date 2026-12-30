@@ -74,6 +74,7 @@ actually changed in a shipped version — and you need the exact file rather tha
 | [`android/`](android/build-rclone.ps1) | `build-rclone.ps1` — local cross-compile of the Android rclone engine; the emulator setup, soak, check, TV probe and VM wrapper scripts are documented in [`android-emulator.md`](android-emulator.md). |
 | [`desktop/`](desktop/build-librclone.ps1) | `build-librclone.ps1` / `build-librclone.sh` — local builds of `librclone.dll` / `.dylib` / `.so` for the FFI engine. |
 | [`ios/`](ios/build-librclone-ios.sh) | `build-librclone-ios.sh` + `librclone_ios.go` — the iOS engines: one dynamic framework (and `.xcframework`) per rclone version, linked from a c-archive (iOS has no `c-shared`). `embed-engines.sh` is the Xcode phase that puts them in the app, `check-engines.sh` checks a built one, `clangwrap.sh` is the compiler. |
+| [`apple-engines/`](apple-engines/README.md) | The measured proof for the four engines in the Mac App Store, iPhone and iPad apps: start times, RSS (iPhone/iPad on the simulator), app and framework sizes, and what was not measured. |
 | [`brand/`](brand/make-tv-banner.py) | `make-tv-banner.py` — generates the two Android TV banners from the master icon: the 320×180 launcher tile shipped in the APK and the 1280×720 `tvBanner` uploaded to Play. Both must carry the app name; neither surface draws a label. |
 
 ---
