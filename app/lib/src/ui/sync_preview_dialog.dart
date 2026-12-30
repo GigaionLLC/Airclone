@@ -129,7 +129,8 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
                   color: c.warning,
                   label: 'Overwrite ${_n(p.wouldOverwrite.length)}',
                   detail: p.overwritesRecoverable
-                      ? 'The current versions are kept, renamed ".replaced".'
+                      ? 'The current versions are kept, with ".replaced" and the date '
+                            'in their names.'
                       : p.someMayBeSkipped
                       ? 'Some may be left alone — "skip newer" is on, and which '
                             'ones is decided per file as it runs.'

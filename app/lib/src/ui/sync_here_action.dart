@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_times.dart';
 import '../state/sync_preview.dart';
 import '../state/sync_source.dart';
 import '../state/transfer_options.dart';
@@ -101,6 +103,18 @@ Future<void> runMarkedSyncInto(
       // its destructive-Sync confirm fires from isRunNow.
       initial: const TransferOptions(mode: TransferMode.sync),
       isRunNow: true,
+      command: (o) => rcloneCmdPreview(o, src.fs, dstFs),
+      note: sizeOnlyNote(
+        ref.read(engineControllerProvider).client,
+        src.fs,
+        dstFs,
+        ref.read(fileTimesProvider),
+      ),
+      noDetails: (
+        from: refusesDetails(src.fs, ref.read(fileTimesProvider)),
+        to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
+      ),
+      fromPhone: ref.read(fileTimesProvider) != null && src.fs.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
 

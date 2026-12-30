@@ -75,6 +75,7 @@ class _Transfers implements TransferService {
     bool forceResync = false,
     bool inBackground = false,
     Future<bool> Function()? mayStart,
+    Future<void> Function(String folder)? keeping,
   }) async {
     started.add('${options.mode.name} $srcFs -> $dstFs');
     return started.length;

@@ -13,6 +13,36 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `two_way_first_sync_again_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Files written in the last 10 minutes are left alone, set files have their checksums asked for again (unconfirmed ones get the present time), and links are never followed.
+
+## [2026-12-30 05:10] - Every replaced version is kept, with its time
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `task_kind.dart`, `backup_retention.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_preview_dialog.dart`, tests, `dev/releases/v1.5.0.md`, `wiki/features/feat-backup.md`
+
+**Database/API Changes:** none; new names are `name.replaced-YYYYMMDD-HHMMSSmmm.ext`
+
+**Summary:** The fixed `.replaced` suffix let each replacement overwrite the one before. Each attempt now has its own suffix, Sync leaves stamped names alone, and cleanup counts from the stamp.
+
+## [2026-12-30 05:00] - Fixes after review of the first sync again
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `task_runner.dart`, `tasks_controller.dart`, `tasks_panel.dart`, `two_way_first_sync_again_engine_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** none
+
+**Summary:** The kept folder's name is saved before anything is replaced, or the run is refused. The time step sets only the file time (no copy, so nothing can be overwritten), and Stop ends it before the task is free again. An old size-only task says so in its row and keeps what it replaces when made anew.
+
 ## [2026-12-30 03:30] - Saved tasks row on a phone
 **Agent:** Claude Code (Claude Sonnet 5.6)
 **Files Modified:**
@@ -20,6 +50,28 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 - `app/test/task_row_narrow_test.dart`
 **Database/API Changes:** None
 **Summary:** Where a saved task's controls would squeeze its name and places, they now sit under the text, and on a short screen the notes under the list scroll with it.
+
+## [2026-12-30 00:40] - Android: files are compared by time or checksum, not by size alone
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `file_times.dart` (new), `engine_controller.dart`, `transfer_options.dart`, `transfer_service.dart`, `task_runner.dart`, `scheduler_controller.dart`, `headless_runner.dart`, `task_actions.dart`, `console_controller.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_here_action.dart`, `file_actions.dart`, `http_rclone_client.dart`, tests
+
+**Database/API Changes:** saved tasks gain `baselineHasTimes`, `keptFolders`, `comparesContents` (absent = empty/false), and a run record may carry `notice`
+
+**Review fixes:** a new kept folder for every attempt; only the task's own folders are left out; a good Retry records the baseline; the result names the folders.
+
+**Summary:** `RCLONE_LOCAL_NO_SET_MODTIME` is set only where a probe of the storage fails. Two-way tasks baselined before must make their first sync again (bisync names its listings after the setting). Refusing storage: checksum compare, or a plain "size only" note; "Keep file details" left out. rclone's "xattrs not supported" line is a notice.
+
+## [2026-12-29 22:45] - A selected file in "Copy / Move / Sync selection…" is transferred as a file
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `transfer_options.dart`, `transfer_options_dialog.dart`, `file_actions.dart`, `tasks_panel.dart`, `sync_here_action.dart`, `selected_file_transfer_engine_test.dart` (new), `transfer_options_dialog_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Since alpha.15 each selected file went to `sync/*` as a folder and failed. It now goes as its folder with filters that leave only that name (Sync runs as Copy). The "rclone cmd" tab shows commands made of the engine's paths.
 
 ## [2026-12-29 23:30] - Choose the rclone engine version (current, three earlier series, beta)
 

@@ -18,6 +18,7 @@ import '../../state/clipboard_controller.dart';
 import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
+import '../../state/file_times.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
@@ -902,6 +903,51 @@ Future<void> runAdvancedTransfer(
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
     isRunNow: true,
+    filesOnly: !whole && selected.every((s) => !s.file.isDir),
+    note: sizeOnlyNote(
+      ref.read(engineControllerProvider).client,
+      '${from.remote!.fs}${from.openFolder}',
+      '${dstRemote.fs}$dstPath',
+      ref.read(fileTimesProvider),
+    ),
+    noDetails: (
+      from: refusesDetails(
+        '${from.remote!.fs}${from.openFolder}',
+        ref.read(fileTimesProvider),
+      ),
+      to: refusesDetails(
+        '${dstRemote.fs}$dstPath',
+        ref.read(fileTimesProvider),
+      ),
+    ),
+    fromPhone:
+        ref.read(fileTimesProvider) != null &&
+        '${from.remote!.fs}${from.openFolder}'.startsWith('/'),
+    // One command for each thing that Run sends.
+    command: (o) {
+      String at(Remote r, String path) => '${r.fs}$path';
+      if (whole || o.mode == TransferMode.bisync) {
+        return rcloneCmdPreview(
+          o,
+          at(from.remote!, from.openFolder),
+          at(dstRemote, dstPath),
+        );
+      }
+      return [
+        for (final s in selected)
+          s.file.isDir
+              ? rcloneCmdPreview(
+                  o,
+                  at(from.remote!, joinPath(s.parent, s.file.name)),
+                  at(dstRemote, joinPath(dstPath, s.file.name)),
+                )
+              : rcloneCmdPreview(
+                  oneFileOnly(o, s.file.name),
+                  at(from.remote!, s.parent),
+                  at(dstRemote, dstPath),
+                ),
+      ].join('\n');
+    },
   );
   if (options == null) return;
   final svc = ref.read(transferServiceProvider);
@@ -946,6 +992,7 @@ Future<void> runAdvancedTransfer(
         dstRemote: dstRemote,
         dstPath: joinPath(dstPath, s.file.name),
         options: options,
+        isFile: !s.file.isDir,
       );
     }
     done();

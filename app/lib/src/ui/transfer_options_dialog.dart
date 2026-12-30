@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
+import '../state/file_times.dart';
 import '../state/display_name.dart';
 
 import 'package:flutter/material.dart';
@@ -32,6 +33,17 @@ Future<TransferOptions?> showTransferOptionsDialog(
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
   bool editingExisting = false,
+  // What the command tab shows, from the paths the engine is given; the labels
+  // are for reading and need not be paths.
+  String Function(TransferOptions)? command,
+  // Single files are transferred: a Sync of them deletes nothing.
+  bool filesOnly = false,
+  // What has to be known before starting, once it is worked out.
+  Future<String?>? note,
+  // Which side is a folder that file details cannot be written to.
+  ({bool from, bool to}) noDetails = (from: false, to: false),
+  // The source is this phone's storage, see [kCopiedTimesNote].
+  bool fromPhone = false,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -40,6 +52,11 @@ Future<TransferOptions?> showTransferOptionsDialog(
     initial: initial,
     isRunNow: isRunNow,
     editingExisting: editingExisting,
+    command: command,
+    filesOnly: filesOnly,
+    note: note,
+    noDetails: noDetails,
+    fromPhone: fromPhone,
   ),
 );
 
@@ -115,8 +132,19 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.initial,
     required this.isRunNow,
     required this.editingExisting,
+    required this.command,
+    required this.filesOnly,
+    required this.note,
+    required this.noDetails,
+    required this.fromPhone,
   });
 
+  final bool fromPhone;
+
+  final ({bool from, bool to}) noDetails;
+  final Future<String?>? note;
+  final String Function(TransferOptions)? command;
+  final bool filesOnly;
   final String fromLabel;
   final String toLabel;
   final TransferOptions initial;
@@ -203,8 +231,17 @@ class _TransferOptionsDialogState
     final remember = _useForNew
         ? ref.read(keepFileDetailsDefaultProvider.notifier)
         : null;
-    Navigator.of(context).pop(result);
-    if (remember != null) {
+    // A box that was not offered is not part of what was chosen. A saved task
+    // keeps its own; its runs say that they leave the details out.
+    final hidden =
+        widget.noDetails.to ||
+        result.mode == TransferMode.bisync && widget.noDetails.from;
+    Navigator.of(context).pop(
+      hidden && !widget.editingExisting
+          ? result.copyWith(keepFileDetails: false)
+          : result,
+    );
+    if (remember != null && !hidden) {
       unawaited(remember.set(result.keepFileDetails));
     }
   }
@@ -221,7 +258,8 @@ class _TransferOptionsDialogState
     final current = _current;
     if (widget.isRunNow &&
         current.mode == TransferMode.sync &&
-        !current.dryRun) {
+        !current.dryRun &&
+        !widget.filesOnly) {
       final choice = await _showSyncConfirm(context);
       if (!mounted || _closed || choice == null) return;
       _confirm(
@@ -277,6 +315,9 @@ class _TransferOptionsDialogState
     final tabs = TabBarView(
       children: [
         _SettingsTab(
+          note: widget.note,
+          noDetails: widget.noDetails,
+          fromPhone: widget.fromPhone,
           options: _o,
           onChanged: _set,
           useForNew: _useForNew,
@@ -289,7 +330,9 @@ class _TransferOptionsDialogState
           onChanged: () => setState(() {}),
         ),
         _CmdTab(
-          cmd: rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
+          cmd:
+              widget.command?.call(_current) ??
+              rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
         ),
       ],
     );
@@ -432,8 +475,15 @@ class _SettingsTab extends ConsumerWidget {
     required this.onChanged,
     required this.useForNew,
     required this.onUseForNew,
+    required this.note,
+    required this.noDetails,
+    required this.fromPhone,
   });
 
+  final bool fromPhone;
+
+  final ({bool from, bool to}) noDetails;
+  final Future<String?>? note;
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
   final bool useForNew;
@@ -449,6 +499,19 @@ class _SettingsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(Space.x5),
       children: [
+        if (note != null)
+          FutureBuilder<String?>(
+            future: note,
+            builder: (context, said) => said.data == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: Space.x4),
+                    child: Text(
+                      said.data!,
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                  ),
+          ),
         _label(c, 'Mode'),
         const SizedBox(height: Space.x2),
         for (final m in TransferMode.values)
@@ -473,6 +536,14 @@ class _SettingsTab extends ConsumerWidget {
       options.skipNewer,
       (v) => onChanged(options.copyWith(skipNewer: v)),
     ),
+    if (fromPhone)
+      Padding(
+        padding: const EdgeInsets.only(bottom: Space.x2),
+        child: Text(
+          kCopiedTimesNote,
+          style: TextStyle(color: c.textMuted, fontSize: 12),
+        ),
+      ),
     _check(
       c,
       'Skip existing files',
@@ -483,8 +554,9 @@ class _SettingsTab extends ConsumerWidget {
     _check(
       c,
       'Keep replaced files',
-      'Rename overwritten/deleted files (.replaced) instead of losing '
-          'them — makes Move/Sync recoverable (--suffix).',
+      'A file that would be overwritten or deleted is renamed instead, with '
+          '".replaced" and the date and time in its name. Every one is kept, '
+          'and each takes up space until you delete it (--suffix).',
       options.keepReplaced,
       (v) => onChanged(options.copyWith(keepReplaced: v)),
     ),
@@ -903,6 +975,16 @@ class _SettingsTab extends ConsumerWidget {
   /// beside it on a wide dialog and below it on a phone.
   Widget _keepFileDetails(AircloneColors c) => LayoutBuilder(
     builder: (context, constraints) {
+      if (noDetails.to ||
+          options.mode == TransferMode.bisync && noDetails.from) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.x2),
+          child: Text(
+            kNoFileDetails,
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        );
+      }
       final keep = _check(
         c,
         'Keep file details (metadata)',

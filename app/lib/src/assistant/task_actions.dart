@@ -9,6 +9,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_times.dart';
 import '../state/name_conflict.dart';
 import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
@@ -146,6 +147,17 @@ Future<Found> runTask(
       'start it in Airclone.',
     );
   }
+  if (needsFirstSyncAgain(
+    options,
+    task.srcFs,
+    task.dstFs,
+    read(fileTimesProvider),
+  )) {
+    throw _refused(
+      'Since an update of Airclone this task needs its first sync again. The '
+      'user has to start it in Airclone.',
+    );
+  }
   // Read anew each time: from an empty folder a Sync deletes everything.
   final empty = await read(fileOpsProvider).isRootEmpty(task.srcFs);
   if (empty == null) throw const AssistantError(AssistantCode.notFound);
@@ -276,7 +288,7 @@ Future<_Effect> _tryOut(
     task.srcFs,
     task.dstFs,
     config: previewConfig(options),
-    filter: filterBlock(options),
+    filter: runFilter(options),
     job: job,
   );
   if (stop.stopped) throw AssistantError(stop.why!);

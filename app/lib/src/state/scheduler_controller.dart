@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'engine_controller.dart';
+import 'file_times.dart';
 import 'file_ops.dart';
 import 'poll_cadence.dart';
 import 'jobs_controller.dart';
@@ -13,6 +14,7 @@ import 'scheduler_pause.dart';
 import 'scheduler_registration.dart';
 import 'task_kind.dart';
 import 'task_run_gate.dart';
+import 'task_runner.dart' show kNeedsFirstSyncAgain;
 import 'task_schedule.dart';
 import 'tasks_controller.dart';
 import 'transfer_options.dart';
@@ -78,11 +80,13 @@ List<TransferTask> dueTasks(
   List<TransferTask> tasks,
   DateTime now, {
   Set<String> running = const {},
+  FileTimes? times,
 }) => [
   for (final t in tasks)
     if (t.schedule != null &&
         !(t.options.mode == TransferMode.bisync &&
             !t.options.baselineEstablished) &&
+        !needsFirstSyncAgain(t.options, t.srcFs, t.dstFs, times) &&
         !running.contains(t.id) &&
         isDue(t.schedule!, now: now, lastRun: t.lastRun))
       t,
@@ -136,7 +140,28 @@ class SchedulerController extends Notifier<SchedulerStatus> {
     // Before tasks hydrate from disk the list is empty, so a cold boot fires
     // nothing here regardless of engine state.
     final all = ref.read(tasksProvider);
-    final due = dueTasks(all, now);
+    final times = ref.read(fileTimesProvider);
+    for (final t in dueTasks(all, now)) {
+      // Not run, and said in its history once: it stays due at every tick.
+      if (needsFirstSyncAgain(t.options, t.srcFs, t.dstFs, times) &&
+          t.history.firstOrNull?.error != kNeedsFirstSyncAgain) {
+        unawaited(
+          ref
+              .read(tasksProvider.notifier)
+              .recordRun(
+                t.id,
+                TaskRunRecord(
+                  at: now,
+                  ok: false,
+                  error: kNeedsFirstSyncAgain,
+                  duration: Duration.zero,
+                ),
+                onlyOnce: true,
+              ),
+        );
+      }
+    }
+    final due = dueTasks(all, now, times: times);
 
     // Engine not ready (still starting, config locked, or crashed): we can't run
     // anything now. Rather than silently dropping a due slot — which used to fail
@@ -161,6 +186,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
       all,
       now,
       running: ref.read(taskRunGateProvider).keys.toSet(),
+      times: times,
     );
     final busy = {
       for (final t in due)
@@ -413,7 +439,7 @@ Future<Job?> recordRunOutcome({
     return same && row.isFinished ? row : first;
   }
 
-  void record({required bool ok, String? error, int? bytes}) {
+  void record({required bool ok, String? error, int? bytes, String? notice}) {
     // Every terminal path in this function goes through here, which is why the
     // circuit breaker hooks it rather than the call sites: a future platform
     // cannot add a path that skips the check without also skipping history.
@@ -426,6 +452,7 @@ Future<Job?> recordRunOutcome({
         error: (error != null && error.isNotEmpty) ? error : null,
         duration: now().difference(start),
         bytes: (bytes != null && bytes > 0) ? bytes : null,
+        notice: notice ?? localJob()?.notice,
       ),
     );
   }

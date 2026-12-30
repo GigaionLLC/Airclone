@@ -11,6 +11,7 @@ import '../quick/quick_client.dart';
 import '../jobs_controller.dart';
 import 'console_command.dart';
 import 'console_folder.dart';
+import '../file_times.dart';
 import 'console_rc_translate.dart';
 import 'console_redaction.dart';
 import 'rclone_commands.dart';
@@ -209,7 +210,15 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
       // core/command re-execs a FRESH rclone that does NOT inherit the parent's
       // `--config`, so the engine's own config path is pinned onto the argv —
       // see [withConfigArg]. RCLONE_CONFIG_PASS is already inherited via env.
-      final args = withConfigArg(cmd, await client.engineConfigPath());
+      final times = consoleTimes(
+        cmd.verb,
+        cmd.args,
+        ref.read(fileTimesProvider),
+      );
+      final args = [
+        ...withConfigArg(cmd, await client.engineConfigPath()),
+        ...times.add,
+      ];
       final safe = redactedPreview(cmd);
       final jobs = ref.read(jobsControllerProvider.notifier);
       final job = jobs.add(
@@ -221,6 +230,9 @@ class ConsoleController extends FamilyNotifier<ConsoleState, String> {
       // A jobs-panel Stop on this row routes to our stream cancel.
       jobs.registerCancel(job.id, stop);
       _append('› $safe', ConsoleLineKind.input);
+      if (times.note case final note?) {
+        _append(note, ConsoleLineKind.system);
+      }
       _jobId = job.id;
       _stopRequested = false;
       state = state.copyWith(running: true, draft: '');
