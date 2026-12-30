@@ -46,11 +46,7 @@ void main() {
         'a:',
         'b:',
       );
-      for (final k in [
-        'conflictResolve',
-        'conflictLoser',
-        'conflictSuffix',
-      ]) {
+      for (final k in ['conflictResolve', 'conflictLoser', 'conflictSuffix']) {
         expect(dft.params.containsKey(k), isFalse, reason: k);
       }
       // Always there: an older rclone takes it for 0 over rc.
