@@ -87,6 +87,15 @@ Future<int> startClaimedTask(
 /// claimed. Only its own success marks the baseline made, and never that of a
 /// dry run: a wrong "made" is worse than another resync.
 ///
+/// Whether [task] was made before two-way runs compared contents, on a phone
+/// that does not allow file times to be set: it compares sizes and nothing
+/// else.
+bool comparesSizeOnly(TransferTask task, FileTimes? times) =>
+    task.options.mode == TransferMode.bisync &&
+    task.options.baselineEstablished &&
+    !task.options.comparesContents &&
+    sizeMayBeAll(task.srcFs, task.dstFs, times);
+
 /// Watched through [app], as the run outlives the dialog it was started from.
 ///
 /// A first sync that is made again, because the times of files mean something
@@ -116,7 +125,9 @@ Future<void> startBaselineRun(
       comparesContents: contents,
       resyncMode: resyncMode,
       dryRun: dryRun,
-      keepsReplaced: again,
+      // Also when an old task is made anew to compare more than sizes: a
+      // newer time can be that of an old copy there too.
+      keepsReplaced: again || comparesSizeOnly(task, times),
     ),
     forceResync: true,
     // Left out from now on, however this attempt ends.
@@ -126,15 +137,16 @@ Future<void> startBaselineRun(
           .where((t) => t.id == task.id)
           .firstOrNull;
       if (now == null) return;
-      app
+      final saved = await app
           .read(tasksProvider.notifier)
-          .update(
+          .updateSaved(
             now.copyWith(
               options: now.options.copyWith(
                 keptFolders: [...now.options.keptFolders, folder],
               ),
             ),
           );
+      if (!saved) throw StateError('the saved tasks could not be written');
     },
   );
   if (!dryRun) {

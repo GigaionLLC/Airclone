@@ -20,6 +20,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 /// The engine as it is now: the old one until [swap].
 final _engine = StateProvider<RcloneClient?>((ref) => null);
@@ -95,6 +96,8 @@ void main() {
           overrides: [engineControllerProvider.overrideWith(_Ready.new)],
         );
         addTearDown(c.dispose);
+        // The supervisor of a run looks once more after its job has ended.
+        addTearDown(() => Future<void>.delayed(const Duration(seconds: 3)));
         c.read(_engine.notifier).state = old;
         c.read(fileTimesProvider.notifier).state = FileTimes.refused;
         await c.read(tasksProvider.notifier).ready;
@@ -377,6 +380,185 @@ void main() {
         update();
       }
 
+      /// Ends when the job is over in any way.
+      Future<Job> over(int id) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 60));
+        while (DateTime.now().isBefore(deadline)) {
+          final job = c.read(jobsControllerProvider.notifier).jobOf(id)!;
+          if (job.isFinished) return job;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        fail('the job did not end');
+      }
+
+      /// A task of the old engine with a file that both sides hold, the phone
+      /// with the time of its copy.
+      Future<void> oldPair() async {
+        write('pc/same.txt', 'the same', at(8));
+        save();
+        expect((await first('path1')).status, JobStatus.success);
+        file('phone/same.txt').setLastModifiedSync(at(20));
+        update();
+      }
+
+      TransferService service() => c.read(transferServiceProvider);
+
+      test('only the time is set, and nothing is kept for it', () async {
+        await oldPair();
+        final exact = DateTime(2026, 3, 1, 8, 0, 0, 750);
+        file('pc/same.txt').setLastModifiedSync(exact);
+        final done = await first('newer');
+        expect(done.status, JobStatus.success, reason: done.error);
+        expect(
+          file('pc/same.txt').lastModifiedSync().difference(exact).inSeconds,
+          0,
+        );
+        expect(
+          file('phone/same.txt').lastModifiedSync().difference(exact).inSeconds,
+          0,
+        );
+        expect(kept('phone', 'same.txt'), isNull);
+        expect(kept('pc', 'same.txt'), isNull);
+        expect((await run()).status, JobStatus.success);
+      });
+
+      for (final (moment, hook) in [
+        ('after it was listed', true),
+        ('before the sync', false),
+      ]) {
+        test('a file changed $moment loses no version', () async {
+          await oldPair();
+          Future<void> change() async =>
+              write('phone/same.txt', 'changed meanwhile', at(21));
+          if (hook) {
+            service().trueTimesListed = change;
+          } else {
+            service().trueTimesSet = change;
+          }
+          final done = await first('newer');
+          expect(done.status, JobStatus.success, reason: done.error);
+          expect(read('phone/same.txt'), 'changed meanwhile');
+          expect(read('pc/same.txt'), 'changed meanwhile');
+          expect(kept('pc', 'same.txt'), 'the same');
+        });
+      }
+
+      test('Stop keeps the task taken until the step is over', () async {
+        await oldPair();
+        var looked = false;
+        service().trueTimesListed = () async {
+          final id = newest();
+          final jobs = c.read(jobsControllerProvider.notifier);
+          await jobs.stop(id);
+          expect(jobs.jobOf(id)!.isFinished, isFalse);
+          expect(c.read(taskRunGateProvider.notifier).isRunning('t'), isTrue);
+          await service().retry(id);
+          looked = true;
+        };
+        await c.read(taskRunGateProvider.notifier).tryClaim('t');
+        await startBaselineRun(c, task(), resyncMode: 'newer', dryRun: false);
+        final stopped = await over(newest());
+        expect(looked, isTrue);
+        expect(stopped.status, JobStatus.canceled);
+        expect(stopped.error, isNot(contains('Nothing was done')));
+        expect(file('phone/same.txt').lastModifiedSync(), at(20));
+        expect(c.read(taskRunGateProvider.notifier).isRunning('t'), isFalse);
+        expect(again(), isTrue);
+        service().trueTimesListed = null;
+        expect((await first('newer')).status, JobStatus.success);
+      });
+
+      test('Stop ends the engine at work on it', () async {
+        await oldPair();
+        // Large enough to be some seconds in the hashing.
+        for (final side in ['phone', 'pc']) {
+          file('$side/large.bin').openSync(mode: FileMode.write)
+            ..truncateSync(3 << 30)
+            ..closeSync();
+        }
+        var listed = false;
+        service().trueTimesListed = () async => listed = true;
+        await c.read(taskRunGateProvider.notifier).tryClaim('t');
+        await startBaselineRun(c, task(), resyncMode: 'newer', dryRun: false);
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        final jobs = c.read(jobsControllerProvider.notifier);
+        await jobs.stop(newest());
+        final stopped = await over(newest());
+        expect(stopped.status, JobStatus.canceled);
+        // The listing did not get through, and the engine works on nothing but
+        // the call that asks.
+        expect(listed, isFalse);
+        expect((await now.rpc('job/list'))['runningIds'], hasLength(1));
+        expect(file('phone/same.txt').lastModifiedSync(), at(20));
+      });
+
+      test('a killed app leaves the kept folder alone after all', () async {
+        await oldTask();
+        String? onDisk;
+        service().trueTimesListed = () async {
+          onDisk = (await SharedPreferences.getInstance()).getString(
+            'transfer_tasks',
+          );
+        };
+        expect((await first('newer')).status, JobStatus.success);
+        final folder = task().options.keptFolders.single;
+        // On the disk before anything was replaced.
+        expect(onDisk, contains(folder));
+        final replaced = kept('pc', 'doc.txt');
+        expect(replaced, isNotNull);
+
+        // Killed there: the next start knows only what was written by then.
+        SharedPreferences.setMockInitialValues({'transfer_tasks': onDisk!});
+        final restarted = ProviderContainer(
+          overrides: [engineControllerProvider.overrideWith(_Ready.new)],
+        );
+        addTearDown(restarted.dispose);
+        addTearDown(() => Future<void>.delayed(const Duration(seconds: 3)));
+        c = restarted;
+        c.read(_engine.notifier).state = now;
+        c.read(fileTimesProvider.notifier).state = FileTimes.kept;
+        await c.read(tasksProvider.notifier).ready;
+        expect(task().options.keptFolders, [folder]);
+        expect(again(), isTrue);
+        expect((await first('newer')).status, JobStatus.success);
+        expect(read('pc/$folder/doc.txt'), replaced);
+        expect(read('phone/$folder/doc.txt'), isNot(replaced));
+      });
+
+      test('a folder whose name cannot be saved is not used', () async {
+        await oldTask();
+        SharedPreferencesStorePlatform.instance = _Full();
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        final refused = await first('newer');
+        expect(refused.status, JobStatus.failed);
+        expect(refused.error, contains('could not be saved'));
+        expect(read('pc/doc.txt'), 'pc, first edit');
+        expect(read('phone/doc.txt'), 'phone, first edit');
+      });
+
+      test('an old size-only task is made anew keeping what it '
+          'replaces', () async {
+        write('pc/doc.txt', 'first', at(8));
+        save();
+        expect((await first('path1')).status, JobStatus.success);
+        expect(comparesSizeOnly(task(), FileTimes.refused), isFalse);
+        final old = task();
+        c
+            .read(tasksProvider.notifier)
+            .update(
+              old.copyWith(
+                options: old.options.copyWith(comparesContents: false),
+              ),
+            );
+        expect(comparesSizeOnly(task(), FileTimes.refused), isTrue);
+        expect(comparesSizeOnly(task(), FileTimes.kept), isFalse);
+        write('pc/doc.txt', 'of the pc', at(9));
+        write('phone/doc.txt', 'of the phone', at(10));
+        expect((await first('newer')).status, JobStatus.success);
+        expect(kept('pc', 'doc.txt'), 'of the pc');
+        expect(comparesSizeOnly(task(), FileTimes.refused), isFalse);
+      });
+
       test('a Retry of a broken first sync keeps every version', () async {
         await oldTask();
         lock('pc/sub', on: true);
@@ -504,3 +686,11 @@ void main() {
 }
 
 const _hourly = TaskSchedule(kind: ScheduleKind.interval, intervalMinutes: 60);
+
+/// A device with no room to save anything.
+class _Full extends InMemorySharedPreferencesStore {
+  _Full() : super.empty();
+
+  @override
+  Future<bool> setValue(String type, String key, Object value) async => false;
+}
