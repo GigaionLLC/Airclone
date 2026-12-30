@@ -1210,6 +1210,15 @@ jobs:
             -archivePath "$RUNNER_TEMP/Airclone.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             archive
+      - name: The archived app holds one engine framework per version
+        working-directory: .
+        run: |
+          set -uo pipefail
+          APP="$(find "$RUNNER_TEMP/Airclone.xcarchive/Products/Applications" \
+            -maxdepth 1 -name '*.app' | head -1)"
+          echo "app: $APP"
+          bash dev/ios/check-engines.sh "$APP"
+
       - name: Package the .ipa and check what is in it
         # Every check reads a command's output from a VARIABLE, never through
         # `| grep -q`: under pipefail, grep -q exits at the first match, the
@@ -1221,17 +1230,8 @@ jobs:
           set -euo pipefail
           app="$(find "$RUNNER_TEMP/Airclone.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
           test -d "$app" || { echo "::error::no .app in the archive"; exit 1; }
-          bin="$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-
-          # The engine is linked in statically; an IPA without it would install
-          # and then never get past "starting the engine". Same test as
-          # ios-release.yml: defined (type not U), whatever the type letter.
-          syms="$(nm -g "$bin" 2>/dev/null || true)"
-          for s in RcloneInitialize RcloneRPC RcloneFreeString; do
-            awk -v s="_$s" '$NF==s && $(NF-1)!="U" {f=1} END{exit !f}' <<<"$syms" \
-              || { echo "::error::_$s is not defined in $(basename "$bin")"; exit 1; }
-            echo "  _$s defined"
-          done
+          # The engines are embedded frameworks, one per version, and not
+          # linked into the app; the step above checked all four.
 
           # Unsigned means no identity of ours: no signing authority (an ad-hoc
           # signature has none and is harmless) and no provisioning profile.

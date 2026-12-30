@@ -81,18 +81,25 @@ class BundledEngineSource implements CheckedEngineSource {
 
   /// A build whose libraries are listed by the build itself, each at its own
   /// path, with no `engines.json` beside them. [libraries] maps a version
-  /// (`v1.75.2` and so on) to the library file and the SHA256 of its shipped
-  /// bytes, written by our build. The current library (`v1.76.1`) is included
-  /// the same way so that it is checked too.
+  /// (`v1.75.2` and so on) to the library file and optionally the SHA256 of
+  /// its shipped bytes. The current library (`v1.76.1`) is included the same
+  /// way so that it is checked too.
+  ///
+  /// A null `sha256` is for libraries in a signed app bundle (the Mac App
+  /// Store, iPhone and iPad): Apple re-signs embedded frameworks and dylibs
+  /// when they are uploaded, so a hash of the bytes we built would no longer
+  /// match. The system verifies the signature of the app and of every nested
+  /// code item; here only the listed path's presence is checked, and the
+  /// engine's own version is checked when it starts.
   BundledEngineSource.libraries(
-    Map<String, ({String path, String sha256})> libraries, {
+    Map<String, ({String path, String? sha256})> libraries, {
     String? currentLibrary,
   }) : folder = '',
        currentLibrary = currentLibrary ?? defaultLibrclonePath(),
        _fixed = _fixedLibraries(libraries);
 
-  static Map<(String, String), (String, String)> _fixedLibraries(
-    Map<String, ({String path, String sha256})> libraries,
+  static Map<(String, String), (String, String?)> _fixedLibraries(
+    Map<String, ({String path, String? sha256})> libraries,
   ) => {
     for (final MapEntry(:key, :value) in libraries.entries)
       (key, 'library'): (value.path, value.sha256),
@@ -104,7 +111,7 @@ class BundledEngineSource implements CheckedEngineSource {
   final String currentLibrary;
 
   /// The listed libraries of [BundledEngineSource.libraries], else null.
-  final Map<(String, String), (String, String)>? _fixed;
+  final Map<(String, String), (String, String?)>? _fixed;
 
   String _in(String name) => '$folder${HostPlatform.pathSeparator}$name';
 
@@ -115,15 +122,15 @@ class BundledEngineSource implements CheckedEngineSource {
   bool get canChoose =>
       _fixed?.isNotEmpty ?? File(_in(kBundledEngineList)).existsSync();
 
-  /// (version, kind) to (path, SHA256). Empty when the list is missing or
-  /// damaged.
-  Future<Map<(String, String), (String, String)>> _list() async {
+  /// (version, kind) to (path, SHA256 or null when the bundle signature is the
+  /// check). Empty when the list is missing or damaged.
+  Future<Map<(String, String), (String, String?)>> _list() async {
     if (_fixed case final fixed?) return fixed;
     try {
       final json = jsonDecode(
         await File(_in(kBundledEngineList)).readAsString(),
       );
-      final found = <(String, String), (String, String)>{};
+      final found = <(String, String), (String, String?)>{};
       for (final Object? entry
           in (json as Map<String, Object?>)['engines']! as List<Object?>) {
         if (entry case {
@@ -155,7 +162,8 @@ class BundledEngineSource implements CheckedEngineSource {
     if (entry == null) return null;
     final (path, hash) = entry;
     if (!await File(path).exists()) return null;
-    return await BetaEngines.hashOf(path) == hash ? path : null;
+    if (hash != null && await BetaEngines.hashOf(path) != hash) return null;
+    return path;
   }
 
   @override
@@ -169,7 +177,11 @@ class BundledEngineSource implements CheckedEngineSource {
   @override
   Future<bool> intact(String path) async {
     for (final (file, hash) in (await _list()).values) {
-      if (file == path) return await BetaEngines.hashOf(path) == hash;
+      if (file != path) continue;
+      if (hash != null) return await BetaEngines.hashOf(path) == hash;
+      // No hash: the list is part of a signed app bundle, and the operating
+      // system verifies the signature of every framework and dylib in it.
+      return await File(path).exists();
     }
     if (_fixed != null) {
       // A listed build knows only its listed files; another path (a program

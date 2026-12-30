@@ -35,6 +35,11 @@ on:
       # these decide what that means. A change here that broke the sandboxed
       # build would otherwise only show up on a real Mac.
       - 'app/lib/src/rclone/rclone_engine.dart'
+      - 'app/lib/src/rclone/bundled_engine_source.dart'
+      - 'app/lib/src/rclone/engine_version_source.dart'
+      - 'dev/macos/check-engines.sh'
+      - 'dev/desktop/build-librclone.sh'
+      - 'dev/desktop/build-librclone-older.sh'
       - 'packages/airclone_rc/lib/src/librclone_ffi.dart'
       # Any native macOS change: Swift cannot be compiled off a Mac, so this
       # workflow IS the compiler for it. A Swift file missing from
@@ -71,7 +76,10 @@ jobs:
 
       - name: Build librclone (the ONLY legal engine in a sandboxed build)
         working-directory: .
-        run: bash dev/desktop/build-librclone.sh
+        run: |
+          set -euo pipefail
+          bash dev/desktop/build-librclone.sh
+          bash dev/desktop/build-librclone-older.sh
 
       - run: flutter config --enable-macos-desktop
       - run: flutter pub get
@@ -90,8 +98,11 @@ jobs:
           APP="build/macos/Build/Products/Release/Airclone.app"
           test -f macos/librclone/librclone.dylib
           mkdir -p "$APP/Contents/Frameworks"
-          cp macos/librclone/librclone.dylib "$APP/Contents/Frameworks/librclone.dylib"
-          lipo -info "$APP/Contents/Frameworks/librclone.dylib"
+          cp macos/librclone/librclone*.dylib "$APP/Contents/Frameworks/"
+          for f in "$APP/Contents/Frameworks"/librclone*.dylib; do
+            lipo -info "$f"
+          done
+          bash ../dev/macos/check-engines.sh "$APP"
 
       - name: Build the sign-in probe as a sandboxed app of its own
         # It gets its OWN .app rather than riding inside Airclone.app, because

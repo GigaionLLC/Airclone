@@ -56,7 +56,7 @@ Future<void> androidWorkEntrypoint() async {
             'background isolate could not read preferences: ${e.runtimeType}',
       });
     }
-    final outcome = await runHeadlessInProcess(args);
+    final outcome = await runHeadlessInProcess(args, background: true);
     code = outcome.code;
     lines = [...outcome.diagnostics, ...outcome.summary];
   } catch (e, s) {

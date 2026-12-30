@@ -159,4 +159,99 @@ void main() {
     ProgramHashes.forget();
     expect(await engines.intact(source.currentLibrary), isFalse);
   });
+
+  test('a signed bundle lists its libraries without byte hashes', () async {
+    write('lib', 'engine');
+    final current = File('${temp.path}/current')..writeAsStringSync('engine');
+    final fixed = BundledEngineSource.libraries({
+      pin.version: (path: path('lib'), sha256: null),
+      currentEngineVersion.version: (path: current.path, sha256: null),
+    }, currentLibrary: current.path);
+    final engines = BetaEngines(temp, source: fixed);
+    expect(fixed.canChoose, isTrue);
+    expect(fixed.delivery, EngineDelivery.insideApp);
+    expect(await engines.installedLibrary(pin), path('lib'));
+    expect(await engines.installedLibrary(currentEngineVersion), current.path);
+    expect(await engines.intact(path('lib')), isTrue);
+    // The bytes are not the check; presence is. A missing file is refused.
+    write('lib', 'Apple re-signed this');
+    expect(await engines.installedLibrary(pin), path('lib'));
+    File(path('lib')).deleteSync();
+    expect(await engines.installedLibrary(pin), isNull);
+    expect(await engines.intact(path('lib')), isFalse);
+    expect(await engines.intact('${temp.path}/elsewhere'), isTrue);
+  });
+
+  test('the Apple library paths match the build scripts', () {
+    expect(
+      appleEngineLibraryPath(
+        isIOS: true,
+        macAppStore: false,
+        executable:
+            '/private/var/containers/Bundle/Application/A/Runner.app/Runner',
+        separator: '/',
+        version: 'v1.76.1',
+      ),
+      '/private/var/containers/Bundle/Application/A/Runner.app/Frameworks/'
+      'RcloneEngine.framework/RcloneEngine',
+    );
+    expect(
+      appleEngineLibraryPath(
+        isIOS: true,
+        macAppStore: false,
+        executable:
+            '/private/var/containers/Bundle/Application/A/Runner.app/Runner',
+        separator: '/',
+        version: 'v1.75.2',
+      ),
+      '/private/var/containers/Bundle/Application/A/Runner.app/Frameworks/'
+      'RcloneEngine_1_75_2.framework/RcloneEngine_1_75_2',
+    );
+    expect(
+      appleEngineLibraryPath(
+        isIOS: false,
+        macAppStore: true,
+        executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
+        separator: '/',
+        version: 'v1.76.1',
+      ),
+      '/Applications/Airclone.app/Contents/Frameworks/librclone.dylib',
+    );
+    expect(
+      appleEngineLibraryPath(
+        isIOS: false,
+        macAppStore: true,
+        executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
+        separator: '/',
+        version: 'v1.73.5',
+      ),
+      '/Applications/Airclone.app/Contents/Frameworks/librclone-1.73.5.dylib',
+    );
+    expect(
+      appleEngineLibraryPath(
+        isIOS: false,
+        macAppStore: false,
+        executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
+        separator: '/',
+        version: 'v1.76.1',
+      ),
+      isNull,
+    );
+  });
+
+  test('Apple builds list all four pinned libraries with no hash', () {
+    final libs = appleEngineLibraries(
+      isIOS: true,
+      macAppStore: false,
+      executable: '/A/Runner.app/Runner',
+      separator: '/',
+    );
+    expect(libs.keys.toList(), pinnedEngineVersions.map((p) => p.version));
+    expect(libs.values.every((v) => v.sha256 == null), isTrue);
+    expect(
+      libs['v1.73.5']!.path,
+      '/A/Runner.app/Frameworks/RcloneEngine_1_73_5.framework/'
+      'RcloneEngine_1_73_5',
+    );
+  });
 }

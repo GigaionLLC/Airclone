@@ -43,8 +43,8 @@ app/macos/librclone/
 app/linux/librclone/
 
 # iOS is the odd one out: Go cannot build c-shared there at all, so
-# dev/ios/build-librclone-ios.sh emits a STATIC c-archive packaged as an
-# .xcframework, which the Runner target -force_loads into the app binary.
+# dev/ios/build-librclone-ios.sh links one dynamic framework per rclone version
+# from a c-archive; the Runner target embeds them (dev/ios/embed-engines.sh).
 # Same rule though - it is a build artifact, not source.
 app/ios/librclone/
 

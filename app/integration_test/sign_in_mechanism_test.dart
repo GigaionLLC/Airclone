@@ -9,9 +9,9 @@ import 'package:integration_test/integration_test.dart';
 ///
 /// **Why this exists.** Unit tests prove the driver sends the right calls, and
 /// `librclone_integration_test.dart` proves rclone answers them on the desktop
-/// OSes. Neither can speak for iOS, where librclone is a STATICALLY LINKED
-/// c-archive rather than a loadable library, and where a loopback listener is
-/// the thing most likely to be refused. This runs the mechanism where it will
+/// OSes. Neither can speak for iOS, where librclone is a framework of our own
+/// linking, and where a loopback listener is the thing most likely to be
+/// refused. This runs the mechanism where it will
 /// actually run.
 ///
 /// What it proves, end to end, in-process:
@@ -33,13 +33,8 @@ void main() {
 
   testWidgets('a sign-in can start, be seen, and be cancelled', (tester) async {
     final tmp = await Directory.systemTemp.createTemp('airclone-signin');
-    // An empty libraryPath is the sentinel for "statically linked into this
-    // executable", which is the only shape iOS has.
-    final libPath = librcloneIsStaticallyLinked(Platform.operatingSystem)
-        ? ''
-        : defaultLibrclonePath();
     final client = FfiRcloneClient(
-      libraryPath: libPath,
+      libraryPath: defaultLibrclonePath(),
       configPath: '${tmp.path}${Platform.pathSeparator}rclone.conf',
     );
 

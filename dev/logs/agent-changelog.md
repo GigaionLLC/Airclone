@@ -13,6 +13,32 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 22:05] - Background engine starts on iOS do not leave false start markers
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/state/engine_controller.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/src/state/android_work_entrypoint.dart`
+- `app/test/engine_choice_library_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** A background task start (iOS BGProcessingTask / Android WorkManager) now writes its start-attempt marker only after the engine has really opened, and does not count or clear another start's leftover markers; foreground starts keep the pre-open marker. Opening the engine adds 41-45 MB RSS per version on the Mac proof (mean 42.6 MB), 1-2 MB apart across versions.
+
+## [2026-12-30 21:37] - Apple builds choose one of four rclone versions; older engines packaged for the Mac App Store
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/rclone/bundled_engine_source.dart`, `engine_version_source.dart`, `app/test/bundled_engine_source_test.dart`
+- `dev/macos/check-engines.sh` (new), `.github/workflows/mas-release.yml`, `mas-verify.yml`, `release.yml`
+- `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`, `docs/store/store-release-notes-mac.txt`, `-ios.txt`
+- `docs/guide/engine-versions.md`, `platforms.md`, `getting-started.md`, `wiki/core/08-core-architecture.md`
+
+**Database/API Changes:** none
+
+**Summary:** The Mac App Store, iPhone and iPad builds list the pinned current and three older engine libraries as `BundledEngineSource.libraries` with no byte hash: the list is compiled into the signed app, Apple re-signs the frameworks on upload, and the system signature plus the version reported at start replace the hash. MAS release builds, copies and signs the older dylibs and copies dSYMs into the archive; verification checks all four libraries and exports; release notes, review notes and guide pages name the included versions and their warning.
+
 ## [2026-12-30 11:00] - Older engine: two-way sync says it is off before a first sync
 **Agent:** Claude Code (Claude Sonnet 5.6)
 **Files Modified:**

@@ -287,57 +287,14 @@ jobs:
               archive
           fi
 
-      - name: The archived binary must still export the Go symbols
-        # See ios-verify.yml for why this matches with awk rather than
-        # `grep " T _sym$"`, and why it prints the lines whatever the verdict.
-        # In short: -force_load does not survive -dead_strip (hence the
-        # -Wl,-u,_Rclone* roots), and nm's type letter is not worth hard-coding.
+      - name: The archived app holds one engine framework per version
+        working-directory: .
         run: |
-          # `set +e` explicitly. GitHub runs every `run:` block as `bash -e {0}`,
-          # so errexit is ALREADY ON and `set -uo pipefail` does not undo it.
-          # That has now aborted three separate diagnostics in this lane, each
-          # time on a `grep` that legitimately found nothing - which is exactly
-          # the case worth reporting.
-          set +e
           set -uo pipefail
           APP="$(find "$RUNNER_TEMP/Airclone.xcarchive/Products/Applications" \
             -maxdepth 1 -name '*.app' | head -1)"
           echo "app: $APP"
-
-          defined() {  # file, symbol -> 0 when defined (type is not U)
-            nm -g "$1" 2>/dev/null \
-              | awk -v s="_$2" '$NF==s && $(NF-1)!="U" {f=1} END{exit !f}'
-          }
-
-          HOST=""
-          for f in "$APP"/*; do
-            [ -f "$f" ] || continue
-            [[ "$(file "$f" 2>/dev/null)" == *Mach-O* ]] || continue
-            echo "-- $f  ($(stat -f%z "$f") bytes, archs: $(lipo -archs "$f" 2>/dev/null)) --"
-            nm -g "$f" 2>/dev/null | grep -i rclone | sed 's/^/   /'
-            defined "$f" RcloneRPC && HOST="$f"
-          done
-
-          if [ -z "$HOST" ]; then
-            echo "::error::no Mach-O in the archived bundle defines _RcloneRPC"
-            ls -la "$APP"
-            echo "-- how the executable was linked --"
-            grep -oE '\-dead_strip|\-force_load [^ ]*librclone[^ ]*|\-u,_Rclone[A-Za-z]*' \
-              ../artifacts/ios-archive.log | sort -u | sed 's/^/   /'
-            exit 1
-          fi
-          echo "the engine is linked into: $HOST"
-
-          MISSING=0
-          for sym in RcloneInitialize RcloneFinalize RcloneRPC RcloneFreeString; do
-            if defined "$HOST" "$sym"; then
-              echo "  _${sym} defined"
-            else
-              echo "::error::_${sym} is NOT defined in the archived device binary"
-              MISSING=1
-            fi
-          done
-          exit "$MISSING"
+          bash dev/ios/check-engines.sh "$APP"
 
       - name: Export the App Store package
         if: ${{ inputs.mode != 'dry-run' }}

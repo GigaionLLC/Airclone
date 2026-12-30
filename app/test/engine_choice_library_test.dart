@@ -198,6 +198,7 @@ void main() {
       c.read(engineControllerProvider.notifier);
 
   setUp(() {
+    EngineController.backgroundTask = false;
     SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
     fakePrograms();
     support = useSupportFolder();
@@ -229,6 +230,7 @@ void main() {
     BetaEngines.hashOf = originalHashOf;
     BetaEngines.platformSource = originalSource;
     StartupProbeMemory.processAliveCheck = null;
+    EngineController.backgroundTask = false;
     // ignore: invalid_use_of_visible_for_testing_member
     ProgramHashes.forget();
   });
@@ -630,6 +632,65 @@ void main() {
       expect(attempts.single.attempt.startedAt, 99);
     },
   );
+
+  test('a background start writes no marker before the engine opens', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    var seenAtStart = <StartupAttempt>[];
+    world.onStart = (kind, path) async {
+      if (kind == 'library' && path == old.path) {
+        seenAtStart = [
+          for (final e in await StartupProbeMemory(
+            await SharedPreferences.getInstance(),
+          ).attempts())
+            e.attempt,
+        ];
+      }
+    };
+    EngineController.backgroundTask = true;
+    final c = open(4191, 99);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect(
+      seenAtStart,
+      isEmpty,
+      reason: 'a background wake leaves no marker until the engine opened',
+    );
+    expect(
+      await StartupProbeMemory(
+        await SharedPreferences.getInstance(),
+      ).attempts(),
+      isEmpty,
+    );
+  });
+
+  test('a background start does not count or clear a dead marker', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+    final deadKey = await memory.starting(
+      StartupAttempt(
+        pid: _deadPid,
+        startedAt: 1,
+        kind: 'library',
+        version: pin.version,
+        path: old.path,
+        failures: 2,
+      ),
+    );
+    EngineController.backgroundTask = true;
+    final c = open(4192, 100);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect((await choice()).series, pin.series);
+    expect((await memory.attempts()).map((e) => e.key), [deadKey]);
+  });
 
   test(
     'a chosen library that cannot be opened falls back to 1.76.1 on the next '
