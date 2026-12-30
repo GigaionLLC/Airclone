@@ -28,6 +28,7 @@ import '../state/build_flavor.dart';
 import '../state/host_platform.dart';
 import 'rclone_engine.dart';
 import 'engine_versions.dart';
+import 'program_hash.dart';
 import 'engine_version_source.dart';
 import 'rclone_version.dart';
 import 'startup_probe_memory.dart';
@@ -288,19 +289,9 @@ class BetaEngines {
       await (await here())?.intact(path) ?? true;
 
   /// The SHA256 of a file, not on the thread that draws. Null when it cannot be
-  /// read.
+  /// read. A file is read once in each process of the app, see [ProgramHashes].
   @visibleForTesting
-  static Future<String?> Function(String path) hashOf = _hash;
-
-  static Future<String?> _hash(String path) async {
-    try {
-      return await Isolate.run(
-        () async => (await sha256.bind(File(path).openRead()).first).toString(),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<String?> Function(String path) hashOf = ProgramHashes.of;
 
   Future<void> chooseSeries(String series) async {
     if (pinnedEngineForSeries(series) == null ||

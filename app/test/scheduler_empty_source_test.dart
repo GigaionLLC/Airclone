@@ -28,6 +28,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeClient implements RcloneClient {
   _FakeClient({this.listing, this.listThrows = false});
 
+  /// What `core/version` says, when it says.
+  String? version;
+
   /// What `operations/list` returns for the source, or null for "no list key".
   final List<Object?>? listing;
   final bool listThrows;
@@ -40,6 +43,9 @@ class _FakeClient implements RcloneClient {
     Map<String, dynamic>? params,
   ]) async {
     calls.add(method);
+    if (method == 'core/version' && version != null) {
+      return {'version': version};
+    }
     if (method == 'operations/list') {
       if (listThrows) throw Exception('remote is not answering');
       return {'list': listing};
@@ -218,5 +224,27 @@ void main() {
     expect(kEmptySourceRefusal, contains('source'));
     expect(kEmptySourceRefusal, contains('delete'));
     expect(kEmptySourceRefusal.endsWith('.'), isTrue);
+  });
+
+  test('two-way on an older engine: said once, and run again after', () async {
+    final client = _FakeClient()..version = 'v1.75.2';
+    final r = await tickOnce(client: client, mode: TransferMode.bisync);
+
+    expect(r.svc.dispatched, isEmpty);
+    expect(lastRun(r.c)?.error, contains('two-way sync is off'));
+    expect(r.c.read(tasksProvider).single.lastRun, isNull);
+
+    Future<void> tick() async {
+      r.c.read(schedulerProvider.notifier).tick();
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+
+    await tick();
+    expect(r.c.read(tasksProvider).single.history, hasLength(1));
+
+    client.version = 'v1.76.1';
+    await tick();
+    expect(r.svc.dispatched, hasLength(1));
+    expect(r.c.read(tasksProvider).single.lastRun, isNotNull);
   });
 }

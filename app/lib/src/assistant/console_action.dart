@@ -141,6 +141,10 @@ Future<Answer> runConsole(
     final RcloneCommand child;
     try {
       child = await host.startCommand(words, workingDirectory: cwd);
+    } on RcloneException catch (e) {
+      // Why the engine may not run it, in Airclone's own words.
+      if (!spawned.isCompleted) spawned.complete(null);
+      throw AssistantError(AssistantCode.consoleRefused, e.message);
     } catch (_) {
       if (!spawned.isCompleted) spawned.complete(null);
       throw const AssistantError(

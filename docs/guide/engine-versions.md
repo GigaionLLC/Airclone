@@ -17,9 +17,17 @@ rclone 1.76.0 and 1.76.1 closed ways in which work through a link could reach ou
 
 Files and folders without links work as usual, and so do clouds. Links on an SFTP server are handled as on 1.76.1. A drive that you mount writes through your system, which these checks do not see.
 
+From the console, the command line and saved commands, only commands that just read are run below 1.76.1: about, cat, check, cryptcheck, hashsum, help, listremotes, ls, lsd, lsf, lsjson, lsl, md5sum, ncdu, sha1sum, size, tree and version, with the command first and no switch that writes a file.
+
+Looking through a folder for links takes at most 30 seconds, and Stop ends it. A folder that is not done by then is refused.
+
+**Do not use an older version on folders that other people can write to.** Airclone looks before rclone acts, and a link put there in between gets past it. So does everything else that "known security holes" stands for.
+
+A scheduled two-way task does not run below 1.76.1. Its history says so once, and it runs by itself after you go back.
+
 ### A downloaded engine is checked every time
 
-Before Airclone starts a downloaded rclone, it compares the program with a SHA256 that is in the app. If the file has changed, it is not started and not deleted: Airclone says so, goes back to the current version, and you can choose the older one again to download it anew. This takes about a second for each start. For a beta nothing is fixed in advance, so Airclone compares with the hash it noted at the download: that finds a damaged or swapped file, but not someone who can also change that note. The engine that comes with Airclone, a program of your own and the engines inside the Android app are not checked this way.
+Before Airclone starts a downloaded rclone, it compares the program with a SHA256 that is in the app. If the file has changed, it is not started and not deleted: Airclone says so, goes back to the current version, and you can choose the older one again to download it anew. The check is made once for each file while Airclone runs, and again when the file changes. For a beta nothing is fixed in advance, so Airclone compares with the hash it noted at the download: that finds a damaged or swapped file, but not someone who can also change that note. The engine that comes with Airclone, a program of your own and the engines inside the Android app are not checked this way.
 
 A cloud set up with a newer backend may not open in an older rclone. Airclone names configured clouds it knows the chosen version cannot open before the switch: KDrive and Dosya on all three older versions, and Huawei Drive on 1.73.5. Other newer options may be missing from older versions. Switch back to the current version to use them.
 

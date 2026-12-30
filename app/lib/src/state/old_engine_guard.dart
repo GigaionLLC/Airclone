@@ -5,9 +5,15 @@
 /// So on an older engine nothing is done to a link on this computer, or through
 /// one, or to a folder that holds one. It is asked here, in front of the engine
 /// itself, so that no screen, scheduled run, command or Assistant goes around
-/// it. What cannot be found out is refused.
+/// it. A command in rclone's own words runs only when it just reads. What cannot
+/// be found out, or not in time, is refused.
+///
+/// The look comes before the engine acts, so somebody who can write in the
+/// folder could put a link there in between. That is part of what "older
+/// versions have known security holes" means, and the app says so.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone_rc/airclone_rc.dart';
@@ -15,15 +21,51 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/rclone_engine.dart';
 import 'name_conflict.dart';
 import 'remote_nature.dart';
+import 'transfer_options.dart';
 
 /// The first engine that is trusted with links.
 const kTrustedWithLinks = '1.76.1';
 
+/// Why a saved task with [options] cannot run with the engine behind [client]:
+/// it is two-way and that engine is too old for it. Null when it can, or when
+/// the engine does not say which it is; [OldEngineGuard] still stands then.
+///
+/// A schedule asks before it runs, so that the task is not counted as run and
+/// runs by itself once the engine is new enough, and its history says why once.
+Future<String?> twoWayOff(RcloneClient? client, TransferOptions options) async {
+  if (client == null || options.mode != TransferMode.bisync || options.dryRun) {
+    return null;
+  }
+  final String? version;
+  try {
+    version = await RcApi(client).core.version();
+  } catch (_) {
+    return null;
+  }
+  if (version == null ||
+      RcloneEngine.compareRcloneVersions(version, kTrustedWithLinks) >= 0) {
+    return null;
+  }
+  return 'Not run: two-way sync is off with rclone $version. It runs again by '
+      'itself once you are back on rclone $kTrustedWithLinks.';
+}
+
 /// The folder [root] on this computer, and what is asked for below it.
 typedef _Spot = ({String root, String below});
 
+/// Under this key a [Zone] says whether the one who asked has stopped, as a
+/// `bool Function()`. The look for links then ends at once.
+const kLookStopped = #airclone.lookStopped;
+
+/// What an archive of the app's own is asked about, with the words of its
+/// command under `arg`.
+const kArchiveCreate = 'airclone/archive';
+
 class OldEngineGuard {
-  OldEngineGuard(this._client);
+  OldEngineGuard(this._client, {this.limit = const Duration(seconds: 30)});
+
+  /// How long the look for links may take.
+  final Duration limit;
 
   /// The engine itself. Only what reads is asked of it here.
   final RcloneClient _client;
@@ -31,12 +73,36 @@ class OldEngineGuard {
 
   static const _way = 'Switch to rclone $kTrustedWithLinks in Settings.';
 
-  /// Console verbs that change nothing.
+  /// The only commands that run below [kTrustedWithLinks]. None of them changes
+  /// anything by itself; what a switch of theirs would write is refused apart.
   static const _reading = {
     'about', 'cat', 'check', 'cryptcheck', 'hashsum', 'help', 'listremotes',
     'ls', 'lsd', 'lsf', 'lsjson', 'lsl', 'md5sum', 'ncdu', 'sha1sum', 'size',
     'tree', 'version', //
   };
+
+  /// Switches that make a reading command write a file.
+  static const _writing = {
+    '--log-file', '--combined', '--differ', '--match', '--missing-on-src',
+    '--missing-on-dst', '--error', '--output', '--output-file',
+    '--cpuprofile', '--memprofile', //
+  };
+
+  /// Whether the command [words] only reads. The first word has to be one of the
+  /// known verbs itself: a switch before it, another verb, an alias or `rc` is
+  /// not, and neither is anything after `--`.
+  static bool _onlyReads(List<String> words) {
+    if (words.isEmpty || !_reading.contains(words.first)) return false;
+    for (final word in words.skip(1)) {
+      if (word == '--') return false;
+      if (_writing.contains(word.split('=').first)) return false;
+      // `-o` of `tree`, also among other one-letter switches.
+      if (words.first == 'tree' && RegExp('^-[^-]*o').hasMatch(word)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   /// Throws a [RcloneException] when [method] may not be run.
   Future<void> check(String method, Map<String, dynamic> params) async {
@@ -50,49 +116,115 @@ class OldEngineGuard {
     final running = version ?? 'of an unknown version';
     RcloneException no(String why) =>
         RcloneException(method, '$why Nothing was changed. $_way');
-    if (asked.twoWay) {
-      throw no('Two-way sync is not safe with rclone $running.');
+    if (asked.refused case final why?) {
+      throw no('$why with rclone $running.');
     }
-    for (final (:fs, :path, :tree) in asked.places) {
-      final bool? links;
-      try {
-        links = await _links(fs, path, tree);
-      } catch (_) {
-        throw no(
-          'Airclone cannot tell whether there are links in this, and rclone '
-          '$running is not safe with them.',
-        );
-      }
-      if (links ?? true) {
-        throw no(
-          links == null
-              ? 'Airclone cannot tell whether there are links in this, and '
-                    'rclone $running is not safe with them.'
-              : 'There is a link to another place in this, and rclone $running '
-                    'is not safe with links.',
-        );
-      }
+    final unknown =
+        'Airclone cannot tell whether there are links in this, and rclone '
+        '$running is not safe with them.';
+    final bool? links;
+    try {
+      links = await _bounded((over) async {
+        bool? all = false;
+        for (final (:fs, :path, :tree) in asked.places) {
+          final here = await _links(fs, path, tree, over);
+          if (here == true) return true;
+          if (here == null) all = null;
+        }
+        return all;
+      });
+    } on _Unfinished catch (e) {
+      throw no(
+        '${e.stopped ? 'Stopped while looking' : 'Looking'} for links '
+        '${e.stopped ? '' : 'took too long '}in this, and rclone $running is '
+        'not safe with them.',
+      );
+    } catch (_) {
+      throw no(unknown);
+    }
+    if (links == null) throw no(unknown);
+    if (links) {
+      throw no(
+        'There is a link to another place in this, and rclone $running is not '
+        'safe with links.',
+      );
     }
   }
 
-  /// What [method] would change or go through. Null when it changes nothing.
-  ({List<({String fs, String path, bool tree})> places, bool twoWay})? _asked(
-    String method,
-    Map<String, dynamic> p,
-  ) {
+  /// [look], but no longer than [limit] and not after a stop. Also when a folder
+  /// never answers, as on a share that is gone.
+  Future<T> _bounded<T>(Future<T> Function(bool Function() over) look) {
+    final stopped = Zone.current[kLookStopped] as bool Function()?;
+    final watch = Stopwatch()..start();
+    final done = Completer<T>();
+    var given = false;
+    bool over() => given;
+    void giveUp() {
+      final byUser = stopped?.call() ?? false;
+      if (!byUser && watch.elapsed < limit) return;
+      given = true;
+      if (!done.isCompleted) done.completeError(_Unfinished(byUser));
+    }
+
+    giveUp();
+    if (done.isCompleted) return done.future;
+    final beat = Timer.periodic(
+      const Duration(milliseconds: 100),
+      (_) => giveUp(),
+    );
+    look(over).then(
+      (value) {
+        giveUp();
+        if (!done.isCompleted) done.complete(value);
+      },
+      onError: (Object e, StackTrace s) {
+        if (!done.isCompleted) done.completeError(e, s);
+      },
+    );
+    return done.future.whenComplete(beat.cancel);
+  }
+
+  /// What [method] would change or go through, or why it never runs. Null when
+  /// it changes nothing.
+  ({List<({String fs, String path, bool tree})> places, String? refused})?
+  _asked(String method, Map<String, dynamic> p) {
     ({String fs, String path, bool tree}) at(
       String fs,
       String path, [
       bool tree = false,
     ]) => (fs: '${p[fs] ?? ''}', path: '${p[path] ?? ''}', tree: tree);
+    ({List<({String fs, String path, bool tree})> places, String? refused}) no(
+      String why,
+    ) => (places: const [], refused: why);
+    if (method == 'core/command') {
+      final words = [
+        '${p['command'] ?? ''}',
+        for (final a in p['arg'] is List ? p['arg'] as List : const []) '$a',
+      ];
+      // `opt` would add switches that are not among the words.
+      final opt = p['opt'];
+      return _onlyReads(words) && (opt == null || (opt is Map && opt.isEmpty))
+          ? null
+          : no(
+              'Only commands that just read are run (${_reading.join(', ')}; '
+              'the command first, its switches after it), as others are not '
+              'safe',
+            );
+    }
+    // Several calls in one, which would go by unseen.
+    if (method == 'job/batch' || method == 'backend/command') {
+      return no('This is not safe');
+    }
     if (p['dryRun'] == true) return null;
+    if (method == 'sync/bisync') return no('Two-way sync is not safe');
     final places = switch (method) {
       'operations/deletefile' ||
       'operations/rmdir' ||
       'operations/mkdir' ||
       'operations/copyurl' ||
       'operations/uploadfile' => [at('fs', 'remote')],
-      'operations/purge' || 'operations/rmdirs' => [at('fs', 'remote', true)],
+      'operations/purge' ||
+      'operations/rmdirs' ||
       'operations/delete' ||
       'mount/mount' ||
       'serve/start' => [at('fs', 'remote', true)],
@@ -106,32 +238,27 @@ class OldEngineGuard {
         if (p['_config'] case {'BackupDir': final String dir})
           (fs: dir, path: '', tree: true),
       ],
-      'sync/bisync' => <({String fs, String path, bool tree})>[],
-      'core/command' => _command([
-        '${p['command'] ?? ''}',
-        for (final a in p['arg'] is List ? p['arg'] as List : const []) '$a',
-      ]),
+      // Every word of it that is not a switch can be a place.
+      kArchiveCreate => [
+        for (final a in (p['arg'] as List).skip(1))
+          if (!'$a'.startsWith('-'))
+            (fs: '$a', path: '', tree: true)
+          else if ('$a'.contains('='))
+            (fs: '$a'.substring('$a'.indexOf('=') + 1), path: '', tree: true),
+      ],
       _ => null,
     };
-    if (places == null) return null;
-    return (places: places, twoWay: method == 'sync/bisync');
-  }
-
-  /// Every word of a command that is not a switch can be a place.
-  List<({String fs, String path, bool tree})>? _command(List<String> words) {
-    if (words.isEmpty || _reading.contains(words.first)) return null;
-    return [
-      for (final word in words.skip(1))
-        if (!word.startsWith('-'))
-          (fs: word, path: '', tree: true)
-        else if (word.contains('='))
-          (fs: word.substring(word.indexOf('=') + 1), path: '', tree: true),
-    ];
+    return places == null ? null : (places: places, refused: null);
   }
 
   /// Whether there is a link on the way to [path] in [fs], or, for a [tree],
   /// anywhere in it. Null when that cannot be told.
-  Future<bool?> _links(String fs, String path, bool tree) async {
+  Future<bool?> _links(
+    String fs,
+    String path,
+    bool tree,
+    bool Function() over,
+  ) async {
     // The mark under which rclone shows a link as a file.
     const mark = '.rclonelink';
     if (fs.contains('links=true') && path.endsWith(mark)) {
@@ -140,7 +267,7 @@ class OldEngineGuard {
     final spots = await _spots(fs, path, 0);
     if (spots == null) return null;
     for (final spot in spots) {
-      if (await _linkOn(spot, tree)) return true;
+      if (await _linkOn(spot, tree, over)) return true;
     }
     return false;
   }
@@ -219,7 +346,7 @@ class OldEngineGuard {
     return const [];
   }
 
-  Future<bool> _linkOn(_Spot spot, bool tree) async {
+  Future<bool> _linkOn(_Spot spot, bool tree, bool Function() over) async {
     Future<bool> isLink(String path) async =>
         await FileSystemEntity.type(path, followLinks: false) ==
         FileSystemEntityType.link;
@@ -247,7 +374,15 @@ class OldEngineGuard {
       at,
     ).list(recursive: true, followLinks: false)) {
       if (entry is Link) return true;
+      // Nobody waits for this any more; leaving the loop ends the listing.
+      if (over()) return false;
     }
     return false;
   }
+}
+
+/// The look ran out of time, or was [stopped].
+class _Unfinished implements Exception {
+  _Unfinished(this.stopped);
+  final bool stopped;
 }

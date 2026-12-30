@@ -1,11 +1,16 @@
 // What an rclone before 1.76.1 is not asked to do with links. The first group
 // needs no engine. The second runs the one in AIRCLONE_RCLONE, whatever its
 // version, and looks that nothing outside the folder changes.
+import 'dart:async';
 import 'dart:io';
 
+import 'package:airclone/src/assistant/errors.dart';
 import 'package:airclone/src/state/old_engine_guard.dart';
+import 'package:airclone/src/webui/webui_rc_policy.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'assistant_rig.dart';
 
 final _exe = Platform.environment['AIRCLONE_RCLONE'] ?? '';
 
@@ -170,6 +175,118 @@ void main() {
     });
   });
 
+  group('a command in the words of rclone', () {
+    Future<void> ask(List<String> words, {Object? opt}) =>
+        OldEngineGuard(_Engine('v1.75.2')).check('core/command', {
+          'command': words.first,
+          'arg': words.sublist(1),
+          'opt': ?opt,
+        });
+    final refused = throwsA(isA<RcloneException>());
+
+    test('only what just reads runs', () async {
+      for (final words in const [
+        ['version'],
+        ['ls', 'a:', '--max-depth', '1'],
+        ['lsjson', 'a:x', '-R'],
+        ['check', 'a:', 'b:', '--one-way'],
+        ['tree', 'a:', '-a'],
+      ]) {
+        await ask(words);
+      }
+    });
+
+    test('everything else is refused', () async {
+      for (final words in const [
+        ['bisync', 'a', 'b'],
+        ['bisync', 'a', 'b', '--dry-run'],
+        ['-v', 'bisync', 'a', 'b'],
+        ['--config', 'x', 'ls'],
+        ['rc', 'sync/bisync', '--loopback'],
+        ['--', 'bisync', 'a', 'b'],
+        ['ls', '--', 'a:'],
+        ['copy', 'a', 'b'],
+        ['delete', 'a'],
+        ['archive', 'create', 'a', 'b'],
+        ['BISYNC', 'a', 'b'],
+        ['ls', 'a:', '--log-file', 'way/k'],
+        ['ls', 'a:', '--log-file=way/k'],
+        ['check', 'a:', 'b:', '--combined', 'way/k'],
+        ['tree', 'a:', '-o', 'way/k'],
+        ['tree', 'a:', '-aoway/k'],
+      ]) {
+        await expectLater(ask(words), refused, reason: words.join(' '));
+      }
+      await expectLater(ask(['ls'], opt: {'log-file': 'way/k'}), refused);
+    });
+
+    test('several calls in one are refused', () async {
+      final guard = OldEngineGuard(_Engine('v1.75.2'));
+      await expectLater(guard.check('job/batch', {}), refused);
+      await expectLater(guard.check('backend/command', {}), refused);
+    });
+  });
+
+  group('the look ends', () {
+    Matcher says(String words) => throwsA(
+      isA<RcloneException>().having(
+        (e) => e.message,
+        'message',
+        contains(words),
+      ),
+    );
+
+    test('when it takes too long', () async {
+      final guard = OldEngineGuard(_Engine('v1.75.2'), limit: Duration.zero);
+      await expectLater(
+        guard.check('operations/purge', {'fs': '$d/', 'remote': 'plain'}),
+        says('took too long'),
+      );
+    });
+
+    test('when the one who asked stops', () async {
+      final guard = OldEngineGuard(_Engine('v1.75.2'));
+      await expectLater(
+        runZoned(
+          () =>
+              guard.check('operations/purge', {'fs': '$d/', 'remote': 'plain'}),
+          zoneValues: {kLookStopped: () => true},
+        ),
+        says('Stopped while looking'),
+      );
+    });
+
+    test('a huge folder, with the app going on meanwhile', () async {
+      for (var i = 0; i < 200; i++) {
+        final folder = Directory('$d/many/$i')..createSync(recursive: true);
+        for (var j = 0; j < 250; j++) {
+          File('${folder.path}/$j').createSync();
+        }
+      }
+      var beats = 0;
+      var last = DateTime.now();
+      var pause = Duration.zero;
+      final beat = Timer.periodic(const Duration(milliseconds: 5), (_) {
+        beats++;
+        final now = DateTime.now();
+        if (now.difference(last) > pause) pause = now.difference(last);
+        last = now;
+      });
+      final watch = Stopwatch()..start();
+      await OldEngineGuard(
+        _Engine('v1.75.2'),
+      ).check('operations/purge', {'fs': '$d/', 'remote': 'many'});
+      beat.cancel();
+      // ignore: avoid_print
+      print(
+        '50,000 files: ${watch.elapsedMilliseconds} ms, '
+        'longest pause ${pause.inMilliseconds} ms',
+      );
+      expect(beats, greaterThan(0));
+      expect(pause, lessThan(const Duration(milliseconds: 500)));
+    });
+  });
+
   test('1.76.1 is asked about nothing', () async {
     final guard = OldEngineGuard(_Engine('v1.76.1'));
     for (final (method, params) in onLinks()) {
@@ -206,6 +323,69 @@ void main() {
     });
     await client.rpc('operations/purge', {'fs': '$d/', 'remote': 'plain'});
     expect(Directory('$d/plain').existsSync(), isFalse);
+    expect(snapshot(), before);
+  }, skip: _exe.isEmpty ? 'AIRCLONE_RCLONE' : false);
+
+  test('the engine: two-way sync by no command, whichever way in', () async {
+    final config = File('${home.path}/r.conf')..writeAsStringSync('');
+    final client = HttpRcloneClient(
+      instanceTag: 'old-commands',
+      rclonePath: _exe,
+      configPath: config.path,
+    );
+    await client.start();
+    addTearDown(client.quit);
+    client.before = OldEngineGuard(client).check;
+    final version = (await client.rpc('core/version'))['version'] as String;
+    if (version.startsWith('v1.76.1')) return;
+    final words = ['bisync', '$d/plain', '$d/dir', '--resync'];
+    final refused = throwsA(isA<RcloneException>());
+    final before = snapshot();
+    // The console and what was saved from it.
+    for (final command in [
+      words,
+      ['-v', ...words],
+      ['rc', 'sync/bisync'],
+    ]) {
+      await expectLater(
+        client.commandStream(command.first, command.sublist(1)),
+        refused,
+      );
+      // The Assistant and airclone-cli.
+      await expectLater(client.startCommand(command), refused);
+      // The rc method itself. The Web UI never forwards it.
+      await expectLater(
+        client.rpc('core/command', {
+          'command': command.first,
+          'arg': command.sublist(1),
+        }),
+        refused,
+      );
+    }
+    // What the Web UI does forward.
+    await expectLater(
+      client.rpc('sync/bisync', {'path1': '$d/plain', 'path2': '$d/dir'}),
+      refused,
+    );
+    expect(rcPolicyFor('core/command').allowed, isFalse);
+    expect(File('$d/dir/f').existsSync(), isTrue);
+    expect(Directory('$d/dir').listSync(), hasLength(2));
+    expect(snapshot(), before);
+
+    // And through the Assistant's own console, as airclone-cli asks it.
+    final rig = AssistantRig(client);
+    await rig.consoleOn();
+    for (final command in [
+      words,
+      ['-v', ...words],
+    ]) {
+      await expectLater(
+        rig.ask('console', {'words': command, 'cwd': home.path}, by: terminal),
+        throwsA(isA<AssistantError>()),
+        reason: command.join(' '),
+      );
+    }
+    expect(Directory('$d/dir').listSync(), hasLength(2));
     expect(snapshot(), before);
   }, skip: _exe.isEmpty ? 'AIRCLONE_RCLONE' : false);
 }

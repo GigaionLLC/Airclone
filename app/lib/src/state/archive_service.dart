@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
+import '../rclone/beta_engine.dart';
 import '../rclone/rclone_engine.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'archive_command.dart';
@@ -16,6 +17,7 @@ import 'engine_controller.dart';
 import 'quick/quick_client.dart';
 import 'file_ops.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'replacement_check.dart';
@@ -309,10 +311,14 @@ class ArchiveService {
       try {
         if (_client case final client?) {
           if (engineBehind(client) case final HttpRcloneClient http) {
-            await http.before?.call('core/command', {
-              'command': cmd.args.first,
-              'arg': cmd.args.sublist(1),
-            });
+            await runZoned(
+              () async => http.before?.call(kArchiveCreate, {
+                'arg': cmd.args.sublist(1),
+              }),
+              zoneValues: {
+                kLookStopped: () => !jobs.isUnderWay(job.id, job.attempts),
+              },
+            );
           }
         }
       } on RcloneException catch (e) {
@@ -373,6 +379,10 @@ class ArchiveService {
     ];
     final Process proc;
     try {
+      // Right before the start, with nothing waited for in between.
+      if (!await BetaEngines.mayStart(rclone)) {
+        throw const ArchiveError(kEngineChanged);
+      }
       proc = await Process.start(
         rclone,
         args,
@@ -827,6 +837,10 @@ class ArchiveService {
     final args = <String>[...cmd.args, ..._configArgs()];
     final Process proc;
     try {
+      // Right before the start, with nothing waited for in between.
+      if (!await BetaEngines.mayStart(rclone)) {
+        throw const ArchiveError(kEngineChanged);
+      }
       proc = await Process.start(
         rclone,
         args,
