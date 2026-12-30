@@ -63,6 +63,7 @@ Future<bool> confirmOlderEngine(
   List<String> unavailable, {
   required bool downloads,
   bool fromStore = false,
+  bool included = false,
   int twoWayTasks = 0,
 }) async =>
     await showDialog<bool>(
@@ -90,6 +91,7 @@ Future<bool> confirmOlderEngine(
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
             '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'
+            '${included ? ' It is included in Airclone.' : ''}'
             '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
           ),
           actions: [
@@ -243,6 +245,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
             pin,
             unavailable,
             downloads: !delivered,
+            included:
+                BetaEngines.platformSource()?.delivery ==
+                EngineDelivery.insideApp,
             fromStore:
                 BetaEngines.platformSource()?.delivery == EngineDelivery.store,
             twoWayTasks: container
