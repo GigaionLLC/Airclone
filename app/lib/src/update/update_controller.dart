@@ -113,7 +113,9 @@ class UpdateFailed extends UpdateJob {
       'The update downloaded and checked out, but could not be installed. '
           'Your current version is untouched. Install it by hand from the '
           'release page instead.',
-    UpdateRefusal.tooLarge ||
+    UpdateRefusal.tooLarge =>
+      'That file is far larger than an Airclone release file should be, so '
+          'Airclone stopped and deleted it. Nothing was installed.',
     UpdateRefusal.badSignature ||
     UpdateRefusal.wrongRelease ||
     UpdateRefusal.unknownAsset ||

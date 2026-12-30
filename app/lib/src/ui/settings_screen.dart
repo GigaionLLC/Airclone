@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/rclone_engine.dart';
 import '../rclone/engine_versions.dart';
 import '../rclone/rclone_version.dart';
@@ -133,6 +132,11 @@ class SettingsContent extends ConsumerWidget {
     // Only an engine that Airclone starts itself takes them: not the one inside
     // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
     final engineChoice = ref.watch(engineChoiceAllowedProvider);
+    final libraryAvailable = ref.watch(inProcessLibraryAvailableProvider);
+    final showKindChoice = engineKindChoiceShownFor(
+      subprocessAllowed: subprocessAllowedHere,
+      libraryAvailable: libraryAvailable,
+    );
     final engineFlags =
         advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
@@ -219,8 +223,10 @@ class SettingsContent extends ConsumerWidget {
           const SizedBox(height: Space.x5),
           const _GroupHeader('Engine'),
           if (desktop) ...[
-            _EngineModeSection(),
-            const SizedBox(height: Space.x4),
+            if (showKindChoice) ...[
+              _EngineModeSection(),
+              const SizedBox(height: Space.x4),
+            ],
             if (subprocessAllowedHere) ...[
               _RclonePathSection(),
               const SizedBox(height: Space.x4),
@@ -1375,17 +1381,19 @@ class _EngineModeSection extends ConsumerStatefulWidget {
 
 class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
   bool _switching = false;
-  // Resolved once: whether this build shipped the in-process engine library.
-  late final bool _libAvailable = librcloneLibraryAvailable();
 
   Future<void> _select(EngineMode mode) async {
     if (_switching) return;
     final container = ProviderScope.containerOf(context, listen: false);
-    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() => _switching = true);
     try {
-      await ref.read(settingsControllerProvider.notifier).setEngineMode(mode);
-      await ref.read(engineControllerProvider.notifier).switchEngineAndStart();
+      await ref
+          .read(engineControllerProvider.notifier)
+          .changeEngineMode(
+            mode,
+            mayRestart: () async =>
+                mounted && await confirmEngineRestart(context, container),
+          );
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -1397,12 +1405,13 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
     final mode = ref.watch(
       settingsControllerProvider.select((s) => s.engineMode),
     );
+    final libAvailable = ref.watch(inProcessLibraryAvailableProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionLabel(
           'Engine',
-          help: _libAvailable
+          help: libAvailable
               ? 'Binary runs rclone as a separate process; In-process embeds '
                     'rclone inside Airclone (no subprocess). Auto picks for you.'
               : 'Runs rclone as a separate process. The in-process engine was '
@@ -1436,7 +1445,7 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
             'Restarting engine…',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
-        ] else if (!_libAvailable && mode == EngineMode.inProcess) ...[
+        ] else if (!libAvailable && mode == EngineMode.inProcess) ...[
           const SizedBox(height: Space.x2),
           Text(
             'The in-process engine is not available in this build — Airclone '
@@ -2008,6 +2017,10 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     final running = ref.watch(
       engineControllerProvider.select((e) => e.version),
     );
+    final runningMode = ref.watch(
+      engineControllerProvider.select((e) => e.mode),
+    );
+    final restartNote = ref.watch(engineRestartNoteProvider);
     // Only offer an update when the resolved latest is strictly newer than the
     // engine we're actually running.
     final newer =
@@ -2035,14 +2048,24 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             Icon(Icons.memory_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: Space.x2),
             Expanded(
-              child: Text(
-                running != null
-                    ? engineLabel(
-                        running,
-                        built: ref.watch(engineBuiltProvider).valueOrNull,
-                      )
-                    : 'rclone (not running)',
-                style: TextStyle(color: c.textMuted, fontSize: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    running != null
+                        ? engineLabel(
+                            running,
+                            built: ref.watch(engineBuiltProvider).valueOrNull,
+                          )
+                        : 'rclone (not running)',
+                    style: TextStyle(color: c.textMuted, fontSize: 13),
+                  ),
+                  if (runningMode != null)
+                    Text(
+                      'Running: ${engineModeLabel(runningMode)}',
+                      style: TextStyle(color: c.textFaint, fontSize: 11),
+                    ),
+                ],
               ),
             ),
             const SizedBox(width: Space.x2),
@@ -2138,6 +2161,22 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
               Text(
                 _updated ? 'Engine updated.' : 'Up to date.',
                 style: TextStyle(color: c.success, fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+        if (restartNote != null) ...[
+          const SizedBox(height: Space.x1),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.restart_alt, size: 14, color: c.warning),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: Text(
+                  restartNote,
+                  style: TextStyle(color: c.warning, fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -2837,7 +2876,7 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
         installChannel: source.channel.name,
         buildKind: currentBuildKind(width: size?.width, height: size?.height),
         engineVersion: engineLabelInFull(engine.version, built: built),
-        engineMode: ref.read(settingsControllerProvider).engineMode.name,
+        engineMode: engine.mode?.name,
       ),
       ref.read(diagnosticsProvider),
       minLevel: scope.minLevel,

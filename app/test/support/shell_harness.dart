@@ -15,6 +15,7 @@ import 'package:airclone/src/state/app_info.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/engine_mode.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/mount_policy.dart';
 import 'package:airclone/src/state/open_terminal.dart';
@@ -177,21 +178,26 @@ class Shell {
 }
 
 /// An engine that stays in [phase].
-Override engineIn(EnginePhase phase, {ShellClient? client}) =>
+Override engineIn(EnginePhase phase, {ShellClient? client, EngineMode? mode}) =>
     engineControllerProvider.overrideWith(
       () => _Engine(
         EngineUi(
           phase: phase,
           version: phase == EnginePhase.ready ? 'v1.2.3' : null,
           client: phase == EnginePhase.ready ? client : null,
+          mode: mode,
         ),
       ),
     );
 
 /// Everything that would leave the test process, replaced.
-List<Override> _overrides(ShellClient client, EnginePhase phase) {
+List<Override> _overrides(
+  ShellClient client,
+  EnginePhase phase, [
+  EngineMode? mode,
+]) {
   return [
-    engineIn(phase, client: client),
+    engineIn(phase, client: client, mode: mode),
     remotesProvider.overrideWith((_) => const [kBox, kDrive]),
     userLocationsProvider.overrideWith(_Locations.new),
     drivesProvider.overrideWithValue(const [kDisk]),
@@ -258,6 +264,7 @@ Future<Shell> pumpShell(
   bool dual = false,
   Remote? open = kDrive,
   EnginePhase phase = EnginePhase.ready,
+  EngineMode? engineMode,
   Map<String, Object> prefs = const {},
   ShellClient? client,
   List<Override> overrides = const [],
@@ -277,7 +284,7 @@ Future<Shell> pumpShell(
   final ready = phase == EnginePhase.ready;
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [..._overrides(client, phase), ...overrides],
+      overrides: [..._overrides(client, phase, engineMode), ...overrides],
       child: MaterialApp(
         theme: AppTheme.build(skin, brightness),
         debugShowCheckedModeBanner: false,

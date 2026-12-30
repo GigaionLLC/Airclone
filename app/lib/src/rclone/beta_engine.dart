@@ -387,6 +387,14 @@ class BetaEngines {
         'rclone ${pin.version}';
   }
 
+  /// The library of [pin] is here and has the bytes our build wrote down for
+  /// it. It is not opened here: the engine start does that, after
+  /// [BetaEngines.mayStart].
+  Future<bool> worksLibrary(PinnedEngineVersion pin) async {
+    final path = await installedLibrary(pin);
+    return path != null && await mayStart(path);
+  }
+
   /// Makes [pin] something that [installedProgram] finds.
   Future<void> installStable(
     PinnedEngineVersion pin, {
@@ -709,7 +717,9 @@ class BetaEngines {
     final choice = await betas?.choice();
     final pin = pinnedEngineForSeries(choice?.series ?? '');
     if (betas != null && pin != null) {
-      return await betas.worksStable(pin)
+      final here =
+          await betas.worksStable(pin) || await betas.worksLibrary(pin);
+      return here
           ? '${pin.version} (chosen older series, released ${pin.released})'
           : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
                 'using current stable)';

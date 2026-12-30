@@ -1,10 +1,80 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show immutable, listEquals, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'rclone_version.dart';
+
+const _attemptKeyPrefix = 'rclone_start_attempt_v1.';
+
+/// An engine that was about to be opened by a process and that has not yet
+/// reported ready. One is kept under a key of its own for every process:
+/// another Airclone (a scheduled run beside the open app) never reads a living
+/// process's marker as a crash and never clears it.
+@immutable
+class StartupAttempt {
+  const StartupAttempt({
+    required this.pid,
+    required this.startedAt,
+    required this.kind,
+    required this.version,
+    required this.path,
+    this.failures = 1,
+  });
+
+  /// The process that opened it and when that process started (microseconds
+  /// since the epoch). A reused process id is another start because the time
+  /// differs.
+  final int pid;
+  final int startedAt;
+
+  /// `program` or `library`.
+  final String kind;
+  final String version;
+  final String path;
+
+  /// Consecutive starts of this same chosen engine that did not reach ready.
+  /// One leftover is tried again; the second in a row falls back to 1.76.1.
+  final int failures;
+
+  String get key => '$_attemptKeyPrefix$pid.$startedAt';
+
+  Map<String, Object> _json() => {
+    'pid': pid,
+    'startedAt': startedAt,
+    'kind': kind,
+    'version': version,
+    'path': path,
+    'failures': failures,
+  };
+
+  static StartupAttempt? _read(Object? data) {
+    if (data is! Map) return null;
+    final pid = data['pid'];
+    final startedAt = data['startedAt'];
+    final kind = data['kind'];
+    final version = data['version'];
+    final path = data['path'];
+    final failures = data['failures'];
+    if (pid is! int ||
+        startedAt is! int ||
+        kind is! String ||
+        version is! String ||
+        path is! String) {
+      return null;
+    }
+    return StartupAttempt(
+      pid: pid,
+      startedAt: startedAt,
+      kind: kind,
+      version: version,
+      path: path,
+      failures: failures is int && failures > 0 ? failures : 1,
+    );
+  }
+}
 
 /// Startup hints only. The running engine still has to report its version, and
 /// a remembered config path still has to resolve and have a readable header.
@@ -18,6 +88,37 @@ class StartupProbeMemory {
 
   static const _versions = 'rclone_start_version_v1.';
   static const _configs = 'rclone_start_config_v1.';
+
+  /// Asked whether the process that wrote a marker is still alive. Tests
+  /// replace it; null uses the system's own answer.
+  @visibleForTesting
+  static Future<bool> Function(int pid, int startedAt)? processAliveCheck;
+
+  /// False only when the process is known to be gone. Where it cannot be
+  /// asked (a build that may not spawn) the marker is kept, never called a
+  /// crash.
+  static Future<bool> processAlive(int pid, int startedAt) =>
+      (processAliveCheck ?? _processAlive)(pid, startedAt);
+
+  static Future<bool> _processAlive(int otherPid, int startedAt) async {
+    if (otherPid == pid) return true;
+    try {
+      if (Platform.isWindows) {
+        final r = await Process.run('tasklist', [
+          '/FI',
+          'PID eq $otherPid',
+          '/NH',
+        ], stdoutEncoding: utf8);
+        return RegExp(
+          '(^|\\s)$otherPid(\\s|\$)',
+        ).hasMatch('${r.stdout}'.trim());
+      }
+      final r = await Process.run('kill', ['-0', '$otherPid']);
+      return r.exitCode == 0;
+    } catch (_) {
+      return true;
+    }
+  }
 
   static Future<StartupProbeMemory?> open({void Function()? onUsed}) async {
     try {
@@ -37,6 +138,47 @@ class StartupProbeMemory {
           await _prefs.remove(key);
         }
       }
+    } catch (_) {
+      // As for [_save].
+    }
+  }
+
+  /// Every marker any process left behind, with its storage key. Living
+  /// processes' markers are among them; [processAlive] tells them apart.
+  Future<List<({String key, StartupAttempt attempt})>> attempts() async {
+    final found = <({String key, StartupAttempt attempt})>[];
+    try {
+      for (final key in _prefs.getKeys().toList()) {
+        if (!key.startsWith(_attemptKeyPrefix)) continue;
+        final text = _prefs.get(key);
+        if (text is! String) continue;
+        final attempt = StartupAttempt._read(jsonDecode(text));
+        if (attempt != null) found.add((key: key, attempt: attempt));
+      }
+    } catch (_) {
+      // A damaged marker is ignored, like an absent one.
+    }
+    return found;
+  }
+
+  /// Writes the marker of this process before an older engine is opened.
+  /// Returns the key to remove with [started] when it is ready (or the choice
+  /// was given up). It is never another process's key.
+  Future<String?> starting(StartupAttempt attempt) async {
+    try {
+      final key = attempt.key;
+      await _prefs.setString(key, jsonEncode(attempt._json()));
+      return key;
+    } catch (_) {
+      // Hints must never stop startup.
+      return null;
+    }
+  }
+
+  /// Removes one marker this process wrote; other markers stay.
+  Future<void> started(String key) async {
+    try {
+      await _prefs.remove(key);
     } catch (_) {
       // As for [_save].
     }

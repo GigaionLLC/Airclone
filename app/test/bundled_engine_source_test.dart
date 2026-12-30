@@ -79,6 +79,63 @@ void main() {
     expect(await source.installedProgram(pin), isNull);
   });
 
+  test('the Mac folder is in Resources; the App Store build has none', () {
+    expect(
+      bundledEngineFolderFor(
+        isWindows: false,
+        isLinux: false,
+        isMacOS: true,
+        macAppStoreBuild: false,
+        executable: '/Applications/Airclone.app/Contents/MacOS/airclone',
+        separator: '/',
+      ),
+      '/Applications/Airclone.app/Contents/Resources/engines',
+    );
+    expect(
+      bundledEngineFolderFor(
+        isWindows: false,
+        isLinux: false,
+        isMacOS: true,
+        macAppStoreBuild: true,
+        executable: '/Applications/Airclone.app/Contents/MacOS/airclone',
+        separator: '/',
+      ),
+      isNull,
+    );
+    expect(
+      bundledEngineFolderFor(
+        isWindows: true,
+        isLinux: false,
+        isMacOS: false,
+        macAppStoreBuild: false,
+        executable: '/opt/Airclone/airclone.exe',
+        separator: '/',
+      ),
+      '/opt/Airclone/engines',
+    );
+  });
+
+  test('a build can give its own library list (Apple builds)', () async {
+    write('lib', 'engine');
+    final current = File('${temp.path}/current')..writeAsStringSync('engine');
+    final fixed = BundledEngineSource.libraries({
+      pin.version: (path: path('lib'), sha256: hash),
+      currentEngineVersion.version: (path: current.path, sha256: hash),
+    }, currentLibrary: current.path);
+    expect(fixed.canChoose, isTrue);
+    expect(fixed.delivery, EngineDelivery.insideApp);
+    final engines = BetaEngines(temp, source: fixed);
+    expect(await engines.installedLibrary(pin), path('lib'));
+    expect(await engines.installedLibrary(currentEngineVersion), current.path);
+    expect(await engines.installedProgram(pin), isNull);
+    expect(await engines.intact(path('lib')), isTrue);
+    // Paths outside its list are not its business.
+    expect(await engines.intact('${temp.path}/elsewhere'), isTrue);
+    current.writeAsStringSync('changed');
+    expect(await engines.intact(current.path), isFalse);
+    expect(await engines.installedLibrary(currentEngineVersion), isNull);
+  });
+
   test('gives the libraries, also checks the current one', () async {
     write('lib', 'engine');
     final current = File(source.currentLibrary)..writeAsStringSync('engine');

@@ -47,6 +47,40 @@ void main() {
     expect(await memory.version(program.path, probe), 'rclone v1.76.5');
   });
 
+  test(
+    'start attempts are kept per process and only the own key is removed',
+    () async {
+      final a = StartupAttempt(
+        pid: 1,
+        startedAt: 10,
+        kind: 'library',
+        version: 'v1.75.2',
+        path: '/x',
+        failures: 1,
+      );
+      final b = StartupAttempt(
+        pid: 2,
+        startedAt: 20,
+        kind: 'program',
+        version: 'v1.77.0-beta.1.a',
+        path: '/y',
+        failures: 2,
+      );
+      final ka = await memory.starting(a);
+      final kb = await memory.starting(b);
+      expect(ka, isNotNull);
+      expect(kb, isNot(ka));
+      final found = await memory.attempts();
+      expect(found, hasLength(2));
+      expect(found.firstWhere((e) => e.key == kb).attempt.failures, 2);
+      await memory.started(ka!);
+      final left = await memory.attempts();
+      expect(left.map((e) => e.key), [kb]);
+      await memory.started(kb!);
+      expect(await memory.attempts(), isEmpty);
+    },
+  );
+
   test('negative version results are never remembered', () async {
     expect(await memory.version(program.path, () async => null), isNull);
     expect(

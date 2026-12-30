@@ -25,6 +25,7 @@ import '../state/close_to_tray.dart';
 import '../state/desktop_window.dart';
 import '../state/diagnostics.dart';
 import '../state/engine_controller.dart';
+import '../state/engine_mode.dart';
 import '../state/follows_links.dart';
 import '../state/host_platform.dart';
 import '../state/jobs_controller.dart';
@@ -188,6 +189,10 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
     log: ActivityLog(file('assistant.jsonl')),
     engine: () => _engine(ref),
     engineIsUp: () => ref.read(engineControllerProvider).isReady,
+    engineKind: () {
+      final mode = ref.read(engineControllerProvider).mode;
+      return mode == null ? null : engineModeLabel(mode);
+    },
     followsLinks: () => followsLinks(ref) ?? true,
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),
