@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/beta_engine.dart';
+import '../rclone/models/job.dart';
 import '../rclone/rclone_engine.dart';
 import '../rclone/rclone_version.dart';
 import '../rclone/startup_probe_memory.dart';
@@ -17,11 +18,15 @@ import 'biometric_unlock.dart';
 import 'build_flavor.dart';
 import 'cache_crypto.dart';
 import 'config_password_vault.dart';
+import 'android_native.dart';
 import 'diagnostics.dart';
 import 'engine_flags.dart';
 import 'engine_log_bridge.dart';
 import 'engine_mode.dart';
+import 'file_times.dart';
 import 'host_platform.dart';
+import 'jobs_controller.dart';
+import 'local_locations.dart';
 import 'quick/quick_client.dart';
 import 'settings_controller.dart';
 import 'settings_file.dart';
@@ -176,6 +181,11 @@ class EngineController extends Notifier<EngineUi> {
   @override
   EngineUi build() {
     ref.onDispose(() => state.client?.quit());
+    if (HostPlatform.isAndroid) {
+      ref.listen(allFilesAccessProvider, (_, now) {
+        if (now.valueOrNull == true) unawaited(_tryFileTimesAgain());
+      });
+    }
     return const EngineUi(phase: EnginePhase.idle);
   }
 
@@ -301,7 +311,7 @@ class EngineController extends Notifier<EngineUi> {
   /// app-private storage so it can be found without `rclone config file`, which
   /// is a subprocess they cannot spawn. Android additionally needs its own env:
   /// temp files to the app cache (there is no /tmp), `local` writes skipping
-  /// chtimes (Android storage rejects them), and RCLONE_CONFIG for the children
+  /// chtimes where the storage rejects them, and RCLONE_CONFIG for the children
   /// it re-execs. The Mac App Store and iOS need none of that — the engine is
   /// in-process, so there is no child to inherit anything, and the sandbox
   /// already redirects HOME and TMPDIR into the container.
@@ -326,6 +336,8 @@ class EngineController extends Notifier<EngineUi> {
       override: override,
     );
     if (!HostPlatform.isAndroid) return (configPath, const <String, String>{});
+    final times = await probeFileTimes(androidStorageRoot);
+    ref.read(fileTimesProvider.notifier).state = times;
     return (
       configPath,
       <String, String>{
@@ -334,7 +346,10 @@ class EngineController extends Notifier<EngineUi> {
         // Without this, rclone derives its cache dir from HOME and VFS/preview
         // cache data lands in persistent app storage the OS can't reclaim.
         'XDG_CACHE_HOME': cache.path,
-        'RCLONE_LOCAL_NO_SET_MODTIME': 'true',
+        // Only where the storage refuses them, or nothing could be tried. With
+        // it the engine compares files of this device by size alone, and a
+        // changed file of the same size is never copied.
+        if (times != FileTimes.kept) 'RCLONE_LOCAL_NO_SET_MODTIME': 'true',
         // The parent `rcd` gets --config explicitly, but `core/command` (the
         // console) and the archive subprocess re-exec a FRESH rclone that does
         // NOT inherit that flag. Pass the config via env too so those children
@@ -344,6 +359,25 @@ class EngineController extends Notifier<EngineUi> {
         'RCLONE_CONFIG': ?configPath,
       },
     );
+  }
+
+  /// The first start of a new install comes before the permission for the
+  /// storage, so nothing could be tried. A two-way task made then would be asked
+  /// for another first sync at the next start; so the engine starts again now,
+  /// while it has nothing to do.
+  Future<void> _tryFileTimesAgain() async {
+    if (ref.read(fileTimesProvider) != FileTimes.unknown || !state.isReady) {
+      return;
+    }
+    if (ref
+        .read(jobsControllerProvider)
+        .any(
+          (j) => j.status == JobStatus.queued || j.status == JobStatus.running,
+        )) {
+      return;
+    }
+    if (await probeFileTimes(androidStorageRoot) == FileTimes.unknown) return;
+    await restartEngine();
   }
 
   /// Download + verify rclone, then start. Triggered from the "not installed" UI.

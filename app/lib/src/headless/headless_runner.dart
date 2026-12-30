@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/config_password_vault.dart';
 import '../state/engine_controller.dart';
+import '../state/file_times.dart';
 import '../state/engine_flags.dart';
 import '../state/file_ops.dart';
 import '../state/jobs_controller.dart';
@@ -508,14 +509,21 @@ Future<int> runSelected(
       // the other, and only the user chooses which. The in-app scheduler,
       // `--run-due` and the Assistant leave such a task alone too. Not stamped
       // as run; said in its history, where someone with a schedule looks.
-      if (_needsFirstRun(t)) {
+      final again = needsFirstSyncAgain(
+        optionsToRun(t),
+        t.srcFs,
+        t.dstFs,
+        container.read(fileTimesProvider),
+      );
+      if (_needsFirstRun(t) || again) {
+        final why = again ? kNeedsFirstSyncAgain : kNeedsFirstRunRefusal;
         // Awaited: with nothing to run, the process ends right after this.
         await tasksCtrl.recordRun(
           t.id,
           TaskRunRecord(
             at: DateTime.now(),
             ok: false,
-            error: kNeedsFirstRunRefusal,
+            error: why,
             duration: Duration.zero,
           ),
           // A schedule comes back to it every time.
@@ -525,7 +533,7 @@ Future<int> runSelected(
           taskId: t.id,
           name: t.name,
           ok: false,
-          error: kNeedsFirstRunRefusal,
+          error: why,
         );
         return;
       }

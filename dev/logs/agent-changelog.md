@@ -21,6 +21,28 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** None
 **Summary:** Where a saved task's controls would squeeze its name and places, they now sit under the text, and on a short screen the notes under the list scroll with it.
 
+## [2026-12-30 00:40] - Android: files are compared by time or checksum, not by size alone
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `file_times.dart` (new), `engine_controller.dart`, `transfer_options.dart`, `transfer_service.dart`, `task_runner.dart`, `scheduler_controller.dart`, `headless_runner.dart`, `task_actions.dart`, `console_controller.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_here_action.dart`, `file_actions.dart`, `http_rclone_client.dart`, tests
+
+**Database/API Changes:** saved tasks gain `baselineHasTimes`, `keptFolders`, `comparesContents` (absent = empty/false), and a run record may carry `notice`
+
+**Review fixes:** a new kept folder for every attempt; only the task's own folders are left out; a good Retry records the baseline; the result names the folders.
+
+**Summary:** `RCLONE_LOCAL_NO_SET_MODTIME` is set only where a probe of the storage fails. Two-way tasks baselined before must make their first sync again (bisync names its listings after the setting). Refusing storage: checksum compare, or a plain "size only" note; "Keep file details" left out. rclone's "xattrs not supported" line is a notice.
+
+## [2026-12-29 22:45] - A selected file in "Copy / Move / Sync selection…" is transferred as a file
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `transfer_options.dart`, `transfer_options_dialog.dart`, `file_actions.dart`, `tasks_panel.dart`, `sync_here_action.dart`, `selected_file_transfer_engine_test.dart` (new), `transfer_options_dialog_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Since alpha.15 each selected file went to `sync/*` as a folder and failed. It now goes as its folder with filters that leave only that name (Sync runs as Copy). The "rclone cmd" tab shows commands made of the engine's paths.
+
 ## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
 
 **Agent:** Claude Code (Claude Sonnet 5.6)

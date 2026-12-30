@@ -10,6 +10,7 @@ import '../state/browser_controller.dart';
 import '../state/cache_crypto.dart';
 import '../state/config_password_vault.dart';
 import '../state/engine_controller.dart';
+import '../state/file_times.dart';
 import '../state/host_platform.dart';
 import '../state/scheduler_controller.dart';
 import '../state/poll_cadence.dart';
@@ -297,6 +298,30 @@ class _TasksDialog extends ConsumerWidget {
       context,
       fromLabel: srcLabel,
       toLabel: dstLabel,
+      command: (o) => rcloneCmdPreview(
+        o,
+        '${picked.src.remote.fs}${picked.src.path}',
+        '${picked.dst.remote.fs}${picked.dst.path}',
+      ),
+      note: sizeOnlyNote(
+        ref.read(engineControllerProvider).client,
+        '${picked.src.remote.fs}${picked.src.path}',
+        '${picked.dst.remote.fs}${picked.dst.path}',
+        ref.read(fileTimesProvider),
+      ),
+      noDetails: (
+        from: refusesDetails(
+          '${picked.src.remote.fs}${picked.src.path}',
+          ref.read(fileTimesProvider),
+        ),
+        to: refusesDetails(
+          '${picked.dst.remote.fs}${picked.dst.path}',
+          ref.read(fileTimesProvider),
+        ),
+      ),
+      fromPhone:
+          ref.read(fileTimesProvider) != null &&
+          '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
     final name = await _promptName(context, '$srcLabel → $dstLabel');
@@ -366,6 +391,30 @@ Future<void> editTask(
     fromLabel: srcLabel,
     toLabel: dstLabel,
     initial: task.options,
+    command: (o) => rcloneCmdPreview(
+      o,
+      '${picked.src.remote.fs}${picked.src.path}',
+      '${picked.dst.remote.fs}${picked.dst.path}',
+    ),
+    note: sizeOnlyNote(
+      ref.read(engineControllerProvider).client,
+      '${picked.src.remote.fs}${picked.src.path}',
+      '${picked.dst.remote.fs}${picked.dst.path}',
+      ref.read(fileTimesProvider),
+    ),
+    noDetails: (
+      from: refusesDetails(
+        '${picked.src.remote.fs}${picked.src.path}',
+        ref.read(fileTimesProvider),
+      ),
+      to: refusesDetails(
+        '${picked.dst.remote.fs}${picked.dst.path}',
+        ref.read(fileTimesProvider),
+      ),
+    ),
+    fromPhone:
+        ref.read(fileTimesProvider) != null &&
+        '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
     // An existing task shows its own Keep file details value, never the
     // remembered default for new windows.
     editingExisting: true,
@@ -747,6 +796,12 @@ class _TaskRow extends ConsumerWidget {
     // Re-time the schedule labels below (due now / next / last ran) whenever the
     // scheduler ticks (~30 s) so they don't go stale while the dialog is open.
     ref.watch(schedulerProvider);
+    final again = needsFirstSyncAgain(
+      task.options,
+      task.srcFs,
+      task.dstFs,
+      ref.watch(fileTimesProvider),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.x4,
@@ -773,7 +828,7 @@ class _TaskRow extends ConsumerWidget {
                   style: TextStyle(color: c.textFaint, fontSize: 11),
                 ),
                 if (task.options.mode == TransferMode.bisync &&
-                    !task.options.baselineEstablished) ...[
+                    (!task.options.baselineEstablished || again)) ...[
                   const SizedBox(height: 3),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -786,7 +841,9 @@ class _TaskRow extends ConsumerWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          'Needs first run — baseline not established',
+                          again
+                              ? 'Needs its first sync again since an update'
+                              : 'Needs first run — baseline not established',
                           style: TextStyle(
                             color: c.warning,
                             fontSize: 11,
@@ -839,7 +896,8 @@ class _TaskRow extends ConsumerWidget {
           // way to force a fresh --resync, so a task whose listings rclone has
           // lost would fail forever. Only shown for already-baselined bisync tasks.
           if (task.options.mode == TransferMode.bisync &&
-              task.options.baselineEstablished)
+              task.options.baselineEstablished &&
+              !again)
             IconButton(
               onPressed: () => _run(context, ref, reestablish: true),
               icon: const Icon(Icons.restart_alt, size: 18),
@@ -969,9 +1027,15 @@ class _TaskRow extends ConsumerWidget {
     // Read from the EFFECTIVE options, not the stored ones: a backup forced back
     // to copy has no baseline to establish, so it must not take the bisync path
     // on the strength of a mode it is not going to run in.
+    final again = needsFirstSyncAgain(
+      effectiveOptions,
+      task.srcFs,
+      task.dstFs,
+      container.read(fileTimesProvider),
+    );
     final needsBaseline =
         effectiveOptions.mode == TransferMode.bisync &&
-        !effectiveOptions.baselineEstablished;
+        (!effectiveOptions.baselineEstablished || again);
 
     try {
       if (!needsBaseline && !reestablish) {
@@ -980,7 +1044,7 @@ class _TaskRow extends ConsumerWidget {
           SnackBar(content: Text('Started "${displayName(task.name)}"')),
         );
       } else {
-        final choice = await showBaselineDialog(context, task);
+        final choice = await showBaselineDialog(context, task, again: again);
         if (choice == null || !context.mounted) {
           gate.release(task.id);
           return;
@@ -1047,6 +1111,8 @@ class _TaskRow extends ConsumerWidget {
         _lastRanLabel(r.at),
         if (r.duration > Duration.zero) _fmtRunDuration(r.duration),
         if (r.error != null) r.error!,
+        if (r.notice != null && !(r.error?.contains(r.notice!) ?? false))
+          r.notice!,
       ].join(' · '),
   ].join('\n');
 }
@@ -1056,9 +1122,10 @@ class _TaskRow extends ConsumerWidget {
 /// choice, and a Dry-run-first option. Returns null on cancel.
 Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
   BuildContext context,
-  TransferTask task,
-) {
-  var mode = task.options.resyncMode;
+  TransferTask task, {
+  bool again = false,
+}) {
+  var mode = again ? 'newer' : task.options.resyncMode;
   return showDialog<({String resyncMode, bool dryRun})>(
     context: context,
     builder: (dctx) {
@@ -1067,7 +1134,9 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
         builder: (dctx, setState) => AlertDialog(
           scrollable: true,
           backgroundColor: c.surfaceRaised,
-          title: const Text('Establish two-way baseline'),
+          title: Text(
+            again ? 'First sync again' : 'Establish two-way baseline',
+          ),
           content: DialogBody(
             width: 440,
             child: Column(
@@ -1075,11 +1144,24 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'The first two-way sync matches both sides. The winning side '
-                  'overwrites differing files on the other; deletions are not '
-                  'propagated on this run. This cannot be undone.',
+                  again
+                      ? 'Airclone now compares the times of files on this '
+                            'device, so this task has to match both sides once '
+                            'more. Files deleted on one side since the last run '
+                            'come back. Every file that is replaced is kept, on '
+                            'each side, in a folder "$kKeptFolder …" that this '
+                            'task leaves alone from then on. A newer time can '
+                            'belong to an older copy: look there afterwards.'
+                      : 'The first two-way sync matches both sides. The '
+                            'winning side overwrites differing files on the '
+                            'other; deletions are not propagated on this run. '
+                            'This cannot be undone.',
                   style: TextStyle(color: c.textMuted, fontSize: 12),
                 ),
+                if (again) ...[
+                  const SizedBox(height: Space.x2),
+                  _DifferingFiles(task),
+                ],
                 const SizedBox(height: Space.x3),
                 _pathRow(c, 'Path1', task.srcLabel),
                 _pathRow(c, 'Path2', task.dstLabel),
@@ -1131,6 +1213,62 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
         ),
       );
     },
+  );
+}
+
+/// How far the two sides of [task] are apart, so far as that can be said
+/// without moving anything.
+class _DifferingFiles extends ConsumerStatefulWidget {
+  const _DifferingFiles(this.task);
+  final TransferTask task;
+
+  @override
+  ConsumerState<_DifferingFiles> createState() => _DifferingFilesState();
+}
+
+class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
+  late final Future<String> _said = _count();
+
+  Future<String> _count() async {
+    const unknown = 'How many files differ could not be counted.';
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return unknown;
+    final task = widget.task;
+    try {
+      final r = await client.rpc('operations/check', {
+        'srcFs': task.srcFs,
+        'dstFs': task.dstFs,
+        'differ': true,
+        'missingOnSrc': true,
+        'missingOnDst': true,
+        '_filter': task.options.keptFolders.fold<Object?>(
+          filterBlock(task.options),
+          filterLeavingOut,
+        ),
+      });
+      int many(String key) => switch (r[key]) {
+        final List<Object?> l => l.length,
+        _ => 0,
+      };
+      return 'Now: ${many('differ')} differ, '
+          '${many('missingOnDst')} only in Path1, '
+          '${many('missingOnSrc')} only in Path2 (these are copied to the other '
+          'side).';
+    } catch (_) {
+      return unknown;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _said,
+    builder: (context, said) => Text(
+      said.data ?? 'Counting the files that differ…',
+      style: TextStyle(
+        color: AircloneTheme.of(context).textMuted,
+        fontSize: 12,
+      ),
+    ),
   );
 }
 
@@ -1607,7 +1745,13 @@ class _ScheduleDialogState extends ConsumerState<_ScheduleDialog> {
                   ),
                   if (_runWhileClosed &&
                       widget.task.options.mode == TransferMode.bisync &&
-                      !widget.task.options.baselineEstablished)
+                      (!widget.task.options.baselineEstablished ||
+                          needsFirstSyncAgain(
+                            widget.task.options,
+                            widget.task.srcFs,
+                            widget.task.dstFs,
+                            ref.watch(fileTimesProvider),
+                          )))
                     Padding(
                       padding: const EdgeInsets.only(left: Space.x1),
                       child: Text(

@@ -75,6 +75,13 @@ bool isEngineFailureLine(String line) {
   return true;
 }
 
+/// Whether a line that rclone words as an error is only something to know:
+/// the storage keeps no extra file attributes, so rclone stops asking for them.
+/// Nothing fails; Android says it at the first picture that is shown.
+bool isEngineNoticeLine(String line) => _noXattrs.hasMatch(line);
+
+final RegExp _noXattrs = RegExp(r'xattrs not supported - disabling: [^:]*$');
+
 /// Whether a drained line is rclone's crypt "I could not decrypt this name"
 /// notice, e.g.
 ///
@@ -809,7 +816,7 @@ class HttpRcloneClient
     _lastLoggedLine = line;
     _loggedLines++;
     logSink(
-      RcloneLogLevel.error,
+      isEngineNoticeLine(line) ? RcloneLogLevel.notice : RcloneLogLevel.error,
       'engine',
       redactEngineLine(line, sessionSecrets: _sessionSecrets),
     );

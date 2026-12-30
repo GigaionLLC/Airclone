@@ -9,6 +9,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/job.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_times.dart';
 import '../state/name_conflict.dart';
 import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
@@ -144,6 +145,17 @@ Future<Found> runTask(
     throw _refused(
       'The first run of this task decides which side wins. The user has to '
       'start it in Airclone.',
+    );
+  }
+  if (needsFirstSyncAgain(
+    options,
+    task.srcFs,
+    task.dstFs,
+    read(fileTimesProvider),
+  )) {
+    throw _refused(
+      'Since an update of Airclone this task needs its first sync again. The '
+      'user has to start it in Airclone.',
     );
   }
   // Read anew each time: from an empty folder a Sync deletes everything.
