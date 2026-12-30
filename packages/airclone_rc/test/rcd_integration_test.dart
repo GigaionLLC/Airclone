@@ -22,11 +22,15 @@ import 'package:test/test.dart';
 /// test never reads, writes or locks the config of whoever is running it.
 void main() {
   final rclonePath = Platform.environment['AIRCLONE_RCLONE'];
+  // A path that leads nowhere is a mistake, not a reason to skip.
+  if (rclonePath != null &&
+      rclonePath.isNotEmpty &&
+      !File(rclonePath).existsSync()) {
+    throw StateError('AIRCLONE_RCLONE: no rclone at $rclonePath');
+  }
   final skip = (rclonePath == null || rclonePath.isEmpty)
       ? 'set AIRCLONE_RCLONE to an rclone binary to run'
-      : (!File(rclonePath).existsSync()
-            ? 'rclone not found at $rclonePath'
-            : false);
+      : null;
 
   // Never 'airclone': the reaper kills by tag, and a test run must not be able
   // to reach an Airclone engine running on the same machine. This is the rule

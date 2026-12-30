@@ -226,8 +226,10 @@ jobs:
             7z x -y -bd -o"$work/extract" "$work/$zip" >/dev/null
           fi
           dir="$work/extract/rclone-${ver}-${{ matrix.triple }}"
+          # Git Bash says yes to `-f rclone` when only rclone.exe is there, so the
+          # tests got a name that Dart cannot find and skipped themselves.
           bin="$dir/rclone"
-          [ -f "$bin" ] || bin="$dir/rclone.exe"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath -m "$dir/rclone.exe")"; fi
           chmod +x "$bin"
           echo "testing against $("$bin" version | head -1)"
           AIRCLONE_RCLONE="$bin" dart test test/rcd_integration_test.dart
