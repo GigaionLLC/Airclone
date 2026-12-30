@@ -73,6 +73,8 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
                    uname: str | None = None, lipo=lipo_create,
                    reuse: bool = False) -> None:
     data = data or engine_versions.read()
+    # Go runs in a folder of its own, so a relative path would end up there.
+    out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     uname = uname or platform.machine()
     current = data["current"]["version"]
