@@ -15,7 +15,9 @@ bytes as shipped (after code signing, where that changes them):
 The current program stays beside the app (rclone / rclone.exe), the current
 library where it always was (beside the app; Contents/Frameworks on a Mac) and
 is listed in engines.json without a `file` so that it is hash-checked too.
-Formats in app/lib/src/rclone/bundled_engine_source.dart.
+On a Mac the engines folder is Airclone.app/Contents/Resources/engines (code
+belongs in MacOS/Frameworks; Resources is sealed by hash, and the Mach-O files
+there are signed first). Formats in app/lib/src/rclone/bundled_engine_source.dart.
 
     desktop_engines.py programs --triple linux-amd64 --dest DIR
         Download the official archives for the current and older versions from
@@ -34,7 +36,8 @@ Formats in app/lib/src/rclone/bundled_engine_source.dart.
     desktop_engines.py licenses --dest DIR
 
 For a Mac `--root` is Airclone.app/Contents/MacOS; the current library is
-../Frameworks/librclone.dylib. Standard library only, ASCII output only.
+../Frameworks/librclone.dylib and the engines folder is
+../Resources/engines. Standard library only, ASCII output only.
 """
 from __future__ import annotations
 
@@ -128,6 +131,18 @@ def current_paths(platform: str, root: Path) -> tuple[Path, Path]:
     return root / f"rclone{ext}", root / f"librclone{lib}"
 
 
+def engines_dir(platform: str, root: Path) -> Path:
+    """The engines folder for a build root (root is Contents/MacOS on a Mac)."""
+    if platform == "macos":
+        return root.parent / "Resources" / "engines"
+    return root / "engines"
+
+
+def mac_engines_for_program_dir(program_dir: Path) -> Path:
+    """../Resources/engines from Contents/MacOS, where scripts put the program."""
+    return program_dir.parent / "Resources" / "engines"
+
+
 def fetch(url: str, limit: int = MAX_ZIP) -> bytes:
     last: Exception | None = None
     for _ in range(3):
@@ -203,7 +218,8 @@ def fetch_programs(triple: str, dest: Path, data: dict | None = None,
                 lipo([str(a), str(b)], out)
                 program = out.read_bytes()
             path = dest / ("rclone" if version == data["current"]["version"]
-                           else f"engines/{program_name(version, False)}")
+                           else mac_engines_for_program_dir(dest) /
+                           program_name(version, False))
             write_executable(path, program)
             print(f"  program {version} (universal) -> {path}")
         return
@@ -235,7 +251,7 @@ def write_licenses(engines: Path, data: dict) -> None:
 
 def expected_files(platform: str, root: Path, data: dict) -> list[tuple[str, str, str, Path]]:
     """(version, kind, file name in engines.json, path) for every entry."""
-    engines = root / "engines"
+    engines = engines_dir(platform, root)
     _, current_library = current_paths(platform, root)
     found = [(data["current"]["version"], "library", "", current_library)]
     for item in data["older"]:
@@ -252,7 +268,7 @@ def write_list(platform: str, root: Path, data: dict | None = None) -> None:
     if platform not in PLATFORMS:
         raise ValueError(f"unknown platform {platform}")
     data = data or engine_versions.read()
-    engines = root / "engines"
+    engines = engines_dir(platform, root)
     engines.mkdir(parents=True, exist_ok=True)
     write_licenses(engines, data)
     entries = []
@@ -366,7 +382,7 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
            data: dict | None = None) -> list[str]:
     data = data or engine_versions.read()
     problems: list[str] = []
-    engines = root / "engines"
+    engines = engines_dir(platform, root)
     list_path = engines / LIST
     if not list_path.is_file():
         return [f"{list_path} is missing"]

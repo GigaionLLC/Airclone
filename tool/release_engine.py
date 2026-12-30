@@ -5,10 +5,10 @@
 
 EVERY desktop file must carry all four pinned versions, each as a program and
 as librclone: the current one beside the app, the three older ones in engines/
-plus engines.json listing the SHA-256 of the bytes as shipped, and the licences
-of all four. The hashes in engines.json are checked against the files inside the
-archive; a missing, extra or changed engine is a failure. A store file may not
-carry a beta of rclone.
+(Contents/Resources/engines inside a Mac app) plus engines.json listing the
+SHA-256 of the bytes as shipped, and the licences of all four. The hashes in
+engines.json are checked against the files inside the archive; a missing, extra
+or changed engine is a failure. A store file may not carry a beta of rclone.
 
 The Android files also carry the older engines (dev/rclone-versions.json): the
 APKs inside, the Play bundle each as a module of its own.
@@ -87,11 +87,11 @@ def desktop_files(platform: str) -> tuple[tuple[str, ...], dict[str, str], str]:
     if platform == "macos":
         files = list(MAC_CURRENT)
         for v in OLDER:
-            files += [f"Airclone.app/Contents/MacOS/engines/rclone-{v}",
-                      f"Airclone.app/Contents/MacOS/engines/librclone-{v}.dylib"]
+            files += [f"Airclone.app/Contents/Resources/engines/rclone-{v}",
+                      f"Airclone.app/Contents/Resources/engines/librclone-{v}.dylib"]
         return (tuple(files),
                 {"current_library": "Airclone.app/Contents/Frameworks/librclone.dylib"},
-                "Airclone.app/Contents/MacOS/engines")
+                "Airclone.app/Contents/Resources/engines")
     raise ValueError(platform)
 
 

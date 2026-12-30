@@ -48,7 +48,9 @@ class Files(unittest.TestCase):
 
     def tree(self, platform: str) -> Path:
         root = self.root / "root"
-        (root / "engines").mkdir(parents=True, exist_ok=True)
+        root.mkdir(parents=True, exist_ok=True)
+        engines = de.engines_dir(platform, root)
+        engines.mkdir(parents=True, exist_ok=True)
         if platform == "macos":
             (root.parent / "Frameworks").mkdir(parents=True, exist_ok=True)
             (root.parent / "Frameworks" / "librclone.dylib").write_bytes(
@@ -61,19 +63,19 @@ class Files(unittest.TestCase):
              ).write_bytes(b"current-library")
         for version in ("v1.75.2", "v1.74.4", "v1.73.5"):
             if platform == "windows":
-                (root / "engines" / f"rclone-{version}.exe").write_bytes(
+                (engines / f"rclone-{version}.exe").write_bytes(
                     b"program-" + version.encode())
-                (root / "engines" / f"librclone-{version}.dll").write_bytes(
+                (engines / f"librclone-{version}.dll").write_bytes(
                     b"library-" + version.encode())
             elif platform == "linux":
-                (root / "engines" / f"rclone-{version}").write_bytes(
+                (engines / f"rclone-{version}").write_bytes(
                     b"program-" + version.encode())
-                (root / "engines" / f"librclone-{version}.so").write_bytes(
+                (engines / f"librclone-{version}.so").write_bytes(
                     b"library-" + version.encode())
             else:
-                (root / "engines" / f"rclone-{version}").write_bytes(
+                (engines / f"rclone-{version}").write_bytes(
                     b"program-" + version.encode())
-                (root / "engines" / f"librclone-{version}.dylib").write_bytes(
+                (engines / f"librclone-{version}.dylib").write_bytes(
                     b"library-" + version.encode())
         return root
 
@@ -92,14 +94,19 @@ class Files(unittest.TestCase):
                 de.write_list(platform, root, PIN)
                 problems = de.verify(root, platform, data=PIN)
                 self.assertEqual(problems, [])
-                doc = json.loads((root / "engines" / "engines.json").read_text())
+                engines = de.engines_dir(platform, root)
+                self.assertEqual(engines, root.parent / "Resources" / "engines"
+                                 if platform == "macos" else root / "engines")
+                doc = json.loads((engines / "engines.json").read_text())
                 self.assertEqual(len(doc["engines"]), 7)
                 self.assertNotIn("file", doc["engines"][0])
                 self.assertEqual(doc["engines"][0]["version"], "v1.76.1")
                 for item in PIN["older"]:
-                    lic = (root / "engines" / "licenses" /
+                    lic = (engines / "licenses" /
                            f"rclone-{item['version']}.txt")
                     self.assertTrue(lic.is_file())
+                if platform == "macos":
+                    self.assertFalse((root / "engines").exists())
 
     def test_a_changed_missing_or_extra_file_is_refused(self):
         root = self.tree("linux")
@@ -193,7 +200,9 @@ class Files(unittest.TestCase):
         de.fetch_programs("osx-universal", mac, data=data, fetch_one=fetch_one,
                           lipo=fake_lipo)
         self.assertIn(b"|", (mac / "rclone").read_bytes())
-        self.assertIn(b"|", (mac / "engines" / "rclone-v1.75.2").read_bytes())
+        self.assertIn(b"|", (mac.parent / "Resources" / "engines" /
+                             "rclone-v1.75.2").read_bytes())
+        self.assertFalse((mac / "engines").exists())
 
 
 class BuilderLayout(unittest.TestCase):

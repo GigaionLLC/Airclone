@@ -50,6 +50,10 @@ class Release(unittest.TestCase):
         self.assertIn("tool/build_desktop_libraries.py --platform", text)
         self.assertIn("--reuse", text)
         self.assertIn("steps.go.outputs.version", text)
+        self.assertIn("runner.arch", text)
+        self.assertIn("steps.toolchain.outputs.id", text)
+        self.assertIn("clang --version", text)
+        self.assertIn("xcodebuild -version", text)
         self.assertIn("hashFiles('dev/rclone-versions.json', "
                       "'tool/build_desktop_libraries.py')", text)
         self.assertIn("tool/desktop_engines.py check-libraries", text)
@@ -58,6 +62,24 @@ class Release(unittest.TestCase):
         self.assertIn('tool/desktop_engines.py programs --triple "linux-', text)
         self.assertIn("tool/desktop_engines.py programs --triple osx-universal",
                       text)
+        standalone = read(".github/workflows/librclone.yml")
+        self.assertIn("runner.arch", standalone)
+        self.assertIn("steps.toolchain.outputs.id", standalone)
+
+    def test_mac_engines_live_in_resources_engines_not_macos(self):
+        self.assertIn("Contents/Resources/engines", self.text)
+        self.assertNotIn("Contents/MacOS/engines", self.text)
+        self.assertIn('for f in "$APP/Contents/Resources/engines"/*',
+                      self.text)
+        engine = read("tool/release_engine.py")
+        self.assertIn("Airclone.app/Contents/Resources/engines", engine)
+        self.assertNotIn("Airclone.app/Contents/MacOS/engines", engine)
+
+    def test_each_platform_prints_finished_file_sizes_in_bytes(self):
+        self.assertGreaterEqual(
+            self.text.count("- name: Release file sizes (bytes)"), 4)
+        self.assertGreaterEqual(
+            self.text.count("printf 'SIZE %s %s\\n'"), 4)
 
     def test_every_finished_package_is_verified_from_what_is_shipped(self):
         text = self.text

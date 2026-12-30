@@ -75,11 +75,21 @@ jobs:
         id: go
         shell: bash
         run: echo "version=$(go version | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Toolchain version for the cache key
+        id: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            id="$( (clang --version | head -1; xcodebuild -version) | { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; } | awk '{print $1}')"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       - name: Keep libraries built from the same pins
         uses: actions/cache@v6
         with:
           path: ${{ matrix.dir }}
-          key: librclone-${{ matrix.platform }}-${{ steps.go.outputs.version }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
+          key: librclone-${{ matrix.platform }}-${{ runner.arch }}-${{ steps.go.outputs.version }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
       - name: Set up mingw-w64 (Windows cgo compiler)
         if: runner.os == 'Windows'
         uses: ./.github/actions/ensure-mingw

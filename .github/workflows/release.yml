@@ -260,14 +260,25 @@ jobs:
         id: go
         shell: bash
         run: echo "version=$(go version | awk '{print $3}')" >> "$GITHUB_OUTPUT"
-      # The key names the Go version, the build script and the pinned list, so
-      # a cached library is only reused for exactly the same build. A cached
-      # file is still started below and must say its pinned version.
+      - name: Toolchain version for the cache key
+        id: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            id="$( (clang --version | head -1; xcodebuild -version) | { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; } | awk '{print $1}')"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      # The key names the runner arch, the Go version, the build script and the
+      # pinned list (and the Mac clang/Xcode line), so a cached library is only
+      # reused for exactly the same build. A cached file is still started below
+      # and must say its pinned version.
       - name: Keep libraries built from the same pins
         uses: actions/cache@v6
         with:
           path: ${{ matrix.dir }}
-          key: librclone-${{ matrix.artifact }}-${{ steps.go.outputs.version }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
+          key: librclone-${{ matrix.artifact }}-${{ runner.arch }}-${{ steps.go.outputs.version }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
       - name: Set up mingw-w64 (cgo compiler)
         if: runner.os == 'Windows'
         uses: ./.github/actions/ensure-mingw
@@ -696,6 +707,14 @@ jobs:
           else
             echo "no airclone.msix produced — skipping (non-fatal)"
           fi
+      - name: Release file sizes (bytes)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in airclone-windows-x64.zip windows/installer/airclone-setup-x64.exe airclone.msix; do
+            if [ -f "$f" ]; then printf 'SIZE %s %s\n' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')"; else printf 'SIZE %s absent\n' "$(basename "$f")"; fi
+          done
       - name: Hand the release files to the checksums job
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7
@@ -1049,6 +1068,14 @@ jobs:
         with:
           name: airclone-linux-flatpak${{ matrix.suffix }}
           path: app/${{ matrix.flatpak }}
+      - name: Release file sizes (bytes)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in ${{ matrix.tarball }} ${{ matrix.appimage }} ${{ matrix.flatpak }}; do
+            if [ -f "$f" ]; then printf 'SIZE %s %s\n' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')"; else printf 'SIZE %s absent\n' "$(basename "$f")"; fi
+          done
       - name: Stage for the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -1392,16 +1419,16 @@ jobs:
           done
           dart tool/web_fonts.dart check "$dest"
           echo "Web UI bundled OK ($(du -sh "$dest" | cut -f1))"
-      - name: Bundle librclone into the app (current in Frameworks, older in engines/)
+      - name: Bundle librclone into the app (current in Frameworks, older in Resources/engines)
         # BEFORE codesign, so the inside-out pass seals the dylibs (notarization-safe).
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
           lib="$APP/Contents/Frameworks/librclone.dylib"
-          mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/MacOS/engines"
+          mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/Resources/engines"
           cp macos/librclone/librclone.dylib "$lib"
-          cp macos/librclone/engines/librclone-v*.dylib "$APP/Contents/MacOS/engines/"
-          for f in "$lib" "$APP/Contents/MacOS/engines"/librclone-v*.dylib; do
+          cp macos/librclone/engines/librclone-v*.dylib "$APP/Contents/Resources/engines/"
+          for f in "$lib" "$APP/Contents/Resources/engines"/librclone-v*.dylib; do
             lipo -info "$f"
             # Not -verify_arch: newer versions of lipo refuse more than one kind there.
             for arch in arm64 x86_64; do
@@ -1411,14 +1438,14 @@ jobs:
           done
       # The rclone PROGRAMS, as in the Windows, Linux and Android files: the
       # current universal one beside the app and the three older universal ones
-      # in engines/, all four pinned in dev/rclone-versions.json (archive and
+      # in Contents/Resources/engines, all four pinned in dev/rclone-versions.json (archive and
       # program SHA-256 checked before lipo joins each pair of Mac slices).
       - name: Bundle all four rclone programs into the app (universal, pinned, before codesign)
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
           python3 ../tool/desktop_engines.py programs --triple osx-universal --dest "$APP/Contents/MacOS"
-          for f in "$APP/Contents/MacOS/rclone" "$APP/Contents/MacOS/engines"/rclone-v*; do
+          for f in "$APP/Contents/MacOS/rclone" "$APP/Contents/Resources/engines"/rclone-v*; do
             test -x "$f" || { echo "::error::$(basename "$f") is not executable"; exit 1; }
             for arch in arm64 x86_64; do
               [[ " $(lipo -archs "$f") " == *" $arch "* ]] \
@@ -1542,11 +1569,11 @@ jobs:
           codesign --force --timestamp --options runtime \
             --entitlements "$GITHUB_WORKSPACE/dev/macos/rclone.entitlements" \
             --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/rclone"
-          # The older engines in Contents/MacOS/engines: their librclone dylibs
-          # and rclone programs are nested code too, signed BEFORE the outer
-          # app is sealed. The rclone programs get the mount entitlement; the
-          # dylibs are plain loadable libraries like the current one.
-          for f in "$APP/Contents/MacOS/engines"/*; do
+          # The older engines in Contents/Resources/engines: code belongs in
+          # MacOS/Frameworks, so they live with the resources and are signed
+          # one by one BEFORE the outer app seals them by hash. The rclone
+          # programs get the mount entitlement; the dylibs are libraries.
+          for f in "$APP/Contents/Resources/engines"/*; do
             [ -f "$f" ] || continue
             [[ "$(file -b "$f")" == *Mach-O* ]] || continue
             case "$(basename "$f")" in
@@ -1622,7 +1649,7 @@ jobs:
             ent="$(codesign -d --entitlements :- "$helper" 2>/dev/null)"
             grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ent" \
               || { echo "::error::rclone is missing the entitlement it needs to mount"; exit 1; }
-            for f in "$APP/Contents/MacOS/engines"/rclone-v*; do
+            for f in "$APP/Contents/Resources/engines"/rclone-v*; do
               codesign --verify --strict --verbose=2 "$f"
               details="$(codesign -d --verbose=4 "$f" 2>&1)"
               grep -q 'flags=0x10000(runtime)' <<<"$details" \
@@ -1631,7 +1658,7 @@ jobs:
               grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ent" \
                 || { echo "::error::$(basename "$f") is missing its mount entitlement"; exit 1; }
             done
-            for f in "$APP/Contents/MacOS/engines"/librclone-v*.dylib; do
+            for f in "$APP/Contents/Resources/engines"/librclone-v*.dylib; do
               codesign --verify --strict --verbose=2 "$f"
               details="$(codesign -d --verbose=4 "$f" 2>&1)"
               grep -q 'flags=0x10000(runtime)' <<<"$details" \
@@ -1768,6 +1795,13 @@ jobs:
           bash "$GITHUB_WORKSPACE/.github/scripts/notarize.sh" airclone-macos.dmg dmg
           xcrun stapler staple airclone-macos.dmg
           xcrun stapler validate airclone-macos.dmg
+      - name: Release file sizes (bytes)
+        if: always()
+        run: |
+          set -euo pipefail
+          for f in airclone-macos.zip airclone-macos.dmg; do
+            if [ -f "$f" ]; then printf 'SIZE %s %s\n' "$f" "$(wc -c < "$f" | tr -d ' ')"; else printf 'SIZE %s absent\n' "$f"; fi
+          done
       # Two separate steps so a DMG-only failure can never block publishing the
       # stapled zip (which replaces the pre-notarization signed zip).
       - name: Stage stapled zip for the release
@@ -1962,6 +1996,15 @@ jobs:
       - name: Room left after the builds
         if: always()
         run: df -h /
+      - name: Release file sizes (bytes)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in build/app/outputs/flutter-apk/airclone-android-*.apk build/app/outputs/bundle/release/airclone-playstore.aab; do
+            if [ -f "$f" ]; then printf 'SIZE %s %s\n' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')"; else printf 'SIZE %s absent\n' "$(basename "$f")"; fi
+          done
       - name: Stage for the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |
