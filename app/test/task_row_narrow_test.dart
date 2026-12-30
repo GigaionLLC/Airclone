@@ -102,6 +102,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   const phones = [
+    Size(320, 240), // split screen
     Size(320, 640),
     Size(360, 740),
     Size(411, 890),
@@ -153,6 +154,11 @@ void main() {
           expect(find.textContaining(task), findsWidgets);
         }
         expect(tester.takeException(), isNull);
+        // Still there, and not scrolled away or covered.
+        expect(find.byTooltip('Close').hitTestable(), findsOneWidget);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
       });
     }
   }
