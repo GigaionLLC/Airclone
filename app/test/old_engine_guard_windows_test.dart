@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:airclone/src/rclone/program_hash.dart';
+import 'package:airclone/src/rclone/rclone_engine.dart';
 import 'package:airclone/src/state/old_engine_guard.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,18 @@ final _exe = Platform.environment['AIRCLONE_RCLONE'] ?? '';
 final _required = Platform.environment['AIRCLONE_WINDOWS_GUARD'] ?? '';
 
 String _windows(String path) => path.replaceAll('/', r'\');
+
+/// Why the links are not tried: there is no engine, or it is new enough to be
+/// trusted with them, so that nothing is refused.
+String? _whyNot() {
+  if (_exe.isEmpty) return 'AIRCLONE_RCLONE';
+  final said = Process.runSync(_exe, ['version']).stdout.toString();
+  final version = RegExp(r'v\d+\.\d+\.\d+').firstMatch(said)?.group(0);
+  if (version == null) return null;
+  return RcloneEngine.compareRcloneVersions(version, kTrustedWithLinks) >= 0
+      ? 'AIRCLONE_RCLONE is $version, which is not an older one'
+      : null;
+}
 
 void _mklink(List<String> kind, String at, String to) {
   final made = Process.runSync('cmd', [
@@ -52,7 +65,7 @@ void main() {
     expect(said, startsWith('rclone $_required'));
   }, skip: _required.isEmpty ? 'AIRCLONE_WINDOWS_GUARD' : false);
 
-  group('the links of this system', skip: _exe.isEmpty, () {
+  group('the links of this system', skip: _whyNot(), () {
     late Directory home;
     late String top;
     late String outside;
