@@ -3,6 +3,10 @@
 /// from GitHub has every engine inside it, and Google Play delivers each older
 /// one as an on-demand module (app/android/engine_module). Both end up as
 /// `librclone_<series>.so` in that folder.
+///
+/// No hash is checked here, unlike a download on a computer: these files are
+/// part of the installed package, whose signature Android checks at install,
+/// and the app cannot write to its library folder.
 library;
 
 import 'dart:io';
