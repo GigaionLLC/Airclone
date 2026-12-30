@@ -854,6 +854,15 @@ class _TaskRow extends ConsumerWidget {
                     ],
                   ),
                 ],
+                if (comparesSizeOnly(task, ref.watch(fileTimesProvider))) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Only file sizes are compared, so a change that keeps the '
+                    'size is missed. "Re-establish baseline" compares contents '
+                    'where both sides can.',
+                    style: TextStyle(color: c.warning, fontSize: 11),
+                  ),
+                ],
                 if (task.schedule != null) ...[
                   const SizedBox(height: 3),
                   Row(
