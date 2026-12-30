@@ -274,8 +274,7 @@ class _TasksDialog extends ConsumerWidget {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Press Split, open a source on one side and a destination on '
-            'the other, then click "New task".',
+            'Choose "New task", then what to copy from and where to.',
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textFaint, fontSize: 12),
           ),
@@ -310,6 +309,7 @@ class _TasksDialog extends ConsumerWidget {
     final dstLabel = '${picked.dst.remote.name}:${picked.dst.path}';
     final options = await showTransferOptionsDialog(
       context,
+      newTask: true,
       fromLabel: srcLabel,
       toLabel: dstLabel,
       command: (o) => rcloneCmdPreview(

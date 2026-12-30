@@ -33,6 +33,9 @@ Future<TransferOptions?> showTransferOptionsDialog(
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
   bool editingExisting = false,
+  // A task is being made: the window saves it and runs nothing. So does
+  // [editingExisting].
+  bool newTask = false,
   // What the command tab shows, from the paths the engine is given; the labels
   // are for reading and need not be paths.
   String Function(TransferOptions)? command,
@@ -52,6 +55,7 @@ Future<TransferOptions?> showTransferOptionsDialog(
     initial: initial,
     isRunNow: isRunNow,
     editingExisting: editingExisting,
+    newTask: newTask,
     command: command,
     filesOnly: filesOnly,
     note: note,
@@ -132,6 +136,7 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
     required this.initial,
     required this.isRunNow,
     required this.editingExisting,
+    required this.newTask,
     required this.command,
     required this.filesOnly,
     required this.note,
@@ -150,6 +155,7 @@ class _TransferOptionsDialog extends ConsumerStatefulWidget {
   final TransferOptions initial;
   final bool isRunNow;
   final bool editingExisting;
+  final bool newTask;
 
   @override
   ConsumerState<_TransferOptionsDialog> createState() =>
@@ -453,15 +459,28 @@ class _TransferOptionsDialogState
           },
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
-        OutlinedButton(
-          onPressed: () => _confirm(_current.copyWith(dryRun: true)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: c.text,
-            side: BorderSide(color: c.borderStrong),
+        // A task that only does dry runs stays one, and says so. An ordinary
+        // one is not turned into that from Edit.
+        if (widget.editingExisting && widget.initial.dryRun)
+          Text(
+            'This task only does dry runs: it changes nothing.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
-          child: const Text('Dry run'),
+        if (!widget.editingExisting)
+          OutlinedButton(
+            onPressed: () => _confirm(_current.copyWith(dryRun: true)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: c.text,
+              side: BorderSide(color: c.borderStrong),
+            ),
+            child: Text(widget.newTask ? 'Save as dry run' : 'Dry run'),
+          ),
+        FilledButton(
+          onPressed: _onRun,
+          child: Text(
+            widget.editingExisting || widget.newTask ? 'Save' : 'Run',
+          ),
         ),
-        FilledButton(onPressed: _onRun, child: const Text('Run')),
       ],
     ),
   );

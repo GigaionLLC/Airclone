@@ -13,6 +13,16 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-30 09:40] - Clean up leaves names without a time; Edit says Save
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `backup_prune.dart`, `backup_actions.dart`, `transfer_options_dialog.dart`, `tasks_panel.dart`, tests, `backup.md`, `scheduling.md`, `feat-backup.md`, release notes
+
+**Database/API Changes:** none
+
+**Summary:** A cleanup takes files without a time in their name only when ticked; making or editing a task says Save and Edit offers no dry run; the empty task list reads right on a phone.
+
 ## [2026-12-30 08:45] - Saved tasks title with large text
 
 **Agent:** Claude Code (Claude Sonnet 5.6)
