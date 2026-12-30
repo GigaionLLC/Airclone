@@ -21,10 +21,8 @@ String librcloneFileName(String operatingSystem) {
   }
 }
 
-/// Whether librclone is statically linked into the executable on
-/// [operatingSystem]. Only iOS does that; see the native implementation for why.
-bool librcloneIsStaticallyLinked(String operatingSystem) =>
-    operatingSystem == 'ios';
+/// Empty, like [defaultLibrclonePath]: a browser holds no library.
+String librclonePathFor(String operatingSystem, String executable) => '';
 
 /// Empty: there is no filesystem path to a native library from a browser.
 String defaultLibrclonePath() => '';

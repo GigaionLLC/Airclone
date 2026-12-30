@@ -25,7 +25,7 @@ permissions:
 jobs:
   build:
     runs-on: ${{ github.event_name != 'pull_request' && vars.IOS_RUNNER || 'macos-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -44,21 +44,15 @@ jobs:
       - name: Inspect what came out
         run: |
           set -uo pipefail
-          XC="app/ios/librclone/librclone.xcframework"
-          echo "--- xcframework layout ---"
-          find "$XC" | sed 's/^/  /'
-          echo "--- Info.plist ---"
-          plutil -p "$XC/Info.plist" || true
-          echo "--- the exported symbols Dart needs ---"
-          for a in $(find "$XC" -name '*.a'); do
-            echo "== $a"
-            nm -g "$a" 2>/dev/null | grep -E '_Rclone(Initialize|Finalize|RPC|FreeString)$' | sort -u | sed 's/^/    /' || \
-              echo "    NONE FOUND - the archive would be useless to dart:ffi"
+          for bin in app/ios/librclone/*.xcframework/*/*.framework; do
+            f="$bin/$(basename "$bin" .framework)"
+            echo "== $f ($(lipo -archs "$f"))"
+            nm -gU "$f" | sed 's/^/    /'
           done
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: librclone-ios-xcframework
-          path: app/ios/librclone/librclone.xcframework/**
+          path: app/ios/librclone/*.xcframework/**
           if-no-files-found: warn

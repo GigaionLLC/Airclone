@@ -53,14 +53,18 @@ void main() {
     });
   });
 
-  group('librcloneIsStaticallyLinked', () {
-    test('only iOS links the engine into the executable', () {
-      // c-shared is unsupported on iOS, so the build emits a c-archive that is
-      // force-loaded into the app binary - there is no file to open.
-      expect(librcloneIsStaticallyLinked('ios'), isTrue);
-      for (final os in ['macos', 'windows', 'linux', 'android', 'fuchsia']) {
-        expect(librcloneIsStaticallyLinked(os), isFalse, reason: os);
-      }
+  group('librclonePathFor', () {
+    test('iOS opens a framework of the app, never the app itself', () {
+      expect(
+        librclonePathFor('ios', '/a/Runner.app/Runner'),
+        '/a/Runner.app/Frameworks/RcloneEngine.framework/RcloneEngine',
+      );
+    });
+    test('macOS opens the dylib under Contents/Frameworks', () {
+      expect(
+        librclonePathFor('macos', '/a/Airclone.app/Contents/MacOS/Airclone'),
+        '/a/Airclone.app/Contents/Frameworks/librclone.dylib',
+      );
     });
   });
 
