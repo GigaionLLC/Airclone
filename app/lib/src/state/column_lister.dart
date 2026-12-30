@@ -8,6 +8,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
+import 'browse_listing.dart';
 import 'closed_folder.dart';
 import 'engine_controller.dart';
 import 'folder_preview.dart';
@@ -359,14 +360,14 @@ class ColumnLister {
       return closed.check(
         remote.fs,
         folder,
-        api.operations.listOrNull(remote.listFs, folder, opt: Remote.listOpt),
+        api.operations.listOrNull(remote.listFs, folder, opt: browseListOpt()),
         (files) => files != null && files.isEmpty,
       );
     }
     final started = await api.operations.listAsync(
-      remote.listFs,
+      browseListFs(remote),
       folder,
-      opt: Remote.listOpt,
+      opt: browseListOpt(),
       extra: const {'_group': kColumnListingGroup},
     );
     final job = (started['jobid'] as num?)?.toInt();

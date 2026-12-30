@@ -45,6 +45,7 @@ import '../layout_kit/press_gate.dart';
 import '../layout_kit/rename_field.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
+import '../big_folder_notice.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
 import '../native_drag.dart';
@@ -534,6 +535,7 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
                       if (!inResults) ?quickConnectBar(context, ref, s.remote),
                       if (!inResults && s.isStale)
                         staleListingBar(context, ref, _pane, s),
+                      if (!inResults) BigFolderNotice(pane: _pane),
                       Expanded(
                         key: const ValueKey('files'),
                         child: Semantics(

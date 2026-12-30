@@ -33,6 +33,7 @@ import 'linux_menu.dart';
 import 'linux_menus.dart';
 import 'linux_path_text.dart';
 import 'linux_style.dart';
+import '../../state/browse_listing.dart';
 
 /// Where [pane] is, part by part. A press on a part above goes there, and one
 /// anywhere else makes it a field to type in; so does a change of
@@ -269,9 +270,8 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
     if (client == null) {
       return (found: null, problem: 'The engine is not ready yet.');
     }
-    final files = RcApi(client).operations;
     try {
-      final all = await files.list(remote.listFs, folder, opt: Remote.listOpt);
+      final all = await listFolderFast(client, remote, folder);
       return among(all) ??
           (
             found: null,
@@ -280,7 +280,7 @@ class _LinuxPathFieldState extends ConsumerState<LinuxPathField> {
           );
     } catch (_) {
       try {
-        await files.list(remote.listFs, path, opt: Remote.listOpt);
+        await listFolderFast(client, remote, path);
         return at(path);
       } catch (e) {
         return (

@@ -22,6 +22,7 @@ import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import 'touch.dart' show textEditingHasFocus;
 import 'tv.dart' show tvOverscan;
+import '../state/mime_types.dart';
 
 /// Changes each time Quick Look opens, so that what plays beside the files can
 /// stop: the same film would sound twice.
@@ -311,7 +312,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         path: widget.parentPath.isEmpty ? name : '${widget.parentPath}/$name',
         isDir: file.isDir,
         size: file.size,
-        mimeType: file.mimeType,
+        mimeType: mimeTypeOf(file),
         modTime: file.modTime,
       );
     });
