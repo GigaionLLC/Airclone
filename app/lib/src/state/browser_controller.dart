@@ -2424,8 +2424,7 @@ class BrowserController extends Notifier<BrowserState> {
         allowFallthrough &&
         local == null &&
         oldPartial != null &&
-        oldPartial.incomplete &&
-        ses.state.entries.isNotEmpty;
+        oldPartial.incomplete;
     ses.paging?.pager.dispose();
     ses.paging = null;
     ses.datesJob?.stop();

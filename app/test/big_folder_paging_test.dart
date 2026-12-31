@@ -554,6 +554,40 @@ void main() {
     },
   );
 
+  test('a refresh with no rows matching Name starts with keeps it and pages '
+      'directly', () async {
+    _putMany(fake, 'b', 6000);
+    final client = _PagingClient(_cfg(fake));
+    final container = _container(client);
+    addTearDown(container.dispose);
+    final ctrl = container.read(browserAProvider.notifier);
+    unawaited(ctrl.open(_s3, path: 'b'));
+    await _until(() => container.read(browserAProvider).entries.length == 5000);
+    await ctrl.setBigFolderStartsWith('zz');
+    await _until(
+      () => container.read(browserAProvider).bigFolder?.startsWith == 'zz',
+    );
+    var s = container.read(browserAProvider);
+    expect(s.entries, isEmpty);
+    expect(s.bigFolder?.incomplete, isTrue);
+    final lists = client.listCalls;
+    final queries = fake.queries.length;
+    await ctrl.refresh();
+    s = container.read(browserAProvider);
+    expect(s.entries, isEmpty);
+    expect(s.bigFolder?.startsWith, 'zz');
+    expect(s.bigFolder?.incomplete, isTrue);
+    expect(s.loading, isFalse);
+    expect(client.listCalls, lists, reason: 'no step 1 listing starts');
+    final after = fake.queries.skip(queries).toList();
+    expect(after, isNotEmpty);
+    expect(
+      after.every((q) => q.queryParameters['prefix'] == 'zz'),
+      isTrue,
+      reason: 'only the filter prefix is listed',
+    );
+  });
+
   test('Stop keeps loaded rows and marks the listing incomplete', () async {
     _putMany(fake, 'b', 6000);
     final client = _PagingClient(_cfg(fake));
