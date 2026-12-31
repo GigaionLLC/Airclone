@@ -24,8 +24,8 @@
       them, copy files between them, and keep folders backed up.
     </p>
     <p>
-      It is a graphical front end for rclone. The rclone engine is built in, so
-      there is nothing else to install and no command to learn.
+      It is a graphical front end for rclone. Four versions of the rclone engine
+      are built in, so there is nothing else to install and no command to learn.
     </p>
     <p>Features:</p>
     <ul>
@@ -134,6 +134,10 @@
           file, with its date and time in the name, until you clean up. Clean up
           old versions works above 500, has a Stop button and leaves files
           without a date alone unless you say so.
+        </p>
+        <p>
+          Settings offers a choice of four included rclone versions, and very
+          large S3 folders load in parts.
         </p>
         <p>
           Also fixed: editing a saved task keeps its folders, and single files

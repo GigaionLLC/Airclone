@@ -610,6 +610,28 @@ deleting them all together is safe.
 `Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
 behind. A link is no second copy.
 
+## Very large S3 folders
+
+On an S3 connection, a folder whose normal listing has not answered after about 8 seconds
+starts loading in parts: the first 5,000 items appear and the notice above the list says
+`Very large folder. Showing the first 5,000 files; more load as you scroll.` Scrolling near
+the end or pressing `Load more` adds 5,000 more, up to 100,000. `Stop` stops loading and
+keeps the rows already shown. `Name starts with` asks S3 for names with that prefix, so it
+can find items in a huge folder without loading all of it.
+
+It works for plain S3 connections with the access key and secret saved in Airclone and no
+engine flags that change what S3 lists; other clouds and other S3 setups keep the normal
+whole-folder listing.
+
+While the listing is only part of the folder (the notice says so):
+
+- Sorting by size, date or type (or by name descending) sorts only the loaded files; the
+  notice says so. The default order is by name as S3 returns it.
+- Search checks only the loaded files, and the notice says so.
+- `Select all` selects the loaded files only, not the whole folder, and the notice says so.
+- If a later chunk fails, the rows already loaded stay, and `Try again` continues from the
+  failed page.
+
 ## Undo a rename or move
 
 Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move**

@@ -1,9 +1,9 @@
 Airclone 1.5.0
 
+• Choose your rclone version in Settings; all four are included.
 • Changed files that kept their size are now copied, on most phones.
 • A two-way task with a folder of this phone needs its first sync again, once.
-• Backups and "Keep replaced files" keep every replaced version.
-• Single files now work in Copy / Move / Sync selection.
+• Very large S3 folders load in parts.
+• Backups keep every replaced version.
 • New open-source QR scanner.
 • New: "Keep file details".
-• Choose the rclone version (four are included).

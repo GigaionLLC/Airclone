@@ -35,8 +35,9 @@ Which file to take:
 The macOS download is signed with a Developer ID and notarized by Apple, so macOS opens it without a
 warning.
 
-**The rclone engine**, the part that talks to the clouds, is included in every download and in every
-store version: see [First launch: the engine](getting-started.md#first-launch-the-engine).
+**The rclone engine**, the part that talks to the clouds, comes in four versions in every
+download and every store version. The app carries them inside except on Google Play, which
+downloads an older one when you choose it: see [First launch: the engine](getting-started.md#first-launch-the-engine).
 
 **Test versions** have `-rc` in their name and are marked *pre-release* on the Releases page. The stores
 only get final versions.
@@ -64,7 +65,7 @@ Each comes for **x86_64** (most PCs) and **ARM64** (Raspberry Pi 4/5 on a 64-bit
 | `airclone.flatpak` | `flatpak install --user ./airclone.flatpak`. Integrates with your software centre, but **does not update itself**: it is a single file, so `flatpak update` refreshes the GNOME runtime it uses and not Airclone. **Settings → Updates** tells you whether there is a newer release; install the new `.flatpak` over the old one. **Mounting needs one extra permission** you grant yourself, because it lets Airclone run commands outside the sandbox — see [mounting from the Flatpak](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission). Everything else works without it. |
 | `airclone-linux-x64.tar.gz` | The raw files, for packaging it yourself or putting it where you want. Needs `libmpv`, `libsecret-1`, `libasound2` and `libayatana-appindicator3` (the tray icon) installed already — the other two carry their own. |
 
-The rclone engine is included in all three; there is nothing else to download. The
+All three include all four rclone engine versions; there is nothing else to download. The
 AppImage uses your system's ALSA (`libasound2`) when you have one — replacing a working
 one would break your machine's own sound setup — and carries a last-resort copy so it
 still starts on a slim system that has none. It does the same for OpenGL ES

@@ -470,12 +470,14 @@ the listing, the tester notes and the capability justification true for the buil
 
 **A. Build + VERIFY the package you are about to submit**
 1. Cut a release tag `vX.Y.Z` → CI's windows job builds the portable zip, the Inno installer and the
-   `--store` MSIX, bundles a SHA256-verified `rclone.exe` into all three, and Artifact-Signs the
-   exes (Gigaion, LLC). The MSIX itself is **unsigned by design** — Partner Center signs it.
+   `--store` MSIX, bundles the four SHA256-verified rclone versions into all three, and
+   Artifact-Signs the exes (Gigaion, LLC). The MSIX itself is **unsigned by design** — Partner
+   Center signs it.
 2. **Verify the artifact — do NOT trust the green check** (a `continue-on-error` bundle
    step once masked a real failure). Download the installer + zip: confirm the installer
-   is ~66 MB (rclone bundled), `rclone.exe` is inside the zip, and
-   `Get-AuthenticodeSignature` on the installer + `airclone.exe` + `rclone.exe` all return
+   is about 215 MB (four rclone versions bundled), `rclone.exe` and `engines\` with the
+   three older programs and libraries are inside the zip, and `Get-AuthenticodeSignature`
+   on the installer + `airclone.exe` + the rclone programs all return
    **Valid / CN="Gigaion, LLC"**, timestamped. Since v0.5.5 also confirm the zip carries
    **`msvcp140.dll` + `vcruntime140.dll` + `vcruntime140_1.dll`** next to `airclone.exe`
    (the app-local MSVC runtime — policy 10.2.4.1, and without it the app will not start on
@@ -486,8 +488,8 @@ the listing, the tester notes and the capability justification true for the buil
    Application, no `AppListEntry="none"` and only its `airclone.exe` execution alias (`airclone-cli.exe`
    is in the package without an alias; the Store refuses a headless app and Windows allows one
    app execution alias Extension per Application), `rclone.exe` and the three MSVC DLLs are inside
-   the package, and `librclone.dll` too: step D2 names those files to the reviewer. Since 1.3.0 the
-   workflow makes no package without both engines.
+   the package, and `librclone.dll` and `engines\` with the older engines too: step D2 names those
+   files to the reviewer. The workflow makes no package without all four engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged
@@ -559,11 +561,12 @@ secrets, or start servers. Remotes are created as described above. Commands to t
     lsd mydisk:
 
 NO OTHER SOFTWARE IS REQUIRED
-The app package contains the full rclone engine (rclone.exe, plus librclone.dll for
-in-process use when present) and the Microsoft Visual C++ runtime files (msvcp140.dll,
-vcruntime140.dll, vcruntime140_1.dll). Nothing is downloaded on first run, and the app
-makes no network connection of its own - it only talks to whatever cloud storage the
-tester configures.
+All engine versions ship inside the package: rclone.exe and the older rclone-v*.exe
+programs in the engines folder, with librclone.dll and librclone-v*.dll for in-process
+use, and the Microsoft Visual C++ runtime files (msvcp140.dll, vcruntime140.dll,
+vcruntime140_1.dll). Nothing is downloaded on first run; the app downloads no program
+code and makes no network connection of its own - it only talks to whatever cloud storage
+the tester configures.
 One extra feature, using a cloud as a drive in Windows, needs WinFsp, a driver from
 another maker that the user installs. Without it the app says so, and everything else
 works. The second line of the Store description names it too.
