@@ -1059,7 +1059,10 @@ class FileOps {
   ) async {
     try {
       final target = s3FolderTarget(path);
-      if (target == null) throw const S3PagingException('no folder to check');
+      // A whole bucket has no prefix: an empty one is still there.
+      if (target == null || target.prefix.isEmpty) {
+        throw const S3PagingException('no folder to check');
+      }
       return await withS3Pager(
         client,
         r,
