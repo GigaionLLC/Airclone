@@ -37,9 +37,9 @@ your platform.
 
 | Platform | What happens |
 | :--- | :--- |
-| Windows, Linux, macOS | The engine ships with the app. Nothing to download. |
-| Android | The engine ships inside the app. Nothing to download. |
-| iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
+| Windows, Linux, macOS | The engines ship with the app. Nothing to download. |
+| Android | The engines ship inside the app. On Google Play, an older one is downloaded when you choose it. |
+| iPhone, iPad, Mac App Store | The engines run inside the app itself. Nothing to download. |
 
 To use an rclone of your own instead, name it in Settings; see
 [The rclone engine and updates](platforms.md#the-rclone-engine-and-updates).
@@ -416,7 +416,7 @@ link to the release page.
 
 ### Choosing an earlier rclone version
 
-On Windows, macOS and Linux downloads, and in the Mac App Store, iPhone and iPad apps, **Settings → Engine → rclone engine version** offers the current version and the three earlier series. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
+**Settings → Engine → rclone engine version** offers the current version and the three earlier series in every build; on Google Play an older one is downloaded when you choose it. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. The direct desktop downloads also offer a beta. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
 
 ### Trying a beta of rclone
 
@@ -429,8 +429,8 @@ comes from rclone.org over a secure connection, and that it is the version you a
 installed: `Back to stable` works at any time, also without the internet. If a beta does not start, Airclone goes back
 to stable by itself and tells you.
 
-This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
-In-process engine has no betas.
+This is only in the direct Windows, macOS and Linux downloads, not in store versions, the Flatpak or on
+phones. The In-process engine has no betas.
 
 ### Using an rclone of your own
 

@@ -34,8 +34,9 @@ builds with different limits:
   the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
   the same app, built natively, and every row below applies to them unchanged.
 - **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
-  page. Only updates differ: Play updates itself, and the APK tells you when a new version is out.
-  **Android TV** is that same build on a television.
+  page. Only updates and delivery of the older rclone versions differ: Play updates itself and
+  downloads an older rclone version when you choose it, while the APK carries all four and tells
+  you when a new version is out. **Android TV** is that same build on a television.
 - **iPhone / iPad** comes from the App Store, the free TestFlight beta, or (from v0.24.1) the unsigned
   `airclone-ios-unsigned.ipa` on the Releases page, which a sideloading tool such as AltStore, SideStore
   or Sideloadly signs with your own Apple ID. All three are the same app; only updates differ: the
@@ -54,6 +55,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Calculate folder sizes in the list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Automatic sizes for eligible local folders | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Very large S3 folders load in parts | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -107,6 +109,11 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Interface size** is a desktop setting. Phones, tablets and TVs follow the system's own display
   and font size instead, and the Web UI has the browser's zoom, so they have nothing to add (❌ is
   "not needed", not "not built").
+- **Very large S3 folders** load in parts on S3 connections: the first 5,000 items appear after
+  a few seconds, more load as you scroll or press `Load more` (up to 100,000), `Stop` stops
+  loading, and `Name starts with` asks S3 for that prefix. Until the whole folder is loaded,
+  sorting, search and `Select all` cover only the loaded files, and the notice above the list says
+  so. Other clouds keep the normal listing. See [Very large S3 folders](browsing.md#very-large-s3-folders).
 
 - **Folder sizes** are on request in the Web UI and on mobile and TV. See
   [Folder sizes in the list](browsing.md#folder-sizes-in-the-list) for when a
@@ -248,18 +255,18 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
+| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** The current version comes with Airclone. A direct desktop download, the Mac App Store and iPhone and iPad apps, and Android from the Releases page, F-Droid or Google Play can also choose one of the three earlier series in Settings. All four come inside the app; on the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts, and Google Play downloads the chosen older one. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
-- **Engine updates.** Every store build updates its engine only when the app itself updates, through
-  the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
-  Flatpak cannot. iPhone, iPad and the F-Droid version never download an engine at run time: they
-  only use the engines that shipped with the app.
+- **Which rclone runs.** Every build offers the current version and three earlier series; choose them in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads an older one when you choose it. Older versions have known security holes. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Engine updates.** Every store build gets the current engine with the app, through the store.
+  Google Play downloads an older one when you choose it. The Flatpak from the Releases page can
+  update its engine in Settings; the Flathub Flatpak cannot. iPhone, iPad and the F-Droid version
+  run only the engines that shipped with the app.
 - **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
   macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
   [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
@@ -286,7 +293,7 @@ point other devices at. The phone is where you *open* the Web UI, not where it r
 
 **iPhone and iPad cannot start another program.** iOS gives apps no way to run a separate process,
 so Airclone runs rclone inside the app itself. That rules out anything rclone offers only as a
-separate command: archives, the full command-line console, engine flags, and swapping in a different rclone. iOS
+separate command: archives, the full command-line console, engine flags, and swapping in an rclone of your own. iOS
 also pauses an app shortly after you leave it, so there is no scheduling with the app closed, and a
 transfer only runs while Airclone is on screen.
 

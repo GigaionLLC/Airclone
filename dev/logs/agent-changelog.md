@@ -13,6 +13,22 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-31 00:38] - Texts for the four rclone versions and very large S3 folders
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `README.md`, `dev/releases/v1.5.0.md`, `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `website/index.html`
+- `docs/guide/README.md`, `engine-versions.md`, `platforms.md`, `getting-started.md`, `installing.md`, `browsing.md`
+- `docs/store/store-release-notes.txt`, `-ios.txt`, `-mac.txt`, `-windows.txt`, `store-release-notes.md`
+- `docs/store/play/listing-en-US.md`, `docs/store/windows/listing-en-US.md`, `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`
+- `fastlane/metadata/android/en-US/full_description.txt`, `changelogs/1188.txt`, `2188.txt`, `4188.txt`
+- `dev/windows-signing-and-store.md`, `dev/fdroid/com.gigaionllc.airclone.yml`
+
+**Database/API Changes:** none
+
+**Summary:** Every user and store text now says every build offers the current rclone version and three earlier series, with Google Play's older engines downloaded on demand when chosen, restart on iPhone/iPad/Mac App Store, beta only in direct desktop downloads, and measured package sizes; Flathub/Flatpak has the choice and old no-choice lines are gone. Very large S3 folders are described as S3-only paged loading (first 5,000, +5,000, up to 100,000, Stop, Name starts with) with sorting, search and Select all covering only loaded files until complete. Play common notes avoid claiming all four are installed; Microsoft tester notes and F-Droid metadata say all engine versions ship inside and no program code is downloaded, with F-Droid built from source.
+
 ## [2026-12-31 00:26] - F-Droid recipe builds all four rclone engines and checks them against the pins
 
 **Agent:** DeepSeek (V4.1 Flash)

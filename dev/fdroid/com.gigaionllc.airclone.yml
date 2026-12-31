@@ -3,7 +3,9 @@
 # the current one in jniLibs and the three older ones in android/engines/,
 # with AIRCLONE_OLDER_ENGINES=true so Settings offers the choice. Only the
 # current engine is the default; the older three carry published advisories
-# (F-Droid may mark KnownVulnerabilities for the APK). No Google Play library.
+# (F-Droid may mark KnownVulnerabilities for the APK). All four engine versions are
+# built from source and ship inside the APK; the app downloads no program code.
+# No Google Play library.
 # PLACEHOLDERS: "commit:" (three times) until v1.5.0 is tagged; the version codes are
 # 2000/1000/4000 + build number 188. Draft only until the AI statement and the
 # signing key are decided (recipe/README.md). Path packages are scanignored

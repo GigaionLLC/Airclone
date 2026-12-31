@@ -65,7 +65,7 @@ such as rclone or S3 (policy 10.1.3).
 
 ```
 Airclone puts all your clouds in one file manager, next to the files on your PC.
-The full rclone engine and the Microsoft Visual C++ runtime files are included in the app. Only the extra feature of using a cloud as a drive needs WinFsp, which you install yourself.
+Four versions of the rclone engine and the Microsoft Visual C++ runtime files are included in the app. Only the extra feature of using a cloud as a drive needs WinFsp, which you install yourself.
 
 Open Google Drive, OneDrive, Dropbox, Amazon S3, your own server and many others, more than 70 storage services in all, and copy files from one to another. Airclone looks and works like the file manager you already know, and it runs on your own PC.
 
@@ -99,7 +99,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. With Airclone you don't need to know any of them. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. With Airclone you don't need to know any of them. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 HELP
 The user guide is on our website: https://airclone.app/guide/

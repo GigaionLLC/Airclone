@@ -100,7 +100,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft or the companies whose clouds it opens.
 ```
@@ -171,32 +171,33 @@ Airclone is a file manager for cloud storage that the user already owns. There i
 
 The first time it opens, the app asks which look to use. Press "Use this look"; it can be changed later in Settings under Appearance.
 
-To try it without a cloud account: open "On My iPhone" on the home page with one tap, or on an iPad "On My iPad" with a double tap. The Files app shows that folder as Airclone. Files can be added there from Files and copied or moved within the app, which exercises the same transfer engine used for cloud remotes.
+To try it without a cloud account: tap "On My iPhone" on the home page (on an iPad, double tap "On My iPad"). The Files app shows that folder as Airclone. Files can be added there from Files and copied or moved within the app, which exercises the same transfer engine as cloud remotes.
 
 NEW IN 1.5.0
 - "Keep file details (metadata)" in Transfer options, off by default, with "Use this choice for new tasks".
-- A new open-source QR code scanner for Import QR Config. It uses the camera only.
-- Backups and "Keep replaced files" keep every replaced version, dated.
-- "Clean up old versions": 500 at a time, a Stop button, and a "Delete these too" box.
-- "Edit" on a saved task keeps its folders and says "Save".
-- "Copy / Move / Sync selection…" works with single files.
-- Choose the rclone engine version in Settings: four versions are built in. Older ones have known security holes, so Airclone warns.
+- New open-source QR scanner for Import QR Config (camera only).
+- Backups keep every replaced version, dated.
+- Clean up old versions: 500 at a time, with Stop and "Delete these too".
+- Edit on a saved task keeps its folders and says "Save".
+- Single files work in Copy / Move / Sync selection.
+- Settings, Engine: choose one of four included rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
+- Very large S3 folders load in parts.
 
 The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
 To try a cloud remote, tap "Add a remote" on the home page and pick any provider.
 
-On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. Four rclone engine versions are signed inside the app bundle and run in-process; Settings chooses one, used after a restart. Older ones have known security holes, so Airclone warns first. Mounting a cloud as a drive and archive create/extract are absent on iOS.
+On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. Four versions of the rclone engine are compiled into the app and run in-process; the user's choice selects one, and nothing is downloaded or executed. Older ones have known security holes, so Airclone warns first. Mounting a cloud as a drive and archive create/extract are absent on iOS.
 
 Camera and Face ID: the camera is used only to scan a configuration QR code the user generates themselves, and Face ID only to unlock an encrypted rclone configuration stored on the device. Neither is required to use the app.
 
 WHAT THE APP DOES, AND FOR WHOM (guideline 2.1). Airclone browses, previews, transfers and organises files across more than 70 storage providers (Google Drive, Dropbox, OneDrive, S3, Backblaze B2, WebDAV, SFTP and others) through one interface. People keep files across unrelated cloud accounts with no single place to see or move them; the alternatives are single-provider apps or separate tools. Audience: individuals and small teams using more than one provider - photographers, developers, researchers, anyone migrating between services.
 
-EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, built into the app as signed frameworks and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user configures, contacted directly with the user's own credentials. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. Airclone operates no server.
+EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, compiled into the app in four versions as signed frameworks and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user configures, contacted directly. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. Airclone operates no server.
 
-REGIONAL DIFFERENCES. Features and content are identical in every region. France is left out only because of its encryption declaration.
+REGIONAL DIFFERENCES. The app is the same in every region except France, left out for its encryption declaration.
 
-REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated industry and provides no regulated service. The third-party material is the logos of cloud services, shown to identify the user's connections, and the rclone engine, used under its MIT licence, which permits binary redistribution; the licence and attribution ship in the app and the source is public at https://github.com/GigaionLLC/Airclone
+REGULATED INDUSTRY / THIRD-PARTY MATERIAL. The app operates in no regulated industry and provides no regulated service. The third-party material is the logos of cloud services for the user's connections, and the rclone engine, used under its MIT licence, which permits binary redistribution; the licence and attribution ship in the app and the source is public at https://github.com/GigaionLLC/Airclone
 
 ACCOUNTS AND PURCHASES. There is no account registration, login or account deletion, no in-app purchase or subscription, and no user-generated content or social features.
 ```

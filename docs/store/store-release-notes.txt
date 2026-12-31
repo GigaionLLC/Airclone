@@ -1,8 +1,9 @@
 Airclone 1.5.0
 
-• Choose your rclone version in Settings. Older ones download when you choose; they have known security holes and can do less.
+• Choose your rclone version in Settings; older ones are downloaded by Google Play when you choose, and have known security holes and can do less.
 • Changed files that kept their size are now copied, on most phones.
 • A two-way task with a folder of this phone needs its first sync again, once.
+• Very large S3 folders load in parts.
 • Backups keep every replaced version.
 • New open-source QR scanner.
 • New: "Keep file details".

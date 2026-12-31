@@ -57,9 +57,9 @@ compared in [Browsing your files](browsing.md).
 platform](platforms.md).** It covers every build, including the Microsoft Store, Mac App Store,
 Flatpak, Google Play and Android TV builds, and explains why each missing feature is missing.
 
-Two more differences that catch people out: the rclone engine ships inside the app on Windows,
-Android and Linux, is downloaded on first launch on the macOS direct-download build, and runs inside
-the app itself on iPhone, iPad and the Mac App Store build
+Two more differences that catch people out: the rclone engines ship inside the app on Windows,
+direct macOS downloads, Linux and Android APKs (on Google Play an older version is downloaded when
+you choose it), and run inside the app itself on iPhone, iPad and the Mac App Store build
 ([Getting started](getting-started.md)); and your rclone config sits in an ordinary folder on
 most computers, but in the app's own storage on Android, on iOS and in the Microsoft Store version, where
 uninstalling the app deletes it

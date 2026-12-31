@@ -27,9 +27,9 @@ When it is there, it is sent instead of the common text:
 
 | File | Store | For 1.5.0 because |
 |---|---|---|
-| `store-release-notes-ios.txt` | App Store, iPhone and iPad | the common text is about Android: rclone versions, phone folders |
-| `store-release-notes-mac.txt` | Mac App Store | the same, and that version has no QR scanner or version choice |
-| `store-release-notes-windows.txt` | Microsoft Store | the same, and Windows has no QR scanner; the Microsoft Store version has no version choice |
+| `store-release-notes-ios.txt` | App Store, iPhone and iPad | the common text is about Android: Play's engine downloads, phone folders |
+| `store-release-notes-mac.txt` | Mac App Store | the same, and that version has no QR scanner |
+| `store-release-notes-windows.txt` | Microsoft Store | the same, and Windows has no QR scanner |
 
 Google Play always gets the common text. Use a file of its own when the common text would be wrong
 in a store, or would leave out what matters there, and **delete it again when it is not needed**.

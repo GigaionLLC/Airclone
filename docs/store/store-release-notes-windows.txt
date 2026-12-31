@@ -1,8 +1,10 @@
 Airclone 1.5.0
 
-• Backups and "Keep replaced files" now keep every replaced version, with its date in the name.
+• Choose your rclone version in Settings; all four are included.
+• Very large S3 folders load in parts.
+• Backups and "Keep replaced files" keep every replaced version, dated.
 • Clean up old versions: 500 at a time, with Stop.
-• Edit on a saved task no longer loses its folders.
-• Single files now work in Copy / Move / Sync selection.
-• New: "Keep file details" in Transfer options.
+• Edit on a saved task keeps its folders.
+• Single files work in Copy / Move / Sync selection.
+• New: "Keep file details".
 • The Web UI can export your config.
