@@ -1,8 +1,8 @@
 /// The older rclone engines on Android. Android runs a program only from the
 /// installed app's library folder, so nothing is downloaded by Airclone: an APK
-/// from GitHub has every engine inside it, and Google Play delivers each older
-/// one as an on-demand module (app/android/engine_module). Both end up as
-/// `librclone_<series>.so` in that folder.
+/// from GitHub or F-Droid has every engine inside it, and Google Play delivers
+/// each older one as an on-demand module (app/android/engine_module). Both end
+/// up as `librclone_<series>.so` in that folder.
 ///
 /// No hash is checked here, unlike a download on a computer: these files are
 /// part of the installed package, whose signature Android checks at install,

@@ -75,7 +75,7 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
 - **Back up a folder.** Choose what, where and how often. Every replaced version of a changed file is kept, until you clean up.
 - **Save your phone's photos** to a cloud automatically (Android).
 - **Keep two folders the same.** This is called *sync*.
-- **Choose the rclone version** on the direct Windows, Mac and Linux downloads and on Android (not from F-Droid). The store versions for Windows, Mac, iPhone and iPad, and Flathub, have no choice. [More](docs/guide/engine-versions.md)
+- **Choose the rclone version** on the direct Windows, Mac and Linux downloads and on Android, including F-Droid. The store versions for Windows, Mac, iPhone and iPad, and Flathub, have no choice. [More](docs/guide/engine-versions.md)
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.

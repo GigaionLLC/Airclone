@@ -6,3 +6,4 @@ Airclone 1.5.0
 • Single files now work in Copy / Move / Sync selection.
 • New open-source QR scanner.
 • New: "Keep file details".
+• Choose the rclone version (four are included).

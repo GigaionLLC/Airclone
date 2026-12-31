@@ -411,6 +411,15 @@ jobs:
       - name: Test the packaging layout of Windows, Linux and macOS
         working-directory: .
         run: python tool/test_packaging.py
+      - name: Test the F-Droid recipe against the pins
+        working-directory: .
+        # The recipe builds all four rclone versions from dev/rclone-versions.json
+        # only; the hooks strip the Play library but must keep the older engines
+        # and the Settings switch (AIRCLONE_OLDER_ENGINES=true).
+        run: |
+          pip install --quiet pyyaml
+          python tool/test_fdroid_hooks.py
+          python tool/test_fdroid_recipe.py
       - name: Test the engine version check of a release
         working-directory: .
         run: python tool/test_check_engine_version.py

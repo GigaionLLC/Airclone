@@ -7,7 +7,7 @@ The engines come inside the app:
 - **Direct Windows, macOS and Linux downloads, and the Microsoft Store build:** all four programs and libraries are inside the app and the choice takes effect at once.
 - **Mac App Store:** all four libraries are inside the app. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app. The app is about 159 MB larger zipped with all four (about 260 MB instead of 101 MB).
 - **iPhone and iPad:** all four engine libraries are inside the app. A different version takes effect after Airclone restarts. The app is about 66 MB larger with all four (about 115 MB instead of 49 MB, unsigned).
-- **Android:** the APKs from the Releases page carry all four versions; Google Play delivers an earlier one when you pick it (about 25 to 35 MB). F-Droid has the current one only.
+- **Android:** the APKs from the Releases page and the F-Droid build carry all four versions; Google Play delivers an earlier one when you pick it (about 25 to 35 MB).
 
 If the chosen engine is missing or cannot start, Airclone goes back to the current stable engine and shows a message. A scheduled or background run uses the same chosen engine. A beta remains available only where Airclone already permits it; see [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
 
@@ -40,6 +40,6 @@ On the Mac App Store, iPhone and iPad the engines are part of the signed app bun
 
 A cloud set up with a newer backend may not open in an older rclone. Airclone names configured clouds it knows the chosen version cannot open before the switch: KDrive and Dosya on all three older versions, and Huawei Drive on 1.73.5. Other newer options may be missing from older versions. Switch back to the current version to use them.
 
-On Android, the APKs from the Releases page carry all four versions, and Google Play downloads an earlier one when you pick it (about 25 to 35 MB). F-Droid has the current one only. There is no beta on Android.
+On Android, the APKs from the Releases page and the F-Droid build carry all four versions, and Google Play downloads an earlier one when you pick it (about 25 to 35 MB). There is no beta on Android.
 
-The Flathub and F-Droid builds show the engine version they run but have no version selector. Their engine arrives with the app or store update. A beta remains available only where Airclone already permits it; see [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
+The Flathub build shows the engine version it runs but has no version selector. Its engine arrives with the app or store update. A beta remains available only where Airclone already permits it; see [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
