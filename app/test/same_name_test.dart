@@ -127,11 +127,7 @@ void main() {
 
   testWidgets('deleting one of two says it may take the other', (t) async {
     final a = file('a.txt');
-    await showConfirm(
-      t,
-      [a, a, file('b.txt')],
-      [(parentPath: '', file: a)],
-    );
+    await showConfirm(t, [a, a, file('b.txt')], [(parentPath: '', file: a)]);
     expect(find.text('Delete "a.txt"?'), findsOneWidget);
     expect(caution, findsOneWidget);
     expect(find.textContaining('Another file here'), findsOneWidget);
@@ -152,16 +148,11 @@ void main() {
     final bFile = file('b');
     final bFolder = folder('b');
     expect(
-      sharingNames([
-        (parentPath: '', file: bFolder),
-      ], (_) => [bFolder, bFile]),
+      sharingNames([(parentPath: '', file: bFolder)], (_) => [bFolder, bFile]),
       isEmpty,
     );
     final a = file('a.txt');
-    final both = [
-      (parentPath: '', file: a),
-      (parentPath: '', file: a),
-    ];
+    final both = [(parentPath: '', file: a), (parentPath: '', file: a)];
     expect(sharingNames(both, (_) => [a, a]), isEmpty);
     await showConfirm(t, [bFolder, bFile], [(parentPath: '', file: bFolder)]);
     expect(find.text('Delete "b"?'), findsOneWidget);

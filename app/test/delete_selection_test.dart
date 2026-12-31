@@ -59,10 +59,7 @@ const _remote = Remote(name: 'cloud', type: 'drive', fs: 'cloud:');
 
 /// A real pane over [client], with all its items selected, and the shared
 /// selection delete pressed.
-Future<ProviderContainer> _pressDelete(
-  WidgetTester t,
-  _Client client,
-) async {
+Future<ProviderContainer> _pressDelete(WidgetTester t, _Client client) async {
   t.view.physicalSize = const Size(1400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);

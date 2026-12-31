@@ -489,10 +489,7 @@ void main() {
       AppCommands.navPane.call(shell.scope());
       await t.pumpAndSettle();
       expect(find.byType(MacSidebar), findsOneWidget);
-      for (final other in [
-        AppLayout.explorer,
-        AppLayout.linux,
-      ]) {
+      for (final other in [AppLayout.explorer, AppLayout.linux]) {
         await shell.use(other);
         expect(t.takeException(), isNull, reason: other.name);
         // That order is not one of theirs, except in Linux Style.

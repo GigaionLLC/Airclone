@@ -1,3 +1,8 @@
+// The stand-in for rclone is a shell script, which Windows cannot start. What is
+// tested is the same code on every system.
+@TestOn('!windows')
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

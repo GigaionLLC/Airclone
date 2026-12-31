@@ -143,7 +143,10 @@ void main() {
 
     test('nothing stored: none', () {
       for (final skin in Skin.values) {
-        expect(picked(null, null, (layout: _fallback.layout, skin: skin)), isNull);
+        expect(
+          picked(null, null, (layout: _fallback.layout, skin: skin)),
+          isNull,
+        );
       }
     });
 

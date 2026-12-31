@@ -46,9 +46,7 @@ void main() {
     await shell.pane(1).open(kDrive);
     await t.pumpAndSettle();
     final home = t.element(find.byType(HomeScreen));
-    unawaited(
-      openInOtherPane(home as WidgetRef, 0, kDrive, 'Sub'),
-    );
+    unawaited(openInOtherPane(home as WidgetRef, 0, kDrive, 'Sub'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(shell.container.read(activePaneProvider), 1);

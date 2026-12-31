@@ -291,20 +291,23 @@ void main() {
   });
 
   group('skin per layout', () {
-    test('each layout wears its own skin, whatever an older skin key says', () async {
-      for (final skin in [null, ...Skin.values]) {
-        final prefs = {if (skin != null) 'skin': skin.name};
-        SharedPreferences.setMockInitialValues(prefs);
-        final c = await _start();
-        for (final layout in AppLayout.values) {
-          expect(
-            c.read(layoutSkinProvider(layout)),
-            layout.defaultSkin,
-            reason: '$layout with ${skin?.name}',
-          );
+    test(
+      'each layout wears its own skin, whatever an older skin key says',
+      () async {
+        for (final skin in [null, ...Skin.values]) {
+          final prefs = {if (skin != null) 'skin': skin.name};
+          SharedPreferences.setMockInitialValues(prefs);
+          final c = await _start();
+          for (final layout in AppLayout.values) {
+            expect(
+              c.read(layoutSkinProvider(layout)),
+              layout.defaultSkin,
+              reason: '$layout with ${skin?.name}',
+            );
+          }
         }
-      }
-    });
+      },
+    );
 
     test('a skin the layout does not offer is ignored', () async {
       final c = await _start();

@@ -324,7 +324,6 @@ void main() {
     await t.pumpAndSettle();
     expect(shell.container.read(singlePaneProvider), isTrue);
   });
-
 }
 
 Map<String, dynamic> _entry(String path, {bool dir = false}) => {

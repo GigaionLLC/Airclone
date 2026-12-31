@@ -71,30 +71,34 @@ void main() {
       expect(File('$top/dst/sub/b.txt').readAsStringSync(), 'nested');
     });
 
-    test('an older version is refused on a link before the engine acts', () async {
-      if (RcloneEngine.compareRcloneVersions(version, kTrustedWithLinks) >= 0) {
-        // The current version is trusted with links; the guard lets it through.
-        await guard.check('operations/list', {
-          'fs': '$top/d/',
-          'remote': 'way',
-        });
-        return;
-      }
-      await expectLater(
-        guard.check('operations/deletefile', {
-          'fs': '$top/d/',
-          'remote': 'way/k',
-        }),
-        throwsA(
-          isA<RcloneException>().having(
-            (e) => e.message,
-            'message',
-            contains('Switch to rclone $kTrustedWithLinks'),
+    test(
+      'an older version is refused on a link before the engine acts',
+      () async {
+        if (RcloneEngine.compareRcloneVersions(version, kTrustedWithLinks) >=
+            0) {
+          // The current version is trusted with links; the guard lets it through.
+          await guard.check('operations/list', {
+            'fs': '$top/d/',
+            'remote': 'way',
+          });
+          return;
+        }
+        await expectLater(
+          guard.check('operations/deletefile', {
+            'fs': '$top/d/',
+            'remote': 'way/k',
+          }),
+          throwsA(
+            isA<RcloneException>().having(
+              (e) => e.message,
+              'message',
+              contains('Switch to rclone $kTrustedWithLinks'),
+            ),
           ),
-        ),
-      );
-      expect(File('$top/outside/k').readAsStringSync(), 'outside/k');
-    });
+        );
+        expect(File('$top/outside/k').readAsStringSync(), 'outside/k');
+      },
+    );
 
     test('a dry-run refusal still changes nothing outside', () async {
       if (RcloneEngine.compareRcloneVersions(version, kTrustedWithLinks) >= 0) {

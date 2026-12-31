@@ -223,8 +223,9 @@ class _ShortcutsDialog extends ConsumerWidget {
                 spacing: Space.x6,
                 runSpacing: Space.x4,
                 children: [
-                  for (final (title, rows)
-                      in layoutShortcuts(CommandScope(context, ref)))
+                  for (final (title, rows) in layoutShortcuts(
+                    CommandScope(context, ref),
+                  ))
                     SizedBox(
                       width: 220 * textScaleOf(context),
                       child: _group(c, title, rows),

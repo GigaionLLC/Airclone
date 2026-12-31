@@ -103,5 +103,4 @@ void main() {
     expect(os.asked.single, startsWith('show '));
     expect(find.text(_notShown), findsOneWidget);
   }, variant: shellPlatform);
-
 }

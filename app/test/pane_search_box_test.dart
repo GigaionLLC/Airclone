@@ -51,12 +51,10 @@ Future<_Pane> _pumpPane(
             children: [
               const PaneSearchBox(index: 0),
               if (showStrip) SearchStrip(index: 0, state: state),
-              if (!state.search.inSubfolders &&
-                  state.filter.trim().isNotEmpty)
+              if (!state.search.inSubfolders && state.filter.trim().isNotEmpty)
                 SearchSubfoldersRow(
                   query: state.filter,
-                  onTap: () =>
-                      pane.setSearchScope(SearchScope.subfolders),
+                  onTap: () => pane.setSearchScope(SearchScope.subfolders),
                 ),
             ],
           ),

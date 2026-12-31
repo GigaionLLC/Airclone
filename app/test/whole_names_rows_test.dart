@@ -425,10 +425,7 @@ void main() {
         shell.container.read(transfersListProvider.notifier).open();
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        expectWholeNames(
-          t,
-          names: ['Copied $from', '$from to $to'],
-        );
+        expectWholeNames(t, names: ['Copied $from', '$from to $to']);
       }, variant: shellPlatform);
     }
   }

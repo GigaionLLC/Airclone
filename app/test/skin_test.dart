@@ -126,23 +126,20 @@ void main() {
     expect(mid.colors.surface, isNot(AircloneColors.windowsLight.surface));
   });
 
-  test(
-    'skinProvider persists + round-trips, defaulting to Windows',
-    () async {
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      expect(c.read(skinProvider), Skin.windows);
-      await c.read(savedSkinProvider.notifier).set(Skin.macos);
-      expect(c.read(skinProvider), Skin.macos);
+  test('skinProvider persists + round-trips, defaulting to Windows', () async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    expect(c.read(skinProvider), Skin.windows);
+    await c.read(savedSkinProvider.notifier).set(Skin.macos);
+    expect(c.read(skinProvider), Skin.macos);
 
-      // A fresh container loads the persisted value.
-      final c2 = ProviderContainer();
-      addTearDown(c2.dispose);
-      c2.read(skinProvider); // trigger build + async load
-      await Future<void>.delayed(Duration.zero);
-      expect(c2.read(skinProvider), Skin.macos);
-    },
-  );
+    // A fresh container loads the persisted value.
+    final c2 = ProviderContainer();
+    addTearDown(c2.dispose);
+    c2.read(skinProvider); // trigger build + async load
+    await Future<void>.delayed(Duration.zero);
+    expect(c2.read(skinProvider), Skin.macos);
+  });
 
   test('Skin.forHost is Windows on every host', () {
     expect(Skin.forHost(), Skin.windows);

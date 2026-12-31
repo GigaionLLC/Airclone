@@ -70,4 +70,3 @@ ThumbSource thumbSourceOf(
   onlineOnly: wouldHydrateOnRead(remote, path, entry: f),
   asked: asked,
 );
-

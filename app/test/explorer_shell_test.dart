@@ -684,9 +684,7 @@ void main() {
     }
   });
 
-  _test('everything the other styles can do has a place on screen', (
-    t,
-  ) async {
+  _test('everything the other styles can do has a place on screen', (t) async {
     // Tall, so that a long menu is all in sight.
     final shell = await _pump(
       t,

@@ -626,8 +626,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         images: images,
         index: initial,
         skin:
-            ref.read(lookPreviewProvider)?.skin ??
-            ref.read(shownSkinProvider),
+            ref.read(lookPreviewProvider)?.skin ?? ref.read(shownSkinProvider),
       ),
     );
   }

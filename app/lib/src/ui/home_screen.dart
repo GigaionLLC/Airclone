@@ -566,5 +566,4 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _shell(BuildContext context, AppLayout layout) =>
       layoutSpec(layout).shell!();
-
 }

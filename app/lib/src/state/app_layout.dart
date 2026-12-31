@@ -382,8 +382,7 @@ final layoutSkinsProvider = NotifierProvider<LayoutSkins, Map<AppLayout, Skin>>(
 
 /// The skin a layout wears: the remembered one, else its default.
 final layoutSkinProvider = Provider.family<Skin, AppLayout>(
-  (ref, layout) =>
-      ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
+  (ref, layout) => ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
 
 /// Moves what the retired Airclone look stored to Explorer once, at start.

@@ -68,10 +68,9 @@ Future<void> previewEntry(
   // are gone, or with another tab in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  final follows = setEquals(
-    _selectedPaths(ref.read(paneProvider(index))),
-    {loc.path},
-  );
+  final follows = setEquals(_selectedPaths(ref.read(paneProvider(index))), {
+    loc.path,
+  });
   RcloneFile? last;
   await showQuickLook(
     context,
