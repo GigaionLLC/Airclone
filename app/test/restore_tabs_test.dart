@@ -10,6 +10,8 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
+import 'package:airclone/src/state/look_intro.dart';
+import 'package:airclone/src/state/look_preview.dart';
 import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/state/restore_tabs.dart';
@@ -68,6 +70,7 @@ class _Run {
     bool ready = true,
     bool listFails = false,
     Future<void>? grants,
+    LookStart? lookStart,
   }) {
     c = ProviderContainer(
       overrides: [
@@ -80,6 +83,7 @@ class _Run {
           foldersNeedGrantProvider.overrideWithValue(true),
           userLocationsProvider.overrideWith(() => _Folders(grants)),
         ],
+        if (lookStart != null) lookStartProvider.overrideWithValue(lookStart),
       ],
     );
     addTearDown(c.dispose);
@@ -146,6 +150,71 @@ void main() {
       r.win.select(r.ui.tabs[1].id);
       await _settle();
       expect(r.listed, hasLength(3));
+    },
+  );
+
+  test(
+    'the look page open: saved tabs are there at once and X keeps them',
+    () async {
+      final before = await _firstRun();
+      final stored = (await SharedPreferences.getInstance()).getString(_key);
+      const oldPage = LookStart(isNew: false, seen: 0);
+      final r = _Run(lookStart: oldPage);
+      await _settle();
+      expect(r.c.read(lookIntroProvider), isTrue);
+      expect(r.c.read(lookPreviewProvider), isNull, reason: 'nothing tried');
+      // The saved tabs come back at once; the open page writes nothing.
+      expect(r.tabs, before);
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+      // Closing with X (no look accepted) leaves the tabs there.
+      await r.c.read(lookIntroProvider.notifier).answered();
+      await _settle();
+      expect(r.c.read(lookIntroProvider), isFalse);
+      expect(r.tabs, before);
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+    },
+  );
+
+  test(
+    'quitting while the look page is open keeps the saved tabs for the next start',
+    () async {
+      final before = await _firstRun();
+      final stored = (await SharedPreferences.getInstance()).getString(_key);
+      const oldPage = LookStart(isNew: false, seen: 0);
+      final first = _Run(lookStart: oldPage);
+      await _settle();
+      expect(first.c.read(lookIntroProvider), isTrue);
+      expect(first.tabs, before);
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+      // The next start, with the page still due, still has the saved tabs.
+      final next = _Run(lookStart: oldPage);
+      await _settle();
+      expect(next.c.read(lookIntroProvider), isTrue);
+      expect(next.tabs, before);
+      expect((await SharedPreferences.getInstance()).getString(_key), stored);
+    },
+  );
+
+  test(
+    'a run with no look page restores and writes the session as before',
+    () async {
+      final before = await _firstRun();
+      final r = _Run();
+      await _settle();
+      expect(r.c.read(lookIntroProvider), isFalse);
+      expect(r.c.read(lookPreviewProvider), isNull);
+      expect(r.tabs, before);
+      r.win.openNew(
+        remote: const Remote(
+          name: 'Other',
+          type: 'local',
+          fs: 'E:/',
+          isLocal: true,
+        ),
+      );
+      await _settle();
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString(_key), contains('E:/'));
     },
   );
 

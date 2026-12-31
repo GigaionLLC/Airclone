@@ -140,6 +140,7 @@ final _view = [
   [AppCommands.pathBar, AppCommands.statusBar, MoreCommands.hiddenItems],
   [
     AppCommands.splitView,
+    AppCommands.splitOrientation,
     AppCommands.console,
     AppCommands.showTransfers,
     AppCommands.transfersPanel,
@@ -342,6 +343,7 @@ final _tab = [
   [
     AppCommands.newTab,
     AppCommands.splitView,
+    AppCommands.splitOrientation,
     AppCommands.duplicateTab,
     AppCommands.reopenTab,
   ],

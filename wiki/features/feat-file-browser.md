@@ -159,7 +159,7 @@ rely on it:
   drag in from Explorer or Finder.
   **Two paths do NOT reach it**, and saying "every path" here was wrong: the advanced
   Copy/Move/Sync dialog run WITH a selection loops `transferAdvanced` per entry
-  (`browser_pane.dart` `runAdvancedTransfer`), and Upload-from-URL writes straight to the
+  (`commands/file_actions.dart` `runAdvancedTransfer`), and Upload-from-URL writes straight to the
   destination name. The advanced dialog has its own confirmation, dry run and *keep replaced*
   option, so it is a deliberate path rather than a silent one — but it does not ask about a name
   collision, and a reader planning work off this page needs that stated rather than assumed.
@@ -513,7 +513,7 @@ decides how to say it.
 
 ### 6.2 The tree view
 
-The fourth view mode ([`tree_view.dart`](../../app/lib/src/ui/tree_view.dart), state in
+The fourth view mode ([`explorer_file_area_tree.dart`](../../app/lib/src/ui/explorer/explorer_file_area_tree.dart), state in
 [`tree_state.dart`](../../app/lib/src/state/tree_state.dart)) is an expandable hierarchy inside one
 pane, with the Details columns and keyboard expand/collapse. It is **one flat `ListView` over a
 flattened forest** rather than a scrollable per level, so a deep tree costs what any other long

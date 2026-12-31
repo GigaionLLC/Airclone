@@ -12,17 +12,23 @@ import 'app_layout.dart';
 import 'linux_options.dart';
 
 /// Written by `arrangeWindow` (`ui/layouts/layout_session.dart`) and nothing
-/// else.
+/// else. Explorer is the fallback before the first arrangement, so every reader
+/// has a layout with a shell.
 final arrangedLayoutProvider = StateProvider<AppLayout>(
-  (_) => AppLayout.airclone,
+  (_) => AppLayout.explorer,
 );
+
+/// False until the window has been arranged once. This is the explicit "not
+/// arranged yet" state: with Explorer as the fallback layout, `from == to`
+/// would otherwise skip Explorer's first enter (window tabs and session).
+final arrangedLayoutReadyProvider = StateProvider<bool>((_) => false);
 
 /// Layouts with the same scope share the view remembered for each remote.
 /// Explorer shares Airclone's and keeps its own choice on top of it
 /// (`explorer_view.dart`); every later layout has a memory of its own, so a
 /// view picked there never shows up here.
 String viewScopeOf(AppLayout layout) => switch (layout) {
-  AppLayout.airclone || AppLayout.explorer => '',
+  AppLayout.explorer => '',
   _ => layout.name,
 };
 

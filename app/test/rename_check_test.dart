@@ -5,12 +5,10 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/quick_look.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -324,24 +322,6 @@ void main() {
         refuses('Engine not ready'),
       );
     });
-  });
-
-  testWidgets('the menu says why, and shows the file that was in the way', (
-    t,
-  ) async {
-    final client = _Client(['a.txt']);
-    final container = _container(client);
-    await container.read(browserAProvider.notifier).open(_remote);
-    await _pump(t, container, const Scaffold(body: BrowserPane(index: 0)));
-    client.names.add('b.txt'); // from another device
-    await t.tapAt(t.getCenter(find.text('a.txt')), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Rename'));
-    await t.pumpAndSettle();
-    await _enterName(t, 'b.txt');
-    expect(client.moves, isEmpty);
-    expect(find.textContaining("Couldn't rename a.txt"), findsOneWidget);
-    expect(find.text('b.txt'), findsOneWidget);
   });
 
   testWidgets('F2 says why too', (t) async {

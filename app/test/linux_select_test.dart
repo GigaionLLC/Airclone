@@ -19,6 +19,8 @@ import 'package:airclone/src/ui/linux/linux_grid_tile.dart';
 import 'package:airclone/src/ui/linux/linux_list_header.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone/src/ui/touch.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
@@ -219,8 +221,9 @@ void main() {
           overrides: [
             engineControllerProvider.overrideWith(() => FakeEngine(client)),
           ],
-          child: const MaterialApp(
-            home: Directionality(
+          child: MaterialApp(
+            theme: AppTheme.build(Skin.gnome, Brightness.light),
+            home: const Directionality(
               textDirection: TextDirection.rtl,
               child: Scaffold(body: LinuxFileArea(pane: 0)),
             ),

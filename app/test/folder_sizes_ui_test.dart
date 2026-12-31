@@ -59,7 +59,6 @@ void main() {
   const photos = (remote: kDrive, path: 'Photos');
   const parent = (remote: kDrive, path: '');
   for (final (layout, skin) in const [
-    (AppLayout.airclone, Skin.airclone),
     (AppLayout.explorer, Skin.windows),
     (AppLayout.mac, Skin.macos),
     (AppLayout.linux, Skin.gnome),

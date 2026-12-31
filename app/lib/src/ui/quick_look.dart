@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/android_native.dart' show androidIsTelevision;
+import '../state/app_layout.dart';
 import '../state/engine_controller.dart';
+import '../state/look_preview.dart';
 import '../state/open_external.dart';
 import 'op_failure.dart';
 import 'open_external_action.dart';
@@ -619,7 +621,14 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     if (images.isEmpty) return;
     // Fire-and-forget: window creation is async but the UI need not await it.
     openPopoutImageWindow(
-      PopoutImageArgs(authorization: auth, images: images, index: initial),
+      PopoutImageArgs(
+        authorization: auth,
+        images: images,
+        index: initial,
+        skin:
+            ref.read(lookPreviewProvider)?.skin ??
+            ref.read(shownSkinProvider),
+      ),
     );
   }
 

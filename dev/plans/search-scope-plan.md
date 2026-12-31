@@ -77,10 +77,8 @@ Line numbers are at `97fd8fb` (v0.22.2); `~` means approximate. Paths relative t
     and the v0.5.0 stale-path invariant this plan reuses.
 
 * **Relevant Code Found:**
-  - **Filter box** — `_FilterBox` [`ui/browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart)
-    L2869-2938; placed only in the two desktop toolbars (Airclone skin ~L1943-1947, OS skins
-    ~L2302-2305). Text sync is one-way and only on "became empty" (L2896-2898) — **latent bug:** switching
-    to a tab with a non-empty filter shows an empty box.
+  - **Filter box** — `_FilterBox` was moved into [`PaneSearchBox`](../../app/lib/src/ui/pane_search_box.dart)
+    (shared by every style's toolbar); the text sync and its tab-switch fix live there.
   - **Filter state** — `BrowserState.filter` (String) in the per-tab `_Session`,
     [`state/browser_controller.dart`](../../app/lib/src/state/browser_controller.dart): field ~L102,
     `visibleEntries` L190-195 (name substring), `setFilter` L521, cleared in `_navigate` L483 (all
@@ -99,17 +97,19 @@ Line numbers are at `97fd8fb` (v0.22.2); `~` means approximate. Paths relative t
     tokens-AND over `'${name} ${path}'` L86-100, cap 500, sorts only the kept 500. Callers:
     desktop `_openSearch` [`ui/home_screen.dart`](../../app/lib/src/ui/home_screen.dart) L325-361
     (+ `_scrollSelectedIntoView` L365-380, hard-coded 36 px row), palette action L454-462, Ctrl+Shift+F
-    L686-691; phone `mobileFolderSearch` [`ui/mobile_action_sheets.dart`](../../app/lib/src/ui/mobile_action_sheets.dart)
-    L606-630, called from [`ui/mobile_home.dart`](../../app/lib/src/ui/mobile_home.dart) L565-571 (header
-    icon, hidden when `compact`) and `mobile_action_sheets.dart` L242-245 (sheet tile when `compact`).
+    L686-691; the old phone `mobileFolderSearch` and `mobile_home.dart` sheet entry were removed with
+    the old layout. Phone search is in each style's compact header and sheets today.
   - **Phone/TV header** — `_MobilePaneHeader` `mobile_home.dart` L458-~600: back/up · breadcrumb
     (`Expanded`) · search icon · view cycle · ⋯. `compact = maxWidth < 300`. System Back `PopScope`
     ~L86-135 (order: clear selection → leave tab → collapse split → up). TV takes this same shell
     (`home_screen.dart` L650) with a left `TvNavRail`; `TvShell` wraps the app.
   - **TV text fields** — `TvDpadEscape` [`ui/tv.dart`](../../app/lib/src/ui/tv.dart) L375-415 frees
-    only UP/DOWN from a TextField; LEFT/RIGHT stay with the caret. Rows: `FileRow`
-    [`ui/file_row.dart`](../../app/lib/src/ui/file_row.dart) with `TvRowMenuKey` (RIGHT = row menu) and
-    `tvSkippableFocusNode` on its ⋯ button ([`ui/tv_row_actions.dart`](../../app/lib/src/ui/tv_row_actions.dart)).
+    only UP/DOWN from a TextField; LEFT/RIGHT stay with the caret. Rows: each style's file row
+    ([`explorer_file_area_tile.dart`](../../app/lib/src/ui/explorer/explorer_file_area_tile.dart),
+    [`mac_list_row.dart`](../../app/lib/src/ui/mac/mac_list_row.dart),
+    [`linux_list_row.dart`](../../app/lib/src/ui/linux/linux_list_row.dart)) with `TvRowMenuKey`
+    (RIGHT = row menu) and `tvSkippableFocusNode` on its ⋯ button
+    ([`ui/tv_row_actions.dart`](../../app/lib/src/ui/tv_row_actions.dart)).
   - **Async + cancel precedent** — `CompareJob` + `FileOps.compare`
     [`state/file_ops.dart`](../../app/lib/src/state/file_ops.dart) L20-205: `RcOptions(async: true)`,
     take `jobid` (or accept an inline answer), poll `job/status` every 400 ms, `job/stop` on cancel,

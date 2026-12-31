@@ -160,10 +160,12 @@ class LinuxHeader extends ConsumerWidget {
     final pane = ref.watch(activePaneProvider);
     final sidebar = !narrow && ref.watch(sidebarVisibleProvider);
     final steps = !narrow || oneRow;
-    final (searching, place) = ref.watch(
-      paneProvider(pane).select((p) => (linuxIsSearching(p), p.remote?.name)),
+    final (searching, place, console) = ref.watch(
+      paneProvider(
+        pane,
+      ).select((p) => (linuxIsSearching(p), p.remote?.name, p.activeIsConsole)),
     );
-    final files = place != null;
+    final searchable = !console;
     const gap = SizedBox(width: LinuxSizes.stripInset);
     if (narrow && !oneRow && _stacks(context)) {
       return Container(
@@ -183,7 +185,11 @@ class LinuxHeader extends ConsumerWidget {
                       width: LinuxSizes.searchWidth,
                     ),
                     const Spacer(),
-                    _SearchButton(pane: pane, on: searching, enabled: files),
+                    _SearchButton(
+                      pane: pane,
+                      on: searching,
+                      enabled: searchable,
+                    ),
                     gap,
                     const LinuxMainMenuButton(),
                   ],
@@ -265,7 +271,7 @@ class LinuxHeader extends ConsumerWidget {
                                   _SearchButton(
                                     pane: pane,
                                     on: searching,
-                                    enabled: files,
+                                    enabled: searchable,
                                   ),
                                   gap,
                                   if (steps) ...[

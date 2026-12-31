@@ -50,7 +50,7 @@ part 'pane_tabs.dart';
 /// Finishing transfers re-list a folder at most this often.
 const Duration kJobRefreshGap = Duration(seconds: 1);
 
-/// How a pane renders its directory: classic detail list, icon/thumbnail grid,
+/// How a pane renders its directory: a details list, icon/thumbnail grid,
 /// a date-grouped media gallery (images + video only), or an expandable tree
 /// rooted at the pane's folder ([BrowserState.tree]; desktop only — the touch
 /// shell keeps its own navigation, so [BrowserController.setViewMode] never

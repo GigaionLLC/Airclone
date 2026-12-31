@@ -80,14 +80,13 @@ void main() {
     }, variant: tvPlatform);
   }
 
-  for (final layout in [AppLayout.airclone, AppLayout.explorer]) {
+  for (final layout in [AppLayout.explorer]) {
     testWidgets('${layout.name}: Down passes over no switch in Settings, and '
         'the words are those of a television', (t) async {
       final r = await TvRemote.start(t, layout: layout);
       await r.left();
       await r.goTo('Settings');
       await r.ok();
-      if (layout == AppLayout.airclone) await r.right();
       final reached = <Switch>{};
       for (var i = 0; i < 80; i++) {
         final before = FocusManager.instance.primaryFocus;

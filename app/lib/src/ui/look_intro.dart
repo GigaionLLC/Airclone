@@ -31,8 +31,8 @@ enum LookIntroReason {
   /// A first install.
   newInstall,
 
-  /// Once for someone who already had Airclone.
-  update,
+  /// Once for someone who still had the old Airclone look.
+  oldLookGone,
 
   /// They asked for it. What they have is preselected, picked or not.
   settings,
@@ -61,10 +61,14 @@ Future<void> showLookIntro(BuildContext context, LookIntroReason reason) async {
     ),
   );
   final preview = container.read(lookPreviewProvider.notifier);
+  if (chosen != null) {
+    container.read(lookAcceptedProvider.notifier).state++;
+  }
   // Nobody new ends up in a look that is not on offer.
   final look =
       chosen ??
-      (reason == LookIntroReason.newInstall
+      (reason == LookIntroReason.newInstall ||
+              reason == LookIntroReason.oldLookGone
           ? container.read(newUserLookProvider)
           : null);
   look == null ? preview.undo() : unawaited(preview.use(look));
@@ -147,11 +151,10 @@ class _LookIntroGateState extends ConsumerState<LookIntroGate>
       if (!await ref.read(lookIntroProvider.notifier).stillDue()) return;
       // A dialog may have come up meanwhile; its closing asks again.
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-      final isNew = ref.read(lookStartProvider)?.isNew ?? false;
-      await showLookIntro(
-        context,
-        isNew ? LookIntroReason.newInstall : LookIntroReason.update,
-      );
+      await showLookIntro(context, switch (ref.read(lookIntroAskProvider)) {
+        LookIntroAsk.oldLookGone => LookIntroReason.oldLookGone,
+        _ => LookIntroReason.newInstall,
+      });
     } finally {
       _asking = false;
     }
@@ -281,9 +284,7 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
         ? DeviceForm.phone
         : form;
     final fills = tv || window.width < 700 || window.height < 560;
-    final title = widget.reason == LookIntroReason.update
-        ? 'New: choose how Airclone looks'
-        : 'Choose how Airclone looks';
+    const title = 'Choose how Airclone looks';
 
     final size = ButtonStyle(
       visualDensity: VisualDensity.standard,
@@ -496,10 +497,9 @@ class _LookIntroPageState extends ConsumerState<LookIntroPage> {
             Text(switch (widget.reason) {
               LookIntroReason.newInstall =>
                 'You can change this any time in Settings > Appearance.',
-              // The app behind the page may look different already.
-              LookIntroReason.update =>
-                'Nothing changes until you press Use this look. You can also '
-                    'choose later in Settings > Appearance.',
+              LookIntroReason.oldLookGone =>
+                'The older Airclone look is gone. You can change this any time '
+                    'in Settings > Appearance.',
               LookIntroReason.settings =>
                 'Try any of these. Nothing is saved until you press Use this '
                     'look.',

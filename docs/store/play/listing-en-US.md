@@ -58,6 +58,7 @@ You choose a style the first time you open Airclone. You can change it any time 
 • macOS Style, in the manner of the Mac
 • Linux Style, in the manner of the GNOME desktop
 Each one has its own form for phones, tablets and Android TV, and a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 BACK UP YOUR PHOTOS
 Choose a cloud, and Airclone copies your camera roll there by itself, in the background. It uses Wi-Fi only unless you change that, and you decide whether videos go along. It only copies: nothing on your phone is moved or deleted. Android decides the exact moment, so a backup can start a little late.

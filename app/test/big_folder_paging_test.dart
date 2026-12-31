@@ -485,9 +485,9 @@ void main() {
     for (final path in [
       'lib/src/ui/explorer/explorer_file_area.dart',
       'lib/src/ui/linux/linux_file_area_views.dart',
+      'lib/src/ui/media_view.dart',
       'lib/src/ui/mac/mac_file_area_views.dart',
       'lib/src/ui/layout_kit/kit_tv_files.dart',
-      'lib/src/ui/browser_pane.dart',
     ]) {
       final text = File(path).readAsStringSync();
       expect(text, contains('BigFolderNotice'), reason: path);
@@ -497,7 +497,6 @@ void main() {
       'lib/src/ui/linux/linux_file_area.dart',
       'lib/src/ui/mac/mac_file_area.dart',
       'lib/src/ui/layout_kit/kit_tv_files.dart',
-      'lib/src/ui/browser_pane.dart',
     ]) {
       final text = File(path).readAsStringSync();
       expect(text, contains('BigFolderScroll'), reason: path);

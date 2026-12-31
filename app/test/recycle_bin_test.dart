@@ -190,7 +190,7 @@ void main() {
     testWidgets('in the tree: Shift+Delete asks, and a key that is held takes '
         'one', (t) async {
       final bin = FakeBin();
-      final shell = await _pump(t, bin, layout: AppLayout.airclone, pick: []);
+      final shell = await _pump(t, bin, pick: []);
       shell.pane(0).setViewMode(ViewMode.tree);
       await t.pumpAndSettle();
       await t.tap(find.text('alpha.txt'));

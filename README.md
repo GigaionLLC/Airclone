@@ -31,6 +31,8 @@ a well-known free program that is normally used by typing commands. With Airclon
 
 Airclone can look and work like the file manager you are used to. You pick a style the first time you open it. Any style
 runs on any computer, and you can change it any time in **Settings → Appearance**. Here is the same folder in all three.
+The older Airclone look was removed in 1.5.0; if you used it, Airclone opens in Windows Style and nothing else in your
+settings changes.
 
 ### Windows Style, like Windows Explorer
 

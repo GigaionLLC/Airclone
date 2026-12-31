@@ -8,8 +8,6 @@ import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
-import 'package:airclone/src/ui/commands/entry_target.dart';
-import 'package:airclone/src/ui/commands/file_actions.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
@@ -19,7 +17,6 @@ import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -173,34 +170,6 @@ void main() {
       });
     }
 
-    _test('changes nothing in the Airclone layout', (t) async {
-      final (shell, _) = await _pump(t, prefs: const {});
-      shell.pane(0).selectOnly('a.bin');
-      await t.pumpAndSettle();
-      final home = t.element(find.byType(HomeScreen));
-      final s = shell.state(0);
-      final file = s.entries.firstWhere((f) => f.name == 'a.bin');
-      unawaited(
-        previewEntry(
-          home,
-          s,
-          EntryLoc(
-            parentPath: '',
-            file: file,
-            siblings: s.entries,
-            visibleSiblings: s.visibleEntries,
-          ),
-          ref: home as WidgetRef,
-          index: 0,
-        ),
-      );
-      await t.pumpAndSettle();
-      expect(_look, findsOneWidget);
-      await shell.key(LogicalKeyboardKey.arrowRight);
-      await shell.key(LogicalKeyboardKey.escape);
-      expect(shell.picked, {'a.bin'});
-    });
-
     _test('leaves several selected files alone', (t) async {
       final (shell, _) = await _pump(t);
       shell.pane(0).setSelection({'a.bin'});
@@ -237,7 +206,7 @@ void main() {
       expect(pane, findsNothing);
     });
 
-    _test('hidden here, the sidebar of the Airclone layout is not', (t) async {
+    _test('hidden here, the sidebar of Linux Style is not', (t) async {
       final (shell, _) = await _pump(
         t,
         prefs: {..._explorer, 'explorer_nav': false},
@@ -245,7 +214,7 @@ void main() {
       expect(pane, findsNothing);
       await shell.container
           .read(savedLayoutsProvider.notifier)
-          .set(DeviceForm.desktop, AppLayout.airclone);
+          .set(DeviceForm.desktop, AppLayout.linux);
       await t.pumpAndSettle();
       expect(shell.container.read(sidebarVisibleProvider), isTrue);
     });

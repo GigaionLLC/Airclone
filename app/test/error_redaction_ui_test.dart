@@ -1,7 +1,7 @@
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/media_view.dart';
 import 'package:airclone/src/ui/dedupe_dialog.dart';
 import 'package:airclone/src/ui/folder_tools.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -132,7 +132,7 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: AppTheme.light(),
-            home: const Scaffold(body: BrowserPane(index: 0)),
+            home: const Scaffold(body: MediaView(index: 0)),
           ),
         ),
       );
@@ -145,6 +145,7 @@ void main() {
     testWidgets('at first', (t) async {
       await pane(t, _Client()..failing = 'operations/list');
       expectRedacted();
+      expect(find.text('Empty folder'), findsNothing);
     });
 
     testWidgets('on a refresh', (t) async {
@@ -153,7 +154,6 @@ void main() {
       client.failing = 'operations/list';
       await ctrl.refresh();
       await t.pumpAndSettle();
-      expect(find.text('a.txt'), findsOneWidget);
       // The bar says it in words; what the engine said is in the tooltip.
       expect(find.textContaining("Couldn't refresh"), findsOneWidget);
       final said = [
@@ -165,19 +165,6 @@ void main() {
       expect(said, contains(contains('EOF')));
       for (final secret in ['hunter2', 'abc123']) {
         expect(said, isNot(contains(contains(secret))));
-      }
-    });
-
-    testWidgets('in the tree', (t) async {
-      final client = _Client()..folders = true;
-      final ctrl = await pane(t, client);
-      ctrl.setViewMode(ViewMode.tree);
-      client.failing = 'operations/list';
-      await ctrl.expandNode('a.txt');
-      await t.pumpAndSettle();
-      expectRedacted();
-      for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip))) {
-        expect(tip.message ?? '', isNot(contains('hunter2')));
       }
     });
   });

@@ -1,9 +1,7 @@
 // The window's own title bar in the Explorer layout, over a made-up runner
 // (windows/runner/title_bar.cpp). What Windows itself does with the answers, a
 // person or a script has to check on a real window.
-import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/skin.dart';
 import 'package:airclone/src/state/title_bar.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu.dart';
@@ -169,49 +167,6 @@ void main() {
     await _settle(t);
     expect(find.text('Use the Windows title bar'), findsNothing);
   }, supported: false);
-
-  _test('the Airclone layout never asks', (t, runner) async {
-    expect(runner.asked, isEmpty);
-    expect(_button('Close'), findsNothing);
-    showSettingsDialog(_home(t));
-    await _settle(t);
-    expect(find.text('Use the Windows title bar'), findsNothing);
-  }, prefs: {'layout_desktop': 'airclone'});
-
-  _test('switching the layout gives the title bar back and takes it again', (
-    t,
-    runner,
-  ) async {
-    final layouts = _app(t).read(savedLayoutsProvider.notifier);
-    await layouts.set(DeviceForm.desktop, AppLayout.airclone);
-    await _settle(t);
-    expect(runner.asked, [true, false]);
-    expect(_button('Close'), findsNothing);
-    expect(MediaQuery.paddingOf(_home(t)).top, 0);
-    await layouts.set(DeviceForm.desktop, AppLayout.explorer);
-    await _settle(t);
-    expect(runner.asked, [true, false, true]);
-    // The runner forgot them, so they are sent again.
-    expect(runner.calls.last.method, 'setTitleBarRegions');
-  });
-
-  _test(
-    'falling back to the Airclone layout gives the title bar back',
-    (t, runner) async {
-      expect(runner.asked, [true]);
-      // The layout is being tested here, and those are hidden.
-      await _app(t).read(showExperimentalLayoutsProvider.notifier).set(false);
-      await _settle(t);
-      expect(runner.asked, [true, false]);
-    },
-    overrides: [
-      layoutStatusProvider.overrideWithValue(
-        (layout, _) => layout == AppLayout.airclone
-            ? LayoutStatus.confirmed
-            : LayoutStatus.experimental,
-      ),
-    ],
-  );
 
   _test('forms without the row of tabs have the ordinary title bar', (
     t,

@@ -160,6 +160,7 @@ abstract final class ExplorerCompactCommands {
     [
       // Among the buttons too, but not while something is selected.
       AppCommands.splitView,
+      AppCommands.splitOrientation,
       AppCommands.showTransfers,
       AppCommands.savedTasks,
       AppCommands.backupWizard,

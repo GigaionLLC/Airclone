@@ -34,6 +34,7 @@ import 'mac_compact_sheet.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
 import 'mac_side.dart';
+import 'mac_search_field.dart';
 import 'mac_sidebar.dart' show macMountsOf;
 import 'mac_sidebar_sections.dart';
 import 'mac_split_button.dart';
@@ -55,12 +56,22 @@ class MacCompactBrowse extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(paneProvider(pane).select((p) => p.filter));
+    final filtering = filter.trim().isNotEmpty;
+    List<KitPlace> shown(List<KitPlace> places) => filtering
+        ? [
+            for (final p in places)
+              if (matchesName(p.label, filter)) p,
+          ]
+        : places;
     final remotes = ref.watch(remotePlacesProvider);
     // This page is where a phone shows its places, so here all start open.
     final folded = ref.watch(macFoldedProvider) ?? const <String>{};
     final mounts = macMountsOf(context, ref);
     final needsAccess = ref.watch(needsFileAccessProvider);
-    final clouds = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
+    final clouds = filtering
+        ? const <CloudRow>[]
+        : ref.watch(cloudRowsProvider).valueOrNull ?? const [];
     void open(KitPlace p) => unawaited(
       ref.read(paneProvider(pane).notifier).goTo(p.remote, p.path, place: true),
     );
@@ -137,10 +148,14 @@ class MacCompactBrowse extends ConsumerWidget {
         (
           macCompactSide.nameOf(g)!,
           switch (g) {
-            SideBarGroup.pins => macCompactSide.watchPins(ref),
-            SideBarGroup.clouds => remotes.valueOrNull ?? const <KitPlace>[],
-            SideBarGroup.explorer => ref.watch(explorerPlacesOnceProvider),
-            SideBarGroup.computer => ref.watch(drivePlacesProvider),
+            SideBarGroup.pins => shown(macCompactSide.watchPins(ref)),
+            SideBarGroup.clouds => shown(
+              remotes.valueOrNull ?? const <KitPlace>[],
+            ),
+            SideBarGroup.explorer => shown(
+              ref.watch(explorerPlacesOnceProvider),
+            ),
+            SideBarGroup.computer => shown(ref.watch(drivePlacesProvider)),
           },
           g != SideBarGroup.computer,
         ),
@@ -162,6 +177,11 @@ class MacCompactBrowse extends ConsumerWidget {
       onPull: () => ref.refresh(remotesProvider.future),
       children: [
         if (needsAccess) const StorageAccessBanner(),
+        if (whole)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.x4, Space.x2, Space.x4, 0),
+            child: MacSearchField(pane: pane),
+          ),
         for (final (title, places, accent) in groups)
           if (places.isNotEmpty ||
               title == 'Cloud' ||

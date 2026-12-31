@@ -130,8 +130,7 @@ void main() {
       await shell.use(layout, moving: true);
       expect(seen(), before, reason: layout.name);
     }
-    // Airclone has no window tabs, but nothing may be closed or lost.
-    await shell.use(AppLayout.airclone, moving: true);
+    // Every layout has window tabs here, and nothing may be closed or lost.
     await shell.use(_all.last, moving: true);
     final again = seen();
     expect(
@@ -149,7 +148,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   }, variant: shellPlatform);
 
-  for (final layout in _all.skip(2)) {
+  for (final layout in _all.where((l) => l != AppLayout.explorer)) {
     testWidgets('${layout.name}: works, with its own keys', (t) async {
       final shell = await pumpShell(t, prefs: _on);
       await shell.use(layout);
@@ -270,7 +269,7 @@ void main() {
     shell.pane(0).setViewMode(ViewMode.grid);
     await t.pumpAndSettle();
 
-    await shell.use(AppLayout.airclone);
+    await shell.use(AppLayout.explorer);
     expect(shell.container.read(sidebarWidthProvider), 300);
     expect(shell.container.read(sidebarVisibleProvider), isTrue);
     expect(shell.container.read(inspectorVisibleProvider), isTrue);
@@ -297,7 +296,7 @@ void main() {
       await shell.pane(0).openColumn('Photos');
       shell.pane(0).selectTreeOnly('Photos/two.txt');
       await t.pumpAndSettle();
-      for (final layout in [AppLayout.airclone, AppLayout.explorer]) {
+      for (final layout in [AppLayout.explorer]) {
         await shell.use(layout);
         final s = shell.state(0);
         expect(s.viewMode, ViewMode.list);
@@ -310,13 +309,13 @@ void main() {
     }, variant: shellPlatform);
   }
 
-  test('a device without a form of the layout is arranged as Airclone', () {
+  test('a device without a form of the layout is arranged as Explorer', () {
     for (final form in DeviceForm.values) {
       expect(arrangementOf(AppLayout.explorer, form), AppLayout.explorer);
       expect(arrangementOf(AppLayout.linux, form), AppLayout.linux);
       expect(
         arrangementOf(AppLayout.mac, form),
-        kMacLayoutInBuild ? AppLayout.mac : AppLayout.airclone,
+        kMacLayoutInBuild ? AppLayout.mac : AppLayout.explorer,
       );
     }
   });
@@ -347,7 +346,7 @@ void main() {
         kMacLayoutInBuild
             ? (layout: AppLayout.mac, reason: LayoutReason.chosen)
             : (
-                layout: AppLayout.airclone,
+                layout: AppLayout.explorer,
                 reason: LayoutReason.unsupportedOnForm,
               ),
       );

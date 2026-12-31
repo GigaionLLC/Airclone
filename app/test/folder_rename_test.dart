@@ -2,11 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/shell_harness.dart';
 
 /// One folder of folders, each with its files. Moves run as jobs, and like the
 /// real engine a move onto itself loses everything.
@@ -213,6 +212,92 @@ ProviderContainer _container(RcloneClient client) {
 Matcher _fails(String why) => throwsA(
   isA<RcloneException>().having((e) => e.message, 'message', contains(why)),
 );
+
+/// The same folder tree as [_Client], as a [ShellClient] for the Explorer
+/// shell: what the menu of a folder does can be proved on screen.
+class _MenuClient extends ShellClient {
+  _MenuClient(this.dirs, {this.halfAt = const {}});
+  final Map<String, List<String>> dirs;
+  final Set<int> halfAt;
+  final moves = <String>[];
+  final _jobs = <int, String?>{};
+
+  static String _name(Object? fs) =>
+      '$fs'.replaceFirst('work:', '').replaceFirst(RegExp(r'/$'), '');
+
+  String? _move(String from, String to) {
+    final n = moves.length;
+    if (!dirs.containsKey(from)) return 'directory not found';
+    final target = dirs[to] ??= [];
+    final content = dirs[from]!;
+    if (halfAt.contains(n)) {
+      target.add(content.removeAt(0));
+      return 'connection lost';
+    }
+    target.addAll(content);
+    dirs.remove(from);
+    return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    calls.add((method, params ?? const <String, dynamic>{}));
+    Map<String, Object?> entry(String n, bool dir) => {
+      'Name': n,
+      'Path': n,
+      'IsDir': dir,
+      'Size': dir ? -1 : 1,
+    };
+    switch (method) {
+      case 'core/version':
+        return {'version': 'v1.75.1', 'os': 'linux'};
+      case 'operations/list':
+        if (params?['fs'] == 'work:') {
+          return {
+            'list': [for (final d in dirs.keys) entry(d, true)],
+          };
+        }
+        final dir = _name(params?['fs']);
+        if (!dirs.containsKey(dir)) {
+          throw RcloneException(
+            method,
+            'error in ListJSON: directory not found',
+            statusCode: 404,
+          );
+        }
+        return {
+          'list': [for (final f in dirs[dir]!) entry(f, false)],
+        };
+      case 'operations/fsinfo':
+        return {
+          'Features': {
+            'CaseInsensitive': false,
+            'CanHaveEmptyDirectories': true,
+          },
+        };
+      case 'sync/move':
+        final (from, to) = (_name(params!['srcFs']), _name(params['dstFs']));
+        moves.add('$from -> $to');
+        _jobs[moves.length] = _move(from, to);
+        return {'jobid': moves.length};
+      case 'job/status':
+        final error = _jobs[params!['jobid']];
+        return {
+          'finished': true,
+          'success': error == null,
+          'error': error ?? '',
+        };
+    }
+    return const {};
+  }
+
+  @override
+  ObjectRef objectRef(String fs, String remote) =>
+      const ObjectRef('http://127.0.0.1:1/x', {});
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -414,23 +499,17 @@ void main() {
   });
 
   group('the menu', () {
-    Future<void> renameInPane(WidgetTester t, _Client client) async {
-      final container = _container(client);
-      await container.read(browserAProvider.notifier).open(_remote);
-      t.view
-        ..physicalSize = const Size(1400, 900)
-        ..devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: AppTheme.light().copyWith(platform: TargetPlatform.windows),
-            home: const Scaffold(body: BrowserPane(index: 0)),
-          ),
-        ),
+    Future<void> renameInPane(WidgetTester t, _MenuClient client) async {
+      await pumpShell(
+        t,
+        client: client,
+        open: kDrive,
+        size: const Size(1400, 900),
+        prefs: const {
+          'layout_desktop': 'explorer',
+          'show_experimental_layouts': true,
+        },
       );
-      await t.pumpAndSettle();
       await t.tapAt(t.getCenter(find.text('old')), buttons: kSecondaryButton);
       await t.pumpAndSettle();
       await t.tap(find.text('Rename'));
@@ -441,7 +520,7 @@ void main() {
     }
 
     testWidgets('shows the folder under its new name', (t) async {
-      await renameInPane(t, _Client({'old': []}));
+      await renameInPane(t, _MenuClient({'old': <String>[]}));
       expect(find.text('new'), findsOneWidget);
       expect(find.text('old'), findsNothing);
       expect(find.textContaining("Couldn't rename"), findsNothing);
@@ -450,9 +529,12 @@ void main() {
     testWidgets('says what went wrong and shows both halves', (t) async {
       await renameInPane(
         t,
-        _Client({
-          'old': ['a', 'b'],
-        })..halfAt.add(1),
+        _MenuClient(
+          {
+            'old': ['a', 'b'],
+          },
+          halfAt: {1},
+        ),
       );
       expect(find.textContaining("Couldn't rename old: Its"), findsOneWidget);
       expect(find.text('old'), findsOneWidget);

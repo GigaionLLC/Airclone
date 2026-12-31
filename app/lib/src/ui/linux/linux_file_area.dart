@@ -27,7 +27,7 @@ import '../../state/reconnect.dart';
 import '../../state/remote_features.dart';
 import '../../state/same_disk.dart';
 import '../../state/window_tabs.dart';
-import '../browser_pane.dart' show BrowserPane;
+import '../media_view.dart' show MediaView;
 import '../browser_transfer_actions.dart';
 import '../change_failure.dart';
 import '../commands/app_commands.dart';

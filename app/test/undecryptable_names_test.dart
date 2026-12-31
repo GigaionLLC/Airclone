@@ -1,11 +1,5 @@
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/undecryptable_names.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A crypt remote whose password or salt does not match its data returns an
@@ -86,51 +80,4 @@ void main() {
       expect(hiddenForBackend('union', 0, 6), 0);
     });
   });
-
-  group('BrowserPane', () {
-    Widget host(BrowserState state) => ProviderScope(
-      overrides: [browserAProvider.overrideWith(() => _FixedBrowser(state))],
-      child: MaterialApp(
-        theme: AppTheme.light(),
-        home: const Scaffold(body: BrowserPane(index: 0)),
-      ),
-    );
-
-    testWidgets('an all-hidden listing does not claim the folder is empty', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        host(
-          const BrowserState(
-            remote: Remote(name: 'vault', type: 'crypt', fs: 'vault:'),
-            hiddenUndecryptable: 6,
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('Empty folder'), findsNothing);
-      expect(find.text('6 items hidden'), findsOneWidget);
-    });
-
-    testWidgets('a genuinely empty folder still says so', (tester) async {
-      await tester.pumpWidget(
-        host(
-          const BrowserState(
-            remote: Remote(name: 'vault', type: 'crypt', fs: 'vault:'),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('Empty folder'), findsOneWidget);
-    });
-  });
-}
-
-/// A pane whose state is fixed — the listing has already "arrived", so the
-/// render can be asserted without an engine.
-class _FixedBrowser extends BrowserController {
-  _FixedBrowser(this._state);
-  final BrowserState _state;
-  @override
-  BrowserState build() => _state;
 }

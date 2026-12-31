@@ -14,6 +14,7 @@ final _menus = [
   AppCommands.view,
   AppCommands.show,
   AppCommands.thumbnails,
+  AppCommands.splitOrientation,
 ];
 
 /// What two sides are called elsewhere.
@@ -24,6 +25,7 @@ const kSplitAlsoCalled =
 /// Enter runs the first row.
 const _alsoCalled = {
   'splitView': kSplitAlsoCalled,
+  'splitOrientation': 'split sides panes layout adaptive side by side stacked',
   'details': 'inspector info',
   'navPane': 'sidebar',
   'findDuplicates': 'dedupe redundant',

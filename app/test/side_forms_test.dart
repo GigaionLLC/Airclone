@@ -29,7 +29,6 @@ const _layouts = {
   AppLayout.explorer: Skin.windows,
   AppLayout.mac: Skin.macos,
   AppLayout.linux: Skin.gnome,
-  AppLayout.airclone: Skin.airclone,
 };
 
 /// With [pins] of "work" pinned.
@@ -112,7 +111,6 @@ void main() {
       expect(rig.shell.client.writes, isEmpty);
       expect(rig.shell.state(0).path, '');
 
-      if (layout == AppLayout.airclone) return;
       // Without a move it is the menu, as before.
       await t.longPress(rig.row('a'));
       await t.pumpAndSettle();
@@ -142,16 +140,7 @@ void main() {
         await t.ensureVisible(find.text('b').first);
         await t.pumpAndSettle();
         final b = find.text('b').hitTestable();
-        if (layout == AppLayout.airclone) {
-          await t.tap(
-            find.descendant(
-              of: find.ancestor(of: b, matching: find.byType(ListTile)),
-              matching: find.byTooltip('Actions'),
-            ),
-          );
-        } else {
-          await t.longPress(b.first);
-        }
+        await t.longPress(b.first);
         await t.pumpAndSettle();
       }
 
@@ -178,8 +167,6 @@ void main() {
       expect(rig.shell.state(0).remote, isNull, reason: 'it was not opened');
       expect(t.takeException(), isNull);
     }, variant: shellPlatform);
-
-    if (layout == AppLayout.airclone) continue;
 
     testWidgets('$name: a folder of the file area, with the mouse', (t) async {
       final rig = await _pump(t, layout);

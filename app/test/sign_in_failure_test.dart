@@ -3,7 +3,8 @@ import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/sign_in_failure.dart';
 import 'package:airclone/src/ui/add_remote_dialog.dart';
-import 'package:airclone/src/ui/shell/status_bar.dart';
+import 'package:airclone/src/ui/explorer/explorer_status_bar.dart';
+import 'package:airclone/src/ui/layout_kit/folder_failed.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart' show Navigator, Text;
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -64,9 +65,16 @@ void main() {
     }
   });
 
-  testWidgets('the Airclone layout says it, with the reason below', (t) async {
+  testWidgets('a refused password says it, with the reason below', (t) async {
     await pumpShell(t, client: _Refusing());
     expect(find.text(_refused), findsOneWidget);
+    await t.tap(
+      find.descendant(
+        of: find.byType(KitFolderFailed),
+        matching: find.text('Details'),
+      ),
+    );
+    await t.pumpAndSettle();
     expect(find.textContaining('401 Unauthorized'), findsOneWidget);
   }, variant: shellPlatform);
 
@@ -129,16 +137,31 @@ void main() {
   for (final phase in EnginePhase.values) {
     if (phase == EnginePhase.ready) continue;
     testWidgets('its status bar is in plain words: ${phase.name}', (t) async {
-      await pumpApp(t, phase: phase);
-      final statusBar = find.byType(ShellStatusBar);
-      final said = t
-          .widget<Text>(
-            find.descendant(of: statusBar, matching: find.byType(Text)).first,
-          )
-          .data!;
+      await pumpShell(
+        t,
+        phase: phase,
+        prefs: const {'layout_desktop': 'explorer'},
+        settle: phase != EnginePhase.provisioning,
+      );
+      final statusBar = find.byType(ExplorerStatusBar);
+      expect(statusBar, findsOneWidget);
+      final said = [
+        for (final text in t.widgetList<Text>(
+          find.descendant(of: statusBar, matching: find.byType(Text)),
+        ))
+          text.data ?? '',
+      ].join(' ');
       expect(said, isNot(matches('needsPassword|provisioning|locating|idle')));
+      final words = explorerEngineText(phase)?.$1;
+      if (words != null) {
+        expect(
+          find.descendant(of: statusBar, matching: find.text(words)),
+          findsOneWidget,
+          reason: phase.name,
+        );
+      }
       if (phase == EnginePhase.needsPassword) {
-        expect(said, 'engine needs your password');
+        expect(find.text('Engine needs your password'), findsOneWidget);
       }
     }, variant: shellPlatform);
   }

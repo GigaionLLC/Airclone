@@ -300,18 +300,27 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
       }
     });
     final s = LinuxStyle.of(context);
+    final filter = ref.watch(paneProvider(widget.pane).select((p) => p.filter));
+    final filtering = filter.trim().isNotEmpty;
+    List<KitPlace> shown(List<KitPlace> places) => filtering
+        ? [
+            for (final p in places)
+              if (matchesName(p.label, filter)) p,
+          ]
+        : places;
     final remotes = ref.watch(remotePlacesProvider);
     final mounts = watchMounts(context, ref);
     final at = ref.watch(homePickedProvider(widget.pane));
     final mounted = <KitPlace>[], others = <KitPlace>[];
-    for (final p in remotes.valueOrNull ?? const <KitPlace>[]) {
+    for (final p in shown(remotes.valueOrNull ?? const <KitPlace>[])) {
       (mountsAmong(mounts, p.remote).isEmpty ? others : mounted).add(p);
     }
-    final disks = ref.watch(drivePlacesProvider);
+    final disks = shown(ref.watch(drivePlacesProvider));
     final failed = remotes.hasError && !remotes.hasValue;
     final note = ref.watch(cloudsNoteProvider);
     final ready = ref.watch(engineControllerProvider.select((e) => e.isReady));
     final none =
+        !filtering &&
         others.isEmpty &&
         mounted.isEmpty &&
         !remotes.isLoading &&
@@ -387,8 +396,16 @@ class _LinuxPlacesPageState extends ConsumerState<LinuxPlacesPage> {
             ),
         ],
     ];
+    final noMatches =
+        filtering && mounted.isEmpty && others.isEmpty && disks.isEmpty;
     final Widget page;
-    if (none && disks.isEmpty) {
+    if (noMatches) {
+      _rows = const [];
+      page = LinuxMessage(
+        glyph: Glyph.search,
+        title: 'No places match "$filter"',
+      );
+    } else if (none && disks.isEmpty) {
       _rows = const [];
       page = note != null
           ? LinuxMessage(glyph: Glyph.cloud, title: note)

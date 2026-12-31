@@ -46,12 +46,10 @@ computers, phones, tablets and television, and the size of the window decides wh
 iPhone and iPad version is without macOS Style. [Getting started](getting-started.md#choosing-how-airclone-looks)
 shows how to choose.
 
-**The Airclone design from before**, if you kept it, follows the window too. Below 700 logical pixels wide you get
-the phone shell — three tabs along the bottom, `Files`, `Transfers` and `Settings`. At 700 or wider
-you get the desktop shell — a top bar, a sidebar, the files and a status bar. So an Android
-tablet and an iPad get the desktop layout, a desktop window dragged narrow switches to the phone
-layout, and an Android TV always uses the phone shell with the tabs as a side rail. The layouts are
-compared in [Browsing your files](browsing.md).
+**Every style** fits the screen: it has a form for computers, phones, tablets and television, and the size
+of the window decides which one you see. The older Airclone look has been removed; if you used it, Airclone opens
+once in Windows Style and says so, and nothing else in your settings changes. What each style has is under
+[Browsing your files](browsing.md).
 
 **The full platform-by-platform checklist is on its own page: [What works on each
 platform](platforms.md).** It covers every build, including the Microsoft Store, Mac App Store,

@@ -403,7 +403,12 @@ void main() {
     expect(_ids(shell.scope(), CommandMenus.tab), [
       'newTab',
       'splitView',
+      'splitOrientation',
+      'duplicateTab',
       'closeTab',
+      'closeOtherTabs',
+      'closeTabsRight',
+      'reopenTab',
     ]);
     shell.container.read(windowTabsProvider.notifier).enter();
     WindowTabsState tabs() => shell.container.read(windowTabsProvider);
@@ -454,6 +459,6 @@ void main() {
     final shell = await pumpShell(tester);
     AppCommands.palette.call(shell.scope());
     await tester.pumpAndSettle();
-    expect(find.text('Search here and in subfolders…'), findsOneWidget);
+    expect(find.text('Search here and in subfolders'), findsOneWidget);
   }, variant: shellPlatform);
 }

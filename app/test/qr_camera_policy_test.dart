@@ -1,5 +1,4 @@
 import 'package:airclone/src/state/build_flavor.dart';
-import 'package:airclone/src/ui/mobile_action_sheets.dart';
 import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -86,14 +85,9 @@ void main() {
     expect(web, contains('"Export QR Config"'));
   });
 
-  // A narrow desktop window and a phone's browser on the Web UI get the phone
-  // layout, so its Cloud "+" must ask the same question as the other ways in.
-  testWidgets('the phone layout\'s "+" opens no scanner on a computer', (
+  testWidgets('on a computer, importing by QR opens no scanner and says why', (
     t,
   ) async {
-    t.view.physicalSize = const Size(600, 1600);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
     await t.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -101,7 +95,7 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => showMobileAddRemoteSheet(context),
+                onPressed: () => importConfigByQr(context),
                 child: const Text('open'),
               ),
             ),
@@ -110,8 +104,6 @@ void main() {
       ),
     );
     await t.tap(find.text('open'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Import QR Config'));
     await t.pumpAndSettle();
     expect(find.text('QR import needs a camera'), findsOneWidget);
     expect(

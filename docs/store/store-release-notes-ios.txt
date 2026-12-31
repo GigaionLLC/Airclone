@@ -1,10 +1,10 @@
 Airclone 1.5.0
 
-• Choose your rclone version in Settings; all four are included.
-• Very large S3 folders load in parts.
-• Backups and "Keep replaced files" keep every replaced version, dated.
-• Clean up old versions: 500 at a time, with Stop.
-• Edit on a saved task keeps its folders.
-• Single files work in Copy / Move / Sync selection.
-• New: "Keep file details".
-• New open-source QR scanner.
+• Choose rclone version in Settings; all four included.
+• New: large S3 folders load in parts.
+• Airclone now looks like Windows or Linux. The old look is gone; if you used it, you get Windows Style; nothing else in your settings changes.
+• Backups keep every replaced version, dated.
+• Clean up old versions: 500 at a time; Stop.
+• Edit keeps a saved task's folders.
+• Single files work in Copy, Move and Sync.
+• New: "Keep file details" and QR scanner.

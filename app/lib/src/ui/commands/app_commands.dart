@@ -33,6 +33,7 @@ import '../../state/local_locations.dart';
 import '../../state/mount_policy.dart';
 import '../../state/open_external.dart';
 import '../../state/open_terminal.dart';
+import '../../state/pane_layout.dart';
 import '../../state/reconnect.dart';
 import '../../state/remotes_provider.dart';
 import '../../state/serve_policy.dart';
@@ -1287,6 +1288,54 @@ abstract final class AppCommands {
     run: toggleSplit,
   );
 
+  static AppCommand _splitOrientation(
+    PaneSplitOrientation orientation,
+    String id,
+    String label,
+    IconData icon,
+  ) => AppCommand(
+    id: id,
+    label: (_) => label,
+    icon: (_) => icon,
+    mark: CommandMark.radio,
+    isOn: (s) => s.ref.read(paneSplitOrientationProvider) == orientation,
+    run: (s) =>
+        s.ref.read(paneSplitOrientationProvider.notifier).set(orientation),
+  );
+
+  static final splitAdaptive = _splitOrientation(
+    PaneSplitOrientation.adaptive,
+    'splitAdaptive',
+    'Adaptive',
+    Icons.auto_awesome_mosaic_outlined,
+  );
+  static final splitSideBySide = _splitOrientation(
+    PaneSplitOrientation.sideBySide,
+    'splitSideBySide',
+    'Side by side',
+    Icons.view_column_outlined,
+  );
+  static final splitStacked = _splitOrientation(
+    PaneSplitOrientation.stacked,
+    'splitStacked',
+    'Stacked',
+    Icons.view_agenda_outlined,
+  );
+
+  static final splitOrientationOptions = [
+    splitAdaptive,
+    splitSideBySide,
+    splitStacked,
+  ];
+
+  /// The orientation of a split, chosen from the same list everywhere.
+  static final splitOrientation = AppCommand(
+    id: 'splitOrientation',
+    label: (_) => 'Split orientation',
+    icon: (_) => Icons.view_column_outlined,
+    children: (_) => [splitOrientationOptions],
+  );
+
   // -- Transfers --------------------------------------------------------------
 
   static AppCommand _sendTo({required bool move}) => AppCommand(
@@ -1774,7 +1823,17 @@ abstract final class AppCommands {
     ...[sort, sortName, sortModified, sortType, sortSize],
     ...[sortAscending, sortDescending, groupBy, ...groupings],
     ...[view, ...views, ...ThumbnailCommands.all],
-    ...[show, navPane, details, previewPane, pathBar, statusBar, splitView],
+    ...[
+      show,
+      navPane,
+      details,
+      previewPane,
+      pathBar,
+      statusBar,
+      splitView,
+      splitOrientation,
+      ...splitOrientationOptions,
+    ],
     ...[compactView, checkBoxes, extensions, hiddenItems],
     ...[transfer, copyTo, moveTo, copyToOther, moveToOther],
     ...[sync, setSyncSource, syncToHere, compare, download],

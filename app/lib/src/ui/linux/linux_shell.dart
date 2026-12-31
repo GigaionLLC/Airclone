@@ -15,7 +15,6 @@ import '../../state/window_tabs.dart';
 import '../commands/app_commands.dart';
 import '../commands/side_panes.dart';
 import '../layout_kit/back.dart';
-import '../layouts/plain_shell.dart';
 import '../touch.dart' show isTouchPrimary, textEditingHasFocus;
 import 'linux_content.dart';
 import 'linux_file_area.dart' show linuxLastPressProvider;
@@ -122,7 +121,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
     final pane = ref.read(activePaneProvider);
     final state = ref.read(paneProvider(pane));
     if (e.logicalKey == LogicalKeyboardKey.escape) {
-      if (state.remote == null || !linuxIsSearching(state)) {
+      if (!linuxIsSearching(state)) {
         if (KitFloats.instance.isEmpty) return KeyEventResult.ignored;
         KitFloats.instance.closeLast();
         return KeyEventResult.handled;
@@ -130,7 +129,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
       endLinuxSearch(ref, pane);
       return KeyEventResult.handled;
     }
-    if (state.remote == null) return KeyEventResult.ignored;
+    if (state.activeIsConsole) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     // Both together are how some keyboards write a letter.
     final command =
@@ -175,10 +174,10 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
         SidePane.details,
       ],
     };
-    final now = ref.read(sidePanesProvider);
-    if (setEquals(now.floating, floating)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _fit != fit) return;
+      final now = ref.read(sidePanesProvider);
+      if (setEquals(now.floating, floating)) return;
       ref.read(sidePanesProvider.notifier).arrange(floating: floating);
     });
   }
@@ -233,7 +232,7 @@ class _LinuxShellState extends ConsumerState<LinuxShell> {
               LinuxForm.wide => LinuxWideShell(fit: fit),
               LinuxForm.narrow => LinuxNarrowShell(fit: fit),
               // Not reached: `LinuxTvOr` has taken its place.
-              LinuxForm.tv => const PlainShell(),
+              LinuxForm.tv => const SizedBox.shrink(),
             },
           ),
         ),

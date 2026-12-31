@@ -40,27 +40,31 @@ to happen" explainer. No emoji in product UI.
 
 ## 🌈 Color Tokens
 
+The values below are the **Windows Style** palette (the default); macOS Style and Linux Style bring their
+own light and dark palettes from `tokens.dart` and every widget reads the active one through
+`AircloneTheme.of(context)`.
+
 | Token | Role | Light | Dark |
 | :--- | :--- | :--- | :--- |
-| `--color-surface` | App background | `#F7F8FA` | `#16181D` |
-| `--color-surface-raised` | Cards, panels | `#FFFFFF` | `#1F2229` |
-| `--color-surface-sunken` | Wells, input bg | `#EDEFF3` | `#101216` |
-| `--color-border` | Dividers, outlines | `#E2E5EB` | `#2C313B` |
-| `--color-border-strong` | Focused/active outline | `#C4C9D4` | `#3C434F` |
-| `--color-text` | Primary text | `#1A1D23` | `#ECEEF2` |
-| `--color-text-muted` | Secondary text | `#5C6470` | `#9AA2AF` |
-| `--color-text-faint` | Tertiary/meta | `#8A929E` | `#6B7280` |
-| `--color-primary` | Brand, primary actions | `#2F7DF6` | `#5C9CFF` |
-| `--color-primary-hover` | Primary hover | `#1F6AE0` | `#7AB0FF` |
-| `--color-on-primary` | Text on primary | `#FFFFFF` | `#0B1220` |
-| `--color-secondary` | Secondary accent | `#7C5CFC` | `#A48BFF` |
-| `--color-success` | Connected, complete | `#1FA672` | `#3FD49A` |
-| `--color-success-bg` | Success surface | `#E4F7EF` | `#10322A` |
-| `--color-warning` | Changed, caution | `#D9882B` | `#F0B45E` |
-| `--color-warning-bg` | Warning surface | `#FBF0E1` | `#3A2C14` |
-| `--color-error` | Failure, destructive | `#E14B4B` | `#FF6B6B` |
-| `--color-error-bg` | Error surface | `#FBE6E6` | `#3A1A1A` |
-| `--color-info` | Neutral info | `#3B82C4` | `#6BA6E0` |
+| `--color-surface` | App background | `#F3F3F3` | `#202020` |
+| `--color-surface-raised` | Cards, panels | `#FBFBFB` | `#2B2B2B` |
+| `--color-surface-sunken` | Wells, input bg | `#EAEAEA` | `#303030` |
+| `--color-border` | Dividers, outlines | `#E2E2E2` | `#393939` |
+| `--color-border-strong` | Focused/active outline | `#CCCCCC` | `#4A4A4A` |
+| `--color-text` | Primary text | `#1B1B1B` | `#FFFFFF` |
+| `--color-text-muted` | Secondary text | `#5A5A5A` | `#C8C8C8` |
+| `--color-text-faint` | Tertiary/meta | `#8A8A8A` | `#919191` |
+| `--color-primary` | Brand, primary actions | `#005FB8` | `#4CC2FF` |
+| `--color-primary-hover` | Primary hover | `#0078D4` | `#6FD0FF` |
+| `--color-on-primary` | Text on primary | `#FFFFFF` | `#00344D` |
+| `--color-secondary` | Secondary accent | `#005FB8` | `#4CC2FF` |
+| `--color-success` | Connected, complete | `#0F7B0F` | `#6CCB5F` |
+| `--color-success-bg` | Success surface | `#E3F2E3` | `#11301B` |
+| `--color-warning` | Changed, caution | `#9D5D00` | `#FCE100` |
+| `--color-warning-bg` | Warning surface | `#FBF0E1` | `#3A3416` |
+| `--color-error` | Failure, destructive | `#C42B1C` | `#FF99A4` |
+| `--color-error-bg` | Error surface | `#FDE7E9` | `#442726` |
+| `--color-info` | Neutral info | `#005FB8` | `#4CC2FF` |
 | `--color-diff-only-a` | "Only in source" | `#3B82C4` | `#6BA6E0` |
 | `--color-diff-only-b` | "Only in dest" | `#7C5CFC` | `#A48BFF` |
 | `--color-overlay` | Modal scrim | `rgba(16,18,22,.45)` | `rgba(0,0,0,.6)` |
@@ -76,11 +80,11 @@ changed = `--color-warning`, only-in-source = `--color-diff-only-a`, only-in-des
 
 ### Skins
 
-The palette is not the whole visual identity. A **skin** — `enum Skin { airclone, windows, macos,
-gnome }` — is three things at once, all installed together by
+The palette is not the whole visual identity. A **skin** — `enum Skin { windows, macos, gnome }` — is
+three things at once, all installed together by
 [`AppTheme.build(skin, brightness)`](../../app/lib/src/ui/theme/app_theme.dart):
 
-- **`AircloneColors.forSkin`** — the palette above, in that skin's light and dark.
+- **`AircloneColors.forSkin`** — that skin's palette in light and dark.
 - **`SkinTokens.of`** — the per-OS axes the real file managers differ on: font family + fallbacks,
   body size, row height, `VisualDensity`, selection radius, row dividers.
 - **`SkinChrome.of`** — the largest of the three, and the one most likely to be what you need:
@@ -89,12 +93,13 @@ gnome }` — is three things at once, all installed together by
   Details toggle, hoisted toolbar, compact branding, segmented view switcher, unified Finder toolbar,
   status-bar view toggles), read through `AircloneTheme.chromeOf(context)`.
 
-So **never branch on `Platform.isWindows` for looks** — the host OS only chooses the *default* skin,
-and the active one comes with the look the user chose (`kLookRows`). Add a `SkinChrome` field instead — the rule
-[DESIGN.md](../../DESIGN.md) already states. A new install defaults to `Skin.forHost()`, so the app
-reads like the file manager the user already knows — Windows Explorer, macOS Finder, GNOME Files; Android
-and iOS get the brand look, since the phone shell has its own Material grammar. A persisted choice
-always wins (`savedSkinProvider` in [07-state-context.md](07-state-context.md)).
+Each style wears its own skin (`AppLayout.skins`, `kLookRows`): Windows Style the Windows skin, macOS
+Style the macOS skin, Linux Style the GNOME skin. `Skin.forHost()` and `AppTheme.light()` / `.dark()`
+use Windows; Windows Style is the default on every system. Light and dark are a separate setting
+(`ThemeMode.system` by default). So **never branch on `Platform.isWindows` for looks** — the host OS does
+not choose the skin; the active one comes with the style the user chose. Add a `SkinChrome` field instead
+— the rule [DESIGN.md](../../DESIGN.md) already states. A stored `skin` key from an earlier version is read
+only to map that old choice to its row (`savedSkinProvider` in [07-state-context.md](07-state-context.md)).
 
 ## 🔠 Typography Scale
 
@@ -147,9 +152,11 @@ See the [Components Index](../components/components-index.md) for the full catal
   a **"Show in Files"** toggle row, for the day that bridge exists — see
   [02-product-context.md](02-product-context.md).
 - **File row** — height is `AircloneTheme.rowHeightOf(context)`, for the row and for everything that
-  scrolls to one: the skin's `SkinTokens.rowHeight` (Airclone 36 · Windows 28 · macOS 24 · GNOME 38), at
+  scrolls to one: the skin's `SkinTokens.rowHeight` (Windows 28 · macOS 24 · GNOME 38), at
   least 36 on Android and iOS, and never less than the text needs at the user's text size
-  ([`file_row.dart`](../../app/lib/src/ui/file_row.dart)).
+  ([`explorer_file_area_tile.dart`](../../app/lib/src/ui/explorer/explorer_file_area_tile.dart),
+  [`mac_list_row.dart`](../../app/lib/src/ui/mac/mac_list_row.dart),
+  [`linux_list_row.dart`](../../app/lib/src/ui/linux/linux_list_row.dart)).
   Leading type icon/thumbnail, name (`--text-body`, truncates), trailing meta (size + modified,
   `--text-meta` mono tabular). Hover `--surface-sunken`; selected = `--color-primary` 12%-alpha bg +
   left accent bar; status-glyph slot for transfer state.
@@ -173,8 +180,9 @@ See the [Components Index](../components/components-index.md) for the full catal
   `Ctrl+T`/`Ctrl+W` tabs, `Ctrl+I` inspector, `F2` rename, `Del` delete, `Enter` open, `Space` Quick
   Look, `Esc` clear (then step out of the search), `Ctrl+A/C/X/V`, type-to-jump, and `F1` for the cheat sheet —
   [`shortcuts_dialog.dart`](../../app/lib/src/ui/shortcuts_dialog.dart) is the list to mirror, so
-  extend it in the same change. **Not yet:** arrow-key row navigation outside the tree view
-  ([`tree_view.dart`](../../app/lib/src/ui/tree_view.dart) is the only view with a cursor), `Tab` as a
+  extend it in the same change. **Not yet:** arrow-key row navigation outside the Windows Style tree view
+  ([`explorer_file_area_tree.dart`](../../app/lib/src/ui/explorer/explorer_file_area_tree.dart) is the only
+  view with a cursor), `Tab` as a
   pane switch (nothing binds it — it is Flutter's focus traversal), Shift-range and Ctrl-click
   selection (multi-select is the row checkbox), and `Cmd` chords: the app declares no `meta`
   activators, so every chord above is Ctrl on macOS too. Visible 2px `--color-primary` focus ring on
@@ -192,16 +200,17 @@ See the [Components Index](../components/components-index.md) for the full catal
   with `glideTo` / `glideToPage`, in [motion.dart](../../app/lib/src/ui/theme/motion.dart); a test
   fails on one that does not. Spinners keep turning. All meaning survives in monochrome/high-contrast.
 
-**There is exactly one shell breakpoint: 700px.** `MediaQuery.sizeOf(context).width < 700` — or
-`androidIsTelevision`, regardless of width — selects `MobileHomeScreen`; everything else gets the
-desktop shell, which therefore also runs on Android tablets. Inside the desktop shell the sidebar,
+**Each style chooses its form from the device and the window size.** Shared fitting lives in
+[`fit.dart`](../../app/lib/src/ui/layout_kit/fit.dart) (used by Windows Style through
+[`explorer_form.dart`](../../app/lib/src/ui/explorer/explorer_form.dart), and by macOS Style), and Linux
+Style has [`linux_fit.dart`](../../app/lib/src/ui/linux/linux_fit.dart). A phone or television gets the
+touch or TV form; medium and wide windows get that style's wide or medium shell. Inside a form the sidebar,
 the second pane and the inspector are **user toggles, not width rules**, each with its own provider,
 so a narrow desktop window keeps whatever the user chose rather than rearranging itself. How the two
-sides of a split stand is one rule for every layout, from the room the files have and the size of the text:
+sides of a split stand is one rule for every style, from the room the files have and the size of the text:
 beside each other, one above the other, or one at a time
-([`sides_fit.dart`](../../app/lib/src/ui/layout_kit/sides_fit.dart)). On a narrow side the file list of the Airclone
-layout drops the time and then the size (`detailColumnsIn`). Cite
-[`home_screen.dart`](../../app/lib/src/ui/home_screen.dart) before adding any other number.
+([`sides_fit.dart`](../../app/lib/src/ui/layout_kit/sides_fit.dart)). Cite the style's fit/spec before
+adding another number.
 
 > The same domain/RC client and component primitives back both form factors — only the layout shell
 > and navigation model differ. See [05-app-structure.md](05-app-structure.md) for the layouts and

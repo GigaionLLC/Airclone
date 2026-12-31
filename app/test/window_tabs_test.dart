@@ -856,7 +856,7 @@ void main() {
           }
 
           final actions = <String, void Function()>{
-            // Straight at the panes, as the classic shell and dialogs do.
+            // Straight at the panes, as the shell and dialogs do.
             'pane.newTab': pane.newTab,
             'pane.newConsoleTab': pane.newConsoleTab,
             'pane.switchTab': () => pane.switchTab(i),

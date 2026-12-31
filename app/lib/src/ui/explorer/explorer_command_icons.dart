@@ -95,6 +95,10 @@ const Map<String, IconData> kExplorerCommandIcons = {
   'extensions': FluentIcons.rename_20_regular,
   'hiddenItems': FluentIcons.eye_off_20_regular,
   'previewPane': FluentIcons.panel_right_gallery_20_regular,
+  'splitOrientation': FluentIcons.split_horizontal_20_regular,
+  'splitAdaptive': FluentIcons.layout_cell_four_20_regular,
+  'splitSideBySide': FluentIcons.layout_column_two_20_regular,
+  'splitStacked': FluentIcons.layout_row_two_20_regular,
   // Transfers.
   'transfer': FluentIcons.arrow_swap_20_regular,
   'copyTo': FluentIcons.copy_20_regular,

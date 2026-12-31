@@ -73,6 +73,7 @@ You pick a style the first time you open Airclone. You can change it any time in
 • Windows Style: several folders open in tabs, and the main buttons within reach.
 • Linux Style: one simple bar with the path, and little else in the way.
 Both fit iPhone and iPad, and have a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 WHAT YOU CAN DO
 • Copy and move files from one cloud to another. You see progress, speed and time left, and you can stop a copy. The files go through your device, so use Wi-Fi for large ones.

@@ -1,7 +1,6 @@
 /// The key table of every layout, on a Windows, a Mac and a browser keyboard.
 library;
 
-import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/commands/layout_keys.dart';
 import 'package:airclone/src/ui/commands/primary_key.dart';
@@ -114,7 +113,6 @@ void main() {
       expect(first(linuxKeys, 'openItem'), 'Enter');
     });
     _on(TargetPlatform.macOS, () {
-      expect(first(aircloneKeys, 'copy'), 'Ctrl+C');
       expect(first(explorerKeys, 'copy'), 'Cmd+C');
       expect(first(explorerKeys, 'back'), 'Option+Left');
       expect(first(explorerKeys, 'delete'), 'Cmd+Backspace');
@@ -212,6 +210,5 @@ void main() {
         );
       });
     }
-    expect(layoutSpec(AppLayout.airclone).keys, same(aircloneKeys));
   });
 }

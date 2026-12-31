@@ -9,8 +9,8 @@ import 'window_tabs.dart';
 /// its key, the x of a side and the system's Back do it, whatever the layout.
 ///
 /// A layout with window tabs keeps what a closed side showed in its tab
-/// ([WindowTabs.closeSide]). In the Airclone layout each pane has tabs of its
-/// own and just stays out of sight, so splitting again shows them.
+/// ([WindowTabs.closeSide]). Without window tabs each pane has tabs of its own
+/// and just stays out of sight, so splitting again shows them.
 class SplitSides {
   SplitSides(this._ref);
   final Ref _ref;

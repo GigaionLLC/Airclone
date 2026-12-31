@@ -4,10 +4,12 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/reconnect.dart';
 import 'package:airclone/src/ui/add_remote_dialog.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/home_view.dart';
+import 'package:airclone/src/ui/commands/entry_target.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/linux_rig.dart';
+import 'support/mac_rig.dart';
+import 'support/shell_harness.dart';
 
 /// Holds every folder listing until the test answers it.
 class _HeldClient implements RcloneClient {
@@ -64,6 +70,19 @@ class _FakeEngine extends EngineController {
       state = EngineUi(phase: EnginePhase.ready, client: client);
 }
 
+class _FailClient extends ShellClient {
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    if (method == 'operations/list') {
+      throw RcloneException('operations/list', 'token expired');
+    }
+    return super.rpc(method, params);
+  }
+}
+
 class _FakeBookmarks extends BookmarksController {
   @override
   List<Bookmark> build() => const [
@@ -100,9 +119,18 @@ Widget _app(ProviderContainer container) => UncontrolledProviderScope(
   container: container,
   child: MaterialApp(
     theme: AppTheme.light(),
-    home: const Scaffold(body: BrowserPane(index: 0)),
+    home: const Scaffold(
+      body: ExplorerFileArea(
+        pane: 0,
+        onItemMenu: _noItemMenu,
+        onFolderMenu: _noFolderMenu,
+      ),
+    ),
   ),
 );
+
+void _noItemMenu(EntryLoc _, Offset _) {}
+void _noFolderMenu(Offset _) {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -345,10 +373,26 @@ void main() {
     unawaited(ctrl.open(_two));
     client.answer(0, ['two.txt']);
     ctrl.newTab();
-    await tester.pumpWidget(_app(container));
-    await tester.pump();
+    tester.view
+      ..physicalSize = const Size(1000, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(body: ExplorerThisPc(pane: 0)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    tester.widget<HomeView>(find.byType(HomeView)).onOpen(_one, 'deep/photos');
+    // Two clicks on the pinned folder open it in the tab in front.
+    await tester.tap(find.text('one'));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.tap(find.text('one'));
+    await tester.pump();
     ctrl.switchTab(0);
     client.answer(1, ['photo.jpg']);
     await tester.pump();
@@ -360,11 +404,30 @@ void main() {
     ctrl.switchTab(1);
     expect(pane().path, 'deep/photos');
     expect(pane().entries.single.name, 'photo.jpg');
-    // Back still leads to the top of the remote.
+    final tab = ctrl.currentTab;
+    final asked = client.asked.length;
+    // Back from a favorite opened on This PC leads to This PC, not the top of
+    // the remote: no listing is asked for.
     unawaited(ctrl.back());
-    expect(pane().path, isEmpty);
-    client.answer(client.asked.length - 1, const []);
     await tester.pump();
+    expect(ctrl.currentTab, tab);
+    expect(pane().remote, isNull);
+    expect(pane().path, isEmpty);
+    expect(pane().entries, isEmpty);
+    expect(client.asked, hasLength(asked));
+    expect(ctrl.canForward, isTrue);
+    // Forward returns to the favorite's deep folder.
+    unawaited(ctrl.forward());
+    await tester.pump();
+    expect(pane().remote, _one);
+    expect(pane().path, 'deep/photos');
+    expect(client.asked, hasLength(asked + 1));
+    client.answer(asked, ['photo.jpg']);
+    await tester.pump();
+    expect(pane().entries.single.name, 'photo.jpg');
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+    await tester.pump(const Duration(seconds: 61));
   });
 
   testWidgets('signing in again from the out-of-date bar re-lists too', (
@@ -408,11 +471,36 @@ void main() {
     unawaited(ctrl.open(_one));
     client.fail(0, 'token expired');
     await tester.pump();
-    for (final mode in ViewMode.values) {
-      ctrl.setViewMode(mode);
+    for (final view in ExplorerView.values) {
+      container.read(explorerViewProvider.notifier).choose(0, view);
       await tester.pump();
-      expect(find.textContaining('token expired'), findsOneWidget);
-      expect(find.text('Empty folder'), findsNothing);
+      expect(
+        find.text('The sign-in for one no longer works.'),
+        findsOneWidget,
+        reason: view.name,
+      );
+      expect(find.text('Sign in again'), findsOneWidget, reason: view.name);
+      expect(
+        find.textContaining('This folder is empty'),
+        findsNothing,
+        reason: view.name,
+      );
+      expect(find.text('Empty folder'), findsNothing, reason: view.name);
+      expect(
+        find.textContaining('token expired'),
+        findsNothing,
+        reason: view.name,
+      );
+      // The raw engine text stays reachable under Details.
+      await tester.tap(find.text('Details'));
+      await tester.pump();
+      expect(
+        find.textContaining('token expired'),
+        findsOneWidget,
+        reason: view.name,
+      );
+      await tester.tap(find.text('Details'));
+      await tester.pump();
     }
 
     await tester.tap(find.text('Sign in again'));
@@ -430,4 +518,35 @@ void main() {
     expect(container.read(browserAProvider).error, isNull);
     expect(container.read(browserAProvider).entries.single.name, 'back.txt');
   });
+
+  for (final style in ['macOS Style', 'Linux Style']) {
+    testWidgets('the readable error in $style keeps the raw text', (
+      tester,
+    ) async {
+      final client = _FailClient();
+      final overrides = [
+        remoteUsesSignInProvider.overrideWith((ref, type) => true),
+      ];
+      if (style == 'macOS Style') {
+        await pumpMac(tester, client: client, overrides: overrides);
+      } else {
+        await pumpLinux(tester, client: client, overrides: overrides);
+      }
+      expect(
+        find.text('The sign-in for work no longer works.'),
+        findsOneWidget,
+      );
+      expect(find.text('Sign in again'), findsOneWidget);
+      expect(find.textContaining('This folder is empty'), findsNothing);
+      expect(find.text('Empty folder'), findsNothing);
+      expect(find.text('Folder is empty'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && (w.message ?? '').contains('token expired'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }, variant: shellPlatform);
+  }
 }

@@ -6,11 +6,7 @@ extension _Drawing on _LinuxFileAreaState {
   Widget _media(BrowserState s) {
     _layout = null;
     return switch (linuxFolderState(s)) {
-      LinuxFolderState.shown => BrowserPane(
-        index: _pane,
-        showToolbar: false,
-        showTabs: false,
-      ),
+      LinuxFolderState.shown => MediaView(index: _pane),
       _ => LinuxFolderMessage(pane: _pane),
     };
   }

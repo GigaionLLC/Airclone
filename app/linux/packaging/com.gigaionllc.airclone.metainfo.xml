@@ -136,6 +136,12 @@
           without a date alone unless you say so.
         </p>
         <p>
+          The older Airclone look is gone. Airclone now looks like Windows,
+          macOS or Linux: choose Windows Style, macOS Style or Linux Style,
+          and nothing else in your settings changes. If you used the older
+          look, Airclone opens in Windows Style.
+        </p>
+        <p>
           Settings offers a choice of four included rclone versions, and very
           large S3 folders load in parts.
         </p>

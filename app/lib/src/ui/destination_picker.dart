@@ -13,7 +13,7 @@ import '../state/name_order.dart';
 import '../state/remotes_provider.dart';
 import '../state/windows_disks.dart';
 import 'layout_kit/service_logo.dart';
-import 'home_view.dart' show localKindIcon;
+import 'local_kind_icon.dart' show localKindIcon;
 import 'dialog_body.dart';
 import 'layout_kit/folder_failed.dart' show folderFailureReason;
 import 'layout_kit/service_name.dart';

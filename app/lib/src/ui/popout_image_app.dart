@@ -76,7 +76,7 @@ class PopoutImageApp extends StatelessWidget {
       // not the native chrome title, which is fine for a viewer).
       title: displayName(args.initialName),
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      theme: AppTheme.build(args.skin, Brightness.dark),
       home: _PopoutImageWindow(args: args),
     );
   }

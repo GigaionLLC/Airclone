@@ -13,6 +13,35 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-31 02:12] - Merge release/v1.5.0 (833f1edc) into lane/old-look-words
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- Merged `833f1edc` (large S3 folders): S3 paging/state/UI files and tests; resolved conflicts in `app/lib/src/ui/{big_folder_notice,commands/file_actions,home_screen}.dart`
+- Ported deleted-file changes into present styles: `app/lib/src/ui/media_view.dart`, `app/lib/src/ui/big_folder_notice.dart`; kept `browser_pane.dart` and `shell/status_bar.dart` deleted
+- Tests: `app/test/big_folder_paging_test.dart` (style paths), new `app/test/big_folder_styles_test.dart`
+- Texts: `dev/releases/v1.5.0.md`, `docs/guide/{browsing,platforms}.md`, store release notes; `docs/store/store-release-notes*.txt`
+
+**Database/API Changes:** none
+
+**Summary:** All S3 behaviour from the release branch is present in Windows, macOS and Linux Style on desktop, phone/tablet and TV: the notice bar and controls, partial counts, loaded-only sort/search/select-all wording, drop/rename/new-folder/paste guards and the three guards ported from deleted `browser_pane.dart` to `media_view.dart`. `big_folder_notice.dart` uses `AircloneTheme.of(context)` (no `AircloneColors.light` fallback), 48px Android touch targets and screen-reader names. Store notes still carry both large S3 folders and old look, each under 500 bytes; the old-look notice wording now says the notice is in the file area. Note: the one-time page still suggests Windows Style on every system (`suggestLook`), so the release note says that instead of the requested "style of your system".
+
+## [2026-12-31 01:37] - Old-look wording removed; public texts state the three styles
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `README.md`, `website/index.html`, `dev/releases/v1.5.0.md`, `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`
+- `docs/guide/{README,getting-started,platforms}.md`, `wiki/core/20-explorer-design.md`
+- `docs/store/store-release-notes{,-ios,-mac,-windows}.txt`, `docs/store/{play,windows,apple}/listing*.md`
+- `fastlane/metadata/android/en-US/{full_description.txt,changelogs/1188.txt,changelogs/2188.txt,changelogs/4188.txt}`
+- Comments and test names in `app/lib/src/{state,ui}/…`, `app/test/…` (including rename `classic_and_mac_targets_test.dart` to `windows_and_mac_targets_test.dart`)
+
+**Database/API Changes:** none
+
+**Summary:** All public texts now say the older Airclone look is gone, Airclone looks like Windows, macOS or Linux (Windows and Linux on iPhone/iPad), and old-look users open in Windows Style with nothing else in their settings changed; old release notes, changelogs and history were left untouched. Code comments and test names no longer call the removed layout "Airclone design/layout/style" or "classic". The picture audit is recorded in the lane's `task/pictures-todo.md`: 14 raw captures in `docs/store/play/{phone,tablet-10in}` still show the old look; all other picture sets checked are current. Note: code at this commit migrates old-look users to Windows Style on every system (not the system's own style); no code was changed by this text task.
+
 ## [2026-12-31 00:38] - Texts for the four rclone versions and very large S3 folders
 
 **Agent:** DeepSeek (V4.1 Flash)
@@ -79,6 +108,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
 **Database/API Changes:** none
 
 **Summary:** The Mac App Store, iPhone and iPad builds list the pinned current and three older engine libraries as `BundledEngineSource.libraries` with no byte hash: the list is compiled into the signed app, Apple re-signs the frameworks on upload, and the system signature plus the version reported at start replace the hash. MAS release builds, copies and signs the older dylibs and copies dSYMs into the archive; verification checks all four libraries and exports; release notes, review notes and guide pages name the included versions and their warning.
+
+## [2026-12-30 12:00] - Old Airclone layout removed; three styles remain
+
+**Agent:** OpenCode
+
+**Files Modified:**
+- `app/lib/src/ui/` — old-look shell, pane, row, tab, mobile and tree widgets deleted; Linux Style's photos-by-date view moved to `media_view.dart` with `thumb_request.dart`; shared split, menu, command and start-page pieces kept in the three styles and `layout_kit/`.
+- `app/lib/src/state/{app_layout,look_intro,pane_layout,split_sides}.dart`, `app/lib/src/ui/{home_screen,look_intro,look_intro_preview,popout_image_app}.dart`, `app/lib/src/ui/theme/`, command tables, tests, `docs/guide/`, `wiki/`, `dev/releases/v1.5.0.md`.
+- Old store and guide captures are listed in the task results; no new store pictures were made.
+
+**Database/API Changes:** Stored `layout_<form>=airclone` is rewritten to `explorer` at start, old `airclone_*` session keys are copied to `explorer_*` where absent, and `look_intro_old_gone_<form>` keeps the one-time old-look question open until answered or closed.
+
+**Summary:** Windows Style, macOS Style and Linux Style are the only styles; Windows Style is the default and fallback on every system, and old-look users get one page saying the older Airclone look is gone. Stored preferences migrate without losing tabs, folders, sort, views or sizes. Split orientation (Adaptive / Side by side / Stacked) works in all three styles through the shared split command tables and `KitSides`; start-page search filters in all styles and Recent is opt-in under Settings → Advanced and reachable from every style. The old Airclone skin and its tokens/chrome are deleted; each style wears its own skin, default themes use Windows, and the pop-out image window follows the chosen style or Windows. Guide, wiki, README references and the v1.5.0 note describe the three styles.
 
 ## [2026-12-30 11:00] - Older engine: two-way sync says it is off before a first sync
 **Agent:** Claude Code (Claude Sonnet 5.6)

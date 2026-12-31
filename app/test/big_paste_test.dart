@@ -223,7 +223,7 @@ void main() {
   });
 
   for (final (look, prefs) in [
-    ('classic', const <String, Object>{}),
+    ('default', const <String, Object>{}),
     ('explorer', _explorer),
   ]) {
     _test('$look: 5,000 files, each with its own result', prefs: prefs, (

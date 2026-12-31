@@ -181,7 +181,7 @@ class ThumbnailPrefsController extends Notifier<ThumbnailPrefs> {
     ),
   );
 
-  /// The one switch of the Airclone layout: off, or everything.
+  /// The single switch: off, or everything.
   Future<void> toggle(String place) => choose(
     place,
     state.off.contains(place) ? ThumbChoice.all : ThumbChoice.off,

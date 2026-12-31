@@ -16,8 +16,7 @@ class WithJobsDock extends ConsumerWidget {
   const WithJobsDock({super.key, required this.child, this.onClose});
   final Widget child;
 
-  /// For a layout without the status bar, which has the switch for the dock in
-  /// Airclone Style.
+  /// For a layout without the status bar, which has its own switch for the dock.
   final VoidCallback? onClose;
 
   @override

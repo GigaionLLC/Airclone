@@ -252,7 +252,7 @@ Future<void> pumpApp(
 /// it checks for timers left running.
 Future<Shell> pumpShell(
   WidgetTester tester, {
-  Skin skin = Skin.airclone,
+  Skin skin = Skin.windows,
   Brightness brightness = Brightness.light,
   Size size = const Size(1280, 800),
   bool dual = false,
@@ -266,6 +266,8 @@ Future<Shell> pumpShell(
   // user's screen overflow here.
   double textScale = 0.5,
   TextDirection direction = TextDirection.ltr,
+  // False when a phase keeps a spinner going and cannot settle.
+  bool settle = true,
 }) async {
   leaveDropTargetsUnanswered();
   SharedPreferences.setMockInitialValues({...kSideOpen, ...prefs});
@@ -297,7 +299,12 @@ Future<Shell> pumpShell(
     await shell.pane(0).open(open);
     if (dual) await shell.pane(1).open(kBox);
   }
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
   return shell;
 }
 

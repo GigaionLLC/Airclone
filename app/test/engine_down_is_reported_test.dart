@@ -2,12 +2,10 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/folder_tools.dart';
-import 'package:airclone/src/ui/mobile_action_sheets.dart';
+import 'package:airclone/src/ui/new_folder_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -80,7 +78,7 @@ void main() {
     expect(client.done, isEmpty);
   });
 
-  /// The pane, plus buttons for the two actions that start elsewhere.
+  /// A host for the two shared dialog paths that start an operation.
   Future<ProviderContainer> pump(WidgetTester t, _Client client) async {
     t.view
       ..physicalSize = const Size(1400, 900)
@@ -102,10 +100,9 @@ void main() {
                     child: const Text('from url'),
                   ),
                   TextButton(
-                    onPressed: () => showMobileCreateSheet(context, ref, 0),
-                    child: const Text('sheet'),
+                    onPressed: () => createFolderIn(context, ref, 0),
+                    child: const Text('folder'),
                   ),
-                  const Expanded(child: BrowserPane(index: 0)),
                 ],
               ),
             ),
@@ -126,9 +123,7 @@ void main() {
   testWidgets('a new folder that was not made is reported', (t) async {
     final client = _Client();
     final container = await pump(t, client);
-    await t.tapAt(const Offset(700, 600), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.text('New folder').last);
+    await t.tap(find.text('folder'));
     await t.pumpAndSettle();
     stop(container);
     await enter(t, 'Trips');
@@ -138,28 +133,11 @@ void main() {
     );
   });
 
-  testWidgets('and from the toolbar, with any other failure', (t) async {
+  testWidgets('and with any other failure', (t) async {
     final client = _Client()
       ..refuseWith = RcloneException('operations/mkdir', 'read only');
     await pump(t, client);
-    await t.tap(find.byTooltip('New folder').first);
-    await t.pumpAndSettle();
-    await enter(t, 'Trips');
-    expect(
-      find.text(
-        "Couldn't create Trips: This place can only be read, not changed.",
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('and from the phone sheet', (t) async {
-    final client = _Client()
-      ..refuseWith = RcloneException('operations/mkdir', 'read only');
-    await pump(t, client);
-    await t.tap(find.text('sheet'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('New folder').last);
+    await t.tap(find.text('folder'));
     await t.pumpAndSettle();
     await enter(t, 'Trips');
     expect(

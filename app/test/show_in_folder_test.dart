@@ -3,13 +3,8 @@ import 'dart:async';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-// flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -61,18 +56,12 @@ class _FakeEngine extends EngineController {
 const _remote = Remote(name: 'gd', type: 'drive', fs: 'gd:');
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  /// Searches for `a.txt`, asks to be shown the one in Docs, does [meanwhile]
-  /// while Docs is still loading, then lets it load.
-  Future<BrowserController> show(
-    WidgetTester t, {
-    FutureOr<void> Function(BrowserController ctrl)? meanwhile,
-  }) async {
-    t.view
-      ..physicalSize = const Size(1400, 900)
-      ..devicePixelRatio = 1;
-    addTearDown(t.view.reset);
+  /// A pane over the client, searching subfolders for `a.txt` and ready to be
+  /// sent to the hit in `Docs`.
+  ({ProviderContainer c, BrowserController ctrl, _Client client}) pane() {
     final client = _Client();
     final container = ProviderContainer(
       overrides: [
@@ -81,83 +70,74 @@ void main() {
     );
     addTearDown(container.dispose);
     final ctrl = container.read(browserAProvider.notifier);
-    await ctrl.open(_remote);
-    await t.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: AppTheme.light().copyWith(platform: TargetPlatform.windows),
-          home: const Scaffold(body: BrowserPane(index: 0)),
-        ),
-      ),
-    );
-    ctrl
-      ..setFilter('a.txt')
-      ..setSearchScope(SearchScope.subfolders);
-    await t.pumpAndSettle();
-    final i = ctrl.state.search.hits.indexWhere((h) => h.parentPath == 'Docs');
-    await t.tapAt(
-      t.getCenter(find.text('a.txt').hitTestable().at(i + 1)),
-      buttons: kSecondaryButton,
-    );
-    await t.pumpAndSettle();
-    client.hold = Completer<void>();
-    await t.tap(find.text('Show in folder'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    expect(ctrl.state.path, 'Docs');
-    await meanwhile?.call(ctrl);
-    await t.pump();
-    client.hold!.complete();
-    await t.pumpAndSettle();
-    return ctrl;
+    return (c: container, ctrl: ctrl, client: client);
   }
 
-  testWidgets('selects the file in its folder', (t) async {
-    final ctrl = await show(t);
-    expect(ctrl.state.path, 'Docs');
-    expect(ctrl.state.selected, {'a.txt'});
-  });
-
-  testWidgets('not in a folder the user went to instead', (t) async {
-    final ctrl = await show(t, meanwhile: (c) => c.navigateTo('Other'));
-    expect(ctrl.state.path, 'Other');
-    expect(ctrl.state.entries.single.name, 'a.txt');
-    expect(ctrl.state.selected, isEmpty);
-  });
-
-  testWidgets('not in another tab', (t) async {
-    final ctrl = await show(
-      t,
-      meanwhile: (c) async {
-        c.newTab();
-        await c.open(_remote);
-      },
+  Future<({ProviderContainer c, BrowserController ctrl, _Client client})> show(
+    FutureOr<void> Function(BrowserController ctrl)? meanwhile,
+  ) async {
+    final p = pane();
+    await p.ctrl.open(_remote);
+    p.ctrl
+      ..setFilter('a.txt')
+      ..setSearchScope(SearchScope.subfolders);
+    for (
+      var i = 0;
+      i < 400 && p.ctrl.state.search.status != SearchScanStatus.done;
+      i++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(
+      p.ctrl.state.search.hits.where((h) => h.parentPath == 'Docs'),
+      isNotEmpty,
     );
-    expect(ctrl.state.path, isEmpty);
-    expect(ctrl.state.entries, hasLength(3));
-    expect(ctrl.state.selected, isEmpty);
+    p.client.hold = Completer<void>();
+    final show = p.ctrl.showEntry('Docs', 'a.txt');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(p.ctrl.state.path, 'Docs');
+    await meanwhile?.call(p.ctrl);
+    p.client.hold!.complete();
+    await show;
+    return p;
+  }
+
+  test('selects the file in its folder', () async {
+    final p = await show(null);
+    expect(p.ctrl.state.path, 'Docs');
+    expect(p.ctrl.state.selected, {'a.txt'});
   });
 
-  testWidgets('not a row the user has filtered out by then', (t) async {
-    final ctrl = await show(t, meanwhile: (c) => c.setFilter('zzz'));
-    expect(ctrl.state.selected, isEmpty);
-    ctrl.setFilter('');
-    expect(ctrl.state.selectedEntries, isEmpty);
+  test('not in a folder the user went to instead', () async {
+    final p = await show((c) => c.navigateTo('Other'));
+    expect(p.ctrl.state.path, 'Other');
+    expect(p.ctrl.state.entries.single.name, 'a.txt');
+    expect(p.ctrl.state.selected, isEmpty);
+  });
+
+  test('not in another tab', () async {
+    final p = await show((c) async {
+      c.newTab();
+      await c.open(_remote);
+    });
+    expect(p.ctrl.state.path, isEmpty);
+    expect(p.ctrl.state.entries, hasLength(3));
+    expect(p.ctrl.state.selected, isEmpty);
+  });
+
+  test('not a row the user has filtered out by then', () async {
+    final p = await show((c) => c.setFilter('zzz'));
+    expect(p.ctrl.state.selected, isEmpty);
+    p.ctrl.setFilter('');
+    expect(p.ctrl.state.selectedEntries, isEmpty);
   });
 
   test('a letter typed in the gallery selects nothing it hides', () async {
-    final container = ProviderContainer(
-      overrides: [
-        engineControllerProvider.overrideWith(() => _FakeEngine(_Client())),
-      ],
-    );
-    addTearDown(container.dispose);
-    final ctrl = container.read(browserAProvider.notifier);
-    await ctrl.open(_remote);
-    ctrl
+    final p = pane();
+    await p.ctrl.open(_remote);
+    p.ctrl
       ..setViewMode(ViewMode.media)
       ..selectOnly('Docs');
-    expect(ctrl.state.selectedEntries, isEmpty);
+    expect(p.ctrl.state.selectedEntries, isEmpty);
   });
 }

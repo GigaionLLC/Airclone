@@ -490,7 +490,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(MacSidebar), findsOneWidget);
       for (final other in [
-        AppLayout.airclone,
         AppLayout.explorer,
         AppLayout.linux,
       ]) {

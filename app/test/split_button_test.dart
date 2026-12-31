@@ -12,9 +12,7 @@ import 'package:airclone/src/state/task_kind.dart';
 import 'package:airclone/src/state/tasks_controller.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/ui/backup_actions.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/mac/mac_button.dart' show MacCommandButton;
-import 'package:airclone/src/ui/path_bar.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/explorer/explorer_columns.dart';
@@ -34,10 +32,10 @@ import 'support/shell_harness.dart';
 import 'support/split_rig.dart';
 import 'support/tv_remote.dart';
 
-const _looks = ['airclone', 'explorer', 'mac', 'linux'];
+const _looks = ['explorer', 'mac', 'linux'];
 
 /// Those with tabs for the whole window.
-const _windowed = ['explorer', 'mac', 'linux'];
+const _windowed = _looks;
 
 const _backup = TransferTask(
   id: '1',
@@ -117,7 +115,7 @@ void _expectButton(
     reason: '$rect, $why',
   );
   // Whether a finger is what people use comes from the computer it runs on in
-  // the Airclone layout.
+  // a style with its own buttons.
   final least = device == DeviceForm.desktop ? 24.0 : 28.0;
   expect(rect.shortestSide, greaterThanOrEqualTo(least), reason: why);
   final tip = t.widget<Tooltip>(button.first).message!;
@@ -465,21 +463,10 @@ void main() {
         expect(shell.state(0).filter, 'lake');
       }, variant: shellPlatform);
 
-      if (look == 'airclone') {
-        testWidgets('$look: the key says why as well', (t) async {
-          final shell = await pumpSplit(t, look, size: const Size(720, 400));
-          expect(shell.fit, SidesFit.no);
-          await shell.keySplit();
-          expect(shell.split, isFalse);
-          expect(_wider, findsOneWidget);
-        }, variant: shellPlatform);
-      }
-
       testWidgets('$look: without room it says why', (t) async {
         final shell = await pumpSplit(t, look, size: const Size(440, 330));
         expect(shell.fit, SidesFit.no);
-        // So narrow, the Airclone layout is its phone page, without keys.
-        await (look == 'airclone' ? shell.pressSplit() : shell.keySplit());
+        await shell.keySplit();
         expect(shell.split, isFalse);
         expect(_wider, findsOneWidget);
       }, variant: shellPlatform);
@@ -533,156 +520,6 @@ void main() {
         expect(shell.state(1).path, 'Trips');
       }, variant: shellPlatform);
     }
-  });
-
-  group('the Airclone layout, whose sides keep tabs of their own', () {
-    /// `work:Family` on the right, closed again.
-    Future<Shell> hidden(WidgetTester t, {bool console = false}) async {
-      final shell = await pumpSplit(t, 'airclone');
-      await shell.pressSplit();
-      await shell.pane(1).open(kDrive);
-      await shell.pane(1).navigateTo('Family');
-      shell.pane(1).selectOnly('garden.jpg');
-      if (console) shell.pane(1).newConsoleTab();
-      await t.pumpAndSettle();
-      await shell.press(closeSide(1));
-      expect(shell.split, isFalse);
-      return shell;
-    }
-
-    testWidgets('a side comes back with nothing selected', (t) async {
-      final shell = await hidden(t);
-      shell.pane(0).selectOnly('plan.txt');
-      await t.pumpAndSettle();
-      await shell.keySplit();
-      expect(shell.state(1).path, 'Family');
-      expect(shell.state(1).hasSelection, isFalse);
-      await t.sendKeyEvent(LogicalKeyboardKey.delete);
-      await t.pumpAndSettle();
-      expect(find.textContaining('garden.jpg'), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-    }, variant: shellPlatform);
-
-    testWidgets('a folder is not opened behind a console', (t) async {
-      final shell = await hidden(t, console: true);
-      await t.tapAt(
-        t.getCenter(find.text('Coast').first),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await shell.press(find.textContaining('Open on the other side'));
-      expect(shell.state(1).activeIsConsole, isFalse);
-      expect(find.text('dune.jpg').hitTestable(), findsOneWidget);
-      expect(shell.state(1).tabs, hasLength(3));
-    }, variant: shellPlatform);
-
-    testWidgets('nor is a backup', (t) async {
-      final shell = await hidden(t, console: true);
-      final home = t.element(find.byType(HomeScreen));
-      expect(await openBackupForRestore(home as WidgetRef, _backup), isNull);
-      await t.pumpAndSettle();
-      expect(shell.state(1).activeIsConsole, isFalse);
-      expect(shell.state(1).path, 'Trips');
-      expect(find.text('2025').hitTestable(), findsOneWidget);
-    }, variant: shellPlatform);
-
-    testWidgets('Back returns to what the other side had open', (t) async {
-      final shell = await hidden(t);
-      await t.tapAt(
-        t.getCenter(find.text('Coast').first),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await shell.press(find.textContaining('Open on the other side'));
-      expect(shell.state(1).path, 'Trips/2026/Coast');
-      shell.pane(1).back();
-      await t.pumpAndSettle();
-      expect(shell.state(1).remote, kDrive);
-      expect(shell.state(1).path, 'Family');
-    }, variant: shellPlatform);
-
-    testWidgets('the keys work after a side with the keyboard is closed', (
-      t,
-    ) async {
-      final shell = await pumpSplit(t, 'airclone');
-      await shell.two();
-      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await t.pumpAndSettle();
-      await shell.press(closeSide(1));
-      await shell.keySplit();
-      expect(shell.split, isTrue);
-    }, variant: shellPlatform);
-
-    testWidgets('with the transfers open in a small window they give way, and '
-        'come back', (t) async {
-      final shell = await pumpSplit(t, 'airclone', size: const Size(800, 600));
-      expect(shell.container.read(jobsDockExpandedProvider), isTrue);
-      expect(shell.fit, SidesFit.no);
-      expect(
-        t.widget<Tooltip>(splitButton.first).message,
-        startsWith('Split: show two folders'),
-      );
-      await shell.pressSplit();
-      expect(shell.fit, SidesFit.stacked);
-      expect(chooseForSide.hitTestable(), findsOneWidget);
-      expect(closeSide(0).hitTestable(), findsOneWidget);
-      expect(closeSide(1).hitTestable(), findsOneWidget);
-      expect(shell.container.read(jobsDockExpandedProvider), isFalse);
-      await shell.press(closeSide(1));
-      expect(shell.container.read(jobsDockExpandedProvider), isTrue);
-      expect(shell.split, isFalse);
-    }, variant: shellPlatform);
-
-    testWidgets('the side in use has a bold name over a line of its color', (
-      t,
-    ) async {
-      final shell = await pumpSplit(t, 'airclone');
-      await shell.two();
-      FontWeight? weight(int pane, String name) => t
-          .widget<Text>(
-            find.descendant(
-              of: find.descendant(
-                of: find.byType(BrowserPane).at(pane),
-                matching: find.byType(PathBar),
-              ),
-              matching: find.text(name),
-            ),
-          )
-          .style!
-          .fontWeight;
-      expect(weight(1, 'work'), FontWeight.w600);
-      expect(weight(0, 'photos-cloud'), FontWeight.w400);
-      await shell.press(find.text('plan.txt'));
-      expect(weight(1, 'work'), FontWeight.w400);
-      expect(weight(0, 'photos-cloud'), FontWeight.w600);
-    }, variant: shellPlatform);
-
-    testWidgets('on a phone the name of a folder has room', (t) async {
-      for (final width in [320.0, 360.0, 412.0]) {
-        final shell = await pumpSplit(
-          t,
-          'airclone',
-          device: DeviceForm.phone,
-          size: Size(width, 800),
-        );
-        await shell.pane(0).navigateTo('Trips/2026/Mountains');
-        await shell.pressSplit();
-        final name = find.text('Mountains').hitTestable();
-        expect(name, findsOneWidget, reason: '$width');
-        expect(find.text('Pick a location'), findsNothing);
-        final home = find.widgetWithIcon(IconButton, Icons.home_outlined);
-        if (home.evaluate().isNotEmpty) {
-          await shell.press(home);
-        } else {
-          await shell.press(find.byTooltip('More actions'));
-          await shell.press(find.text('All locations'));
-        }
-        expect(shell.state(0).remote, isNull, reason: '$width');
-        await t.pumpWidget(const SizedBox());
-      }
-    }, variant: shellPlatform);
   });
 
   group('the console', () {
@@ -822,11 +659,8 @@ void main() {
     expect(sign, findsOneWidget);
   }, variant: shellPlatform);
 
-  // In Windows Style it is in line with the arrows before them.
-  for (final (look, heading) in [
-    ('airclone', 'THIS PC'),
-    ('linux', 'Remotes'),
-  ]) {
+  // In Linux Style it is in line with the headings.
+  for (final (look, heading) in [('linux', 'Remotes')]) {
     testWidgets('$look: the sentence is in line with the headings', (t) async {
       final shell = await pumpSplit(t, look);
       await shell.pressSplit();
@@ -910,14 +744,5 @@ void main() {
       }, variant: tvPlatform);
     }
 
-    testWidgets('airclone: its button', (t) async {
-      final r = await TvRemote.start(t, layout: AppLayout.airclone);
-      expect(splitButton, findsWidgets);
-      await t.tap(splitButton.first);
-      await r.settle();
-      expect(r.container.read(singlePaneProvider), isFalse);
-      expect(chooseForSide, findsOneWidget);
-      await endTv(t);
-    }, variant: tvPlatform);
   });
 }

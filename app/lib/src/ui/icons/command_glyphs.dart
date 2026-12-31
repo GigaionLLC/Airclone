@@ -111,6 +111,10 @@ const Map<String, Glyph> kCommandGlyphs = {
   'pathBar': Glyph.pathBar,
   'statusBar': Glyph.statusBar,
   'splitView': Glyph.splitView,
+  'splitOrientation': Glyph.splitOrientation,
+  'splitAdaptive': Glyph.splitAdaptive,
+  'splitSideBySide': Glyph.splitSideBySide,
+  'splitStacked': Glyph.splitStacked,
   // Transfers.
   'transfer': Glyph.transfer,
   'copyTo': Glyph.copyTo,

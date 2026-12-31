@@ -1,6 +1,8 @@
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_form.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
@@ -66,30 +68,51 @@ void main() {
           .open(const Remote(name: 'gd', type: 'drive', fs: 'gd:'));
       await tester.pump(const Duration(seconds: 1));
 
-      Future<void> type(LogicalKeyboardKey key) async {
-        await tester.sendKeyEvent(key);
+      Future<void> type(LogicalKeyboardKey key, {String? character}) async {
+        await tester.sendKeyEvent(key, character: character);
         await tester.pump();
         await tester.pump(const Duration(seconds: 1)); // scroll + typing pause
       }
 
-      final scroll = container.read(paneScrollProvider(0));
-      final rowHeight = AircloneTheme.rowHeightOf(
-        tester.element(find.byType(HomeScreen)),
+      ScrollPosition scrollPosition() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ExplorerFileArea),
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  ),
+                )
+                .first,
+          )
+          .position;
+      final sizing = ExplorerSizing.of(
+        tester.element(find.byType(ExplorerFileArea)),
       );
-      final height = scroll.position.viewportDimension;
-
+      final rowHeight = sizing.row > sizing.textRow
+          ? sizing.row
+          : sizing.textRow;
       await type(LogicalKeyboardKey.keyC);
       expect(container.read(browserAProvider).selected, {'c10.txt'});
-      // Row 60 sits exactly at the bottom edge.
-      expect(scroll.offset, closeTo(61 * rowHeight - height, 0.01));
+      // Row 60 sits exactly at the bottom edge, after the rows' top inset.
+      final shown = scrollPosition();
+      expect(
+        shown.pixels,
+        closeTo(4 + 61 * rowHeight - shown.viewportDimension, 0.01),
+      );
 
-      // Already on screen, so nothing moves.
-      final still = scroll.offset;
-      await type(LogicalKeyboardKey.keyC);
-      expect(scroll.offset, still);
+      // Already on screen: the prefix still matches it, so nothing moves.
+      final still = scrollPosition().pixels;
+      await type(LogicalKeyboardKey.digit1, character: '1');
+      expect(container.read(browserAProvider).selected, {'c10.txt'});
+      expect(scrollPosition().pixels, still);
 
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await type(LogicalKeyboardKey.keyA);
-      expect(scroll.offset, 0);
+      expect(scrollPosition().pixels, 0);
     });
   }
 }

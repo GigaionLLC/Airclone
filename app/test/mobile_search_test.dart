@@ -1,84 +1,70 @@
-import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone_rc/airclone_rc.dart';
+/// Search on a phone in Windows Style's compact form: the search button opens
+/// the box in the header, and the system Back steps out of the search before it
+/// navigates anywhere. The old shared shell's test moved to a remaining style.
+library;
+
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/state/engine_controller.dart';
-import 'package:airclone/src/state/remotes_provider.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
-import 'package:airclone/src/ui/pane_search_box.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:airclone/src/state/device_form.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-// flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Client implements RcloneClient {
-  @override
-  Future<Map<String, dynamic>> rpc(
-    String method, [
-    Map<String, dynamic>? params,
-  ]) async {
-    if (method == 'operations/list') {
-      return {
-        'list': [
-          {'Name': 'holiday.mp4', 'Path': 'holiday.mp4', 'IsDir': false},
-          {'Name': 'work.txt', 'Path': 'work.txt', 'IsDir': false},
-        ],
-      };
-    }
-    return {};
-  }
+import 'support/shell_harness.dart';
 
+class _Device extends DeviceFormController {
+  _Device(this.form);
+  final DeviceForm form;
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  DeviceForm build() => form;
 }
 
-class _FakeEngine extends EngineController {
-  @override
-  EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _Client());
-}
+Map<String, dynamic> _entry(String path) => {
+  'Name': path.split('/').last,
+  'Path': path,
+  'IsDir': false,
+  'Size': 1,
+};
 
-const _remote = Remote(name: 'gdrive', type: 'drive', fs: 'gdrive:');
-
-/// The phone (and TV) shell: the header's search icon opens the box in the
-/// title's place, and the system Back button steps out of the search before it
-/// navigates anywhere.
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('search icon opens the box; Back clears it step by step', (
+  testWidgets('search button opens the box; Back clears it step by step', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer(
+    final client = ShellClient()
+      ..folders = {
+        '': [],
+        'Movies': [_entry('holiday.mp4'), _entry('work.txt')],
+      };
+    final shell = await pumpShell(
+      tester,
+      size: const Size(400, 800),
+      open: null,
+      client: client,
+      prefs: const {
+        'layout_phone': 'explorer',
+        'show_experimental_layouts': true,
+      },
       overrides: [
-        engineControllerProvider.overrideWith(_FakeEngine.new),
-        remotesProvider.overrideWith((ref) => const [_remote]),
+        deviceFormProvider.overrideWith(() => _Device(DeviceForm.phone)),
       ],
     );
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const MobileHomeScreen(),
-        ),
-      ),
-    );
-    final ctrl = container.read(browserAProvider.notifier);
-    await ctrl.open(_remote);
-    await ctrl.navigateTo('Movies');
+    final c = shell.container;
+    await shell.pane(0).open(kDrive);
+    await shell.pane(0).navigateTo('Movies');
     await tester.pumpAndSettle();
-    expect(find.byType(PaneSearchBox), findsNothing);
+    expect(find.byTooltip('Close search'), findsNothing);
+    expect(c.read(browserAProvider).search.open, isFalse);
 
-    await tester.tap(find.byTooltip('Search'));
+    await tester.tap(find.byTooltip('Search Movies'));
     await tester.pumpAndSettle();
-    expect(find.byType(PaneSearchBox), findsOneWidget);
-    // Focus lands IN the field, not on a neighbour of the vanished icon.
-    expect(container.read(paneFilterFocusProvider(0)).hasFocus, isTrue);
+    expect(find.byTooltip('Close search'), findsOneWidget);
+    expect(c.read(browserAProvider).search.open, isTrue);
+    // Focus lands IN the field, not on a neighbour of the vanished button.
+    expect(c.read(paneFilterFocusProvider(0)).hasFocus, isTrue);
 
     await tester.enterText(find.byType(TextField), 'holi');
     await tester.pumpAndSettle();
@@ -89,17 +75,17 @@ void main() {
     // Back #1 clears the text, #2 closes the box, #3 finally goes up.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(container.read(browserAProvider).filter, isEmpty);
-    expect(find.byType(PaneSearchBox), findsOneWidget);
+    expect(c.read(browserAProvider).filter, isEmpty);
+    expect(c.read(browserAProvider).search.open, isTrue);
+    expect(find.byTooltip('Close search'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(PaneSearchBox), findsNothing);
-    expect(container.read(browserAProvider).path, 'Movies');
+    expect(c.read(browserAProvider).search.open, isFalse);
+    expect(find.byTooltip('Close search'), findsNothing);
+    expect(c.read(browserAProvider).path, 'Movies');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(container.read(browserAProvider).path, isEmpty);
-    // The clock of the jobs would still be running.
+    expect(c.read(browserAProvider).path, isEmpty);
     await tester.pumpWidget(const SizedBox());
-    container.dispose();
-  });
+  }, variant: shellPlatform);
 }

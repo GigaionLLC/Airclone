@@ -408,17 +408,6 @@ void main() {
     expect(search().selectedPath, isNull);
   });
 
-  test('the Airclone layout lists everything, whatever is chosen', () async {
-    final c = _container(layout: AppLayout.airclone);
-    final pane = c.read(browserAProvider.notifier);
-    await pane.open(_drive);
-    expect(c.read(browserAProvider).visibleEntries, hasLength(7));
-    pane.selectAll();
-    c.read(arrangedLayoutProvider.notifier).state = AppLayout.explorer;
-    await _settle();
-    expect(c.read(browserAProvider).selected, {'Docs', 'a.txt', 'b.txt'});
-  });
-
   test('a Windows disk is asked once a folder, before its rows show', () async {
     final asked = <List<String>>[];
     final answer = Completer<Map<String, Set<String>>>();
@@ -492,21 +481,6 @@ void main() {
     pane.forward();
     await _settle();
     expect(names(state().visibleEntries), contains('b.txt'));
-  });
-
-  test('coming from a layout that did not ask, it is asked then', () async {
-    final c = _container(
-      layout: AppLayout.airclone,
-      flags: (folders) async => {
-        for (final f in folders) f: {'b.txt'},
-      },
-    );
-    final pane = c.read(browserAProvider.notifier);
-    await pane.open(_disk);
-    pane.setSelection({'a.txt', 'b.txt'});
-    c.read(arrangedLayoutProvider.notifier).state = AppLayout.explorer;
-    await _settle();
-    expect(c.read(browserAProvider).selected, {'a.txt'});
   });
 
   test('reading the flags of real files', () async {

@@ -28,7 +28,6 @@ const _layouts = {
   AppLayout.explorer: Skin.windows,
   AppLayout.mac: Skin.macos,
   AppLayout.linux: Skin.gnome,
-  AppLayout.airclone: Skin.airclone,
 };
 
 const _saved = [
@@ -267,7 +266,7 @@ void main() {
 
   testWidgets('saved from the bar, the files stay open', (t) async {
     final engine = QuickEngine();
-    final shell = await pump(t, AppLayout.airclone, engine: engine);
+    final shell = await pump(t, AppLayout.explorer, engine: engine);
     await openWindow(t, address: 'sftp://anna@files.example.com');
     await t.enterText(_field('password'), kMarker);
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -306,7 +305,7 @@ void main() {
   testWidgets('the services with keys and the other kinds fit too', (t) async {
     await pump(
       t,
-      AppLayout.airclone,
+      AppLayout.explorer,
       form: DeviceForm.phone,
       brightness: Brightness.dark,
     );

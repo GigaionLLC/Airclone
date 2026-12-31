@@ -123,6 +123,9 @@ void main() {
     await r.choose('Selected item');
     rows.addAll(r.menuWith('Checksums…'));
     await r.key(LogicalKeyboardKey.escape);
+    await r.choose('Split orientation');
+    rows.addAll(r.menuWith('Adaptive'));
+    await r.key(LogicalKeyboardKey.escape);
     await r.key(LogicalKeyboardKey.escape);
 
     final s = r.scope();

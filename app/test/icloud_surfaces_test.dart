@@ -10,7 +10,6 @@ import 'package:airclone/src/state/providers_provider.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/ui/connection_test_dialog.dart';
 import 'package:airclone/src/ui/layout_kit/folder_failed.dart';
-import 'package:airclone/src/ui/mobile_action_sheets.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
@@ -141,47 +140,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('phone remote sheet offers Sign in again for iCloud', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.physicalSize = const Size(360, 800);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ..._overrides(_FailingClient(_errors.first)),
-          remotesProvider.overrideWith((_) async => const [_remote]),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: Consumer(
-            builder: (ctx, ref, _) {
-              ref.watch(providersProvider);
-              return Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () => showMobileRemoteSheet(ctx, ref, _remote),
-                    child: const Text('open sheet'),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('open sheet'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign in again'), findsOneWidget);
-    await tester.tap(find.text('Sign in again'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign in to icloud again'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('failed folder card offers Sign in again for iCloud', (
     tester,

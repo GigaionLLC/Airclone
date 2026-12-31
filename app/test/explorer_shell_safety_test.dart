@@ -26,7 +26,6 @@ import 'package:airclone/src/ui/explorer/explorer_tabs.dart';
 import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
 import 'package:airclone/src/ui/native_drag.dart';
 import 'package:airclone/src/ui/pane_drag.dart';
-import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/gestures.dart';
@@ -343,7 +342,7 @@ void main() {
     for (final (what, leave) in <(String, Future<void> Function(Shell))>[
       ('This PC', (s) async => s.pane(1).goHome()),
       ('another tab', (s) async => s.tabs.openNew(remote: kBox)),
-      ('the Airclone layout', (s) => s.layout(AppLayout.airclone)),
+      ('Linux Style', (s) => s.layout(AppLayout.linux)),
       ('a phone-sized window', (s) => s.resize(const Size(600, 800))),
     ]) {
       _test('a drop goes on after $what is opened', (t) async {
@@ -375,7 +374,7 @@ void main() {
         box,
       );
       await shell.click(_in(_nav, 'work'));
-      await shell.layout(AppLayout.airclone);
+      await shell.layout(AppLayout.linux);
       gate.complete();
       await shell.settle();
       expect(shell.engine.copied, ['work:Photos/one.txt > box:one.txt']);
@@ -481,8 +480,7 @@ void main() {
         await shell.click(_in(_files.first, 'beta.txt'));
         await start(shell);
         expect(_dialog, findsOneWidget);
-        await shell.layout(AppLayout.airclone);
-        expect(find.byType(ClassicShell), findsOneWidget);
+        await shell.layout(AppLayout.linux);
         await shell.answer('Keep both');
         expect(shell.engine.copied, hasLength(1));
         expect(shell.engine.copied.single, isNot(endsWith('> box:beta.txt')));
@@ -664,7 +662,7 @@ void main() {
               : LogicalKeyboardKey.arrowLeft,
         );
       }
-      await shell.layout(AppLayout.airclone);
+      await shell.layout(AppLayout.linux);
       await shell.layout(AppLayout.explorer);
       expect(shell.engine.listings, before);
     });

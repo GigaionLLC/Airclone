@@ -1,10 +1,10 @@
-/// The classic panes and macOS Style: which files an action takes, and where they
-/// go.
+/// The Windows and macOS styles: which files an action takes, and where they go.
 library;
 
 import 'dart:async';
 
 import 'package:airclone/src/state/browser_controller.dart';
+import 'package:airclone/src/state/build_flavor.dart' show kMacLayoutInBuild;
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/recycle_bin.dart';
 import 'package:airclone/src/ui/layout_kit/drag.dart';
@@ -18,6 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 import 'support/fake_bin.dart';
+import 'support/linux_files_rig.dart';
+import 'support/linux_rig.dart' show pumpLinux;
 import 'support/mac_files.dart';
 import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
@@ -52,7 +54,7 @@ Future<void> _click(WidgetTester t, String name, {bool right = false}) async {
 }
 
 void main() {
-  group('classic split view, a tree on the left', () {
+  group('Windows Style split view, a tree on the left', () {
     Future<Shell> pump(
       WidgetTester t,
       ViewMode right,
@@ -99,27 +101,49 @@ void main() {
     }, variant: shellPlatform);
   });
 
-  group('classic menu on one of three selected files', () {
-    const picked = {'Photo 10.txt', 'Photo 2.txt', 'beta.txt'};
-    for (final view in [ViewMode.list, ViewMode.grid, ViewMode.tree]) {
-      Future<(Shell, FilesClient)> pump(WidgetTester t) async {
-        final client = FilesClient();
-        final shell = await pumpShell(t, client: client);
-        shell.pane(0).setViewMode(view);
-        for (final name in picked) {
-          view == ViewMode.tree
-              ? shell.pane(0).toggleTreeSelect(name)
-              : shell.pane(0).toggleSelect(name);
-        }
-        await t.pumpAndSettle();
-        expect(shell.state(0).selectionCount, 3);
-        await _click(t, 'beta.txt', right: true);
-        expect(shell.state(0).selectionCount, 3, reason: 'still shown so');
-        return (shell, client);
-      }
+  const picked = {'Photo 10.txt', 'Photo 2.txt', 'beta.txt'};
 
+  Future<Shell> selectedIn(
+    WidgetTester t,
+    FilesClient client,
+    ViewMode view, {
+    required String look,
+  }) async {
+    final shell = await switch (look) {
+      'mac' => pumpMac(t, client: client),
+      'linux' => pumpLinux(t, client: client),
+      _ => pumpShell(
+        t,
+        client: client,
+        prefs: const {'layout_desktop': 'explorer'},
+      ),
+    };
+    shell.pane(0).setViewMode(view);
+    for (final name in picked) {
+      shell.pane(0).toggleSelect(name);
+    }
+    await t.pumpAndSettle();
+    expect(shell.state(0).selectionCount, picked.length);
+    if (look == 'mac') {
+      await clickFile(t, 'beta.txt', right: true);
+    } else if (look == 'linux') {
+      await shell.click('beta.txt', buttons: kSecondaryButton);
+    } else {
+      await _click(t, 'beta.txt', right: true);
+    }
+    expect(
+      shell.state(0).selectionCount,
+      picked.length,
+      reason: 'still shown so',
+    );
+    return shell;
+  }
+
+  group('Windows Style menu on one of three selected files', () {
+    for (final view in [ViewMode.list, ViewMode.grid, ViewMode.tree]) {
       testWidgets('Delete takes all three, $view', (t) async {
-        final (_, client) = await pump(t);
+        final client = FilesClient();
+        await selectedIn(t, client, view, look: 'explorer');
         await t.tap(find.text('Delete').last);
         await t.pumpAndSettle();
         await t.tap(find.widgetWithText(FilledButton, 'Delete'));
@@ -128,26 +152,49 @@ void main() {
           for (final p in client.sent('operations/deletefile')) p['remote'],
         }, picked);
       }, variant: shellPlatform);
+    }
+  });
 
-      testWidgets('Copy to… takes all three, $view', (t) async {
-        final (_, client) = await pump(t);
-        await t.tap(find.text('Copy to…'));
-        await t.pumpAndSettle();
-        final dialog = find.byType(Dialog);
-        await t.tap(find.descendant(of: dialog, matching: find.text('box')));
-        await t.pumpAndSettle();
-        await t.tap(
-          find.descendant(of: dialog, matching: find.text('Archive')),
-        );
-        await t.pumpAndSettle();
-        await t.tap(
-          find.descendant(of: dialog, matching: find.byType(FilledButton)),
-        );
-        await t.pumpAndSettle();
-        expect({
-          for (final p in client.sent('operations/copyfile')) p['srcRemote'],
-        }, picked);
-      }, variant: shellPlatform);
+  group('Copy to… takes all three selected files', () {
+    for (final look in ['explorer', if (kMacLayoutInBuild) 'mac', 'linux']) {
+      for (final view in [ViewMode.list, ViewMode.grid, ViewMode.tree]) {
+        testWidgets('$look $view', (t) async {
+          final client = FilesClient();
+          await selectedIn(t, client, view, look: look);
+          Future<void> choose(String label) async {
+            final row = find.text(label);
+            expect(row, findsWidgets, reason: label);
+            await t.tap(row.last);
+            await t.pumpAndSettle();
+          }
+
+          if (look == 'explorer') {
+            await choose('Transfer');
+            await choose('Copy to…');
+          } else if (look == 'mac') {
+            await choose('More');
+            await choose('Transfer');
+            await choose('Copy to…');
+          } else {
+            await choose('Copy to…');
+          }
+          await choose('Choose a folder…');
+          final dialog = find.byType(Dialog);
+          await t.tap(find.descendant(of: dialog, matching: find.text('box')));
+          await t.pumpAndSettle();
+          await t.tap(
+            find.descendant(of: dialog, matching: find.text('Archive')),
+          );
+          await t.pumpAndSettle();
+          await t.tap(
+            find.descendant(of: dialog, matching: find.byType(FilledButton)),
+          );
+          await t.pumpAndSettle();
+          expect({
+            for (final p in client.sent('operations/copyfile')) p['srcRemote'],
+          }, picked);
+        }, variant: shellPlatform);
+      }
     }
   });
 

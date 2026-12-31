@@ -10,8 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
-import '../../state/app_layout.dart';
-import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
@@ -55,8 +53,7 @@ import 'window_scope.dart';
 /// the pane behind it. Without that the file stays on screen until something
 /// else happens to refresh, which reads as the delete having failed.
 ///
-/// A file that was selected when it opened hands that on to the one it closes
-/// on. Not in Airclone's own layout, where a selection is a list one collects.
+/// A file that was selected when it opened hands that on to the one it closes on.
 Future<void> previewEntry(
   BuildContext context,
   BrowserState state,
@@ -71,9 +68,10 @@ Future<void> previewEntry(
   // are gone, or with another tab in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  final follows =
-      ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
-      setEquals(_selectedPaths(ref.read(paneProvider(index))), {loc.path});
+  final follows = setEquals(
+    _selectedPaths(ref.read(paneProvider(index))),
+    {loc.path},
+  );
   RcloneFile? last;
   await showQuickLook(
     context,
@@ -294,7 +292,6 @@ Future<void> renameEntry(
     end: endOf?.call(f) ?? '',
   );
   if (name == null || name == f.name || !context.mounted) return;
-  final plain = ref.read(arrangedLayoutProvider) != AppLayout.airclone;
   final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
   await runOrReport(
     context,
@@ -310,17 +307,15 @@ Future<void> renameEntry(
           folderPartial:
               state.isBigFolderIncomplete && loc.parentPath == state.path,
         ),
-    reason: !plain
-        ? null
-        : (e) => name.contains('/')
-              ? 'A name cannot contain "/".'
-              : changeFailureReason(
-                  '$e',
-                  remote: remote.name,
-                  isLocal: remote.isLocal,
-                  usesSignIn: usesSignIn,
-                  names: [f.name, name, ...loc.parentPath.split('/')],
-                ),
+    reason: (e) => name.contains('/')
+        ? 'A name cannot contain "/".'
+        : changeFailureReason(
+            '$e',
+            remote: remote.name,
+            isLocal: remote.isLocal,
+            usesSignIn: usesSignIn,
+            names: [f.name, name, ...loc.parentPath.split('/')],
+          ),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);

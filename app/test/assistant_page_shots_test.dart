@@ -1,4 +1,4 @@
-/// Pictures of Settings → Assistant access in all four styles, light and dark:
+/// Pictures of Settings → Assistant access in all three styles, light and dark:
 /// (a) all off, (b) on with 1 of 6 places ticked, (c) Own choice with a warning
 /// (also at width 1000), (d) the full list. Written to `build/assistant_shots/`
 /// only when asked for:

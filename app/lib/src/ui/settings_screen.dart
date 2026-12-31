@@ -1674,7 +1674,7 @@ class LayoutSettingsSection extends ConsumerWidget {
                   ),
               ],
               onChanged: (look) {
-                if (look != null && look != now) {
+                if (look != null) {
                   ref.read(lookPreviewProvider.notifier).use(look);
                 }
               },

@@ -212,11 +212,11 @@ Links open in the system browser (desktop) / in-app tab or external (mobile).
 
 ### 5.1 The console pane (new pane kind)
 
-The pane/tab/split system is already content-agnostic: [`PaneSplit`](../../app/lib/src/ui/pane_split.dart) takes arbitrary `first`/`second` widgets; [`PaneTabStrip`](../../app/lib/src/ui/tab_strip.dart) renders only `TabInfo.label`. So a console is a **new tab/pane KIND**, not new layout machinery.
+The pane/tab/split system is already content-agnostic: [`PaneSplit`](../../app/lib/src/ui/pane_split.dart) takes arbitrary `first`/`second` widgets; the style tab strips ([`explorer_tabs.dart`](../../app/lib/src/ui/explorer/explorer_tabs.dart), [`mac_tabs.dart`](../../app/lib/src/ui/mac/mac_tabs.dart), [`linux_tabs.dart`](../../app/lib/src/ui/linux/linux_tabs.dart)) render only each tab's label. So a console is a **new tab/pane KIND**, not new layout machinery.
 
 - Add `enum PaneKind { browser, console }` (a `kind` on each `_Session`/`TabInfo` in [`browser_controller.dart`](../../app/lib/src/state/browser_controller.dart)).
 - Each console session owns `ConsoleState { List<ConsoleLine> log; String draft; bool running; int? jobId; Object? cancelToken; List<ConsoleBlock> history; }` — a **ring-buffered** `log` (cap it; `-vv` output is unbounded) that survives tab switches and is independently splittable.
-- In `BrowserPane._body` ([`browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart)) branch on the active tab's `kind`: `console` renders `ConsolePane(index)`. **Guard every folder-assuming handler** (path bar, filter, drag/drop, context menus) against a null remote when the tab is a console.
+- In the style's content body ([`explorer_content.dart`](../../app/lib/src/ui/explorer/explorer_content.dart), [`mac_content.dart`](../../app/lib/src/ui/mac/mac_content.dart), [`linux_content.dart`](../../app/lib/src/ui/linux/linux_content.dart)) branch on the active tab's `kind`: `console` renders `ConsolePane(...)`. **Guard every folder-assuming handler** (path bar, filter, drag/drop, context menus) against a null remote when the tab is a console.
 - Add a "New console tab" affordance beside `newTab`.
 
 Because the split/tab widgets are content-agnostic, the console is automatically tabbable, splittable, and resizable — a console can sit beside a browser, or two consoles side by side.

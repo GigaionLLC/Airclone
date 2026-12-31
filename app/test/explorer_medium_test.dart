@@ -4,7 +4,6 @@ library;
 
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/pane_layout.dart';
@@ -326,15 +325,6 @@ void main() {
     expect(shell.container.read(singlePaneProvider), isTrue);
   });
 
-  _test('leaving the layout puts the side panes back beside', (t) async {
-    final shell = await _pump(t);
-    expect(shell.container.read(sidePanesProvider).floating, isNotEmpty);
-    await shell.container
-        .read(savedLayoutsProvider.notifier)
-        .set(DeviceForm.tablet, AppLayout.airclone);
-    await t.pumpAndSettle();
-    expect(shell.container.read(sidePanesProvider).floating, isEmpty);
-  });
 }
 
 Map<String, dynamic> _entry(String path, {bool dir = false}) => {

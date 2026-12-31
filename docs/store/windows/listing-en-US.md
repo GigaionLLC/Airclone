@@ -75,6 +75,7 @@ You choose a style the first time you open Airclone. You can change it any time 
 • macOS Style, in the manner of the Mac: a side bar, round buttons, and folders side by side in columns.
 • Linux Style, in the manner of the GNOME desktop: one slim bar with the path in the middle, and little else in the way.
 Each one has a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 WHAT YOU CAN DO
 • See two folders at once. Press Split, and they stand side by side in one window.

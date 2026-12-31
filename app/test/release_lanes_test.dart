@@ -20,7 +20,7 @@ const _older = 'AIRCLONE_OLDER_ENGINES';
 
 /// The mark that the build in [command] has to have, or null for none.
 String? _markOf(String lane, String command) {
-  final forMac = lane.startsWith('mas-');
+  final forMac = lane.startsWith('mas-') || lane == 'engine-versions-proof.yml';
   return switch (command) {
     _ when command.contains('flutter build appbundle') => _play,
     _ when command.contains('flutter build ios --release') => _ios,
@@ -80,8 +80,13 @@ void main() {
     }
     expect(found, {
       _play: ['release.yml'],
-      _ios: ['ios-release.yml', 'release.yml'],
-      _mac: ['mas-release.yml', 'mas-screenshots.yml', 'mas-verify.yml'],
+      _ios: ['engine-versions-proof.yml', 'ios-release.yml', 'release.yml'],
+      _mac: [
+        'engine-versions-proof.yml',
+        'mas-release.yml',
+        'mas-screenshots.yml',
+        'mas-verify.yml',
+      ],
       _macWeb: ['mas-release.yml'],
       // Both APK builds and the bundle.
       _older: ['release.yml', 'release.yml', 'release.yml'],

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_layout.dart';
 import 'arranged_layout.dart';
 
 /// Dual-pane layout state: the persisted split *ratio* (how the two panes share
@@ -69,7 +70,7 @@ double leastConsoleRows(double scale) => 76 + 15 * scale;
 
 /// What a pane with a console needs: the least of both, some room to drag the
 /// edge between them, and what a pane has above its files, which is most in
-/// Airclone Style: its toolbar, its tabs and the names of the columns.
+/// Windows Style: its toolbar, its tabs and the names of the columns.
 double leastPaneWithConsole(double scale) =>
     156 + (kMinConsoleHeight + kMinAboveConsole) * scale;
 
@@ -271,8 +272,18 @@ class PaneSplitOrientationController extends Notifier<PaneSplitOrientation> {
 
   @override
   PaneSplitOrientation build() {
+    final loaded = ref.read(layoutPreferencesProvider);
+    if (loaded != null) return _read(loaded);
     _load();
     return PaneSplitOrientation.adaptive;
+  }
+
+  static PaneSplitOrientation _read(SharedPreferences p) {
+    final name = p.getString(_key);
+    return PaneSplitOrientation.values.firstWhere(
+      (o) => o.name == name,
+      orElse: () => PaneSplitOrientation.adaptive,
+    );
   }
 
   Future<void> _load() async {

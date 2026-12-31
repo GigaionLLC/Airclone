@@ -9,7 +9,7 @@ import '../../state/cloud_placeholder.dart';
 import '../../state/engine_controller.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/thumbnail_rule.dart';
-import '../browser_pane.dart' show buildThumbRequest;
+import '../thumb_request.dart' show buildThumbRequest;
 import '../file_icon.dart';
 import '../folder_thumbnail.dart';
 import '../format.dart';

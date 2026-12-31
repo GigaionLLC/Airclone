@@ -113,7 +113,6 @@ void main() {
   for (final (name, skin, layout) in const [
     ('macOS Style', Skin.macos, AppLayout.mac),
     ('Linux Style', Skin.gnome, AppLayout.linux),
-    ('Airclone Style', Skin.airclone, null),
   ]) {
     testWidgets('$name shows them, and hides them', (t) async {
       final shell = await pumpShell(
@@ -127,12 +126,10 @@ void main() {
           ),
         ],
       );
-      if (layout != null) {
-        await shell.container
-            .read(savedLayoutsProvider.notifier)
-            .set(DeviceForm.desktop, layout);
-        await t.pumpAndSettle();
-      }
+      await shell.container
+          .read(savedLayoutsProvider.notifier)
+          .set(DeviceForm.desktop, layout);
+      await t.pumpAndSettle();
       expect(row('Tunes'), findsOneWidget);
       expect(row('Google Drive'), findsOneWidget);
       expect(row('G again'), findsNothing);

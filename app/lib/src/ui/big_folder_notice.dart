@@ -53,17 +53,28 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
     SortKey.type => 'type',
   };
 
-  static AircloneColors _colors(BuildContext context) =>
-      Theme.of(context).extension<AircloneTheme>()?.colors ??
-      AircloneColors.light;
-
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(paneProvider(widget.pane));
     final remote = s.remote;
     if (remote == null) return const SizedBox.shrink();
-    final c = _colors(context);
+    final c = AircloneTheme.of(context);
+    final platform = Theme.of(context).platform;
+    final touch =
+        platform == TargetPlatform.android || platform == TargetPlatform.iOS;
     final bf = s.bigFolder;
+
+    Widget action(String label, VoidCallback onPressed) => TextButton(
+      style: touch
+          ? TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            )
+          : null,
+      onPressed: onPressed,
+      child: Text(label),
+    );
 
     if (bf == null) {
       if (s.loading && s.listingCount != null) {
@@ -72,9 +83,9 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
           icon: Icons.hourglass_top_rounded,
           color: c.info,
           text: 'Loading folder… at least ${s.listingCount} items listed.',
-          action: TextButton(
-            onPressed: ref.read(paneProvider(widget.pane).notifier).stop,
-            child: const Text('Stop'),
+          action: action(
+            'Stop',
+            ref.read(paneProvider(widget.pane).notifier).stop,
           ),
         );
       }
@@ -144,27 +155,26 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
 
     final actions = <Widget>[
       if (bf.refreshError && !bf.loading)
-        TextButton(
-          onPressed: () =>
-              ref.read(paneProvider(widget.pane).notifier).refresh(),
-          child: const Text('Try again'),
+        action(
+          'Try again',
+          () => ref.read(paneProvider(widget.pane).notifier).refresh(),
         )
       else if (bf.filterError && !bf.loading)
-        TextButton(
-          onPressed: () => ref
+        action(
+          'Try again',
+          () => ref
               .read(paneProvider(widget.pane).notifier)
               .setBigFolderStartsWith(bf.filterText),
-          child: const Text('Try again'),
         )
       else if (bf.loadError &&
           !bf.loading &&
           !bf.stopped &&
           !bf.capped &&
           !bf.unsupportedName)
-        TextButton(
-          onPressed: () =>
+        action(
+          'Try again',
+          () =>
               ref.read(paneProvider(widget.pane).notifier).loadMoreBigFolder(),
-          child: const Text('Try again'),
         )
       else if (bf.more &&
           !bf.loading &&
@@ -173,10 +183,10 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
           !bf.unsupportedName &&
           !bf.refreshError &&
           !bf.filterError)
-        TextButton(
-          onPressed: () =>
+        action(
+          'Load more',
+          () =>
               ref.read(paneProvider(widget.pane).notifier).loadMoreBigFolder(),
-          child: const Text('Load more'),
         ),
       if (!bf.stopped &&
           !bf.capped &&
@@ -184,134 +194,148 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
           !bf.refreshError &&
           !bf.filterError &&
           (bf.more || bf.loading))
-        TextButton(
-          onPressed: () =>
-              ref.read(paneProvider(widget.pane).notifier).stopBigFolder(),
-          child: const Text('Stop'),
+        action(
+          'Stop',
+          () => ref.read(paneProvider(widget.pane).notifier).stopBigFolder(),
         ),
       SizedBox(
         width: 180,
-        child: TextField(
-          key: const ValueKey('big-folder-starts-with'),
-          controller: _starts,
-          focusNode: _focus,
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: 'Name starts with',
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: Space.x2,
-              vertical: Space.x1,
+        child: MergeSemantics(
+          child: Semantics(
+            label: 'Name starts with',
+            child: TextField(
+              key: const ValueKey('big-folder-starts-with'),
+              controller: _starts,
+              focusNode: _focus,
+              decoration: InputDecoration(
+                isDense: true,
+                hint: ExcludeSemantics(
+                  child: Text(
+                    'Name starts with',
+                    style: TextStyle(color: c.textMuted),
+                  ),
+                ),
+                border: const OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: Space.x2,
+                  vertical: touch ? 12 : Space.x1,
+                ),
+                constraints: BoxConstraints(minHeight: touch ? 48 : 0),
+              ),
+              onSubmitted: (v) => ref
+                  .read(paneProvider(widget.pane).notifier)
+                  .setBigFolderStartsWith(v),
             ),
           ),
-          onSubmitted: (v) => ref
-              .read(paneProvider(widget.pane).notifier)
-              .setBigFolderStartsWith(v),
         ),
       ),
     ];
 
-    return Container(
-      color: c.info.withValues(alpha: 0.12),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.x3,
-        vertical: Space.x1,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.folder_open_rounded, size: 16, color: c.info),
-              const SizedBox(width: Space.x2),
-              Expanded(
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        color: c.info.withValues(alpha: 0.12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.x3,
+          vertical: Space.x1,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.folder_open_rounded, size: 16, color: c.info),
+                const SizedBox(width: Space.x2),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(color: c.text, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            if (bf.loadError)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
                 child: Text(
-                  text,
-                  style: TextStyle(color: c.text, fontSize: 12),
+                  'Could not load more files.',
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ],
-          ),
-          if (bf.loadError)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                'Could not load more files.',
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+            if (bf.refreshError)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
+                child: Text(
+                  'Could not refresh.',
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+            if (bf.filterError)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
+                child: Text(
+                  'Could not load files for that name.',
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (bf.unsupportedName)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
+                child: Text(
+                  'Airclone cannot show more of this folder here, because a file '
+                  'name in it needs special handling.',
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (bf.nameError case final message?)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (selectionText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.x1),
+                child: Text(
+                  selectionText,
+                  style: TextStyle(
+                    color: c.warning,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.x1,
+              children: actions,
             ),
-          if (bf.refreshError)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                'Could not refresh.',
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          if (bf.filterError)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                'Could not load files for that name.',
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          if (bf.unsupportedName)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                'Airclone cannot show more of this folder here, because a file '
-                'name in it needs special handling.',
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          if (bf.nameError case final message?)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          if (selectionText != null)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.x1),
-              child: Text(
-                selectionText,
-                style: TextStyle(
-                  color: c.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Space.x1,
-            children: actions,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

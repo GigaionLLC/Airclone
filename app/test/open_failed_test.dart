@@ -6,9 +6,7 @@ import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/os_integration.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
-import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -50,7 +48,7 @@ void main() {
     return shell;
   }
 
-  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('$layout: the commands', (t) async {
       final os = _Os(works: false);
       await start(t, layout, os);
@@ -71,7 +69,7 @@ void main() {
     }, variant: shellPlatform);
   }
 
-  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('$layout: with two sides it is the file of the side in use', (
       t,
     ) async {
@@ -92,30 +90,6 @@ void main() {
     }, variant: shellPlatform);
   }
 
-  for (final works in [false, true]) {
-    testWidgets('the menu of the old look, when it works: $works', (t) async {
-      final os = _Os(works: works);
-      await start(t, 'airclone', os);
-      for (final (row, says) in [
-        ('Open with default app', _notOpened),
-        ('Show in File Explorer', _notShown),
-      ]) {
-        await t.tapAt(
-          t.getCenter(find.text('alpha.txt').first),
-          buttons: kSecondaryButton,
-        );
-        await t.pumpAndSettle();
-        await t.tap(find.text(row));
-        await t.pumpAndSettle();
-        expect(find.text(says), works ? findsNothing : findsOneWidget);
-        if (works) continue;
-        ScaffoldMessenger.of(t.element(find.text(says))).clearSnackBars();
-        await t.pumpAndSettle();
-      }
-      expect(os.asked, hasLength(2));
-    }, variant: shellPlatform);
-  }
-
   testWidgets('the folder of the config file, in Settings', (t) async {
     final os = _Os(works: false);
     await start(t, 'explorer', os);
@@ -130,24 +104,4 @@ void main() {
     expect(find.text(_notShown), findsOneWidget);
   }, variant: shellPlatform);
 
-  testWidgets('the details panel of the old look', (t) async {
-    final shell = await start(t, 'airclone', _Os(works: false));
-    shell.set(inspectorVisibleProvider, true);
-    await t.pumpAndSettle();
-    for (final (pill, says) in [
-      ('Open', _notOpened),
-      ('Show in folder', _notShown),
-    ]) {
-      await t.tap(
-        find.descendant(
-          of: find.byType(InspectorPanel),
-          matching: find.text(pill),
-        ),
-      );
-      await t.pumpAndSettle();
-      expect(find.text(says), findsOneWidget);
-      ScaffoldMessenger.of(t.element(find.text(says))).clearSnackBars();
-      await t.pumpAndSettle();
-    }
-  }, variant: shellPlatform);
 }

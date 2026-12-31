@@ -19,14 +19,9 @@ Open **Settings**, scroll to the **Automation** group, and press **Back up a
 folder**.
 
 Windows Style, macOS Style and Linux Style also have it in a menu, next to **Saved
-tasks**: on a phone in Linux Style, for example, in the main menu at the top right.
-The table is about the Airclone design from before.
-
-| Platform | How Settings opens | Path |
-|---|---|---|
-| Windows, macOS, Linux | a dialog, from the gear in the top bar | Settings → Automation → **Back up a folder** |
-| Android tablet, iPad, or any window 700px wide or more | a dialog, from the gear in the top bar | the same |
-| Android phone, iPhone, Android TV | a tab at the bottom of the screen (a side rail on TV) | Settings → Automation → **Back up a folder** |
+tasks**: on a phone in Linux Style, for example, in the main menu at the top right. Settings is a dialog
+or a page of its own depending on the style and the size of the screen; the path is always **Settings →
+Automation → Back up a folder**.
 
 ## The three questions
 

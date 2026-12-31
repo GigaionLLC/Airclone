@@ -308,6 +308,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
       MoreCommands.foldersOpen,
       MoreCommands.fullDates,
       AppCommands.details,
+      AppCommands.splitOrientation,
       ThumbnailCommands.menu,
       AppCommands.viewGallery,
     ],
@@ -336,6 +337,7 @@ List<List<AppCommand>> linuxMenuGroups(LinuxMenu menu) => switch (menu) {
     [
       AppCommands.newTab,
       AppCommands.splitView,
+      AppCommands.splitOrientation,
       AppCommands.duplicateTab,
       AppCommands.reopenTab,
     ],

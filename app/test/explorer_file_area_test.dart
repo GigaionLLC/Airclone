@@ -320,7 +320,7 @@ void main() {
       expect(a.order.last, 'Photo 10.txt');
     }, variant: _windows);
 
-    testWidgets('every view draws, and the classic view stays as it was', (
+    testWidgets('every view draws, and the pane\'s saved view stays as it was', (
       t,
     ) async {
       final a = await _pump(
@@ -357,9 +357,9 @@ void main() {
       expect(find.byType(MediaGallery), findsOneWidget);
       await a.show(ExplorerView.tiles);
 
-      final classic = a.container.read(viewMemoryProvider)['work']!;
+      final saved = a.container.read(viewMemoryProvider)['work']!;
       expect(
-        (classic.viewMode, classic.gridSize, classic.sortKey),
+        (saved.viewMode, saved.gridSize, saved.sortKey),
         ('grid', 112.0, 'size'),
       );
       final p = await SharedPreferences.getInstance();

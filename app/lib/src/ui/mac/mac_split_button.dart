@@ -99,6 +99,15 @@ class MacSplitButton extends ConsumerWidget {
         ),
       ),
     );
-    return plain ? button : MacCapsule(children: [button]);
+    final wrapped = plain ? button : MacCapsule(children: [button]);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      onSecondaryTapDown: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      onLongPressStart: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      child: wrapped,
+    );
   }
 }

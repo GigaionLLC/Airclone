@@ -2,58 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_layout.dart';
-import '../state/arranged_layout.dart';
 import '../state/host_platform.dart';
 import 'commands/app_commands.dart';
 import 'commands/primary_key.dart';
 import 'dialog_body.dart';
 import 'layout_kit/text_size.dart';
 import 'theme/tokens.dart';
-
-const _groups = <(String, List<(String, String)>)>[
-  (
-    'Navigate',
-    [
-      ('Ctrl + K', 'Command palette'),
-      ('Ctrl + Shift + F', 'Search here and in subfolders'),
-      ('Alt + ←', 'Back'),
-      ('Alt + →', 'Forward'),
-      ('Alt + ↑', 'Up a folder'),
-      ('Ctrl + F', 'Search this folder'),
-      ('type…', 'Jump to a name'),
-    ],
-  ),
-  (
-    'Tabs and sides',
-    [
-      ('Ctrl + T', 'New tab'),
-      ('Ctrl + W', 'Close tab'),
-      ('Ctrl + Shift + S', 'Split, or close the split'),
-      ('Ctrl + I', 'Toggle details'),
-      ('Ctrl + J', 'Console'),
-    ],
-  ),
-  (
-    'Select',
-    [
-      ('Ctrl + A', 'Select all'),
-      ('Esc', 'Clear selection'),
-      ('Enter', 'Open folder / preview file'),
-      ('Space', 'Quick Look'),
-    ],
-  ),
-  (
-    'Edit',
-    [
-      ('F2', 'Rename'),
-      ('Del', 'Delete'),
-      ('Shift + Del', 'Delete permanently'),
-      ('Ctrl + C', 'Copy'),
-      ('Ctrl + X', 'Cut'),
-      ('Ctrl + V', 'Paste'),
-    ],
-  ),
-];
 
 /// A line of the list for a layout that takes its keys from the commands: a
 /// command with all of its keys, or a key of some layouts that no command has.
@@ -93,9 +47,9 @@ _Line _notInBrowser(_Line line) => (
   layouts: line.layouts,
 );
 
-/// Every layout but Airclone's takes its keys from the commands, and so does
-/// this list: it cannot say anything else than the menus do. A command without a
-/// key in the layout is left out. The rest are keys of a file area or of tabs.
+/// Every layout takes its keys from the commands, and so does this list: it
+/// cannot say anything else than the menus do. A command without a key in the
+/// layout is left out. The rest are keys of a file area or of tabs.
 final _commandGroups = <(String, List<_Line>)>[
   (
     'Navigate',
@@ -229,7 +183,6 @@ class _ShortcutsDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final layout = ref.watch(arrangedLayoutProvider);
     final c = AircloneTheme.of(context);
     return Dialog(
       backgroundColor: c.surfaceRaised,
@@ -271,9 +224,7 @@ class _ShortcutsDialog extends ConsumerWidget {
                 runSpacing: Space.x4,
                 children: [
                   for (final (title, rows)
-                      in layout == AppLayout.airclone
-                          ? _groups
-                          : layoutShortcuts(CommandScope(context, ref)))
+                      in layoutShortcuts(CommandScope(context, ref)))
                     SizedBox(
                       width: 220 * textScaleOf(context),
                       child: _group(c, title, rows),

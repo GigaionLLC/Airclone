@@ -1,5 +1,5 @@
-/// Which keys run which command, one table per layout: Airclone's here, that of
-/// any other beside its shell (`explorer_keys.dart`, `mac_keys.dart`,
+/// Which keys run which command, one table per layout: shared keys here, the rest
+/// beside its shell (`explorer_keys.dart`, `mac_keys.dart`,
 /// `linux_keys.dart`). The menus, the tooltips, the list of shortcuts and the
 /// keyboard itself all read these.
 ///
@@ -43,46 +43,6 @@ class LayoutKeys {
 }
 
 typedef _K = LogicalKeyboardKey;
-
-/// Airclone's own, which `HomeScreen` runs. Ctrl on every system, as ever.
-final aircloneKeys = LayoutKeys({
-  'newFolder': [const CommandKey(_K.keyN, control: true, shift: true)],
-  'cut': [const CommandKey(_K.keyX, control: true)],
-  'copy': [const CommandKey(_K.keyC, control: true)],
-  'undo': [const CommandKey(_K.keyZ, primary: true)],
-  'paste': [const CommandKey(_K.keyV, control: true)],
-  'rename': [const CommandKey(_K.f2)],
-  'delete': [const CommandKey(_K.delete)],
-  'deleteForGood': [const CommandKey(_K.delete, shift: true)],
-  'selectAll': [const CommandKey(_K.keyA, control: true)],
-  'copyPath': [const CommandKey(_K.keyC, control: true, shift: true)],
-  'properties': [const CommandKey(_K.enter, alt: true)],
-  'back': [
-    const CommandKey(_K.arrowLeft, alt: true),
-    const CommandKey(_K.backspace),
-  ],
-  'forward': [const CommandKey(_K.arrowRight, alt: true)],
-  'up': [const CommandKey(_K.arrowUp, alt: true)],
-  'refresh': [const CommandKey(_K.f5)],
-  'editAddress': [
-    const CommandKey(_K.keyL, control: true),
-    const CommandKey(_K.keyD, alt: true),
-    const CommandKey(_K.f4),
-  ],
-  'search': [const CommandKey(_K.keyF, control: true), const CommandKey(_K.f3)],
-  'searchSubfolders': [const CommandKey(_K.keyF, control: true, shift: true)],
-  'details': [
-    const CommandKey(_K.keyP, alt: true, shift: true),
-    const CommandKey(_K.keyI, control: true),
-  ],
-  'palette': [const CommandKey(_K.keyK, control: true)],
-  'console': [const CommandKey(_K.keyJ, control: true)],
-  'keyboardHelp': [const CommandKey(_K.f1)],
-  'newTab': [const CommandKey(_K.keyT, control: true)],
-  'closeTab': [const CommandKey(_K.keyW, control: true)],
-  'reopenTab': [const CommandKey(_K.keyT, control: true, shift: true)],
-  'splitView': [const CommandKey(_K.keyS, control: true, shift: true)],
-});
 
 /// What Explorer and the Linux file manager have in common. Neither changes it
 /// here: a layout replaces a line in its own table, below `...commonKeys`.

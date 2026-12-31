@@ -25,7 +25,6 @@ import 'package:airclone/src/ui/mac/mac_item.dart';
 import 'package:airclone/src/ui/mac/mac_path_bar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar.dart';
 import 'package:airclone/src/ui/mac/mac_sidebar_row.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:airclone/src/ui/layout_kit/places.dart';
 import 'package:airclone/src/ui/overflow_name.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -428,10 +427,7 @@ void main() {
         expect(t.takeException(), isNull);
         expectWholeNames(
           t,
-          names: find.byType(MobileHomeScreen).evaluate().isEmpty
-              ? ['Copied $from', '$from to $to']
-              // macOS Style has no form for so narrow a window yet.
-              : ['$from:  \u2192  $to:Copy'],
+          names: ['Copied $from', '$from to $to'],
         );
       }, variant: shellPlatform);
     }

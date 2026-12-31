@@ -5,8 +5,9 @@ import '../ui/theme/tokens.dart' show Skin;
 
 export '../ui/theme/tokens.dart' show Skin;
 
-/// The skin someone picked for the Airclone layout, persisted. Null until they
-/// have, or when only a newer version knows the stored one.
+/// A skin stored by an earlier version before styles carried their own
+/// (`skin` key). Null until loaded, or when only a newer version knows the
+/// stored one.
 class SavedSkin extends Notifier<Skin?> {
   static const _key = 'skin';
 
@@ -57,8 +58,7 @@ class SavedSkin extends Notifier<Skin?> {
 
 final savedSkinProvider = NotifierProvider<SavedSkin, Skin?>(SavedSkin.new);
 
-/// The skin of the Airclone layout: the one picked, else the host system's
-/// ([Skin.forHost]), so that it reads like the file manager the user came from.
+/// The legacy saved skin, else Windows ([Skin.forHost]).
 final skinProvider = Provider<Skin>(
   (ref) => ref.watch(savedSkinProvider) ?? Skin.forHost(),
 );

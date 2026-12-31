@@ -3,16 +3,14 @@
 library;
 
 import 'package:airclone/src/rclone/models/remote.dart';
-import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
 import 'package:airclone/src/ui/dedupe_dialog.dart';
 import 'package:airclone/src/ui/delete_action.dart';
+import 'package:airclone/src/ui/file_op_dialogs.dart';
 import 'package:airclone/src/ui/quick_look.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
@@ -97,63 +95,77 @@ void main() {
 
   final caution = find.textContaining("can't be told apart");
 
-  Future<BrowserController> pane(WidgetTester t, _Client client) async {
-    final container = make(client);
-    final ctrl = container.read(browserAProvider.notifier);
-    await ctrl.open(_remote);
-    await pump(t, container, const BrowserPane(index: 0));
-    return ctrl;
+  Future<void> showConfirm(
+    WidgetTester t,
+    List<RcloneFile> files,
+    List<DeleteItem> items,
+  ) async {
+    final shared = sharingNames(items, (_) => files);
+    await pump(
+      t,
+      make(_Client([])),
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showDeleteConfirm(
+            context,
+            [for (final i in items) i.file],
+            place: 'gd:',
+            sharedNames: shared,
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
   }
 
-  Future<void> menuDelete(WidgetTester t, Finder row) async {
-    await t.tapAt(t.getCenter(row), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Delete'));
-    await t.pumpAndSettle();
-  }
+  RcloneFile file(String name) =>
+      RcloneFile(name: name, path: name, isDir: false, size: 1);
+  RcloneFile folder(String name) =>
+      RcloneFile(name: name, path: name, isDir: true, size: -1);
 
   testWidgets('deleting one of two says it may take the other', (t) async {
-    await pane(t, _Client(['a.txt', 'a.txt', 'b.txt']));
-    await menuDelete(t, find.text('a.txt').first);
+    final a = file('a.txt');
+    await showConfirm(
+      t,
+      [a, a, file('b.txt')],
+      [(parentPath: '', file: a)],
+    );
     expect(find.text('Delete "a.txt"?'), findsOneWidget);
     expect(caution, findsOneWidget);
     expect(find.textContaining('Another file here'), findsOneWidget);
   });
 
   testWidgets('and so for a folder', (t) async {
-    await pane(t, _Client(['Trip/', 'Trip/', 'b.txt']));
-    await menuDelete(t, find.text('Trip').first);
+    final trip = folder('Trip');
+    await showConfirm(
+      t,
+      [trip, trip, file('b.txt')],
+      [(parentPath: '', file: trip)],
+    );
     expect(find.textContaining('Another folder here'), findsOneWidget);
   });
 
   testWidgets('deleting both, or a name used once, says nothing', (t) async {
     // A file and a folder with one name are told apart.
-    final client = _Client(['a.txt', 'a.txt', 'b/', 'b']);
-    final ctrl = await pane(t, client);
-    await menuDelete(t, find.text('b').first);
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(caution, findsNothing);
-    await t.tap(find.text('Cancel'));
-    await t.pumpAndSettle();
-
-    ctrl.selectOnly('a.txt'); // the selection goes by name: both rows
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    expect(find.text('Delete 2 files?'), findsOneWidget);
-    expect(caution, findsNothing);
-    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await t.pumpAndSettle();
-    // Deleting several is a job, and those are polled.
-    final container = ProviderScope.containerOf(
-      t.element(find.byType(BrowserPane)),
+    final bFile = file('b');
+    final bFolder = folder('b');
+    expect(
+      sharingNames([
+        (parentPath: '', file: bFolder),
+      ], (_) => [bFolder, bFile]),
+      isEmpty,
     );
-    await t.pumpWidget(const SizedBox());
-    container.dispose();
-    expect(client.calls.where((c) => c.contains('delete')), [
-      'operations/deletefile a.txt',
-      'operations/deletefile a.txt',
-    ]);
+    final a = file('a.txt');
+    final both = [
+      (parentPath: '', file: a),
+      (parentPath: '', file: a),
+    ];
+    expect(sharingNames(both, (_) => [a, a]), isEmpty);
+    await showConfirm(t, [bFolder, bFile], [(parentPath: '', file: bFolder)]);
+    expect(find.text('Delete "b"?'), findsOneWidget);
+    expect(caution, findsNothing);
   });
 
   testWidgets('Quick Look says it too, until only one is left', (t) async {

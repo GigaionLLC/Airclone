@@ -3,18 +3,34 @@
 library;
 
 import 'package:airclone/src/state/advanced_mode.dart';
+import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:airclone/src/ui/transfer_options_dialog.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/shell_harness.dart';
 
-const _buttons = ['Saved tasks', 'Serve / Share on LAN', 'Mount as a drive'];
+const _commands = ['Saved tasks', 'Serve on network…', 'Mount as drive…'];
+
+CommandScope _scope(Shell shell) {
+  final home = shell.tester.element(find.byType(HomeScreen));
+  return CommandScope(home, home as WidgetRef);
+}
+
+Future<void> _openPalette(WidgetTester t, Shell shell) async {
+  AppCommands.palette.call(_scope(shell));
+  await t.pumpAndSettle();
+}
+
+Future<void> _closePalette(WidgetTester t) async {
+  await t.sendKeyEvent(LogicalKeyboardKey.escape);
+  await t.pumpAndSettle();
+}
 
 Future<void> _settings(WidgetTester t) async {
   showSettingsDialog(t.element(find.byType(HomeScreen)));
@@ -39,9 +55,11 @@ void main() {
     testWidgets('stored $stored: it is on, and there is no switch', (t) async {
       final prefs = {'advanced_mode': ?stored};
       final shell = await pumpShell(t, prefs: prefs);
-      for (final button in _buttons) {
-        expect(find.byTooltip(button), findsOneWidget);
+      await _openPalette(t, shell);
+      for (final command in _commands) {
+        expect(find.text(command), findsOneWidget, reason: command);
       }
+      await _closePalette(t);
       await _settings(t);
       expect(find.text('Advanced mode'), findsNothing);
       for (final row in _rows) {
@@ -59,8 +77,12 @@ void main() {
   testWidgets('Serve with an engine that offers no protocol says so', (
     t,
   ) async {
-    await pumpShell(t);
-    await t.tap(find.byTooltip('Serve / Share on LAN'));
+    final shell = await pumpShell(t);
+    await _openPalette(t, shell);
+    final serve = find.text('Serve on network…');
+    await t.ensureVisible(serve);
+    await t.pumpAndSettle();
+    await t.tap(serve);
     await t.pumpAndSettle();
     expect(find.textContaining('cannot start a server'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -75,24 +97,6 @@ void main() {
     expect(find.textContaining('Airclone asks before'), findsOneWidget);
   }, variant: shellPlatform);
 
-  testWidgets('a file menu longer than the window can be scrolled', (t) async {
-    final shell = await pumpShell(t, size: const Size(1280, 800));
-    shell.set(jobsDockExpandedProvider, false);
-    t.view.physicalSize = const Size(1280, 320);
-    await t.pumpAndSettle();
-    await t.tapAt(
-      t.getCenter(find.text('Photos')),
-      buttons: kSecondaryButton,
-      kind: PointerDeviceKind.mouse,
-    );
-    await t.pumpAndSettle();
-    expect(find.text('Set as sync source'), findsOneWidget);
-    await t.ensureVisible(find.text('Delete'));
-    await t.pumpAndSettle();
-    expect(find.text('Delete').hitTestable(), findsOneWidget);
-    expect(t.takeException(), isNull);
-  }, variant: shellPlatform);
-
   group('the simple mode', () {
     final overrides = <Override>[
       advancedModeSwitchProvider.overrideWithValue(true),
@@ -100,9 +104,11 @@ void main() {
 
     testWidgets('is what one starts in, and the switch ends it', (t) async {
       final shell = await pumpShell(t, overrides: overrides);
-      for (final button in _buttons) {
-        expect(find.byTooltip(button), findsNothing);
+      await _openPalette(t, shell);
+      for (final command in _commands) {
+        expect(find.text(command), findsNothing, reason: command);
       }
+      await _closePalette(t);
       await _settings(t);
       expect(find.text('Advanced mode'), findsOneWidget);
       for (final row in _rows) {
@@ -135,7 +141,8 @@ void main() {
         overrides: overrides,
       );
       expect(shell.container.read(advancedModeProvider), isTrue);
-      expect(find.byTooltip('Mount as a drive'), findsOneWidget);
+      await _openPalette(t, shell);
+      expect(find.text('Mount as drive…'), findsOneWidget);
     }, variant: shellPlatform);
 
     testWidgets('leaves out Two-way', (t) async {

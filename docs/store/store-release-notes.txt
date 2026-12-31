@@ -1,9 +1,9 @@
 Airclone 1.5.0
 
-• Choose your rclone version in Settings; older ones are downloaded by Google Play when you choose, and have known security holes and can do less.
-• Changed files that kept their size are now copied, on most phones.
-• A two-way task with a folder of this phone needs its first sync again, once.
-• Very large S3 folders load in parts.
+• Choose rclone in Settings; older ones have security holes.
+• Changed files of the same size now copy, on most phones.
+• Two-way tasks with a phone folder need their first sync again, once.
+• New: large S3 folders load in parts.
 • Backups keep every replaced version.
-• New open-source QR scanner.
-• New: "Keep file details".
+• New QR scanner; "Keep file details".
+• Airclone now looks like Windows, macOS or Linux. The old look is gone; if you used it, you get Windows Style; nothing else in your settings changes.

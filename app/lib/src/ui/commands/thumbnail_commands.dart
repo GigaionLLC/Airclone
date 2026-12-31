@@ -20,7 +20,7 @@ import '../../state/thumbnail_reload.dart';
 import '../../state/thumbnail_rule.dart';
 import '../../state/thumbnail_service.dart';
 import '../../state/windows_disks.dart';
-import '../browser_pane.dart' show buildThumbRequest, thumbSourceOf;
+import '../thumb_request.dart' show buildThumbRequest, thumbSourceOf;
 import '../file_icon.dart' show isThumbnailable;
 import '../format.dart';
 import '../thumbnail_load_status.dart';

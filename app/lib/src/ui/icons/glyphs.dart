@@ -1131,6 +1131,31 @@ enum Glyph {
     accent: [Box(14.5, 4.5, 21, 19.5, 2, true)],
     mirrors: true,
   ),
+  splitOrientation(
+    [
+      _window,
+      Line([12, 4.5, 12, 10.5]),
+      Line([12, 13.5, 12, 19.5]),
+    ],
+    accent: [
+      Line([6.5, 12, 17.5, 12]),
+      Line([9.25, 9.25, 6.5, 12, 9.25, 14.75]),
+      Line([14.75, 9.25, 17.5, 12, 14.75, 14.75]),
+    ],
+  ),
+  splitAdaptive([
+    _window,
+    Line([12, 4.5, 12, 19.5]),
+    Line([3, 12, 21, 12]),
+  ]),
+  splitSideBySide([
+    _window,
+    Line([12, 4.5, 12, 19.5]),
+  ]),
+  splitStacked([
+    _window,
+    Line([3, 12, 21, 12]),
+  ]),
   splitView([Box(3, 4.5, 10.5, 19.5), Box(13.5, 4.5, 21, 19.5)]),
   openInOtherPane(
     [

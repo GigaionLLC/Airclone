@@ -93,15 +93,6 @@ void main() {
     }
   }, variant: shellPlatform);
 
-  testWidgets('the Airclone layout keeps its own', (t) async {
-    await pumpApp(t, prefs: const {'layout_desktop': 'airclone'});
-    await t.pumpAndSettle();
-    final theme = Theme.of(t.element(find.byType(HomeScreen)));
-    expect(theme.dialogTheme, const DialogThemeData());
-    expect(theme.snackBarTheme, const SnackBarThemeData());
-    expect(theme.filledButtonTheme.style, isNull);
-  }, variant: shellPlatform);
-
   testWidgets('a message leaves the status bar in sight', (t) async {
     await pumpApp(t, prefs: _explorer);
     await t.pumpAndSettle();

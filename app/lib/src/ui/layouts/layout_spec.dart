@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_layout.dart';
 import '../../state/build_flavor.dart';
 import '../../state/device_form.dart';
-import '../commands/app_commands.dart';
+import '../commands/app_commands.dart' show CommandScope;
 import '../commands/layout_keys.dart';
 import '../explorer/explorer_spec.dart';
 import '../linux/linux_spec.dart';
@@ -223,7 +223,6 @@ class LayoutSpec {
 
 /// Each beside its shell. Leaves out what this build does not contain.
 final Map<AppLayout, LayoutSpec> layoutSpecs = {
-  AppLayout.airclone: LayoutSpec(keys: aircloneKeys),
   AppLayout.explorer: explorerSpec,
   // The condition is a constant, so a build without it has none of its code.
   if (kMacLayoutInBuild) AppLayout.mac: macSpec,
@@ -231,8 +230,8 @@ final Map<AppLayout, LayoutSpec> layoutSpecs = {
 };
 
 LayoutSpec layoutSpec(AppLayout layout) =>
-    layoutSpecs[layout] ?? layoutSpecs[AppLayout.airclone]!;
+    layoutSpecs[layout] ?? layoutSpecs[AppLayout.explorer]!;
 
 /// How the window is arranged on [form] when [layout] is chosen.
 AppLayout arrangementOf(AppLayout layout, DeviceForm form) =>
-    layoutSpec(layout).forms.contains(form) ? layout : AppLayout.airclone;
+    layoutSpec(layout).forms.contains(form) ? layout : AppLayout.explorer;

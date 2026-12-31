@@ -90,7 +90,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
   /// closed or stepped out of.
   void _searchFocused() {
     final s = ref.read(paneProvider(widget.pane));
-    if (_search.hasFocus && s.remote != null && !s.search.open) {
+    if (_search.hasFocus && !s.activeIsConsole && !s.search.open) {
       _ctrl.openSearchBox();
     }
     setState(() {});
@@ -190,8 +190,9 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
 
     final remote = st.remote;
     final open = remote != null && !st.activeIsConsole;
+    final searchable = !st.activeIsConsole;
     final searching =
-        open &&
+        searchable &&
         (_search.hasFocus ||
             st.search.open ||
             st.filter.isNotEmpty ||
@@ -236,7 +237,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                       ),
                     ),
                   ],
-                  if (open)
+                  if (searchable)
                     SizedBox(
                       key: const ValueKey('search'),
                       width: searching
@@ -249,7 +250,7 @@ class _ExplorerCompactTopBarState extends ConsumerState<ExplorerCompactTopBar> {
                         onLeave: _leaveSearch,
                       ),
                     ),
-                  if (searching && widget.commands)
+                  if (searching && widget.commands && remote != null)
                     SizedBox(
                       width: scope,
                       child: FittedBox(

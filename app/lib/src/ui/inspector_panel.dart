@@ -13,7 +13,7 @@ import '../state/os_integration.dart';
 import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
-import 'browser_pane.dart' show buildThumbRequest;
+import 'thumb_request.dart' show buildThumbRequest;
 import 'commands/file_actions.dart' show openInDefaultApp, revealInFiles;
 import 'explorer/explorer_file_area_details.dart' show explorerDate;
 import 'commands/side_panes.dart';

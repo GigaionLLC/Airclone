@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'theme/tokens.dart';
+
 /// One image a pop-out window can show: its authenticated loopback [url] (served
 /// by the rcd `--rc-serve` file server) plus a display [name]. The Basic-auth
 /// header is shared across siblings and lives on [PopoutImageArgs.authorization]
@@ -50,6 +52,7 @@ class PopoutImageArgs {
     required this.authorization,
     required this.images,
     this.index = 0,
+    this.skin = Skin.windows,
   });
 
   /// The `Authorization` header value (rcd per-session Basic token) sent with
@@ -62,6 +65,10 @@ class PopoutImageArgs {
   /// Index into [images] of the image to show first (kept in range on decode).
   final int index;
 
+  /// The skin of the style in use when the pop-out opened; Windows when
+  /// unknown or missing.
+  final Skin skin;
+
   /// Display name of the initially-shown image (used as the OS window title).
   String get initialName =>
       (index >= 0 && index < images.length) ? images[index].name : '';
@@ -69,6 +76,7 @@ class PopoutImageArgs {
   Map<String, dynamic> toJson() => {
     'authorization': authorization,
     'index': index,
+    'skin': skin.name,
     'images': [for (final e in images) e.toJson()],
   };
 
@@ -104,6 +112,7 @@ class PopoutImageArgs {
       authorization: (json['authorization'] ?? '') as String,
       images: images,
       index: images.isEmpty ? 0 : rawIndex.clamp(0, images.length - 1),
+      skin: Skin.values.asNameMap()[json['skin']] ?? Skin.windows,
     );
   }
 
@@ -131,14 +140,17 @@ class PopoutImageArgs {
       other is PopoutImageArgs &&
       other.authorization == authorization &&
       other.index == index &&
+      other.skin == skin &&
       listEquals(other.images, images);
 
   @override
-  int get hashCode => Object.hash(authorization, index, Object.hashAll(images));
+  int get hashCode =>
+      Object.hash(authorization, index, skin, Object.hashAll(images));
 
   @override
   String toString() =>
-      'PopoutImageArgs(images: ${images.length}, index: $index)';
+      'PopoutImageArgs(images: ${images.length}, index: $index, '
+      'skin: ${skin.name})';
 }
 
 /// Whether the desktop pop-out (a separate native OS window) is available on

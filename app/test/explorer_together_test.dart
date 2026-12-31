@@ -550,11 +550,6 @@ void main() {
       await ask(t, type: JobType.move);
       expect(find.text('Moving to box:Docs'), findsOneWidget);
     }, variant: shellPlatform);
-
-    testWidgets('the Airclone layout asks as before', (t) async {
-      await ask(t, type: JobType.copy, prefs: const {});
-      expect(find.textContaining('box:Docs'), findsNothing);
-    }, variant: shellPlatform);
   });
 
   testWidgets('a rename in the dialog says in plain words why it failed', (

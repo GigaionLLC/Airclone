@@ -104,17 +104,6 @@ const _styles = [
     headings: false,
     rows: ['Projects', 'a', 'b', 'box', 'work', 'Disk (X:)'],
   ),
-  _Style(
-    'Airclone Style',
-    skin: Skin.airclone,
-    pinTo: 'Pin to the sidebar',
-    emptyInStore: 'Click + to add a folder.',
-    rows: [
-      ...['[pins]', 'Projects', 'a', 'b'],
-      ...['[computer]', 'Disk (X:)'],
-      ...['[clouds]', 'box', 'work'],
-    ],
-  ),
 ];
 
 Comparator<String> _as(List<String> rows) =>
@@ -568,7 +557,7 @@ void main() {
     final rig = await _styles[0].pump(t);
     await rig.drag(rig.row('Projects'), rig.row('a'), At.top);
     await rig.drag(rig.row('b'), rig.row('a'), At.top);
-    for (final layout in [AppLayout.mac, AppLayout.linux, AppLayout.airclone]) {
+    for (final layout in AppLayout.values) {
       await rig.shell.container
           .read(savedLayoutsProvider.notifier)
           .set(DeviceForm.desktop, layout);

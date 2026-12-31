@@ -131,7 +131,7 @@ void main() {
     return CommandScope(home, home as WidgetRef, pane: pane, clicked: clicked);
   }
 
-  for (final layout in ['airclone', 'explorer', 'mac']) {
+  for (final layout in ['explorer', 'mac']) {
     testWidgets('$layout: a picture opened in the gallery', (t) async {
       final shell = await gallery(t, layout);
       t
@@ -142,7 +142,7 @@ void main() {
     }, variant: shellPlatform);
   }
 
-  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('$layout: a selected one, with Preview', (t) async {
       final shell = await gallery(t, layout);
       shell.pane(0).selectOnly('d.jpg');
@@ -155,7 +155,7 @@ void main() {
   }
 
   // The other side shows the same files by name.
-  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('$layout: on the right side of a split window', (t) async {
       final shell = await pumpShell(
         t,

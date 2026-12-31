@@ -55,7 +55,11 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.encryptRemote,
           AppCommands.addLocation,
         ],
-        [AppCommands.newTab, AppCommands.splitView],
+        [
+          AppCommands.newTab,
+          AppCommands.splitView,
+          AppCommands.splitOrientation,
+        ],
         [_everything],
         [macSettingsPage],
       ]
@@ -83,6 +87,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.searchSubfolders,
           AppCommands.newTab,
           AppCommands.splitView,
+          AppCommands.splitOrientation,
         ],
         [_everything],
       ];

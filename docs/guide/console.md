@@ -33,7 +33,6 @@ console is open, and pressing it again puts the console away.
 | Windows Style | The command bar, left of `Details` |
 | macOS Style | The toolbar, beside `Share` |
 | Linux Style | The header bar, beside the view button |
-| Airclone Style | The top bar, right of the details button |
 
 `Ctrl + J` does the same from the keyboard (`⌘J` on a Mac in Windows, macOS and Linux Style). The
 command palette (`Ctrl + K`) has it as `Console`. In a window that is too narrow for the button it is
@@ -61,11 +60,9 @@ tab.
 | Windows Style | `Console in a new tab` in the menu |
 | Linux Style | `Console in a new tab` in the main menu. In a window too narrow for the `Console` button, the menu has `Console` instead. |
 | macOS Style | `(…)` → `Airclone` → `Console in New Tab` |
-| Airclone Style | The terminal icon in a pane's tab strip, which shows when the pane has more than one tab |
 | The command palette (`Ctrl + K`) | `Console in a new tab` |
 | The console below the files | The button `Move to a tab of its own`. Its output and a running command go along. |
 | Phones, TVs and narrow windows | `Console` in the menu. There is no room for it below the files. |
-| Airclone Style on a phone | The terminal icon in the `Airclone` header, tooltip `Console` |
 
 The tab is labelled `Console`. To close it use the `✕` on the tab, or on a phone the header button
 `Close console` or the system Back button. That stops a command still running in it and discards its

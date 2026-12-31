@@ -42,11 +42,10 @@ builds with different limits:
   or Sideloadly signs with your own Apple ID. All three are the same app; only updates differ: the
   App Store and TestFlight update it, and a sideloaded copy tells you when a new version is out.
 
-**The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
-of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
-layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar
-and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
-dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
+**The layout follows the screen, not just the device.** Windows, macOS and Linux Style each have a form
+for computers, phones, tablets and television, and the size of the window decides which one you see. A
+desktop window dragged narrow gets the phone form, and an iPad or an Android tablet gets the tablet form.
+The ⚠️ marks for tablets below are about what needs a wider window or a mouse and keyboard.
 
 ## Browsing and files
 
@@ -63,7 +62,6 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | macOS Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Two folders at once with `Split` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ one side at a time | ✅ |
-| Desktop layout of the Airclone design (sidebar and top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between the sides and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -83,9 +81,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   could use for this, so there a delete is permanent and says so. In the Web UI it is the bin of the
   computer that runs the Airclone app; a server without a desktop has none. See
   [The item menu](browsing.md#the-item-menu).
-- **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
-  wide. In the Airclone design, Android TV always uses the phone layout, with the tabs as a side rail, and you drive
-  it with the remote.
+- **Tablets** (⚠️) get the mouse and keyboard features of a style when its window is wide enough, and
+  stay touch-first on a narrow one. On a television, a style has its own form with large tiles and rows for the
+  remote control.
 - **Choose your style** is shown once when you first open Airclone, and any time from Settings →
   Appearance. Windows Style is selected at first, on every system. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
@@ -95,7 +93,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   [Linux Style](browsing.md#linux-style).
 - **macOS Style** (❌) is not in the iPhone and iPad version, from the App Store or as the `.ipa`. The Mac App Store
   version and its Web UI have it since 1.3.0.
-- **The Airclone design** from before is only there for people who had it.
+- **The older Airclone look is gone.** If you used it, Airclone starts in Windows Style and shows the one-time
+  note about the older look; nothing else in your settings changes, and you can pick another style in
+  Settings → Appearance.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
@@ -112,8 +112,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Very large S3 folders** load in parts on S3 connections: the first 5,000 items appear after
   a few seconds, more load as you scroll or press `Load more` (up to 100,000), `Stop` stops
   loading, and `Name starts with` asks S3 for that prefix. Until the whole folder is loaded,
-  sorting, search and `Select all` cover only the loaded files, and the notice above the list says
-  so. Other clouds keep the normal listing. See [Very large S3 folders](browsing.md#very-large-s3-folders).
+  sorting, search and `Select all` cover only the loaded files, and the notice in the file area
+  says so. Other clouds keep the normal listing. See [Very large S3 folders](browsing.md#very-large-s3-folders).
 
 - **Folder sizes** are on request in the Web UI and on mobile and TV. See
   [Folder sizes in the list](browsing.md#folder-sizes-in-the-list) for when a

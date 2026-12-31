@@ -12,7 +12,6 @@ import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/explorer/explorer_content.dart';
 import 'package:airclone/src/ui/explorer/explorer_shell.dart';
 import 'package:airclone/src/ui/home_screen.dart';
-import 'package:airclone/src/ui/home_view.dart';
 import 'package:airclone/src/ui/layout_kit/sides.dart';
 import 'package:airclone/src/ui/linux/linux_content.dart';
 import 'package:airclone/src/ui/linux/linux_shell.dart';
@@ -20,8 +19,6 @@ import 'package:airclone/src/ui/linux/linux_places_page.dart';
 import 'package:airclone/src/ui/mac/mac_content.dart';
 import 'package:airclone/src/ui/mac/mac_shell.dart';
 import 'package:airclone/src/ui/mac/mac_start_page.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
-import 'package:airclone/src/ui/shell/classic_shell.dart';
 import 'package:airclone/src/ui/startup_content_trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,11 +63,9 @@ class _Form extends DeviceFormController {
 
 void main() {
   for (final (layout, form, size, shell) in [
-    ('airclone', DeviceForm.desktop, const Size(1280, 800), ClassicShell),
     ('explorer', DeviceForm.desktop, const Size(1280, 800), ExplorerShell),
     ('mac', DeviceForm.desktop, const Size(1280, 800), MacShell),
     ('linux', DeviceForm.desktop, const Size(1280, 800), LinuxShell),
-    ('airclone', DeviceForm.phone, const Size(390, 800), MobileHomeScreen),
     ('explorer', DeviceForm.tablet, const Size(1024, 800), ExplorerShell),
     ('explorer', DeviceForm.tv, const Size(960, 540), ExplorerShell),
   ]) {
@@ -163,39 +158,6 @@ void main() {
     });
   }
 
-  for (final (form, size) in [
-    (DeviceForm.desktop, const Size(1280, 800)),
-    (DeviceForm.phone, const Size(390, 800)),
-  ]) {
-    testWidgets('the classic layout on $form starts on Home', (tester) async {
-      await pumpApp(
-        tester,
-        size: size,
-        prefs: {
-          'look_intro_seen': 1000000,
-          'restore_tabs': true,
-          'window_tabs_v1': _savedTab('/somewhere'),
-        },
-        overrides: [
-          engineControllerProvider.overrideWith(_StartingEngine.new),
-          deviceFormProvider.overrideWith(() => _Form(form)),
-        ],
-      );
-      // Not one frame later.
-      expect(
-        form == DeviceForm.phone
-            ? find.text('Locations')
-            : find.byType(HomeView),
-        findsWidgets,
-      );
-      await tester.pump(const Duration(seconds: 1));
-      final ref = tester
-          .state<ConsumerState<HomeScreen>>(find.byType(HomeScreen))
-          .ref;
-      expect(ref.read(browserAProvider).remote, isNull);
-    });
-  }
-
   for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('$layout has the saved folder in its first frame', (
       tester,
@@ -274,7 +236,13 @@ void main() {
         engine.phase(phase);
         await tester.pump();
         expect(find.byType(EngineGate), findsOneWidget);
-        expect(find.text(title), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(EngineGate),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Still starting the engine…'), findsNothing);
       }
     },

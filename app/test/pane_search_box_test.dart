@@ -1,8 +1,6 @@
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/file_row.dart';
 import 'package:airclone/src/ui/pane_search_box.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/tv.dart';
@@ -32,16 +30,6 @@ class _Pane extends BrowserController {
   void setSearchScope(SearchScope scope) => scopes.add(scope);
 }
 
-SearchHit _hit(String abs, {bool dir = false}) {
-  final slash = abs.lastIndexOf('/');
-  final parent = slash < 0 ? '' : abs.substring(0, slash);
-  return SearchHit(
-    entry: RcloneFile(name: abs.split('/').last, path: abs, isDir: dir),
-    parentPath: parent,
-    relParent: parent,
-  );
-}
-
 Future<_Pane> _pumpPane(
   WidgetTester tester,
   BrowserState state, {
@@ -51,12 +39,28 @@ Future<_Pane> _pumpPane(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   late _Pane pane;
+  final showStrip =
+      state.search.inSubfolders || state.search.open || state.filter.isNotEmpty;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [browserAProvider.overrideWith(() => pane = _Pane(state))],
       child: MaterialApp(
         theme: AppTheme.light(),
-        home: const Scaffold(body: BrowserPane(index: 0)),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const PaneSearchBox(index: 0),
+              if (showStrip) SearchStrip(index: 0, state: state),
+              if (!state.search.inSubfolders &&
+                  state.filter.trim().isNotEmpty)
+                SearchSubfoldersRow(
+                  query: state.filter,
+                  onTap: () =>
+                      pane.setSearchScope(SearchScope.subfolders),
+                ),
+            ],
+          ),
+        ),
       ),
     ),
   );
@@ -68,7 +72,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the toolbar carries one search box, hinting This folder', (
+  testWidgets('the box hints This folder, and no strip shows while empty', (
     tester,
   ) async {
     await _pumpPane(
@@ -88,7 +92,6 @@ void main() {
       tester,
       const BrowserState(remote: _remote, entries: _entries, filter: 'nope'),
     );
-    expect(find.text('No matches'), findsOneWidget);
     expect(find.text('This folder'), findsOneWidget);
     expect(find.text('Subfolders'), findsOneWidget);
     expect(find.text('0 in this folder'), findsOneWidget);
@@ -99,8 +102,9 @@ void main() {
     expect(pane.scopes, [SearchScope.subfolders]);
   });
 
-  testWidgets('Subfolders results show each match with its folder, and no '
-      'subfolders row', (tester) async {
+  testWidgets('Subfolders results say how many matches in how many items', (
+    tester,
+  ) async {
     await _pumpPane(
       tester,
       BrowserState(
@@ -111,47 +115,31 @@ void main() {
           scope: SearchScope.subfolders,
           status: SearchScanStatus.done,
           scanned: 40,
-          hits: [_hit('Photos/2024/beach.jpg'), _hit('beach notes.txt')],
+          hits: [
+            SearchHit(
+              entry: RcloneFile(
+                name: 'beach.jpg',
+                path: 'beach.jpg',
+                isDir: false,
+              ),
+              parentPath: 'Photos/2024',
+              relParent: 'Photos/2024',
+            ),
+            SearchHit(
+              entry: RcloneFile(
+                name: 'beach notes.txt',
+                path: 'beach notes.txt',
+                isDir: false,
+              ),
+              parentPath: '',
+              relParent: '',
+            ),
+          ],
         ),
       ),
     );
-    expect(find.text('beach.jpg'), findsOneWidget);
-    expect(find.text('Photos/2024'), findsOneWidget);
-    // A match in the search folder itself is labelled with that folder.
-    expect(find.text('beach notes.txt'), findsOneWidget);
     expect(find.text('2 matches in 40 items'), findsOneWidget);
     expect(find.byType(SearchSubfoldersRow), findsNothing);
-    // The folder's own listing is not what is on screen.
-    expect(find.text('work.txt'), findsNothing);
-  });
-
-  testWidgets('on a phone a result gives its row to the name and folder', (
-    tester,
-  ) async {
-    // Phone emulator, 2026-10-05: with the size and (always empty) modified
-    // columns kept, a result read "long-…  Airclo…".
-    final state = BrowserState(
-      remote: _remote,
-      entries: _entries,
-      filter: 'sidecar',
-      search: PaneSearch(
-        scope: SearchScope.subfolders,
-        status: SearchScanStatus.done,
-        scanned: 57,
-        hits: [_hit('AircloneTest/Long/long-sidecar.de.srt')],
-      ),
-    );
-    await _pumpPane(tester, state, size: const Size(580, 800));
-    var row = tester.widget<FileRow>(find.byType(FileRow));
-    expect(row.showDetails, isFalse);
-    expect(row.showModified, isFalse);
-    expect(find.text('long-sidecar.de.srt'), findsOneWidget);
-
-    tester.view.physicalSize = const Size(1000, 700);
-    await tester.pump();
-    row = tester.widget<FileRow>(find.byType(FileRow));
-    expect(row.showDetails, isTrue, reason: 'a wide pane keeps the size');
-    expect(row.showModified, isFalse, reason: 'the scan has no mod times');
   });
 
   testWidgets('a scan in progress says what it is scanning and offers Cancel', (
@@ -173,28 +161,6 @@ void main() {
     expect(find.textContaining('Scanning Movies'), findsWidgets);
     expect(find.text('Cancel'), findsOneWidget);
   });
-
-  testWidgets(
-    'a crypt scan that skipped names says results may be incomplete',
-    (tester) async {
-      await _pumpPane(
-        tester,
-        BrowserState(
-          remote: _remote,
-          entries: _entries,
-          filter: 'x',
-          search: const PaneSearch(
-            scope: SearchScope.subfolders,
-            status: SearchScanStatus.done,
-            scanned: 3,
-            hiddenNames: 2,
-          ),
-        ),
-      );
-      expect(find.textContaining('could not be decrypted'), findsOneWidget);
-      expect(find.text('No matches in subfolders.'), findsOneWidget);
-    },
-  );
 
   group('the box itself', () {
     Future<ProviderContainer> pumpBox(

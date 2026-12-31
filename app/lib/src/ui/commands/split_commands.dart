@@ -2,6 +2,7 @@
 library;
 
 import '../../state/display_name.dart';
+import '../../state/pane_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,17 +10,53 @@ import '../../rclone/models/remote.dart';
 import '../../state/browser_controller.dart';
 import '../../state/device_form.dart';
 import '../../state/explorer_view.dart' show ExplorerFileAsk, askExplorerFiles;
-import '../../state/pane_layout.dart';
 import '../../state/shell_layout.dart' show jobsDockExpandedProvider;
 import '../../state/split_sides.dart';
 import '../../state/window_tabs.dart';
-import '../touch.dart' show textEditingHasFocus;
 import 'app_commands.dart';
 import 'file_actions.dart' show openInOtherPane;
 import 'side_panes.dart';
 
 /// What the empty side of a split says.
 const kChooseForSide = 'Choose what to show on this side';
+
+/// Offers the stored split orientation choices: Adaptive, side by side, stacked.
+/// Used by every split button (hold or secondary click) and built from the same
+/// commands as the menus and palette.
+Future<void> showSplitOrientationMenu(
+  BuildContext context,
+  WidgetRef ref,
+  Offset at,
+) async {
+  final scope = CommandScope(context, ref);
+  final chosen = await showMenu<AppCommand>(
+    context: context,
+    position: RelativeRect.fromRect(
+      at & Size.zero,
+      Offset.zero & MediaQuery.sizeOf(context),
+    ),
+    items: [
+      for (final c in AppCommands.splitOrientationOptions)
+        PopupMenuItem<AppCommand>(
+          value: c,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                child: c.isOn?.call(scope) ?? false
+                    ? Icon(Icons.check, size: 16)
+                    : null,
+              ),
+              Expanded(child: Text(c.label(scope))),
+            ],
+          ),
+        ),
+    ],
+  );
+  if (chosen != null && context.mounted) {
+    chosen.call(CommandScope(context, ref));
+  }
+}
 
 /// Why the window cannot be split now, or null when it can. One that is split
 /// can always be put back together.
@@ -117,31 +154,8 @@ void bringSideBack(WidgetRef ref) {
   _focusFiles(ref);
 }
 
-/// Has the keyboard in the Airclone layout, where the files leave it with the
-/// whole window.
-final classicKeysProvider = Provider<FocusNode>((ref) {
-  final node = FocusNode(debugLabel: 'classic keys');
-  ref.onDispose(node.dispose);
-  return node;
-});
-
 /// The keyboard goes to the side in use, once that is on the screen.
 void _focusFiles(WidgetRef ref) {
-  if (!ref.read(windowTabsProvider).enabled) {
-    final keys = ref.read(classicKeysProvider);
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        if (keys.context?.mounted != true) return;
-        final now = FocusManager.instance.primaryFocus;
-        // It was in a side that is gone, or in a text field of the other one. On
-        // a button it stays.
-        if (now == null || now is FocusScopeNode || textEditingHasFocus()) {
-          keys.requestFocus();
-        }
-      })
-      ..ensureVisualUpdate();
-    return;
-  }
   final asked = ref.read(activePaneProvider);
   WidgetsBinding.instance
     ..addPostFrameCallback((_) {

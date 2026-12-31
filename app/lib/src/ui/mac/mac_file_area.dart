@@ -27,7 +27,7 @@ import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
-import '../browser_pane.dart' show buildThumbRequest;
+import '../thumb_request.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/app_commands.dart';

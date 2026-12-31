@@ -53,7 +53,7 @@ dual-pane model.
 | :--- | :--- |
 | **Top bar** (~48px, floating, blurred) | *Left:* sidebar toggle, back/forward, **morphing PathBar**. *Right:* expandable search, view-mode picker, view-settings (sliders), sort, inspector toggle. Priority-overflow collapses low-priority controls when width is tight. |
 | **Sidebar** (~220px, collapsible) | Remotes (each with its backend icon), pinned/favorite paths, recents, a transfers entry. Active item gets accent fill. Remotes are the "devices" analogue. |
-| **Tab strip** (per pane) | One chip per open tab, `✕` to close, `+` to open another — [`PaneTabStrip`](../../app/lib/src/ui/tab_strip.dart), rendered by both the desktop pane header and the phone browser, with `Ctrl+T` / `Ctrl+W`. A tab is a browser, or the rclone command console (`PaneKind.console`). The console is also a panel below the files, from the `Console` button left of `Details`. |
+| **Tab strip** (per pane) | One chip per open tab, `✕` to close, `+` to open another, drawn by each style ([`explorer_tabs.dart`](../../app/lib/src/ui/explorer/explorer_tabs.dart), [`mac_tabs.dart`](../../app/lib/src/ui/mac/mac_tabs.dart), [`linux_tabs.dart`](../../app/lib/src/ui/linux/linux_tabs.dart)), with `Ctrl+T` / `Ctrl+W`. A tab is a browser, or the rclone command console (`PaneKind.console`). The console is also a panel below the files, from the `Console` button left of `Details`. |
 | **Main view** | The active view (list / grid / media / columns) for the focused pane — virtualized. Two sit side-by-side in dual-pane. |
 | **Inspector** (~284px, toggleable) | Tabbed details for the selection: Overview (large thumb, name/kind, quick-action pills, media card) and More (hashes/MIME, full path, rclone remote/backend metadata). Multi-select + empty states. `Ctrl+I`. |
 | **Status bar** (~24px) | Item count, selection count + aggregate size, current sort, transfer mini-indicator, free/used where the backend exposes it. |
@@ -91,8 +91,8 @@ It carries no inspector sidebar ([`quick_look.dart`](../../app/lib/src/ui/quick_
 
 ## ↔️ Two Sides: the Split Button
 
-> **Status: built for 1.2.1.** Before, splitting was a row named "Split view" in the View menu, one icon among ten
-> in the Airclone Style, and a row in a sheet on phones, and nobody found it. State:
+> **Status: built for 1.2.1.** Before, splitting was a row named "Split view" in the View menu, one icon among ten,
+> and a row in a sheet on phones, and nobody found it. State:
 > [`split_sides.dart`](../../app/lib/src/state/split_sides.dart). Words, reasons and what the button does:
 > [`split_commands.dart`](../../app/lib/src/ui/commands/split_commands.dart). Room:
 > [`sides_fit.dart`](../../app/lib/src/ui/layout_kit/sides_fit.dart). Two sides on the screen, for every style:
@@ -103,8 +103,8 @@ each half is a **side** ("the other side"). "Dual-pane", "commander", "second pa
 no longer on the screen; the search of the command palette still understands them. In the code a side
 stays a *pane*, and the command keeps its id `splitView`.
 
-The sign is `Glyph.splitView`: two separate boxes, left | right. It is drawn by us in all four styles, also in
-Windows Style, whose icon font only has one frame with a line in it, which reads as "columns" or "details".
+The sign is `Glyph.splitView`: two separate boxes, left | right. It is drawn by us in all three styles;
+Windows Style's icon font only has one frame with a line in it, which reads as "columns" or "details".
 It is the same sign when the sides stand one above the other. `Icons.splitscreen*` (the stacked sign) goes.
 
 ### What the button does
@@ -137,8 +137,7 @@ It is the same sign when the sides stand one above the other. `Icons.splitscreen
 | **Windows** | In the row of tabs, directly after `+`: sign and word. In a very low window, which has no such row: the sign before the button with the number of tabs | On a phone and in a narrow window the row at the bottom has it with its word, between Settings and Transfers, also while something is selected, so that neither moves. Not in the bar at the top: at 360 px it would cut the name of the folder. In a low window with one row: before the tabs button |
 | **macOS** | A capsule of its own in the toolbar, right after the views. Not in the row of tabs as well: that row is only there from two tabs on, just below | Sign and word in the bar of the folder, before the tabs button and `...`, and on Browse, before Settings. Split, there is still one bar, and each side has a slim head |
 | **Linux** | In the header, after the search | In the strip at the bottom, before the tabs button; in one row, after the search. With its word beside "New tab" in the tab overview |
-| **Airclone** | In the address row of a side, directly after `+`: sign and word. The icon in the top bar is gone | The sign in the header of the folder; with its word above the list of locations |
-| **Television** | `Split` in the header of the page, before `More`. When split a row under the header has `Other side: Films`, with the name of what is open there, and `Close this side`. The Airclone style has both names above the files, with an x | - |
+| **Television** | `Split` in the header of the page, before `More`. When split a row under the header has `Other side: Films`, with the name of what is open there, and `Close this side`. | - |
 
 The word goes before anything else does: before a tab gets narrower than 120 px, before the name of the folder, before any
 other button (on a macOS tablet, after two of the four views and the console, which `...` has too). Whether there is room is
@@ -147,8 +146,6 @@ with the size of the text.
 
 - **Pressing it moves nothing.** The macOS toolbar keeps room for the longest title of the two sides and of an empty one, so no
   button comes or goes when a split starts or the other side is used.
-- **Airclone style**: the header of the side in use has an accent line under it and the name in bold; the header of the other one
-  a gray line and quiet names. On a phone the header of a side has only the name of its folder; what has no room is in its menu.
 - **Windows style**: only a tab behind has the sign of a split, from 150 px. While split, words go before buttons
   do: first the name of the other folder, then the names of Console and Details, then the words of Copy and Move. Only then do
   Share and Rename leave the bar, and the console after Sort. On a tablet the Name column gets 230 px at least, and the others slide.
@@ -169,15 +166,12 @@ One pure function decides for every style, from the room the files have, not fro
 | **one at a time** | else, for a tab that is split already: both names above, a press shows that side |
 | **no** | else: a split does not start, and the button says why |
 
-In the Airclone style the open list of transfers can be all that is in the way. Then the split closes it, and brings it back when
-the split ends.
-
 A console below the files comes before the list of transfers in every style: the list gets smaller, or only its title stays.
 That is for a console that is on the screen. With one side at a time, the console of the other side takes nothing.
 
 | Device | Result | Why |
 | :--- | :--- | :--- |
-| Phone upright | stacked, at normal text from 490 (Airclone), 570 (macOS), 610 (Windows) or 620 px (Linux) of window height; below that "Turn the phone to show two sides" | copying from one to the other is the point, and it needs both in sight. Half the width would cut every name |
+| Phone upright | stacked, at normal text from 570 (macOS), 610 (Windows) or 620 px (Linux) of window height; below that "Turn the phone to show two sides" | copying from one to the other is the point, and it needs both in sight. Half the width would cut every name |
 | Phone on its side | beside, from 600 px | too low to stack |
 | Tablet | beside, both ways up; stacked where a side bar leaves less than 600 px | |
 | Computer | beside; a narrow window stacks; a narrow and low one says "Make the window wider to show two sides" | |
@@ -195,7 +189,7 @@ That is for a console that is on the screen. With one side at a time, the consol
 - Files dragged from one side to the other are copied, as before. **Dragging to the edge of the window does not split**: the
   whole file area takes files, and a strip along its edge that means something else would turn a missed drop into the wrong action.
 - The left side stays the same widget when a split starts, ends or turns: it keeps its scroll position, the keyboard and a name
-  being typed. All four styles get that from the same shared widget (`KitSides`).
+  being typed. All three styles get that from the same shared widget (`KitSides`).
 
 ## 🔲 View Modes
 
@@ -205,9 +199,9 @@ thumbnails lazily only for the visible window.
 | View | Status | Notes | Priority |
 | :--- | :--- | :--- | :--- |
 | **List** | ✅ have | Virtualized table (Name/Size/Modified/Type). Refine: adjacent selected rows merge into one rounded block, alternating bg, drop-target affordance. | P0 (refinements only) |
-| **Grid / icons** | ✅ have | Row-virtualized (column count from width). Card = thumbnail box (icon→thumb crossfade) + centered name pill + optional size. Density is four named icon-size presets in the View menu (`_viewSizePresets`, 72–168px; `setGridSize` clamps to 80–180), not a slider, and tiles take a fixed `Radii.md`. [`file_grid.dart`](../../app/lib/src/ui/file_grid.dart). | — |
+| **Grid / icons** | ✅ have | Row-virtualized (column count from width). Card = thumbnail box (icon→thumb crossfade) + centered name pill + optional size. Density uses the style's icon-size steps from its `LayoutSpec` (Explorer clamps 80–180), not a slider, and tiles take a fixed `Radii.md`. Drawn by [`explorer_file_area_views.dart`](../../app/lib/src/ui/explorer/explorer_file_area_views.dart), [`mac_icon_view.dart`](../../app/lib/src/ui/mac/mac_icon_view.dart) and [`linux_grid_view.dart`](../../app/lib/src/ui/linux/linux_grid_view.dart). | — |
 | **Media / gallery** | ✅ have | Square-cropped tiles, ~1px gap, fill width; date grouping with sticky floating date header; a play-glyph overlay on video tiles (no duration is computed). Reuses grid thumbnails. [`media_gallery.dart`](../../app/lib/src/ui/media_gallery.dart). | — |
-| **Tree** | ✅ have (v0.8, desktop only) | One flat `ListView` over a flattened forest — never a scrollable per level — with a disclosure arrow on folders, indentation by depth (the Name column keeps a minimum width), and the Details columns. Listings are lazy, one `operations/list` per first expand, cached across collapse, session-only. Every row carries the folder it was listed from, and every operation resolves its path from that, never from `state.path` (the v0.5.0 stale-listing invariant). Selection may span folders; transfers group per source folder. Not offered on the touch shell. [`tree_view.dart`](../../app/lib/src/ui/tree_view.dart), [`tree_state.dart`](../../app/lib/src/state/tree_state.dart); plan: [tree-view-plan.md](../../dev/archive-plans/tree-view-plan.md). | — |
+| **Tree** | ✅ have (v0.8, desktop only) | One flat `ListView` over a flattened forest — never a scrollable per level — with a disclosure arrow on folders, indentation by depth (the Name column keeps a minimum width), and the Details columns. Listings are lazy, one `operations/list` per first expand, cached across collapse, session-only. Every row carries the folder it was listed from, and every operation resolves its path from that, never from `state.path` (the v0.5.0 stale-listing invariant). Selection may span folders; transfers group per source folder. Not offered on the touch shell. [`explorer_file_area_tree.dart`](../../app/lib/src/ui/explorer/explorer_file_area_tree.dart), [`tree_state.dart`](../../app/lib/src/state/tree_state.dart); plan: [tree-view-plan.md](../../dev/archive-plans/tree-view-plan.md). | — |
 | **Columns (Miller)** | build | Cascading columns: select a folder → append a column; ←/→ traverse, ↑/↓ within; per-pane column stack. The strongest "native" signal. **The only unbuilt row** — `enum ViewMode { list, grid, media, tree }` in [`browser_controller.dart`](../../app/lib/src/state/browser_controller.dart) has no fifth member. | P3 |
 
 We deliberately skip disk-usage treemap / "knowledge" views — niche, high effort, not core to a cloud
@@ -296,7 +290,7 @@ sort-on-receipt + short-TTL listing cache + **optimistic in-memory edits on acti
 
 ## 📌 Side Bar: Pins and Order
 
-One piece of logic for all four styles; a style brings names, colors and rows. What happens is in
+One piece of logic for all three styles; a style brings names, colors and rows. What happens is in
 [`side_order.dart`](../../app/lib/src/ui/layout_kit/side_order.dart) (`KitSide`, pinning, menu rows, keys), the
 dragging in [`side_list.dart`](../../app/lib/src/ui/layout_kit/side_list.dart) (`KitSideList` around the list,
 `KitSideRow` around each row), what is kept in
@@ -317,13 +311,12 @@ dragging in [`side_list.dart`](../../app/lib/src/ui/layout_kit/side_list.dart) (
 - **A damaged stored list** loses only the entries that cannot be read, and takes new ones (`stored_change.dart`).
 - **One order for all styles.** It is about the user's folders and not about how they are drawn. A style has its own order
   until something is moved; then what was on screen is kept. So nobody's side bar changes by an update.
-- **What starts open (Windows Style, macOS Style, Airclone design).** A new user finds the pins group and the clouds
+- **What starts open (Windows Style, macOS Style).** A new user finds the pins group and the clouds
   open; the file-manager group (`From Explorer`, `From Finder`, `From the file manager`) and the computer group
   (`This PC`, `Locations`, `DISKS`) start closed. The first choice is kept: Windows Style remembers every group,
   disk, cloud and folder in `sideTreeMemoryProvider` (`side_tree_v1`, [side_tree_memory.dart](../../app/lib/src/state/side_tree_memory.dart));
-  macOS Style keeps folded titles in `mac_folded_sections` ([mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart));
-  the Airclone design keeps `collapsed_sidebar_sections` with `explorer` and `disks` closed at first
-  ([local_locations.dart](../../app/lib/src/state/local_locations.dart)). Linux Style has no headings and no fold.
+  macOS Style keeps folded titles in `mac_folded_sections` ([mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart)).
+  Linux Style has no headings and no fold.
 - **Open rows are restored quietly, and the open folder can be followed.** In Windows Style rows that were open are
   listed again one at a time in the background (`unfoldQuietly`, 20 s patience); a cloud that cannot be reached folds
   again without an error and is still remembered as open. What the app opens itself (restored rows, or **Show the open
@@ -339,7 +332,7 @@ dragging in [`side_list.dart`](../../app/lib/src/ui/layout_kit/side_list.dart) (
 - **The start page keeps the order of its groups**: it is a page, not the side bar. The list of a phone that stands for the
   side bar, and the rail of a television, follow it. A menu calls a group what the title on that page says. Places have one
   order everywhere.
-- **Airclone's own design shows the pins too**, among its locations, with a pin as icon. Before, they were only on the
+- **Windows Style shows the pins too**, among its locations, with a pin as icon. Before, they were only on the
   start page and in the command search.
 - **Mac App Store:** a dropped folder brings no lasting permission (`bookmarksRequired`), so it is refused, and the label
   says what to do instead, with the words of that style (`KitSide.addFolder`). A folder shown in Airclone can be

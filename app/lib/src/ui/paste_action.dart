@@ -9,8 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
-import '../state/app_layout.dart';
-import '../state/arranged_layout.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
@@ -195,9 +193,8 @@ Future<bool> transferSourcesInto(
     final svc = w.ref.read(transferServiceProvider);
     final move = type == JobType.move;
     // Two folders side by side can have one name.
-    final doing = w.ref.read(arrangedLayoutProvider) == AppLayout.airclone
-        ? null
-        : '${move ? 'Moving' : 'Copying'} to ${displayName(addressOf(destRemote, destPath))}';
+    final doing =
+        '${move ? 'Moving' : 'Copying'} to ${displayName(addressOf(destRemote, destPath))}';
     var ran = false;
     final sent = <String>{};
     final todo =

@@ -304,8 +304,15 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
         _focus.requestFocus();
       }
     });
-    final pins = ref.watch(pinnedPlacesProvider);
-    final drives = ref.watch(drivePlacesProvider);
+    final filter = ref.watch(paneProvider(widget.pane).select((s) => s.filter));
+    List<KitPlace> shown(List<KitPlace> places) => filter.trim().isEmpty
+        ? places
+        : [
+            for (final p in places)
+              if (matchesName(p.label, filter)) p,
+          ];
+    final pins = shown(ref.watch(pinnedPlacesProvider));
+    final drives = shown(ref.watch(drivePlacesProvider));
     final remotes = ref.watch(remotePlacesProvider);
     final folded = ref.watch(explorerPcFoldedProvider);
     final selected = ref.watch(homeSelectedProvider(widget.pane));
@@ -392,7 +399,7 @@ class _ExplorerThisPcState extends ConsumerState<ExplorerThisPc> {
         group(ExplorerPcGroup.drives, drives);
         group(
           ExplorerPcGroup.cloud,
-          remotes.valueOrNull ?? const [],
+          shown(remotes.valueOrNull ?? const []),
           extra: [
             if (remotes.hasError && !remotes.isLoading)
               Tooltip(

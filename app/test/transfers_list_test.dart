@@ -291,7 +291,7 @@ void main() {
     expect(find.text(_notice), findsOneWidget);
   }, variant: shellPlatform);
 
-  testWidgets('Airclone Style says what was left out', (t) async {
+  testWidgets('Windows Style says what was left out', (t) async {
     final s = await pumpShell(
       t,
       overrides: [

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'tokens.dart';
 
-/// Builds [ThemeData] for a [Skin] × light/dark from the Airclone design tokens.
+/// Builds [ThemeData] for a [Skin] × light/dark from Airclone's colour and type tokens.
 abstract final class AppTheme {
-  /// Default (Airclone) skin — kept for call sites/tests that don't pick a skin.
-  static ThemeData light() => build(Skin.airclone, Brightness.light);
-  static ThemeData dark() => build(Skin.airclone, Brightness.dark);
+  /// Default (Windows) skin — kept for call sites/tests that don't pick a skin.
+  static ThemeData light() => build(Skin.windows, Brightness.light);
+  static ThemeData dark() => build(Skin.windows, Brightness.dark);
 
   static ThemeData build(Skin skin, Brightness brightness) {
     final c = AircloneColors.forSkin(skin, brightness);

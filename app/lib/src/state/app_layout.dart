@@ -35,22 +35,6 @@ enum LayoutStatus {
 ///
 /// Stored by [name], so renaming a value loses the choice saved under it.
 enum AppLayout {
-  /// Airclone's first arrangement, whatever skin it wears. No longer offered
-  /// (`LookRow.isRetired`), but what somebody has who never chose a layout, and
-  /// what every other one falls back to, so it has to work on every form at any
-  /// size.
-  airclone(
-    label: 'Airclone',
-    skins: Skin.values,
-    status: {
-      DeviceForm.desktop: LayoutStatus.confirmed,
-      DeviceForm.tablet: LayoutStatus.confirmed,
-      DeviceForm.phone: LayoutStatus.confirmed,
-      DeviceForm.tv: LayoutStatus.confirmed,
-      DeviceForm.web: LayoutStatus.confirmed,
-    },
-  ),
-
   /// Arranged like Windows Explorer.
   explorer(
     label: 'Windows Style',
@@ -181,9 +165,14 @@ ResolvedLayout resolveLayout({
   LayoutStatusOn statusOn = layoutStatusOn,
 }) {
   ResolvedLayout fallback(LayoutReason reason) =>
-      (layout: AppLayout.airclone, reason: reason);
+      (layout: AppLayout.explorer, reason: reason);
 
   if (savedName == null) return fallback(LayoutReason.nothingSaved);
+  // 1.4.x could store the retired Airclone look. It is no layout now; the
+  // migration rewrites it, and this is still the fallback if it is seen first.
+  if (savedName == 'airclone') {
+    return fallback(LayoutReason.unknownName);
+  }
   final saved = AppLayout.fromName(savedName);
   if (saved == null) return fallback(LayoutReason.unknownName);
   return switch (statusOn(saved, form)) {
@@ -334,9 +323,6 @@ final savedLayoutsProvider =
 /// The skin remembered for each layout, so switching layout and back restores
 /// it. Read one with [layoutSkinProvider].
 ///
-/// Airclone's is not in here: it stays with [savedSkinProvider] and its `skin`
-/// key, which every existing install already has. One owner per key, so the two
-/// can never disagree about it.
 class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   static String _key(AppLayout layout) => 'skin_${layout.name}';
 
@@ -355,7 +341,7 @@ class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   Map<AppLayout, Skin> _stored(SharedPreferences p) {
     final stored = <AppLayout, Skin>{};
     for (final layout in AppLayout.values) {
-      if (layout == AppLayout.airclone || _chosen.contains(layout)) continue;
+      if (_chosen.contains(layout)) continue;
       final name = p.get(_key(layout));
       // Only a skin the layout still offers; anything else is left stored
       // and the layout wears its default.
@@ -379,9 +365,6 @@ class LayoutSkins extends Notifier<Map<AppLayout, Skin>> {
   /// ignored.
   Future<void> set(AppLayout layout, Skin skin) async {
     if (!layout.skins.contains(skin)) return;
-    if (layout == AppLayout.airclone) {
-      return ref.read(savedSkinProvider.notifier).set(skin);
-    }
     _chosen.add(layout);
     state = {...state, layout: skin};
     try {
@@ -399,10 +382,54 @@ final layoutSkinsProvider = NotifierProvider<LayoutSkins, Map<AppLayout, Skin>>(
 
 /// The skin a layout wears: the remembered one, else its default.
 final layoutSkinProvider = Provider.family<Skin, AppLayout>(
-  (ref, layout) => layout == AppLayout.airclone
-      ? ref.watch(skinProvider)
-      : ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
+  (ref, layout) =>
+      ref.watch(layoutSkinsProvider)[layout] ?? layout.defaultSkin,
 );
+
+/// Moves what the retired Airclone look stored to Explorer once, at start.
+///
+/// The layout choice is rewritten so a 1.4.x launch afterwards still knows it
+/// (1.4.x knows `explorer`). The session keys (`airclone_*`) are copied to
+/// Explorer's session keys only where Explorer has none, and the old keys stay
+/// so that going back to 1.4.x keeps its session.
+Future<void> migrateOldLookPreferences(SharedPreferences prefs) async {
+  for (final form in DeviceForm.values) {
+    final key = 'layout_${form.name}';
+    if (prefs.get(key) == 'airclone') {
+      await prefs.setString(key, AppLayout.explorer.name);
+      await prefs.setBool('look_intro_old_gone_${form.name}', true);
+    }
+  }
+  // The old session used `sidebar`, Explorer's uses `nav`; the rest keep their
+  // names (details, preview, widths, dock). A key we do not know is copied as
+  // `explorer_<suffix>` too, so no old session value is lost.
+  const renamed = {'sidebar': 'nav'};
+  for (final key in [...prefs.getKeys()]) {
+    if (!key.startsWith('airclone_')) continue;
+    final value = prefs.get(key);
+    final suffix = key.substring('airclone_'.length);
+    Future<void> copy(String to) async {
+      if (prefs.containsKey(to)) return;
+      switch (value) {
+        case final bool v:
+          await prefs.setBool(to, v);
+        case final double v:
+          await prefs.setDouble(to, v);
+        case final int v:
+          await prefs.setInt(to, v);
+        case final String v:
+          await prefs.setString(to, v);
+        case final List<String> v:
+          await prefs.setStringList(to, v);
+      }
+    }
+
+    await copy('explorer_$suffix');
+    if (renamed[suffix] case final mapped?) {
+      await copy('explorer_$mapped');
+    }
+  }
+}
 
 /// The name saved for [form]. A foldable is a phone folded and a tablet open, and
 /// whoever chose on one of them has not been asked on the other: until they are,
