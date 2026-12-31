@@ -279,7 +279,9 @@ jobs:
               path = os.path.join(dest, 'rclone.exe' if version == versions[0]
                                   else os.path.join('engines', f'rclone-{version}.exe'))
               env = {k: v for k, v in os.environ.items() if k != 'RCLONE_VERSION'}
-              env['RCLONE_CONFIG'] = os.devnull
+              # rclone knows this word as "no config file"; the empty device is
+              # 'nul' here, which it does not accept.
+              env['RCLONE_CONFIG'] = 'notfound'
               out = subprocess.run([path, 'version'], capture_output=True,
                                    text=True, env=env, timeout=120).stdout
               first = out.splitlines()[0].strip() if out else ''
