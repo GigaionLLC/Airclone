@@ -74,6 +74,7 @@ typedef LayoutChange = void Function(WidgetRef ref, {required bool keepTabs});
 class LayoutSpec {
   const LayoutSpec({
     required this.keys,
+    required this.pageColors,
     this.shell,
     this.forms = const {},
     this.windowTabs = false,
@@ -114,6 +115,13 @@ class LayoutSpec {
   });
 
   final LayoutKeys keys;
+
+  /// The colours of a page that all layouts share, such as Settings on a
+  /// window too narrow for the dialog: its background, its bar and its text.
+  final ({Color background, Color bar, Color text}) Function(
+    BuildContext context,
+  )
+  pageColors;
 
   /// The whole home screen. Null is Airclone's own, in `HomeScreen`.
   final Widget Function()? shell;

@@ -23,6 +23,8 @@ const _color = Color(0xFF123456);
 
 final _spec = LayoutSpec(
   keys: linuxKeys,
+  pageColors: (_) =>
+      (background: Colors.white, bar: Colors.white, text: Colors.black),
   shell: () => LayoutPage(
     child: Align(
       alignment: Alignment.topCenter,

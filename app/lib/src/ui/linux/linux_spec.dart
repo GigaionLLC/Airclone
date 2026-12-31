@@ -27,6 +27,14 @@ import 'linux_tv.dart';
 
 final linuxSpec = LayoutSpec(
   keys: linuxKeys,
+  pageColors: (context) {
+    final style = LinuxStyle.of(context);
+    return (
+      background: style.color.content,
+      bar: style.color.content,
+      text: style.color.text,
+    );
+  },
   shell: () => const LayoutPage(child: LinuxTvOr(child: LinuxShell())),
   forms: const {
     DeviceForm.desktop,

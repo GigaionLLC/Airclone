@@ -27,6 +27,10 @@ import 'mac_tv.dart';
 
 final macSpec = LayoutSpec(
   keys: macKeys,
+  pageColors: (context) {
+    final style = MacStyle.of(context);
+    return (background: style.content, bar: style.toolbar, text: style.name);
+  },
   shell: () => const KitMessages(
     child: LayoutPage(child: MacTvOr(child: MacShell())),
   ),
