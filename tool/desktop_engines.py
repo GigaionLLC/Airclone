@@ -247,7 +247,7 @@ def write_licenses(engines: Path, data: dict) -> None:
     for item in versions(data):
         path = folder / f"rclone-{item['version']}.txt"
         text = license_text(item["version"])
-        path.write_text(text, encoding="ascii", newline="\n")
+        path.write_bytes(text.encode("ascii"))
         print(f"  license {item['version']} -> {path}")
 
 
@@ -286,8 +286,7 @@ def write_list(platform: str, root: Path, data: dict | None = None) -> None:
         entry["sha256"] = sha256_file(path)
         entries.append(entry)
     target = engines / LIST
-    target.write_text(json.dumps({"engines": entries}, indent=2) + "\n",
-                      encoding="ascii", newline="\n")
+    target.write_bytes((json.dumps({"engines": entries}, indent=2) + "\n").encode("utf-8"))
     print(f"wrote {target} ({len(entries)} entries)")
 
 

@@ -5,6 +5,7 @@ Run from the repo root: python tool/test_desktop_engines.py
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import ctypes
 import hashlib
@@ -287,6 +288,20 @@ class Files(unittest.TestCase):
             *sorted(f"b/A.app/Contents/Resources/engines/rclone-{i['version']}"
                     for i in data["older"]),
         ])
+
+
+class OldPython(unittest.TestCase):
+    def test_no_newline_argument(self):
+        """The Mac runs these tools with Python 3.9: write_text(newline=) is 3.10."""
+        for name in ("desktop_engines", "release_engine", "release_cli",
+                     "engine_versions", "build_desktop_libraries"):
+            tree = ast.parse((Path(HERE) / f"{name}.py").read_text(encoding="utf-8"),
+                             feature_version=(3, 9))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and \
+                        getattr(node.func, "attr", "") == "write_text":
+                    self.assertNotIn("newline", [k.arg for k in node.keywords],
+                                     f"{name}.py line {node.lineno}")
 
 
 class BuilderLayout(unittest.TestCase):
