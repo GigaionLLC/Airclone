@@ -1040,8 +1040,41 @@ class FileOps {
     final folders = BucketFolders(client);
     final at = (fs: r.fs, path: remote);
     if (await folders.needsKeeper(at) &&
-        await RcApi(client).operations.stat(r.fs, remote) != null) {
+        await _folderStillThere(client, r, remote)) {
       await folders.removeEmpty(at);
+    }
+  }
+
+  /// Whether the folder at [path] on [r] still has something under it after a
+  /// delete.
+  ///
+  /// On a plain S3 remote the direct client asks S3 for one key under
+  /// `[path]/`; an rclone `operations/stat` of a directory that is gone (or
+  /// kept only by a marker) lists its whole parent folder to find it.
+  /// Any doubt about the direct answer keeps that stat, unchanged.
+  Future<bool> _folderStillThere(
+    RcloneClient client,
+    Remote r,
+    String path,
+  ) async {
+    try {
+      final target = s3FolderTarget(path);
+      if (target == null) throw const S3PagingException('no folder to check');
+      return await withS3Pager(
+        client,
+        r,
+        engineFlags: _ref.read(engineFlagsProvider),
+        work: (pager) async {
+          final page = await pager.fetchPage(
+            bucket: target.bucket,
+            prefix: target.prefix,
+            maxKeys: 1,
+          );
+          return page.entries.isNotEmpty;
+        },
+      );
+    } catch (_) {
+      return await RcApi(client).operations.stat(r.fs, path) != null;
     }
   }
 
