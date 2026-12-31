@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2026-12-31 00:26] - F-Droid recipe builds all four rclone engines and checks them against the pins
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/fdroid/com.gigaionllc.airclone.yml` (new), `tool/fdroid_recipe.py` (new), `tool/test_fdroid_recipe.py` (new), `tool/test_packaging.py`, `.github/workflows/ci.yml`
+- `README.md`, `dev/README.md`, `docs/guide/engine-versions.md`, `docs/guide/platforms.md`, `dev/releases/v1.5.0.md`
+- `app/lib/src/state/build_flavor.dart`, `app/lib/src/rclone/android_engine_source.dart`, `app/android/app/build.gradle.kts`, `app/test/release_lanes_test.dart`
+- `fastlane/metadata/android/en-US/changelogs/1188.txt`, `2188.txt`, `4188.txt`
+
+**Database/API Changes:** none
+
+**Summary:** The F-Droid recipe now builds all four rclone versions from source per ABI with one Go 1.27.5 pin and passes `AIRCLONE_OLDER_ENGINES=true`, so Settings offers the same engine switch as the direct APK with no runtime download; `tool/fdroid_recipe.py check` fails on drift from `dev/rclone-versions.json` or `app/pubspec.yaml`, and the checks run in CI. The arm64-v8a 1.5.0 build (versionCode 2188) passed `fdroid lint` and `fdroid scanner` in `fdroidserver:buildserver-trixie` under a 12 GB memory limit (26 min 40 s, APK 133,251,377 bytes, all four engines report v1.76.1/v1.75.2/v1.74.4/v1.73.5, no Play/GMS/ML Kit classes); the other two ABIs were not rebuilt with four engines. The bundled older engines' advisories and possible `KnownVulnerabilities` are documented in the draft recipe notes.
+
 ## [2026-12-30 23:05] - Apple engine proof numbers recorded
 
 **Agent:** DeepSeek (V4.1 Flash)
