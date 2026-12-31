@@ -328,12 +328,20 @@ Future<List<KitFact>> linuxReported(
   Remote remote,
   EntryLoc of, {
   required String Function(DateTime) date,
+  bool partialFolder = false,
 }) async {
   try {
     final answer = await client.rpc('operations/stat', {
       'fs': remote.fs,
       'remote': joinPath(of.parentPath, of.file.name),
-      'opt': {'metadata': true, 'noMimeType': true},
+      'opt': {
+        'metadata': true,
+        'noMimeType': true,
+        // A folder in a partly loaded S3 folder has no metadata for this to
+        // bring: asking as a folder makes a stat on some engines list its
+        // parent. filesOnly is a plain miss there and lists nothing.
+        if (partialFolder) 'filesOnly': true,
+      },
     });
     final item = answer['item'];
     final kept = item is Map ? item['Metadata'] : null;
