@@ -46,7 +46,8 @@ class ShellStatusBar extends ConsumerWidget {
       if (remote != null)
         st.search.inSubfolders
             ? '${st.search.hits.length} matches'
-            : '${st.visibleEntries.length} items',
+            : '${st.visibleEntries.length} '
+                  '${st.isBigFolderIncomplete ? 'loaded items' : 'items'}',
       if (sel.isNotEmpty)
         selSize == null
             ? '${sel.length} selected'

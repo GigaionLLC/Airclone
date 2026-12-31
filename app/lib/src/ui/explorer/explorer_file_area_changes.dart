@@ -111,6 +111,7 @@ extension _Changing on _ExplorerFileAreaState {
         name,
         isDir: file.isDir,
         recordUndo: true,
+        folderPartial: s.isBigFolderIncomplete,
       ),
       reason: (e) => changeFailureReason(
         '$e',
@@ -184,6 +185,7 @@ extension _Changing on _ExplorerFileAreaState {
         to,
         s.path,
         knownNames: s.knownNames,
+        destinationPartial: s.isBigFolderIncomplete,
       );
     }
     // What the label said is what happens.
@@ -202,6 +204,7 @@ extension _Changing on _ExplorerFileAreaState {
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
       knownNames: s.knownNamesIn(target.path),
+      destinationPartial: s.isBigFolderIncomplete && target.path == s.path,
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }

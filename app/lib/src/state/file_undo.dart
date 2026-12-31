@@ -8,15 +8,26 @@ import 'display_name.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'remotes_provider.dart';
+import 's3_pager.dart';
 
 typedef UndoPlace = ({Remote remote, String path});
 
 class UndoItem {
-  const UndoItem(this.old, this.arrived, this.record);
+  const UndoItem(
+    this.old,
+    this.arrived,
+    this.record, {
+    this.oldPartial = false,
+    this.arrivedPartial = false,
+  });
 
   final UndoPlace old;
   final UndoPlace arrived;
   final UndoRecord record;
+
+  /// The old/arrived folder was a partial listing when this was recorded.
+  final bool oldPartial;
+  final bool arrivedPartial;
 
   String get name => arrived.path.split('/').last;
   bool get changesCase =>
@@ -123,13 +134,62 @@ class UndoRecord {
 /// checks are made when something is undone, and the listing of a folder is
 /// asked for once however many of its items are put back.
 class FileUndoChecks {
-  FileUndoChecks(this.client, {DiskLinks? links}) : _given = links;
+  FileUndoChecks(
+    this.client, {
+    DiskLinks? links,
+    this.engineFlags = '',
+    this.partial,
+  }) : _given = links;
 
   final RcloneClient client;
   final DiskLinks? _given;
+  final String engineFlags;
+
+  /// Whether a place lives in a partial listing.
+  final bool Function(UndoPlace place)? partial;
   RcOperations get _ops => RcApi(client).operations;
   late final DiskLinks _links = _given ?? DiskLinks(client);
   final _listings = <(Remote, String), List<RcloneFile>>{};
+
+  /// The same checks with nothing cached, as when something is looked at again.
+  FileUndoChecks fresh() => FileUndoChecks(
+    client,
+    links: _given,
+    engineFlags: engineFlags,
+    partial: partial,
+  );
+
+  bool _partial(UndoPlace place) => partial?.call(place) ?? false;
+
+  static String _parentOfPath(String path) {
+    final slash = path.lastIndexOf('/');
+    return slash < 0 ? '' : path.substring(0, slash);
+  }
+
+  static String _leafOf(String path) =>
+      path.substring(path.lastIndexOf('/') + 1);
+
+  Future<S3NameTaken> _nameTaken(UndoPlace place, String name) => s3NameTaken(
+    client: client,
+    remote: place.remote,
+    folder: _parentOfPath(place.path),
+    name: name,
+    engineFlags: engineFlags,
+  );
+
+  /// A file's details with filesOnly, so a missing name is a plain NewObject
+  /// miss and never lists the parent on a partial folder.
+  Future<RcloneFile?> _fileStat(UndoPlace place) async {
+    final res = await _ops.send('operations/stat', {
+      'fs': place.remote.fs,
+      'remote': place.path,
+      'opt': {'filesOnly': true},
+    });
+    final item = res['item'];
+    return item is Map
+        ? RcloneFile.fromJson(item.cast<String, dynamic>())
+        : null;
+  }
 
   Future<bool> isLink(UndoPlace place) =>
       _links.isAt((fs: place.remote.fs, path: place.path));
@@ -155,7 +215,10 @@ class FileUndoChecks {
 
   /// What is at [place] now, or null when there is nothing. A link is looked at
   /// itself, not what it leads to.
-  Future<UndoRecord?> current(UndoPlace place) async {
+  Future<UndoRecord?> current(
+    UndoPlace place, {
+    void Function(S3NameTaken taken)? seen,
+  }) async {
     final remote = place.remote;
     final location = (fs: remote.fs, path: place.path);
     if (await _links.isAt(location)) {
@@ -165,6 +228,20 @@ class FileUndoChecks {
       }
       return UndoRecord(link, link: true);
     }
+    if (_partial(place)) {
+      final name = _leafOf(place.path);
+      final taken = await _nameTaken(place, name);
+      seen?.call(taken);
+      if (taken == S3NameTaken.none) return null;
+      if (taken == S3NameTaken.file || taken == S3NameTaken.both) {
+        final file = await _fileStat(place);
+        if (file != null) return UndoRecord(file);
+        if (taken == S3NameTaken.file) return null;
+      }
+      return UndoRecord(
+        RcloneFile(name: name, path: place.path, isDir: true, size: 0),
+      );
+    }
     final file = await _ops.stat(
       remote.isDisk ? remote.unlinkedFs : remote.fs,
       place.path,
@@ -173,13 +250,18 @@ class FileUndoChecks {
   }
 
   Future<bool> free(UndoPlace place, {UndoPlace? caseOf}) async {
-    final name = place.path.split('/').last;
-    final caseName = caseOf?.path.split('/').last;
-    final entries = await _parent(place);
-    if (entries.any(
-      (e) => e.name != caseName && e.name.toLowerCase() == name.toLowerCase(),
-    )) {
-      return false;
+    final name = _leafOf(place.path);
+    final caseName = caseOf == null ? null : _leafOf(caseOf.path);
+    if (_partial(place)) {
+      final taken = await _nameTaken(place, name);
+      if (taken != S3NameTaken.none) return false;
+    } else {
+      final entries = await _parent(place);
+      if (entries.any(
+        (e) => e.name != caseName && e.name.toLowerCase() == name.toLowerCase(),
+      )) {
+        return false;
+      }
     }
     if (HostPlatform.isWeb) {
       final checked = await client.rpc('operations/stat', {
@@ -200,6 +282,8 @@ class FileUndoChecks {
     required bool isDir,
     int? size,
     bool link = false,
+    bool oldPartial = false,
+    bool arrivedPartial = false,
   }) async {
     try {
       final now = await current(target);
@@ -216,7 +300,13 @@ class FileUndoChecks {
           return null;
         }
       }
-      return UndoItem(old, target, now);
+      return UndoItem(
+        old,
+        target,
+        now,
+        oldPartial: oldPartial,
+        arrivedPartial: arrivedPartial,
+      );
     } catch (_) {
       return null;
     }
@@ -224,12 +314,24 @@ class FileUndoChecks {
 
   Future<String?> canRestore(UndoItem item) async {
     try {
-      final at = await current(item.arrived);
+      S3NameTaken? arrivedTaken;
+      final at = await current(
+        item.arrived,
+        seen: (taken) => arrivedTaken = taken,
+      );
       if (at == null) return 'It is missing from its new place.';
       if (!item.record.matches(at)) return 'It has changed in its new place.';
-      final name = item.arrived.path.split('/').last;
-      final named = (await _parent(item.arrived)).where((e) => e.name == name);
-      if (named.length > 1) return 'Several items there share the name.';
+      final name = _leafOf(item.arrived.path);
+      if (_partial(item.arrived)) {
+        if (arrivedTaken == S3NameTaken.both) {
+          return 'Several items there share the name.';
+        }
+      } else {
+        final named = (await _parent(
+          item.arrived,
+        )).where((e) => e.name == name);
+        if (named.length > 1) return 'Several items there share the name.';
+      }
       try {
         if (!await free(
               item.old,

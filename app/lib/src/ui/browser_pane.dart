@@ -45,6 +45,7 @@ import 'file_row.dart';
 import 'folder_tools.dart';
 import 'inspector_panel.dart';
 import 'big_folder_notice.dart';
+import 'big_folder_scroll.dart';
 import 'listing_notices.dart';
 import 'media_gallery.dart';
 import 'native_drag.dart';
@@ -216,6 +217,7 @@ class BrowserPane extends ConsumerWidget {
                             state.remote!,
                             state.path,
                             knownNames: state.knownNames,
+                            destinationPartial: state.isBigFolderIncomplete,
                           ),
                           // OS files dragged in from Explorer/Finder → upload.
                           onOsDrop: () => (
@@ -225,6 +227,7 @@ class BrowserPane extends ConsumerWidget {
                               paths,
                               state.remote!,
                               state.path,
+                              destinationPartial: state.isBigFolderIncomplete,
                             ),
                             // A browser drop carries bytes and never a path, and
                             // used to vanish after showing a copy badge.
@@ -423,7 +426,14 @@ class BrowserPane extends ConsumerWidget {
         // key it is a false one: rclone returned an empty list because it could
         // not decrypt a single name, not because there is nothing there. Say
         // which of the two happened.
-        state.hiddenUndecryptable > 0 && state.filter.isEmpty
+        state.isBigFolderIncomplete
+            ? Text(
+                state.filter.isEmpty
+                    ? 'No loaded files yet'
+                    : 'No loaded files match',
+                style: TextStyle(color: c.textFaint, fontSize: 13),
+              )
+            : state.hiddenUndecryptable > 0 && state.filter.isEmpty
             ? hiddenNamesMessage(c, state.hiddenUndecryptable)
             : Text(
                 state.filter.isEmpty ? 'Empty folder' : 'No matches',
@@ -650,7 +660,9 @@ class BrowserPane extends ConsumerWidget {
           if (!inResults && state.isStale)
             staleListingBar(context, ref, index, state),
           if (!inResults) BigFolderNotice(pane: index),
-          Expanded(child: body),
+          Expanded(
+            child: BigFolderScroll(pane: index, child: body),
+          ),
           ?googleSignInBar(context, ref, state.remote),
           if (offerSubfolders)
             SearchSubfoldersRow(

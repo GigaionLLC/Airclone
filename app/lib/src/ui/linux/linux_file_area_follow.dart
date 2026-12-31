@@ -582,6 +582,7 @@ extension _Following on _LinuxFileAreaState {
           name,
           isDir: file.isDir,
           recordUndo: true,
+          folderPartial: s.isBigFolderIncomplete && row.folder == s.path,
         );
         _renamed = (place, joinPath(row.folder, name));
       } catch (e) {

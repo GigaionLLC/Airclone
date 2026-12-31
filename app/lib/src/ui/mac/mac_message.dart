@@ -61,6 +61,9 @@ class MacFolderMessage extends ConsumerWidget {
       case MacFolderState.notAsked || MacFolderState.loading:
         return MacMessage.loading(name: name);
       case MacFolderState.empty:
+        if (at == s.path && s.isBigFolderIncomplete) {
+          return const SizedBox();
+        }
         final hidden =
             s.columns?.listings[at]?.hiddenNames ??
             (at == s.path ? s.hiddenUndecryptable : 0);

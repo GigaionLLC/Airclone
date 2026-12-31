@@ -194,7 +194,13 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           ),
           const SizedBox(height: Space.x2),
           _row(c, 'Path', state.path.isEmpty ? '/' : state.path),
-          _row(c, 'Items', '${state.entries.length} items'),
+          _row(
+            c,
+            'Items',
+            state.isBigFolderIncomplete
+                ? '${state.entries.length} loaded items'
+                : '${state.entries.length} items',
+          ),
         ]),
       ],
     );

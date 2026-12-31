@@ -45,6 +45,7 @@ import '../layout_kit/rename_field.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
 import '../big_folder_notice.dart';
+import '../big_folder_scroll.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
 import '../native_drag.dart';
@@ -477,7 +478,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
       return MacColumns(pane: _pane);
     }
     _readRows(s);
-    return _whole(s, view);
+    return BigFolderScroll(pane: _pane, child: _whole(s, view));
   }
 }
 

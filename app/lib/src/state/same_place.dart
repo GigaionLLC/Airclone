@@ -8,6 +8,19 @@ import 'name_conflict.dart';
 import 'places_apart.dart';
 import 'remote_nature.dart';
 
+/// Said when it cannot be told whether two places are one and the check
+/// cannot safely guess: nothing was changed.
+const samePlaceUnknownMessage =
+    'It could not be checked whether the source and the destination are the '
+    'same place. Nothing was changed.';
+
+class SamePlaceUnknown implements Exception {
+  const SamePlaceUnknown();
+  String get message => samePlaceUnknownMessage;
+  @override
+  String toString() => samePlaceUnknownMessage;
+}
+
 /// Something at [path] on [fs]; an empty path is the top of it.
 typedef Place = ({String fs, String path});
 
@@ -47,12 +60,18 @@ typedef _Question = ({Place x, Place y, Nature m, Nature n, String key});
 /// about it. So it is made on a disk first, and online only when that leaves the
 /// question open (see [_ask]).
 class SamePlace {
-  SamePlace(this.client, {this.identity = diskIdentity})
+  SamePlace(this.client, {this.identity = diskIdentity, this.isHuge})
     : _natures = Natures(client);
 
   final RcloneClient client;
   final DiskIdentity identity;
   final Natures _natures;
+
+  /// Whether the folder at [fs] + [folder] is a partial huge folder whose
+  /// listing must not be asked for. An item folder inside it is not huge.
+  final bool Function(String fs, String folder)? isHuge;
+
+  bool _huge(Place folder) => isHuge?.call(folder.fs, folder.path) ?? false;
 
   /// Whether [fs] may show for minutes what it has read before.
   Future<bool> mayBeBehind(String fs) async =>
@@ -80,7 +99,8 @@ class SamePlace {
   /// Whether [from] and [to] are the same file.
   ///
   /// With [compare] the two are looked at: what differs in size is not one. When
-  /// it cannot be found out, two that are alike in name, size and time are.
+  /// it cannot be found out, two that are alike in name, size and time are,
+  /// except that a huge folder with a missing time refuses instead of guessing.
   /// With [trusts] false, what a server says about [to] is not taken for the
   /// truth, not even that there is nothing: it may be minutes old.
   Future<bool> isOneFile(
@@ -91,35 +111,140 @@ class SamePlace {
   }) async {
     final (a, b) = (splitOff(from), splitOff(to));
     if (_isTold(from, to) || !_alike(a.name, b.name)) return false;
+    final hugeFrom = _huge(a.folder);
+    final hugeTo = _huge(b.folder);
+    final huge = hugeFrom || hugeTo;
     Future<bool> sameName() async =>
         a.name == b.name || await _ignoresCase(to.fs);
-    if (compare) {
-      RcloneFile? one, other;
+
+    if (!huge) {
+      // Ordinary folders: the plain stat call in one try, errors ignored as
+      // the engine will not get at the file either.
+      if (compare) {
+        RcloneFile? one, other;
+        try {
+          one = await _ops.stat(from.fs, from.path);
+          other = await _ops.stat(to.fs, to.path);
+        } catch (_) {
+          // The engine will not get at it either.
+        }
+        if (one != null && other != null && _sizesFit(one.size, other.size)) {
+          return switch (await _isOne(a.folder, b.folder)) {
+            false => false,
+            true => await sameName(),
+            null =>
+              one.size == other.size && _timesFit(one.modTime, other.modTime),
+          };
+        }
+      }
+      return !trusts && await areOne(a.folder, b.folder) && await sameName();
+    }
+
+    // A huge side is looked up as a file only, never its parent, and an error
+    // there is unknown. An ordinary side keeps the plain stat and ignores an
+    // error.
+    RcloneFile? one, other;
+    if (hugeFrom) {
+      try {
+        one = await _statFile(from);
+      } catch (_) {
+        throw const SamePlaceUnknown();
+      }
+    } else {
       try {
         one = await _ops.stat(from.fs, from.path);
+      } catch (_) {
+        // The engine will not get at it either.
+      }
+    }
+    if (hugeTo) {
+      try {
+        other = await _statFile(to);
+      } catch (_) {
+        throw const SamePlaceUnknown();
+      }
+    } else {
+      try {
         other = await _ops.stat(to.fs, to.path);
       } catch (_) {
         // The engine will not get at it either.
       }
-      if (one != null && other != null && _sizesFit(one.size, other.size)) {
-        return switch (await _isOne(a.folder, b.folder)) {
-          false => false,
-          true => await sameName(),
-          null =>
-            one.size == other.size && _timesFit(one.modTime, other.modTime),
-        };
-      }
     }
-    return !trusts && await areOne(a.folder, b.folder) && await sameName();
+    // A direct answer from the huge side that the name is not there means it
+    // cannot be the same file: no folder question and no mark.
+    if (hugeTo && other == null) return false;
+    if (hugeFrom && one == null) return false;
+
+    if (compare &&
+        one != null &&
+        other != null &&
+        _sizesFit(one.size, other.size)) {
+      final folderOne = await _isOne(a.folder, b.folder);
+      if (folderOne == true) return await sameName();
+      if (folderOne == false) return false;
+      if (one.modTime == null || other.modTime == null) {
+        throw const SamePlaceUnknown();
+      }
+      return one.size == other.size && _timesFit(one.modTime, other.modTime);
+    }
+
+    final folderOne = await _areOneMaybe(a.folder, b.folder);
+    if (folderOne == true) return await sameName();
+    if (folderOne == false) return false;
+    // Unknown folder relation.
+    if (one == null ||
+        other == null ||
+        one.modTime == null ||
+        other.modTime == null) {
+      throw const SamePlaceUnknown();
+    }
+    return one.size == other.size && _timesFit(one.modTime, other.modTime);
+  }
+
+  /// A file's metadata. `filesOnly` means a missing name is a plain NewObject
+  /// miss and never lists its parent, even on a huge folder.
+  Future<RcloneFile?> _statFile(Place place) async {
+    final res = await _ops.send('operations/stat', {
+      'fs': place.fs,
+      'remote': place.path,
+      'opt': {'filesOnly': true},
+    });
+    final item = res['item'];
+    return item is Map
+        ? RcloneFile.fromJson(item.cast<String, dynamic>())
+        : null;
   }
 
   /// Whether [a] and [b] are the same folder. An empty one is nobody's loss, and
   /// is not asked about. For [trusts] see [isOneFile].
   Future<bool> isOneFolder(Place a, Place b, {bool trusts = true}) async {
     if (_isTold(a, b)) return false;
-    final one = await _share(a, b) ? await _isOne(a, b) : null;
+    final huge = _huge(a) || _huge(b);
+    final bool? one;
+    if (huge) {
+      // Never list a huge folder. A missing or empty ordinary side still says
+      // they are not one, as _share would; otherwise ask directly.
+      for (final side in [a, b]) {
+        if (_huge(side)) continue;
+        try {
+          final names = await _ops.listOrNull(
+            side.fs,
+            side.path,
+            opt: Remote.namesOpt,
+          );
+          if (names == null || names.isEmpty) return false;
+        } catch (_) {
+          return false;
+        }
+      }
+      one = await _isOne(a, b);
+    } else {
+      one = await _share(a, b) ? await _isOne(a, b) : null;
+    }
+    if (one != null) return one;
+    if (huge) throw const SamePlaceUnknown();
     // When they are two, the folders around them are two as well.
-    if (one != null || trusts) return one ?? false;
+    if (trusts) return false;
     final (x, y) = (splitOff(a), splitOff(b));
     return x.name.isNotEmpty &&
         _alike(x.name, y.name) &&
@@ -127,22 +252,38 @@ class SamePlace {
         (x.name == y.name || await _ignoresCase(b.fs));
   }
 
+  Future<bool?> _areOneMaybe(Place a, Place b) async {
+    if (_isTold(a, b)) return false;
+    if (_huge(a) || _huge(b)) {
+      // Names still tell two folders apart when both have one. Only _share
+      // (which lists the folder) is left out, and only without a name.
+      final (x, y) = (_ownName(a), _ownName(b));
+      if (x != null && y != null && !_alike(x, y)) return false;
+      return _isOne(a, b);
+    }
+    final now = DateTime.now();
+    _seeming.removeWhere((_, f) => now.difference(f.at) > _keep);
+    final seems = await _seeming.putIfAbsent((a, b, PlacesApart.forgotten), () {
+      final (x, y) = (_ownName(a), _ownName(b));
+      // The top of a remote has no name.
+      final seems = x == null || y == null
+          ? _share(a, b)
+          : Future.value(_alike(x, y));
+      return (at: now, one: seems);
+    }).one;
+    if (!seems) return false;
+    return _isOne(a, b);
+  }
+
   /// Whether two folders, which may be empty or not be listed yet, are one. They
   /// are not asked about when nothing suggests it, neither their names nor what
   /// is in them.
   Future<bool> areOne(Place a, Place b) async {
-    if (_isTold(a, b)) return false;
-    final now = DateTime.now();
-    _seeming.removeWhere((_, f) => now.difference(f.at) > _keep);
-    return await _seeming.putIfAbsent((a, b, PlacesApart.forgotten), () {
-          final (x, y) = (_ownName(a), _ownName(b));
-          // The top of a remote has no name.
-          final seems = x == null || y == null
-              ? _share(a, b)
-              : Future.value(_alike(x, y));
-          return (at: now, one: seems);
-        }).one &&
-        await _isOne(a, b) == true;
+    final one = await _areOneMaybe(a, b);
+    if (one == null && (_huge(a) || _huge(b))) {
+      throw const SamePlaceUnknown();
+    }
+    return one ?? false;
   }
 
   static String? _ownName(Place p) => placeOf(p.fs, p.path).skip(1).lastOrNull;
@@ -176,10 +317,15 @@ class SamePlace {
       }
       // An empty folder counts here too: the copy would go on in what it has just
       // made.
-      if (!byName &&
-          await _share(folder, at, orEmpty: true) &&
-          await _isOne(folder, at) == true) {
-        return true;
+      if (!byName) {
+        if (_huge(folder) || _huge(at)) {
+          final one = await _isOne(folder, at);
+          if (one == true) return true;
+          if (one == null) throw const SamePlaceUnknown();
+        } else if (await _share(folder, at, orEmpty: true) &&
+            await _isOne(folder, at) == true) {
+          return true;
+        }
       }
       final same = _in(folder, way.skip(i).join('/'));
       if (await isOneFolder(same, parent)) return true;
@@ -325,15 +471,40 @@ class SamePlace {
     final up = client;
     var asFolder = true;
     var made = false;
+    Future<RcloneFile?> statMark(Place at) async {
+      if (asFolder) return _ops.stat(at.fs, at.path);
+      final res = await _ops.send('operations/stat', {
+        'fs': at.fs,
+        'remote': at.path,
+        'opt': {'filesOnly': true},
+      });
+      final item = res['item'];
+      return item is Map
+          ? RcloneFile.fromJson(item.cast<String, dynamic>())
+          : null;
+    }
+
     try {
-      made = await _ops.stat(there.fs, there.path) == null;
-      // Some servers have an answer for every name.
-      if (await _ops.stat(seen.fs, seen.path) != null) return null;
       final features = (await _ops.fsInfo(there.fs))['Features'];
       // Object storage has no empty folders, and calls making one a success.
-      if (features is Map && features['CanHaveEmptyDirectories'] == false) {
+      final objectStore =
+          features is Map && features['CanHaveEmptyDirectories'] == false;
+      if (objectStore) {
         if (up is! ObjectUploader) return null;
         asFolder = false;
+      }
+      // A mark object needs no folder made around it on object storage, and
+      // a huge folder that is known to exist must not be statted (that lists
+      // the folder). A folder mark cannot be looked for in a huge folder
+      // without statting its parent either: that answer stays unknown.
+      if (asFolder && _huge(here)) return null;
+      if (asFolder && !_huge(there)) {
+        made = await _ops.stat(there.fs, there.path) == null;
+      }
+      // Some servers have an answer for every name. Look for the mark with
+      // filesOnly when it is an object, so its missing parent is never listed.
+      if (await statMark(seen) != null) return null;
+      if (!asFolder) {
         final bytes = List.filled(64, 0x20);
         await (up as ObjectUploader).putObject(
           mark.fs,
@@ -344,20 +515,22 @@ class SamePlace {
       } else {
         await _ops.mkdir(mark.fs, mark.path);
       }
-      if (await _ops.stat(seen.fs, seen.path) != null) return true;
+      if (await statMark(seen) != null) return true;
       if (!again) return false;
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      return await _ops.stat(seen.fs, seen.path) != null;
+      return await statMark(seen) != null;
     } catch (_) {
       return null;
     } finally {
       try {
-        await (asFolder
-            ? _ops.rmdir(mark.fs, mark.path)
-            : _ops.deleteFile(mark.fs, mark.path));
-        // It may have made the folder around it as well. Removes no full one.
-        if (made && asFolder && there.path.isNotEmpty) {
-          await _ops.rmdir(there.fs, there.path);
+        if (asFolder) {
+          await _ops.rmdir(mark.fs, mark.path);
+          // It may have made the folder around it as well. Removes no full one.
+          if (made && there.path.isNotEmpty) {
+            await _ops.rmdir(there.fs, there.path);
+          }
+        } else {
+          await _ops.deleteFile(mark.fs, mark.path);
         }
       } catch (_) {
         // It was not made.

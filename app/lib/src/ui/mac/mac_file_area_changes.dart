@@ -72,7 +72,15 @@ extension _Changing on _MacFileAreaState {
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${displayName(row.file.name)}",
-      () => ops.rename(remote, path, name, isDir: row.isDir, recordUndo: true),
+      () => ops.rename(
+        remote,
+        path,
+        name,
+        isDir: row.isDir,
+        recordUndo: true,
+        folderPartial:
+            _state.isBigFolderIncomplete && row.parentPath == _state.path,
+      ),
     );
     // Unless something else was picked meanwhile, it stays the selected one.
     final here = mounted && _place == place;
@@ -240,6 +248,7 @@ extension _Changing on _MacFileAreaState {
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
       knownNames: s.knownNamesIn(target.path),
+      destinationPartial: s.isBigFolderIncomplete && target.path == s.path,
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }

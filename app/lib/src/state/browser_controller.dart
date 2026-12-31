@@ -1,5 +1,6 @@
 import 'dart:async' show Completer, Timer, unawaited;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +13,9 @@ import '../ui/pane_drag.dart' show joinPath;
 import '../ui/touch.dart' show isTouchPrimary;
 import 'android_native.dart' show androidIsTelevision;
 import 'arranged_layout.dart';
+import 'big_folder_paging.dart';
 import 'browse_listing.dart';
+import 'engine_flags.dart';
 import 'closed_folder.dart';
 import 'column_lister.dart';
 import 'column_view.dart';
@@ -26,6 +29,7 @@ import 'jobs_controller.dart';
 import 'linux_options.dart';
 import 'listing_error.dart';
 import 'listing_order.dart';
+import 's3_pager.dart';
 import 'folder_sizes.dart';
 import 'pane_search.dart';
 import 'remote_about.dart';
@@ -119,6 +123,7 @@ class BrowserState {
     this.selected = const {},
     this.filter = '',
     this.listingCount,
+    this.bigFolder,
     this.sortKey = SortKey.name,
     this.ascending = true,
     this.viewMode = ViewMode.list,
@@ -167,6 +172,13 @@ class BrowserState {
   /// listing is running. The final count comes from the answer, never from
   /// rclone's doubled DirSorted `listed` counter.
   final int? listingCount;
+
+  /// Present while this folder is shown from direct S3 paging (way c), or
+  /// while a "Name starts with" filter from it is active.
+  final BigFolderState? bigFolder;
+
+  /// Whether this listing is a part of the folder, not the whole folder.
+  bool get isBigFolderIncomplete => bigFolder?.incomplete == true;
 
   final SortKey sortKey;
   final bool ascending;
@@ -222,13 +234,23 @@ class BrowserState {
       orderedFolderSizes[parent.isEmpty ? file.name : '$parent/${file.name}'];
 
   /// [files] of [folder] in the order of this pane.
-  List<RcloneFile> ordered(String folder, List<RcloneFile> files) => order.of(
-    files,
-    key: sortKey,
-    ascending: ascending,
-    isHidden: (f) => isHidden(folder, f),
-    folderBytes: (f) => folderBytesAt(folder, f),
-  );
+  List<RcloneFile> ordered(String folder, List<RcloneFile> files) {
+    final bf = bigFolder;
+    if (folder == path && bf != null && bf.incomplete) {
+      // While partial, the default order is by name as S3 gives it (UTF-8 key
+      // order); every other order says it sorts only the loaded rows.
+      if (sortKey == SortKey.name && ascending) {
+        return [...files]..sort(compareS3FileOrder);
+      }
+    }
+    return order.of(
+      files,
+      key: sortKey,
+      ascending: ascending,
+      isHidden: (f) => isHidden(folder, f),
+      folderBytes: (f) => folderBytesAt(folder, f),
+    );
+  }
 
   List<String> get segments => path.isEmpty
       ? const []
@@ -273,8 +295,9 @@ class BrowserState {
   /// only cached: a refresh keeps nothing current but the open folders.
   Iterable<String>? knownNamesIn(String folder) {
     if (columns case final now?) return now.knownNamesIn(folder);
+    final partial = folder == path && (bigFolder?.incomplete ?? false);
     final untrusted = folder == path
-        ? error != null || (loading && entries.isEmpty)
+        ? error != null || (loading && entries.isEmpty) || partial
         : !viewMode.byPath ||
               !tree.expanded.contains(folder) ||
               tree.errors[folder] != null;
@@ -307,6 +330,37 @@ class BrowserState {
   /// How many items are selected in whichever view is showing.
   int get selectionCount =>
       viewMode.byPath ? tree.selected.length : selected.length;
+
+  /// The rows a Select all takes in this view: media entries in Gallery, the
+  /// shown entries otherwise, or the tree rows that are not folders around a
+  /// filtered match.
+  Iterable<String> get selectAllIds {
+    if (search.inSubfolders) return const [];
+    if (viewMode.byPath) {
+      final around = foldersAround;
+      return [
+        for (final r in treeRows)
+          if (r.isEntry && !around.contains(r.path)) r.path,
+      ];
+    }
+    final displayed = viewMode == ViewMode.media
+        ? visibleEntries.where(isGalleryMedia)
+        : visibleEntries;
+    return displayed.map((e) => e.name);
+  }
+
+  /// Whether every row Select all would take is selected, and the listing is
+  /// only a part of the folder. The notice then has to say so.
+  bool get allOnScreenSelected {
+    if (!isBigFolderIncomplete || search.inSubfolders) return false;
+    final ids = selectAllIds.toSet();
+    if (ids.isEmpty) return false;
+    if (viewMode.byPath) {
+      return tree.selected.length == ids.length &&
+          ids.every(tree.selected.contains);
+    }
+    return selected.length == ids.length && ids.every(selected.contains);
+  }
 
   /// The loaded listing of [folder]: the root's is [entries], any deeper
   /// folder's is its cached tree listing. Null when it has not been listed.
@@ -446,6 +500,8 @@ class BrowserState {
     bool clearError = false,
     int? listingCount,
     bool clearListingCount = false,
+    BigFolderState? bigFolder,
+    bool clearBigFolder = false,
     Set<String>? selected,
     String? filter,
     SortKey? sortKey,
@@ -471,6 +527,7 @@ class BrowserState {
     listingCount: clearListingCount
         ? null
         : (listingCount ?? this.listingCount),
+    bigFolder: clearBigFolder ? null : (bigFolder ?? this.bigFolder),
     selected: selected ?? this.selected,
     filter: filter ?? this.filter,
     sortKey: sortKey ?? this.sortKey,
@@ -578,12 +635,15 @@ class _Session {
   FolderListJob? listingJob;
   final Set<FolderListJob> listingJobs = {};
   RealDatesJob? datesJob;
+  BigFolderPagingSession? paging;
   final Map<String, FolderListJob> treeListingJobs = {};
   final Map<String, RealDatesJob> treeDatesJobs = {};
   int datesGen = 0;
 
   /// Stop every listing and date job this tab still has running.
   void stopListingJobs() {
+    paging?.pager.dispose();
+    paging = null;
     for (final j in listingJobs) {
       j.stop();
     }
@@ -1303,6 +1363,7 @@ class BrowserController extends Notifier<BrowserState> {
         loading: true,
         clearError: true,
         clearListingCount: true,
+        clearBigFolder: true,
         selected: const {},
         filter: '',
         tree: state.tree.copyWith(selected: const {}, clearCursor: true),
@@ -1876,7 +1937,13 @@ class BrowserController extends Notifier<BrowserState> {
     final was = ses.state;
     if (was.viewMode == mode) return;
     if (mode == ViewMode.columns) {
-      ses.state = was.copyWith(viewMode: mode, selected: const {});
+      ses.paging?.pager.dispose();
+      ses.paging = null;
+      ses.state = was.copyWith(
+        viewMode: mode,
+        selected: const {},
+        clearBigFolder: true,
+      );
       return _enterColumns(ses, was);
     }
     final ask = was.viewMode == ViewMode.columns && _leaveColumns(ses);
@@ -2289,7 +2356,7 @@ class BrowserController extends Notifier<BrowserState> {
 
   /// List the folder of [of] (the active tab when null), committed to that
   /// tab, which may no longer be the active one when the reply lands.
-  Future<void> _load([_Session? of]) async {
+  Future<void> _load([_Session? of, bool allowFallthrough = true]) async {
     final ses = of ?? _s;
     void commit(BrowserState s) => _commit(ses, s);
 
@@ -2312,6 +2379,7 @@ class BrowserController extends Notifier<BrowserState> {
                 loading: false,
                 error: message,
                 clearListingCount: true,
+                clearBigFolder: true,
                 hiddenUndecryptable: 0,
               ),
       );
@@ -2351,9 +2419,32 @@ class BrowserController extends Notifier<BrowserState> {
     // A refresh of the same folder keeps the earlier listing job running: its
     // answer may arrive first and still ends the wait. Going to another folder
     // or closing the tab stops them through [dropLoads]/[stopListingJobs].
+    final oldPartial = ses.state.bigFolder;
+    final refreshPartial =
+        allowFallthrough &&
+        local == null &&
+        oldPartial != null &&
+        oldPartial.incomplete &&
+        ses.state.entries.isNotEmpty;
+    ses.paging?.pager.dispose();
+    ses.paging = null;
     ses.datesJob?.stop();
     ses.datesJob = null;
+    if (refreshPartial) {
+      final done = await _refreshBigFolder(
+        ses,
+        remote,
+        client!,
+        path,
+        gen,
+        changes,
+        oldPartial,
+      );
+      if (done) return;
+      allowFallthrough = false;
+    }
     FolderListJob? job;
+    Timer? pagingTimer;
     if (local == null) {
       final group = 'airclone-browse-${++_listGroupSeq}';
       late final FolderListJob created;
@@ -2377,6 +2468,26 @@ class BrowserController extends Notifier<BrowserState> {
       ses.listingJobs.add(created);
       if (ses.state.listingCount != null) {
         commit(ses.state.copyWith(clearListingCount: true));
+      }
+      var pageable = false;
+      if (allowFallthrough &&
+          remote.type == 's3' &&
+          !remote.temporary &&
+          !kIsWeb &&
+          (ses.state.entries.isEmpty ||
+              (ses.state.bigFolder?.incomplete ?? false))) {
+        try {
+          pageable = s3FolderTarget(path) != null;
+        } on S3PagingException {
+          pageable = false;
+        }
+      }
+      if (pageable) {
+        pagingTimer = Timer(bigFolderFallthrough, () {
+          unawaited(
+            _maybeFallThrough(ses, remote, client, path, gen, job!, changes),
+          );
+        });
       }
     }
     try {
@@ -2410,6 +2521,7 @@ class BrowserController extends Notifier<BrowserState> {
             loading: false,
             clearError: true,
             clearListingCount: true,
+            clearBigFolder: true,
             hiddenUndecryptable: hiddenForBackend(
               remote.type,
               skipsBefore,
@@ -2430,10 +2542,622 @@ class BrowserController extends Notifier<BrowserState> {
       ses.loadShown = gen;
       fail(listingFailure(ref, remote, e));
     } finally {
+      pagingTimer?.cancel();
       if (job != null) {
         ses.listingJobs.remove(job);
         if (identical(ses.listingJob, job)) ses.listingJob = null;
       }
+    }
+  }
+
+  /// After the normal listing has not answered in time, try direct S3 paging.
+  /// Only a plain S3 remote with static keys starts it; otherwise step 1 goes
+  /// on untouched. The key is read only here, when paging actually starts.
+  Future<void> _maybeFallThrough(
+    _Session ses,
+    Remote remote,
+    RcloneClient client,
+    String path,
+    int gen,
+    FolderListJob job,
+    int changes,
+  ) async {
+    bool completeOnScreen() =>
+        ses.state.entries.isNotEmpty &&
+        !(ses.state.bigFolder?.incomplete ?? false);
+    if (ses.loadGen != gen ||
+        ses.loadShown >= gen ||
+        job.done ||
+        completeOnScreen()) {
+      return;
+    }
+    S3Pager? pager;
+    try {
+      pager = await S3Pager.forRemote(
+        client,
+        remote,
+        engineFlags: ref.read(engineFlagsProvider),
+      );
+    } catch (_) {
+      pager = null;
+    }
+    if (pager == null) return;
+    if (ses.loadGen != gen ||
+        ses.loadShown >= gen ||
+        job.done ||
+        completeOnScreen()) {
+      pager.dispose();
+      return;
+    }
+    BigFolderPagingSession session;
+    try {
+      session = BigFolderPagingSession(
+        pager: pager,
+        remote: remote,
+        folder: path,
+        startsWith: '',
+      );
+    } on S3PagingException {
+      pager.dispose();
+      return;
+    }
+    for (final j in [...ses.listingJobs]) {
+      j.stop();
+    }
+    ses.listingJobs.clear();
+    ses.listingJob = null;
+    ses.loadShown = gen;
+    ses.paging = session;
+    _commit(
+      ses,
+      ses.state.copyWith(
+        entries: const [],
+        selected: const {},
+        loading: true,
+        clearError: true,
+        clearListingCount: true,
+        bigFolder: const BigFolderState(loading: true, more: true),
+      ),
+    );
+    await _pumpBigFolder(
+      ses,
+      session,
+      gen,
+      remote,
+      path,
+      client,
+      changes,
+      firstChunk: true,
+    );
+  }
+
+  /// Load one more chunk of a partial S3 folder (scroll near the end, or Load
+  /// more). Never holds more than [kBigFolderMaxRows] rows.
+  Future<void> loadMoreBigFolder() async {
+    final ses = _s;
+    final session = ses.paging;
+    final remote = ses.state.remote;
+    final client = ref.read(engineControllerProvider).client;
+    final bf = ses.state.bigFolder;
+    if (session == null ||
+        remote == null ||
+        client == null ||
+        bf == null ||
+        !session.more ||
+        bf.loading ||
+        bf.stopped ||
+        bf.capped ||
+        bf.unsupportedName ||
+        bf.refreshError ||
+        bf.filterError) {
+      return;
+    }
+    final path = ses.state.path;
+    final gen = ses.loadGen;
+    _commit(
+      ses,
+      ses.state.copyWith(
+        bigFolder: bf.copyWith(loading: true, loadError: false),
+      ),
+    );
+    await _pumpBigFolder(
+      ses,
+      session,
+      gen,
+      remote,
+      path,
+      client,
+      ses.listedAt ?? ref.read(_changesProvider),
+      firstChunk: false,
+    );
+  }
+
+  /// Ask S3 again with a name prefix (the "Name starts with" field).
+  Future<void> setBigFolderStartsWith(String raw) async {
+    final ses = _s;
+    final remote = ses.state.remote;
+    final client = ref.read(engineControllerProvider).client;
+    final path = ses.state.path;
+    final bf = ses.state.bigFolder;
+    if (remote == null || client == null || bf == null) return;
+    final starts = raw.trim();
+    if (starts.isNotEmpty) {
+      try {
+        checkS3NameParts(starts);
+      } on S3PagingException {
+        _commit(
+          ses,
+          ses.state.copyWith(
+            bigFolder: bf.copyWith(
+              nameError: 'That name cannot be used to filter here.',
+              refreshError: false,
+              filterError: false,
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (starts == bf.startsWith && bf.nameError == null && !bf.filterError) {
+      return;
+    }
+    final gen = ++ses.loadGen;
+    final oldMark = bf;
+    final hadRows = ses.state.entries.isNotEmpty;
+    final old = ses.paging;
+    ses.paging = null;
+    old?.pager.dispose();
+    // Keep the rows and selection on screen while the new prefix is fetched.
+    _commit(
+      ses,
+      ses.state.copyWith(
+        loading: true,
+        clearError: true,
+        bigFolder: oldMark.copyWith(
+          loading: true,
+          more: true,
+          capped: false,
+          stopped: false,
+          loadError: false,
+          refreshError: false,
+          filterError: false,
+          startsWith: starts,
+          filterText: '',
+          unsupportedName: false,
+          clearNameError: true,
+        ),
+      ),
+    );
+    bool stale() =>
+        ses.loadGen != gen ||
+        ses.state.remote != remote ||
+        ses.state.path != path;
+    Future<void> failed() async {
+      if (stale()) return;
+      if (hadRows) {
+        _commit(
+          ses,
+          ses.state.copyWith(
+            loading: false,
+            clearListingCount: true,
+            bigFolder: oldMark.copyWith(
+              loading: false,
+              loadError: false,
+              refreshError: false,
+              filterError: true,
+              filterText: starts,
+              clearNameError: true,
+            ),
+          ),
+        );
+        return;
+      }
+      _commit(ses, ses.state.copyWith(loading: true, clearBigFolder: true));
+      await _load(ses, false);
+    }
+
+    S3Pager? pager;
+    try {
+      pager = await S3Pager.forRemote(
+        client,
+        remote,
+        engineFlags: ref.read(engineFlagsProvider),
+      );
+    } catch (_) {
+      pager = null;
+    }
+    if (stale()) {
+      pager?.dispose();
+      return;
+    }
+    if (pager == null) {
+      await failed();
+      return;
+    }
+    BigFolderPagingSession session;
+    try {
+      session = BigFolderPagingSession(
+        pager: pager,
+        remote: remote,
+        folder: path,
+        startsWith: starts,
+      );
+    } on S3PagingException {
+      pager.dispose();
+      await failed();
+      return;
+    }
+    ses.paging = session;
+    await _pumpBigFolder(
+      ses,
+      session,
+      gen,
+      remote,
+      path,
+      client,
+      ref.read(_changesProvider),
+      firstChunk: true,
+      filterAttempt: starts,
+      previousMark: hadRows ? oldMark : null,
+    );
+  }
+
+  /// Stop paging; loaded rows stay, still marked as a part of the folder.
+  void stopBigFolder() {
+    final ses = _s;
+    final session = ses.paging;
+    if (session == null) return;
+    ses.paging = null;
+    session.pager.dispose();
+    final bf = ses.state.bigFolder ?? const BigFolderState();
+    ses.loadShown = ses.loadGen;
+    _commit(
+      ses,
+      ses.state.copyWith(
+        loading: false,
+        clearListingCount: true,
+        bigFolder: bf.copyWith(
+          loading: false,
+          stopped: true,
+          loadError: false,
+          refreshError: false,
+          filterError: false,
+        ),
+      ),
+    );
+  }
+
+  /// Refresh a folder already shown as a partial listing: keep its rows and
+  /// partial mark while the first new chunk loads, and ask S3 at once instead
+  /// of waiting for step 1's timeout. Returns false only when step 1 should
+  /// take over; an overtaken refresh or a failure over existing rows is
+  /// handled here and returns true.
+  Future<bool> _refreshBigFolder(
+    _Session ses,
+    Remote remote,
+    RcloneClient client,
+    String path,
+    int gen,
+    int changes,
+    BigFolderState oldMark,
+  ) async {
+    bool stale() =>
+        ses.loadGen != gen ||
+        ses.state.remote != remote ||
+        ses.state.path != path;
+    S3Pager? pager;
+    try {
+      pager = await S3Pager.forRemote(
+        client,
+        remote,
+        engineFlags: ref.read(engineFlagsProvider),
+      );
+    } catch (_) {
+      pager = null;
+    }
+    if (stale()) {
+      pager?.dispose();
+      return true;
+    }
+    Future<void> failed() async {
+      if (stale()) return;
+      _commit(
+        ses,
+        ses.state.copyWith(
+          loading: false,
+          clearListingCount: true,
+          bigFolder: oldMark.copyWith(
+            loading: false,
+            loadError: false,
+            refreshError: true,
+            filterError: false,
+            clearNameError: true,
+          ),
+        ),
+      );
+    }
+
+    if (pager == null) {
+      await failed();
+      return true;
+    }
+    BigFolderPagingSession session;
+    try {
+      session = BigFolderPagingSession(
+        pager: pager,
+        remote: remote,
+        folder: path,
+        startsWith: oldMark.startsWith,
+      );
+    } on S3PagingException {
+      pager.dispose();
+      await failed();
+      return true;
+    }
+    ses.paging = session;
+    _commit(
+      ses,
+      ses.state.copyWith(
+        bigFolder: oldMark.copyWith(
+          loading: true,
+          more: true,
+          capped: false,
+          stopped: false,
+          loadError: false,
+          refreshError: false,
+          filterError: false,
+          clearNameError: true,
+        ),
+      ),
+    );
+    List<RcloneFile> chunk;
+    try {
+      chunk = await session.loadChunk(
+        wantRows: kBigFolderFirstChunk,
+        currentRows: 0,
+      );
+    } catch (_) {
+      if (identical(ses.paging, session)) ses.paging = null;
+      session.pager.dispose();
+      if (stale()) return true;
+      await failed();
+      return true;
+    }
+    if (stale() || !identical(ses.paging, session)) {
+      if (identical(ses.paging, session)) ses.paging = null;
+      session.pager.dispose();
+      return true;
+    }
+    if (oldMark.startsWith.isEmpty && chunk.isEmpty) {
+      ses.paging = null;
+      session.pager.dispose();
+      ses.loadShown = gen;
+      ses.listedAt = changes;
+      _commit(
+        ses,
+        _selectVisible(
+          ses.state.copyWith(
+            entries: const [],
+            loading: false,
+            clearError: true,
+            clearListingCount: true,
+            hiddenUndecryptable: 0,
+            clearBigFolder: true,
+          ),
+        ),
+      );
+      return true;
+    }
+    final doneAll = !session.more && !session.capped;
+    final wholeFolder = doneAll && session.startsWith.isEmpty;
+    final BigFolderState? bf = wholeFolder
+        ? null
+        : BigFolderState(
+            more: session.more,
+            loading: false,
+            capped: session.capped,
+            stopped: false,
+            startsWith: session.startsWith,
+          );
+    var next = ses.state.copyWith(
+      entries: chunk,
+      loading: false,
+      clearError: true,
+      clearListingCount: true,
+      hiddenUndecryptable: 0,
+      bigFolder: bf,
+      clearBigFolder: bf == null,
+    );
+    if (!(ses.state.sortKey == SortKey.name && ses.state.ascending)) {
+      next = next.copyWith(entries: next.ordered(path, chunk));
+    }
+    ses.loadShown = gen;
+    ses.listedAt = changes;
+    _commit(ses, _selectVisible(next));
+    if (!session.more) {
+      ses.paging = null;
+      session.pager.dispose();
+    }
+    if (wholeFolder) {
+      ref.read(folderPreviewServiceProvider).folderListed(remote, path, chunk);
+      _replaceDatesInBackground(ses, remote, client, path, chunk, gen);
+    }
+    return true;
+  }
+
+  Future<void> _pumpBigFolder(
+    _Session ses,
+    BigFolderPagingSession session,
+    int gen,
+    Remote remote,
+    String path,
+    RcloneClient client,
+    int changes, {
+    required bool firstChunk,
+    String? filterAttempt,
+    BigFolderState? previousMark,
+  }) async {
+    bool current() =>
+        identical(ses.paging, session) &&
+        ses.loadGen == gen &&
+        ses.state.remote == remote &&
+        ses.state.path == path;
+    try {
+      final chunk = await session.loadChunk(
+        wantRows: firstChunk ? kBigFolderFirstChunk : kBigFolderChunk,
+        currentRows: ses.state.entries.length,
+      );
+      if (!current()) return;
+      if (firstChunk && session.startsWith.isEmpty && chunk.isEmpty) {
+        throw const S3PagingException('empty listing');
+      }
+      final existing = ses.state.entries;
+      final combined = firstChunk ? chunk : [...existing, ...chunk];
+      final doneAll = !session.more && !session.capped;
+      final wholeFolder = doneAll && session.startsWith.isEmpty;
+      final BigFolderState? bf = wholeFolder
+          ? null
+          : BigFolderState(
+              more: session.more,
+              loading: false,
+              capped: session.capped,
+              stopped: false,
+              startsWith: session.startsWith,
+            );
+      final inS3NameOrder =
+          ses.state.sortKey == SortKey.name && ses.state.ascending;
+      final List<RcloneFile> orderedList;
+      if (inS3NameOrder) {
+        orderedList = firstChunk ? chunk : mergeS3Ordered(existing, chunk);
+      } else {
+        orderedList = const [];
+      }
+      var next = ses.state.copyWith(
+        entries: combined,
+        loading: false,
+        clearError: true,
+        clearListingCount: true,
+        hiddenUndecryptable: 0,
+        bigFolder: bf,
+        clearBigFolder: bf == null,
+      );
+      next = next.copyWith(
+        entries: inS3NameOrder ? orderedList : next.ordered(path, combined),
+      );
+      if (wholeFolder) {
+        final names = {for (final f in combined) f.name};
+        next = next.copyWith(tree: withoutGone(next.tree, path, names));
+      }
+      _commit(ses, _selectVisible(next));
+      if (!session.more) {
+        // The pager is finished (or capped). Release its key; a later filter
+        // change reads the key again only when paging starts anew.
+        ses.paging = null;
+        session.pager.dispose();
+      }
+      if (wholeFolder) {
+        ses.loadShown = gen;
+        ses.listedAt = changes;
+        ref
+            .read(folderPreviewServiceProvider)
+            .folderListed(remote, path, combined);
+        _replaceDatesInBackground(ses, remote, client, path, combined, gen);
+      }
+    } catch (e) {
+      if (!current()) return;
+      final unsupported =
+          e is S3UnsupportedNameException ||
+          (e is BigFolderChunkInterrupted && e.unsupportedName);
+      if (firstChunk) {
+        if (filterAttempt != null && previousMark != null) {
+          // A new prefix failed while the folder was already on screen: keep
+          // the old rows, mark and text; Try again retries the prefix.
+          ses.paging = null;
+          session.pager.dispose();
+          _commit(
+            ses,
+            ses.state.copyWith(
+              loading: false,
+              clearListingCount: true,
+              bigFolder: previousMark.copyWith(
+                loading: false,
+                loadError: false,
+                refreshError: false,
+                filterError: true,
+                filterText: filterAttempt,
+                clearNameError: true,
+              ),
+            ),
+          );
+          return;
+        }
+        // Only an error in the first chunk, with nothing on screen yet, goes
+        // back to step 1 without a word.
+        ses.paging = null;
+        session.pager.dispose();
+        _commit(
+          ses,
+          ses.state.copyWith(
+            entries: const [],
+            selected: const {},
+            loading: true,
+            clearError: true,
+            clearListingCount: true,
+            clearBigFolder: true,
+          ),
+        );
+        unawaited(_load(ses, false));
+        return;
+      }
+      // A later chunk never clears what is on screen. Rows fetched before the
+      // failed page stay; the token still points at that page.
+      final rows = e is BigFolderChunkInterrupted
+          ? e.rows
+          : const <RcloneFile>[];
+      final existing = ses.state.entries;
+      final combined = [...existing, ...rows];
+      final inS3NameOrder =
+          ses.state.sortKey == SortKey.name && ses.state.ascending;
+      if (unsupported) {
+        ses.paging = null;
+        session.pager.dispose();
+        final bf = (ses.state.bigFolder ?? const BigFolderState(more: true))
+            .copyWith(
+              loading: false,
+              loadError: false,
+              more: false,
+              unsupportedName: true,
+            );
+        var next = ses.state.copyWith(
+          entries: combined,
+          loading: false,
+          clearError: true,
+          clearListingCount: true,
+          bigFolder: bf,
+        );
+        next = next.copyWith(
+          entries: inS3NameOrder
+              ? mergeS3Ordered(existing, rows)
+              : next.ordered(path, combined),
+        );
+        _commit(ses, _selectVisible(next));
+        return;
+      }
+      final bf = (ses.state.bigFolder ?? const BigFolderState(more: true))
+          .copyWith(loading: false, loadError: true);
+      var next = ses.state.copyWith(
+        entries: combined,
+        loading: false,
+        clearError: true,
+        clearListingCount: true,
+        bigFolder: bf,
+      );
+      next = next.copyWith(
+        entries: inS3NameOrder
+            ? mergeS3Ordered(existing, rows)
+            : next.ordered(path, combined),
+      );
+      _commit(ses, _selectVisible(next));
     }
   }
 }

@@ -208,7 +208,12 @@ class SearchStrip extends ConsumerWidget {
     if (!search.inSubfolders) {
       if (state.filter.trim().isNotEmpty) {
         final n = state.visibleEntries.length;
-        status = Text('$n in this folder', style: muted);
+        status = Text(
+          state.isBigFolderIncomplete
+              ? '$n in loaded files'
+              : '$n in this folder',
+          style: muted,
+        );
       }
     } else {
       switch (search.status) {

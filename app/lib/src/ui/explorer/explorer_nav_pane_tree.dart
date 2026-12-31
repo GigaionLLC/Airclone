@@ -288,6 +288,7 @@ class ExplorerNavTreeController extends Notifier<ExplorerNavTree> {
         !(here && (before!.loading || before.entries.isNotEmpty))) {
       return;
     }
+    if (now.isBigFolderIncomplete) return;
     _keep(remote, now.path, now.entries, flags);
   }
 

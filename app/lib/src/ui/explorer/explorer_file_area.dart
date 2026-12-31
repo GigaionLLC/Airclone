@@ -70,6 +70,7 @@ import 'explorer_form.dart';
 import 'explorer_item_art.dart';
 import 'explorer_search_results.dart';
 import 'explorer_style.dart';
+import '../big_folder_scroll.dart';
 
 part 'explorer_file_area_changes.dart';
 part 'explorer_file_area_follow.dart';
@@ -490,81 +491,97 @@ class _ExplorerFileAreaState extends ConsumerState<ExplorerFileArea> {
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _activate(),
-          child: Material(
-            color: style.content,
-            child: NativePaneDropRegion(
-              onDrop: _dropped,
-              onOsDrop: () {
-                // All files of one drop go to one folder, also when the last
-                // comes minutes later, with another one open or this view gone.
-                final (w, remote, path) = _uploadTo(_state);
-                return (
-                  paths: (paths) =>
-                      uploadLocal(w.context, w.ref, paths, remote, path),
-                  data: (file) =>
-                      uploadDroppedBytes(w.context, w.ref, file, remote, path),
-                );
-              },
-              // The flat views show the target themselves, in detail.
-              highlightColor: flat || tree ? Colors.transparent : c.primary,
-              child: Focus(
-                focusNode: _node,
-                onKeyEvent: _key,
-                // The item the keyboard is on says that it is; see below.
-                includeSemantics: false,
-                child: _dropArea(
-                  s,
-                  says: flat || tree,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Elsewhere the search box says how far it reaches, and the
-                      // status bar what was found.
-                      if (compact &&
-                          (inResults || s.search.open || s.filter.isNotEmpty))
-                        ExplorerCompactSearchStrip(pane: _pane, state: s),
-                      if (view == ExplorerView.details &&
-                          !inResults &&
-                          !compact)
-                        _header(s),
-                      if (tree) _header(s, treeRows),
-                      if (!inResults &&
-                          s.hiddenUndecryptable > 0 &&
-                          s.visibleEntries.isNotEmpty)
-                        hiddenNamesBanner(c, s.hiddenUndecryptable),
-                      if (!inResults) ?quickConnectBar(context, ref, s.remote),
-                      if (!inResults && s.isStale)
-                        staleListingBar(context, ref, _pane, s),
-                      if (!inResults) BigFolderNotice(pane: _pane),
-                      Expanded(
-                        key: const ValueKey('files'),
-                        child: Semantics(
-                          container: true,
-                          explicitChildNodes: true,
-                          label:
-                              '${inResults ? 'Search results' : 'Files'} in '
-                              '${displayName(s.path.isEmpty ? s.remote!.name : s.path.split('/').last)}',
-                          focusable: true,
-                          focused: _node.hasPrimaryFocus && !_onItem(s),
-                          child: _pulling(
-                            KeyedSubtree(
-                              key: _body,
-                              child: KitPressGate(
-                                open: () => _seen,
-                                child: body,
+          child: BigFolderScroll(
+            pane: _pane,
+            child: Material(
+              color: style.content,
+              child: NativePaneDropRegion(
+                onDrop: _dropped,
+                onOsDrop: () {
+                  // All files of one drop go to one folder, also when the last
+                  // comes minutes later, with another one open or this view gone.
+                  final (w, remote, path) = _uploadTo(_state);
+                  return (
+                    paths: (paths) => uploadLocal(
+                      w.context,
+                      w.ref,
+                      paths,
+                      remote,
+                      path,
+                      destinationPartial:
+                          s.isBigFolderIncomplete && path == s.path,
+                    ),
+                    data: (file) => uploadDroppedBytes(
+                      w.context,
+                      w.ref,
+                      file,
+                      remote,
+                      path,
+                    ),
+                  );
+                },
+                // The flat views show the target themselves, in detail.
+                highlightColor: flat || tree ? Colors.transparent : c.primary,
+                child: Focus(
+                  focusNode: _node,
+                  onKeyEvent: _key,
+                  // The item the keyboard is on says that it is; see below.
+                  includeSemantics: false,
+                  child: _dropArea(
+                    s,
+                    says: flat || tree,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Elsewhere the search box says how far it reaches, and the
+                        // status bar what was found.
+                        if (compact &&
+                            (inResults || s.search.open || s.filter.isNotEmpty))
+                          ExplorerCompactSearchStrip(pane: _pane, state: s),
+                        if (view == ExplorerView.details &&
+                            !inResults &&
+                            !compact)
+                          _header(s),
+                        if (tree) _header(s, treeRows),
+                        if (!inResults &&
+                            s.hiddenUndecryptable > 0 &&
+                            s.visibleEntries.isNotEmpty)
+                          hiddenNamesBanner(c, s.hiddenUndecryptable),
+                        if (!inResults)
+                          ?quickConnectBar(context, ref, s.remote),
+                        if (!inResults && s.isStale)
+                          staleListingBar(context, ref, _pane, s),
+                        if (!inResults) BigFolderNotice(pane: _pane),
+                        Expanded(
+                          key: const ValueKey('files'),
+                          child: Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            label:
+                                '${inResults ? 'Search results' : 'Files'} in '
+                                '${displayName(s.path.isEmpty ? s.remote!.name : s.path.split('/').last)}',
+                            focusable: true,
+                            focused: _node.hasPrimaryFocus && !_onItem(s),
+                            child: _pulling(
+                              KeyedSubtree(
+                                key: _body,
+                                child: KitPressGate(
+                                  open: () => _seen,
+                                  child: body,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      ?googleSignInBar(context, ref, s.remote),
-                      if (!inResults && searching)
-                        SearchSubfoldersRow(
-                          query: s.filter,
-                          onTap: () =>
-                              _ctrl.setSearchScope(SearchScope.subfolders),
-                        ),
-                    ],
+                        ?googleSignInBar(context, ref, s.remote),
+                        if (!inResults && searching)
+                          SearchSubfoldersRow(
+                            query: s.filter,
+                            onTap: () =>
+                                _ctrl.setSearchScope(SearchScope.subfolders),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

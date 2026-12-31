@@ -19,7 +19,14 @@ extension _Drawing on _MacFileAreaState {
           final (to, path) = _uploadTo;
           final w = _window;
           return (
-            paths: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+            paths: (paths) => uploadLocal(
+              w.context,
+              w.ref,
+              paths,
+              to,
+              path,
+              destinationPartial: s.isBigFolderIncomplete && path == s.path,
+            ),
             data: (file) =>
                 uploadDroppedBytes(w.context, w.ref, file, to, path),
           );

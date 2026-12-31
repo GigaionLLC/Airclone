@@ -67,6 +67,7 @@ import 'linux_search_results.dart';
 import 'linux_spec.dart' show linuxIconSteps;
 import 'linux_style.dart';
 import 'linux_touch.dart';
+import '../big_folder_scroll.dart';
 
 part 'linux_file_area_drag.dart';
 part 'linux_file_area_follow.dart';
@@ -449,8 +450,14 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
             final KitDropTarget(:remote, :path) = drop;
             final w = _window;
             return (
-              paths: (paths) =>
-                  uploadLocal(w.context, w.ref, paths, remote, path),
+              paths: (paths) => uploadLocal(
+                w.context,
+                w.ref,
+                paths,
+                remote,
+                path,
+                destinationPartial: s.isBigFolderIncomplete && path == s.path,
+              ),
               data: (file) =>
                   uploadDroppedBytes(w.context, w.ref, file, remote, path),
             );
@@ -470,7 +477,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
                   onKeyEvent: _key,
                   // The item the keyboard is on says that it is.
                   includeSemantics: false,
-                  child: _isMedia(s) ? _media(s) : _files(s),
+                  child: BigFolderScroll(
+                    pane: _pane,
+                    child: _isMedia(s) ? _media(s) : _files(s),
+                  ),
                 ),
                 if ((_drop, _dropAt) case (final drop?, final at?))
                   Positioned.fill(child: _dropLabel(s, drop, at)),

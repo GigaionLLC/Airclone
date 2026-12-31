@@ -5,9 +5,11 @@ import '../rclone/models/remote.dart';
 import 'bucket_folders.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
+import 'engine_flags.dart';
 import 'file_undo.dart';
 import 'follows_links.dart';
 import 'name_conflict.dart';
+import 's3_pager.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
 import 'transfer_options.dart';
@@ -142,10 +144,41 @@ class FileOps {
   /// Creates a new folder named [name] under [parentPath] within [r].
   ///
   /// Returning normally means that it is there: see [BucketFolders.make].
-  Future<void> newFolder(Remote r, String parentPath, String name) async {
+  Future<void> newFolder(
+    Remote r,
+    String parentPath,
+    String name, {
+    bool parentPartial = false,
+  }) async {
     final client = _clientFor('operations/mkdir');
-    await BucketFolders(client).make((fs: r.fs, path: join(parentPath, name)));
+    await BucketFolders(client).make(
+      (fs: r.fs, path: join(parentPath, name)),
+      nameTaken: parentPartial
+          ? (folder, n) => _checkName(client, r, folder, n)
+          : null,
+    );
   }
+
+  /// Whether [name] exists in [folder] on [r] through the direct S3 client.
+  /// For partial listings only: throws [S3UnsupportedNameException] for an
+  /// unsafe name, and [S3PagingException] when the pager or a request fails.
+  Future<S3NameTaken> nameTaken(Remote r, String folder, String name) {
+    final client = _clientFor('operations/stat');
+    return _checkName(client, r, folder, name);
+  }
+
+  Future<S3NameTaken> _checkName(
+    RcloneClient client,
+    Remote r,
+    String folder,
+    String name,
+  ) => s3NameTaken(
+    client: client,
+    remote: r,
+    folder: folder,
+    name: name,
+    engineFlags: _ref.read(engineFlagsProvider),
+  );
 
   /// What a new folder in [parentPath] would be to the service, `bucket` or
   /// `container`, or null when it is a plain folder.
@@ -198,13 +231,29 @@ class FileOps {
     String newName, {
     bool? isDir,
     bool recordUndo = false,
+    bool folderPartial = false,
   }) async {
     if (!recordUndo || newName == path.split('/').last) {
-      await _rename(r, path, newName, isDir: isDir);
+      await _rename(
+        r,
+        path,
+        newName,
+        isDir: isDir,
+        folderPartial: folderPartial,
+      );
       return;
     }
     final client = _clientFor('operations/movefile');
-    final checks = FileUndoChecks(client);
+    final partialFolder = folderPartial ? _parentOf(path) : null;
+    final checks = FileUndoChecks(
+      client,
+      engineFlags: _ref.read(engineFlagsProvider),
+      partial: folderPartial
+          ? (place) =>
+                place.remote.fs == r.fs &&
+                _parentOf(place.path) == partialFolder
+          : null,
+    );
     final history = _ref.read(undoHistoryProvider.notifier);
     final generation = history.generation;
     final old = (remote: r, path: path);
@@ -220,7 +269,13 @@ class FileOps {
     if (!identical(_client, client)) {
       throw RcloneException('operations/movefile', 'The engine changed.');
     }
-    final was = await _rename(r, path, newName, isDir: isDir);
+    final was = await _rename(
+      r,
+      path,
+      newName,
+      isDir: isDir,
+      folderPartial: folderPartial,
+    );
     if (!known) return;
     final item = await checks.arrival(
       old,
@@ -228,6 +283,8 @@ class FileOps {
       isDir: was?.isDir ?? isDir ?? false,
       size: was?.size,
       link: wasLink,
+      oldPartial: folderPartial,
+      arrivedPartial: folderPartial,
     );
     if (item != null && identical(_client, client)) {
       history.remember(UndoAction(rename: true, items: [item]), generation);
@@ -237,11 +294,25 @@ class FileOps {
   Future<String?> undoRename(
     UndoItem item, {
     required bool Function() valid,
+    FileUndoChecks? checks,
   }) async {
     final client = _clientFor('operations/movefile');
+    final folders = <(String, String)>{
+      if (item.arrivedPartial)
+        (item.arrived.remote.fs, _parentOf(item.arrived.path)),
+      if (item.oldPartial) (item.old.remote.fs, _parentOf(item.old.path)),
+    };
+    FileUndoChecks makeChecks() =>
+        checks?.fresh() ??
+        FileUndoChecks(
+          client,
+          engineFlags: _ref.read(engineFlagsProvider),
+          partial: (place) =>
+              folders.contains((place.remote.fs, _parentOf(place.path))),
+        );
     Future<void> checkAgain() async {
       // Looked at afresh each time: nothing is kept from the check before.
-      final why = await FileUndoChecks(client).canRestore(item);
+      final why = await makeChecks().canRestore(item);
       if (why != null || !valid() || !identical(_client, client)) {
         throw RcloneException(
           'operations/movefile',
@@ -264,12 +335,13 @@ class FileOps {
         isDir: item.record.isDir,
         checkAgain: checkAgain,
         renameOnly: item.arrived.remote.isDisk,
+        folderPartial: item.arrivedPartial || item.oldPartial,
       );
     } on RcloneException catch (error) {
       engineError = error.message;
     }
     if (engineError == null) return null;
-    final where = await FileUndoChecks(client).result(item, rename: true);
+    final where = await makeChecks().result(item, rename: true);
     return where == null ? null : [engineError, where].join(' ');
   }
 
@@ -281,6 +353,7 @@ class FileOps {
     bool? isDir,
     Future<void> Function()? checkAgain,
     bool renameOnly = false,
+    bool folderPartial = false,
   }) async {
     const method = 'operations/movefile';
     final client = _clientFor(method);
@@ -290,9 +363,69 @@ class FileOps {
     if (const {'', '.', '..'}.contains(newName) || newName.contains('/')) {
       throw RcloneException(method, '"$newName" cannot be used as a name.');
     }
-    final there = await RcApi(
-      client,
-    ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
+    if (folderPartial &&
+        (!isSafeS3NamePart(newName) || newName.contains('/'))) {
+      throw RcloneException(method, '"$newName" cannot be used as a name.');
+    }
+    final List<RcloneFile>? there;
+    if (folderPartial) {
+      final S3NameTaken oldTaken;
+      final S3NameTaken targetTaken;
+      try {
+        oldTaken = await _checkName(client, r, parent, oldName);
+        targetTaken = await _checkName(client, r, parent, newName);
+      } on S3UnsupportedNameException catch (e) {
+        throw RcloneException(method, e.message);
+      } catch (_) {
+        throw RcloneException(
+          method,
+          'Could not check whether the name is free.',
+        );
+      }
+      if (targetTaken != S3NameTaken.none) {
+        throw RcloneException(
+          method,
+          'A file or folder named "$newName" already exists here.',
+        );
+      }
+      if (oldTaken == S3NameTaken.none) {
+        throw RcloneException(
+          method,
+          'Could not check whether the name is free.',
+        );
+      }
+      RcloneFile? oldFile;
+      if (oldTaken == S3NameTaken.file || oldTaken == S3NameTaken.both) {
+        try {
+          final res = await RcApi(client).operations.send('operations/stat', {
+            'fs': r.fs,
+            'remote': path,
+            'opt': {'filesOnly': true},
+          });
+          final item = res['item'];
+          if (item is Map) {
+            oldFile = RcloneFile.fromJson(item.cast<String, dynamic>());
+          }
+        } catch (_) {
+          oldFile = null;
+        }
+        if (oldTaken == S3NameTaken.file && oldFile == null) {
+          throw RcloneException(
+            method,
+            'Could not check whether the name is free.',
+          );
+        }
+      }
+      there = [
+        ?oldFile,
+        if (oldTaken == S3NameTaken.folder || oldTaken == S3NameTaken.both)
+          RcloneFile(name: oldName, path: path, isDir: true, size: 0),
+      ];
+    } else {
+      there = await RcApi(
+        client,
+      ).operations.listOrNull(r.listFs, parent, opt: Remote.namesOpt);
+    }
     if (there == null) {
       throw RcloneException(
         method,
@@ -333,7 +466,9 @@ class FileOps {
         )
         .firstOrNull;
     if (isDir ?? kinds.contains(true)) {
-      final names = {for (final e in there) e.name};
+      final names = folderPartial
+          ? const <String>{}
+          : {for (final e in there) e.name};
       await _renameFolder(
         client,
         r,
@@ -342,6 +477,8 @@ class FileOps {
         newName,
         names,
         checkAgain: checkAgain,
+        folderPartial: folderPartial,
+        targetKnownFree: folderPartial,
       );
       return was;
     }
@@ -376,7 +513,13 @@ class FileOps {
         },
       ),
     );
-    if (await _stillCalled(client, r, path, newName)) {
+    if (await _stillCalled(
+      client,
+      r,
+      path,
+      newName,
+      folderPartial: folderPartial,
+    )) {
       throw RcloneException(
         method,
         'It was not renamed. There may be a file named "$newName" here by now, '
@@ -392,11 +535,16 @@ class FileOps {
     RcloneClient client,
     Remote r,
     String path,
-    String newName,
-  ) async {
+    String newName, {
+    bool folderPartial = false,
+  }) async {
     final ops = RcApi(client).operations;
     final oldName = path.substring(path.lastIndexOf('/') + 1);
     try {
+      if (folderPartial) {
+        final taken = await _checkName(client, r, _parentOf(path), oldName);
+        return taken == S3NameTaken.file || taken == S3NameTaken.both;
+      }
       if (oldName.toLowerCase() != newName.toLowerCase()) {
         return await ops.stat(r.fs, path) != null;
       }
@@ -430,6 +578,8 @@ class FileOps {
     String newName,
     Set<String> names, {
     Future<void> Function()? checkAgain,
+    bool folderPartial = false,
+    bool targetKnownFree = false,
   }) async {
     const method = 'sync/move';
     // The engine follows it, and would rename the folder that it leads to. Where
@@ -468,7 +618,21 @@ class FileOps {
       }
     }
     String at(String name) => folderFs(r, join(parent, name));
-    final inUse = await _answers(client, at(newName));
+    Future<bool> inUseNow() async {
+      if (!folderPartial) return _answers(client, at(newName));
+      try {
+        return await _checkName(client, r, parent, newName) != S3NameTaken.none;
+      } on S3UnsupportedNameException catch (e) {
+        throw RcloneException(method, e.message);
+      } catch (_) {
+        throw RcloneException(
+          method,
+          'Could not check whether the name is free.',
+        );
+      }
+    }
+
+    final inUse = folderPartial && targetKnownFree ? false : await inUseNow();
     if (inUse && newName.toLowerCase() != oldName.toLowerCase()) {
       throw RcloneException(
         method,
@@ -495,24 +659,42 @@ class FileOps {
         await _moveFolder(client, at(oldName), at(newName));
       } else {
         await _moveFolder(client, at(oldName), at(temp));
-        if (await _answers(client, at(newName))) {
+        if (await inUseNow()) {
           throw RcloneException(method, '"$newName" is still in use.');
         }
         await _moveFolder(client, at(temp), at(newName));
       }
     } on _LostJob catch (e) {
       // Not undone: two moves of one folder at a time could lose files.
-      final now = await _present(client, r, parent, candidates);
+      final now = await _present(
+        client,
+        r,
+        parent,
+        candidates,
+        folderPartial: folderPartial,
+      );
       throw RcloneException(method, '${e.message} ${_whereabouts(now)}'.trim());
     } catch (e) {
-      var now = await _present(client, r, parent, candidates);
+      var now = await _present(
+        client,
+        r,
+        parent,
+        candidates,
+        folderPartial: folderPartial,
+      );
       if (temp != null && (now == null || now.contains(temp))) {
         try {
           await _moveFolder(client, at(temp), at(oldName));
         } catch (_) {
           // The message below says where it is.
         }
-        now = await _present(client, r, parent, candidates);
+        now = await _present(
+          client,
+          r,
+          parent,
+          candidates,
+          folderPartial: folderPartial,
+        );
       }
       final why = _reason(e);
       if (now != null && now.length == 1 && now.single == oldName) {
@@ -524,12 +706,21 @@ class FileOps {
       );
     }
     if (inside != null) {
-      final lost = await folders.keep((
-        fs: r.fs,
-        path: join(parent, newName),
-      ), inside);
+      final lost = await folders.keep(
+        (fs: r.fs, path: join(parent, newName)),
+        inside,
+        nameTaken: folderPartial
+            ? (folder, name) => _checkName(client, r, folder, name)
+            : null,
+      );
       if (lost.isNotEmpty) {
-        final now = await _present(client, r, parent, candidates);
+        final now = await _present(
+          client,
+          r,
+          parent,
+          candidates,
+          folderPartial: folderPartial,
+        );
         if (now != null && !now.contains(newName)) {
           throw RcloneException(
             method,
@@ -546,7 +737,13 @@ class FileOps {
       await folders.removeEmpty(from);
     }
     // A move that skipped something still counts as a success for the engine.
-    final now = await _present(client, r, parent, candidates);
+    final now = await _present(
+      client,
+      r,
+      parent,
+      candidates,
+      folderPartial: folderPartial,
+    );
     if (now != null && now.contains(oldName)) {
       throw RcloneException(
         method,
@@ -705,8 +902,23 @@ class FileOps {
     RcloneClient client,
     Remote r,
     String parent,
-    List<String> candidates,
-  ) async {
+    List<String> candidates, {
+    bool folderPartial = false,
+  }) async {
+    if (folderPartial) {
+      try {
+        final out = <String>[];
+        for (final c in candidates) {
+          final taken = await _checkName(client, r, parent, c);
+          if (taken == S3NameTaken.folder || taken == S3NameTaken.both) {
+            out.add(c);
+          }
+        }
+        return out;
+      } catch (_) {
+        return null;
+      }
+    }
     try {
       final there = await RcApi(
         client,

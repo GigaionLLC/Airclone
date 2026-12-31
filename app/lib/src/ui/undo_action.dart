@@ -6,6 +6,7 @@ import '../state/disk_identity.dart';
 import '../state/disk_links.dart';
 import '../state/display_name.dart';
 import '../state/engine_controller.dart';
+import '../state/engine_flags.dart';
 import '../state/file_ops.dart';
 import '../state/file_undo.dart';
 import '../state/transfer_service.dart';
@@ -41,9 +42,24 @@ Future<void> undoFileAction(
     final transfers = wref.read(transferServiceProvider);
     // One for the whole action, so that a folder is listed once for all of it.
     final client = wref.read(engineControllerProvider).client!;
+    String folderOf(String path) {
+      final at = path.lastIndexOf('/');
+      return at < 0 ? '' : path.substring(0, at);
+    }
+
+    final partialFolders = <(String, String)>{
+      for (final item in action.items) ...[
+        if (item.arrivedPartial)
+          (item.arrived.remote.fs, folderOf(item.arrived.path)),
+        if (item.oldPartial) (item.old.remote.fs, folderOf(item.old.path)),
+      ],
+    };
     final checks = FileUndoChecks(
       client,
       links: DiskLinks(client, isLink: wref.read(linkCheckProvider)),
+      engineFlags: wref.read(engineFlagsProvider),
+      partial: (place) =>
+          partialFolders.contains((place.remote.fs, folderOf(place.path))),
     );
     for (final item in action.items) {
       if (!at.mounted) return;
@@ -52,7 +68,7 @@ Future<void> undoFileAction(
         why = !valid()
             ? 'The location or engine changed.'
             : action.rename
-            ? await files.undoRename(item, valid: valid)
+            ? await files.undoRename(item, valid: valid, checks: checks)
             : await transfers.undoMove(item, valid: valid, checks: checks);
       } catch (_) {
         why = 'Refresh both folders to check where the item is.';

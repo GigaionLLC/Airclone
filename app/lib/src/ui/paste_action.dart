@@ -14,11 +14,13 @@ import '../state/arranged_layout.dart';
 import '../state/browser_controller.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
+import '../state/engine_flags.dart';
 import '../state/file_undo.dart';
 import '../state/folder_outcome.dart';
 import '../state/name_conflict.dart';
 import '../state/paste_flow.dart';
 import '../state/replacement_check.dart';
+import '../state/s3_pager.dart';
 import '../state/transfer_service.dart';
 import 'commands/window_scope.dart';
 import 'copy_conflict_dialog.dart';
@@ -58,6 +60,7 @@ Future<void> pasteClipboardInto(
     destPath: dest.path,
     refreshPaneIndex: paneIndex,
     knownNames: dest.knownNames,
+    destinationPartial: dest.isBigFolderIncomplete,
   );
 }
 
@@ -71,6 +74,7 @@ Future<void> pasteClipboardIntoFolder(
   required String destPath,
   required int refreshPaneIndex,
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) async {
   final w = windowOf(context, ref);
   final clip = w.ref.read(clipboardControllerProvider);
@@ -84,6 +88,7 @@ Future<void> pasteClipboardIntoFolder(
     type: clip.isCut ? JobType.move : JobType.copy,
     refreshPaneIndex: refreshPaneIndex,
     knownNames: knownNames,
+    destinationPartial: destinationPartial,
   );
   if (ran && clip.isCut && w.context.mounted) {
     w.ref.read(clipboardControllerProvider.notifier).clear();
@@ -124,6 +129,7 @@ Future<bool> transferNamesIntoFolder(
   required JobType type,
   int? refreshPaneIndex,
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) => transferSourcesInto(
   context,
   ref,
@@ -133,6 +139,7 @@ Future<bool> transferNamesIntoFolder(
   type: type,
   refreshPaneIndex: refreshPaneIndex,
   knownNames: knownNames,
+  destinationPartial: destinationPartial,
 );
 
 /// Copies or moves everything in [sources] into [destPath] on [destRemote].
@@ -160,6 +167,7 @@ Future<bool> transferSourcesInto(
   required JobType type,
   int? refreshPaneIndex,
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) async {
   if (!ref.read(engineControllerProvider).isReady ||
       sources.every((s) => s.names.isEmpty)) {
@@ -175,7 +183,13 @@ Future<bool> transferSourcesInto(
     return false;
   }
   return _whileBusy(w, () async {
-    final dest = await _destination(w, destRemote, destPath);
+    final dest = await _destination(
+      w,
+      destRemote,
+      destPath,
+      partial: destinationPartial,
+      names: [for (final s in sources) ...s.names, ...?knownNames],
+    );
     if (dest == null) return false;
     (knownNames ?? const []).forEach(dest.take);
     final svc = w.ref.read(transferServiceProvider);
@@ -226,13 +240,33 @@ Future<bool> transferSourcesInto(
         }
       }
       if (!w.context.mounted) return false;
-      final plan = await dest.plan(
-        w.context,
-        names,
-        keepBoth: sameFolder,
-        doing: doing,
-        kindsOf: (names) => _kindsOf(w, s, names),
-      );
+      List<PastePlan>? plan;
+      try {
+        plan = await dest.plan(
+          w.context,
+          names,
+          keepBoth: sameFolder,
+          doing: doing,
+          kindsOf: (names) => _kindsOf(
+            w,
+            s,
+            names,
+            partialSource: destinationPartial && fromHere.contains(s),
+          ),
+        );
+      } on S3UnsupportedNameException catch (e) {
+        if (w.context.mounted) _say(w.context, e.message);
+        return false;
+      } on S3PagingException {
+        if (w.context.mounted) {
+          _say(
+            w.context,
+            "Couldn't check the destination folder, so nothing was "
+            'copied — check the connection and try again.',
+          );
+        }
+        return false;
+      }
       if (plan == null || !w.context.mounted) return false;
       for (final step in plan) {
         // Gone from there since, or it would have another name.
@@ -271,6 +305,8 @@ Future<bool> transferSourcesInto(
         dstPath: joinPath(destPath, step.dst),
         type: type,
         replaces: replaces,
+        sourcePartial: destinationPartial && fromHere.contains(from),
+        destinationPartial: destinationPartial,
         onArrival: move && !replaces ? finishMove : null,
         approval: approval,
       );
@@ -477,12 +513,50 @@ askWhereToWrite(
 Future<Map<String, bool>> _kindsOf(
   WindowScope w,
   TransferSource source,
-  List<String> names,
-) async {
+  List<String> names, {
+  bool partialSource = false,
+}) async {
   final client = w.ref.read(engineControllerProvider).client;
   if (client == null) return const {};
   final ops = RcApi(client).operations;
   final wanted = names.toSet();
+  if (source.remote.type == 's3' &&
+      !source.remote.temporary &&
+      !source.remote.isLocal &&
+      !source.remote.fs.startsWith(':') &&
+      !source.remote.fs.contains(',')) {
+    try {
+      final target = s3FolderTarget(source.parentPath);
+      if (target != null) {
+        final result = <String, bool>{};
+        await withS3Pager(
+          client,
+          source.remote,
+          engineFlags: w.ref.read(engineFlagsProvider),
+          work: (pager) async {
+            for (final n in wanted) {
+              final taken = await pager.nameTaken(
+                target.bucket,
+                target.prefix,
+                n,
+              );
+              if (taken == S3NameTaken.none) continue;
+              result[n] = taken == S3NameTaken.folder;
+            }
+          },
+        );
+        return result;
+      }
+    } catch (_) {
+      if (partialSource) {
+        throw const S3PagingException('could not check source kinds');
+      }
+      // A plain S3 source that the direct client cannot read falls back to
+      // operations/stat below; a partial source never lists its parent.
+    }
+  } else if (partialSource) {
+    throw const S3PagingException('could not check source kinds');
+  }
   try {
     if (wanted.length > 4) {
       final all = await ops.listOrNull(
@@ -530,13 +604,25 @@ Future<Destination?> _destination(
   Remote remote,
   String path, {
   bool mayBeNew = false,
+  bool partial = false,
+  Iterable<String> names = const [],
 }) async {
-  final there = await Destination.read(
-    w.ref.read,
-    remote,
-    path,
-    mayBeNew: mayBeNew,
-  );
+  Destination? there;
+  try {
+    there = await Destination.read(
+      w.ref.read,
+      remote,
+      path,
+      mayBeNew: mayBeNew,
+      partial: partial,
+      names: names,
+    );
+  } on S3UnsupportedNameException catch (e) {
+    if (w.context.mounted) _say(w.context, e.message);
+    return null;
+  } catch (_) {
+    there = null;
+  }
   if (!w.context.mounted) return null;
   if (there == null) {
     _say(
@@ -662,7 +748,7 @@ extension on Destination {
       here = {...here, ...await kindsOf(unknown)};
       if (!context.mounted) return null;
     }
-    return planPaste(
+    var planned = planPaste(
       names,
       taken,
       choice,
@@ -674,5 +760,49 @@ extension on Destination {
           if (isFolder) name,
       },
     );
+    if (partial && planned.isNotEmpty) {
+      try {
+        final fixed = <PastePlan>[];
+        for (final step in planned) {
+          var dst = step.dst;
+          if (dst != step.src) {
+            var exists = await existsOnServer(dst);
+            if (exists) {
+              final isFolder =
+                  here[step.src] ??
+                  (await kindsOf([step.src]))[step.src] ??
+                  false;
+              for (var i = 2; ; i++) {
+                final candidate = numberedName(step.src, i, isFolder: isFolder);
+                if (planned.any(
+                  (p) => canonicalName(p.dst) == canonicalName(candidate),
+                )) {
+                  continue;
+                }
+                if (await existsOnServer(candidate)) continue;
+                dst = candidate;
+                break;
+              }
+            }
+          }
+          takeForThis(dst);
+          fixed.add((src: step.src, dst: dst));
+        }
+        planned = fixed;
+      } on S3UnsupportedNameException catch (e) {
+        if (context.mounted) _say(context, e.message);
+        return null;
+      } catch (_) {
+        if (context.mounted) {
+          _say(
+            context,
+            "Couldn't check the destination folder, so nothing was "
+            'copied — check the connection and try again.',
+          );
+        }
+        return null;
+      }
+    }
+    return planned;
   }
 }

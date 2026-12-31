@@ -7,6 +7,7 @@ import '../ui/preview_bytes.dart' show readObject;
 import 'name_conflict.dart';
 import 'remote_nature.dart';
 import 'same_place.dart' show Place, splitOff;
+import 's3_pager.dart' show S3NameTaken;
 
 /// A small file that keeps a new folder where the storage has no folders, only
 /// files with long names. It goes wherever its folder goes, like any other file.
@@ -211,7 +212,18 @@ class BucketFolders {
   static const _isFile = 'There is a file with this name already.';
 
   /// Whether there is a file at [at], and no folder with the same name.
-  Future<bool> _hasFile(Place at) async {
+  Future<bool> _hasFile(
+    Place at, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
+    if (nameTaken != null) {
+      final (:folder, :name) = splitOff(at);
+      try {
+        return await nameTaken(folder.path, name) == S3NameTaken.file;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       if ((await _ops.stat(at.fs, at.path))?.isDir ?? true) return false;
       // Some remotes can have both, and show the file.
@@ -228,8 +240,27 @@ class BucketFolders {
 
   /// Whether what is at [at] is a folder, or null when nothing is there. A server
   /// can need a moment to show what was made. True when the engine does not say.
-  Future<bool?> _isFolder(Place at) async {
+  Future<bool?> _isFolder(
+    Place at, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
     const waits = [Duration(milliseconds: 400), Duration(milliseconds: 1200)];
+    if (nameTaken != null) {
+      final (:folder, :name) = splitOff(at);
+      for (var i = 0; ; i++) {
+        try {
+          final taken = await nameTaken(folder.path, name);
+          if (taken == S3NameTaken.folder) return true;
+          if (taken == S3NameTaken.file || taken == S3NameTaken.both) {
+            return false;
+          }
+        } catch (_) {
+          throw _failed('Could not check whether the name is free.');
+        }
+        if (i == waits.length) return null;
+        await Future<void>.delayed(waits[i]);
+      }
+    }
     for (var i = 0; ; i++) {
       try {
         final said = await _ops.send('operations/stat', {
@@ -252,17 +283,22 @@ class BucketFolders {
   /// Makes the folder [place], and throws when it is not there afterwards. The
   /// engine's word is not enough: it also calls it a success when a server that
   /// may only be read has done nothing.
-  Future<void> make(Place place) async {
+  Future<void> make(
+    Place place, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
     final at = await _hasBuckets(place.fs) ? await _down(place) : place;
     final bucket = at.path.isEmpty ? null : await bucketIn(splitOff(at).folder);
     try {
       if (bucket == null && await needsKeeper(at)) {
-        await _putKeeper(at);
+        await _putKeeper(at, nameTaken: nameTaken);
       } else {
         await _ops.mkdir(at.fs, at.path);
       }
     } on RcloneException catch (e) {
-      if (bucket == null && !_isUnreachable(e.message) && await _hasFile(at)) {
+      if (bucket == null &&
+          !_isUnreachable(e.message) &&
+          await _hasFile(at, nameTaken: nameTaken)) {
         throw _failed(_isFile);
       }
       throw _failed(
@@ -271,9 +307,11 @@ class BucketFolders {
             : bucketTrouble(bucket, e.message),
       );
     }
-    if (await _isFolder(at) case final isFolder?) {
+    if (await _isFolder(at, nameTaken: nameTaken) case final isFolder?) {
       // A server can call it a success where a file has the name.
-      if (!isFolder && await _hasFile(at)) throw _failed(_isFile);
+      if (!isFolder && await _hasFile(at, nameTaken: nameTaken)) {
+        throw _failed(_isFile);
+      }
       return;
     }
     throw _failed(
@@ -286,19 +324,42 @@ class BucketFolders {
     );
   }
 
-  Future<void> _putKeeper(Place at) async {
-    final there = await _ops.stat(at.fs, at.path);
-    if (there != null) {
-      if (there.isDir) return;
-      throw _failed(_isFile);
+  Future<void> _putKeeper(
+    Place at, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
+    final path = '${at.path}/$kFolderKeeper';
+    if (nameTaken != null) {
+      final (:folder, :name) = splitOff(at);
+      final S3NameTaken there;
+      final S3NameTaken keeper;
+      try {
+        there = await nameTaken(folder.path, name);
+        if (there == S3NameTaken.file || there == S3NameTaken.both) {
+          throw _failed(_isFile);
+        }
+        if (there == S3NameTaken.folder) return;
+        // Asked for by itself: it may be somebody's.
+        keeper = await nameTaken(at.path, kFolderKeeper);
+      } on RcloneException {
+        rethrow;
+      } catch (_) {
+        throw _failed('Could not check whether the name is free.');
+      }
+      if (keeper != S3NameTaken.none) return;
+    } else {
+      final there = await _ops.stat(at.fs, at.path);
+      if (there != null) {
+        if (there.isDir) return;
+        throw _failed(_isFile);
+      }
+      // Asked for by itself: it may be somebody's.
+      if (await _ops.stat(at.fs, path) != null) return;
     }
     final client = _client;
     if (client is! ObjectUploader) {
       throw _failed("This storage can't keep an empty folder.");
     }
-    final path = '${at.path}/$kFolderKeeper';
-    // Asked for by itself: it may be somebody's.
-    if (await _ops.stat(at.fs, path) != null) return;
     final bytes = utf8.encode(kFolderKeeperText);
     await (client as ObjectUploader).putObject(
       at.fs,
@@ -360,7 +421,11 @@ class BucketFolders {
 
   /// Makes those of [folders] that did not get to [at] because they are empty.
   /// An empty path is [at] itself. Returns the ones that could not be made.
-  Future<List<String>> keep(Place at, Iterable<String> folders) async {
+  Future<List<String>> keep(
+    Place at,
+    Iterable<String> folders, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
     var there = <String>{};
     try {
       there = {...await foldersIn(at)};
@@ -383,7 +448,10 @@ class BucketFolders {
       while (next < missing.length) {
         final f = missing[next++];
         try {
-          await make((fs: at.fs, path: f.isEmpty ? at.path : '${at.path}/$f'));
+          await make((
+            fs: at.fs,
+            path: f.isEmpty ? at.path : '${at.path}/$f',
+          ), nameTaken: nameTaken);
         } catch (_) {
           failed.add(f);
         }

@@ -70,6 +70,9 @@ class LinuxFolderMessage extends ConsumerWidget {
           ],
         );
       case LinuxFolderState.empty:
+        if (at == s.path && s.isBigFolderIncomplete) {
+          return const SizedBox();
+        }
         final locked = at == s.path ? s.hiddenUndecryptable : 0;
         return LinuxMessage(
           glyph: locked > 0 ? Glyph.encrypt : Glyph.folder,

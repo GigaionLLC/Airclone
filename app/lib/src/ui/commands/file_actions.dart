@@ -83,6 +83,8 @@ Future<void> previewEntry(
     loc.visibleSiblings.indexOf(loc.file),
     // The unfiltered listing, for the subtitle files beside a video.
     allSiblings: loc.siblings,
+    parentIncomplete:
+        state.isBigFolderIncomplete && loc.parentPath == state.path,
     onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
     onShows: (f) => last = f,
   );
@@ -167,6 +169,7 @@ Future<bool> transferGroups(
   required String destPath,
   required JobType type,
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) => transferSourcesInto(
   context,
   ref,
@@ -178,6 +181,7 @@ Future<bool> transferGroups(
   destPath: destPath,
   type: type,
   knownNames: knownNames,
+  destinationPartial: destinationPartial,
 );
 
 /// Stage [groups] on the clipboard for a later paste, each with the folder it is
@@ -297,7 +301,15 @@ Future<void> renameEntry(
     "Couldn't rename ${displayName(f.name)}",
     () => ref
         .read(fileOpsProvider)
-        .rename(remote, loc.path, name, isDir: f.isDir, recordUndo: true),
+        .rename(
+          remote,
+          loc.path,
+          name,
+          isDir: f.isDir,
+          recordUndo: true,
+          folderPartial:
+              state.isBigFolderIncomplete && loc.parentPath == state.path,
+        ),
     reason: !plain
         ? null
         : (e) => name.contains('/')
@@ -397,6 +409,7 @@ Future<void> transferSelectionToOther(
     destPath: to.openFolder,
     type: type,
     knownNames: to.knownNamesIn(to.openFolder),
+    destinationPartial: to.isBigFolderIncomplete && to.openFolder == to.path,
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes
@@ -525,6 +538,8 @@ Future<void> duplicateGroups(
   // Taken now: another tab may be in front before the remote has answered.
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
+  final pane = w.ref.read(paneProvider(index));
+  final partial = pane.isBigFolderIncomplete && pane.remote == remote;
   for (final g in outermostGroups(groups)) {
     if (!w.context.mounted) return;
     final ran = await transferNamesIntoFolder(
@@ -536,6 +551,7 @@ Future<void> duplicateGroups(
       destRemote: remote,
       destPath: g.parentPath,
       type: JobType.copy,
+      destinationPartial: partial && g.parentPath == pane.path,
     );
     if (ran) await ctrl.reloadFolders([g.parentPath], tab: tab);
   }
@@ -568,6 +584,7 @@ Future<void> pasteInto(
     destPath: dstPath,
     type: moves ? JobType.move : JobType.copy,
     knownNames: state.knownNamesIn(dstPath),
+    destinationPartial: state.isBigFolderIncomplete && dstPath == state.path,
   );
   if (!ran || !w.context.mounted) return;
   final touched = [dstPath];
@@ -737,6 +754,7 @@ Future<void> dropOnto(
   Remote dstRemote,
   String dstPath, {
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) async {
   if (!ref.read(engineControllerProvider).isReady) return;
   final sameRemote = data.remote == dstRemote;
@@ -768,6 +786,7 @@ Future<void> dropOnto(
     type: JobType.copy,
     refreshPaneIndex: index,
     knownNames: knownNames,
+    destinationPartial: destinationPartial,
   );
 }
 
@@ -777,8 +796,9 @@ Future<void> uploadLocal(
   WidgetRef ref,
   List<String> paths,
   Remote dst,
-  String dstPath,
-) async {
+  String dstPath, {
+  bool destinationPartial = false,
+}) async {
   if (!ref.read(engineControllerProvider).isReady) return;
   // One drop can carry paths from several folders, and each gets its own
   // question. The ordinary case, a drag out of a single Explorer window, is one
@@ -827,6 +847,7 @@ Future<void> uploadLocal(
     destRemote: dst,
     destPath: dstPath,
     type: JobType.copy,
+    destinationPartial: destinationPartial,
   );
 }
 

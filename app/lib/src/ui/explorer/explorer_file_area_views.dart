@@ -323,6 +323,18 @@ extension _Drawing on _ExplorerFileAreaState {
     }
     final c = AircloneTheme.of(context);
     final filtered = s.filter.trim().isNotEmpty;
+    if (s.isBigFolderIncomplete) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.x5),
+          child: Text(
+            filtered ? 'No loaded files match' : 'No loaded files to show',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        ),
+      );
+    }
     // "Empty" would be false over a crypt remote with the wrong key.
     if (s.hiddenUndecryptable > 0 && !filtered) {
       return Center(

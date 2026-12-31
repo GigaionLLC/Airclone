@@ -17,6 +17,7 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'bucket_folders.dart';
 import 'diagnostics.dart';
 import 'disk_identity.dart';
+import 'engine_flags.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
@@ -31,6 +32,7 @@ import 'leftovers.dart';
 import 'name_conflict.dart';
 import 'old_copies.dart';
 import 'replacement_check.dart';
+import 's3_pager.dart';
 import 'same_place.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
@@ -64,6 +66,11 @@ class TransferService {
 
   final Ref _ref;
 
+  static String _folderOf(String path) {
+    final at = path.lastIndexOf('/');
+    return at < 0 ? '' : path.substring(0, at);
+  }
+
   Future<String?> undoMove(
     UndoItem item, {
     required bool Function() valid,
@@ -78,6 +85,8 @@ class TransferService {
       dstRemote: item.old.remote,
       dstPath: item.old.path,
       type: JobType.move,
+      sourcePartial: item.arrivedPartial,
+      destinationPartial: item.oldPartial,
       restore: item,
       validRestore: valid,
       undoChecks: checks,
@@ -87,7 +96,20 @@ class TransferService {
     if (job.status == JobStatus.success) return null;
     if (!valid()) return 'The location or engine changed.';
     if (job.status == JobStatus.canceled) {
-      final where = await FileUndoChecks(client).result(item, rename: false);
+      final folders = <(String, String)>{
+        if (item.arrivedPartial)
+          (item.arrived.remote.fs, _folderOf(item.arrived.path)),
+        if (item.oldPartial) (item.old.remote.fs, _folderOf(item.old.path)),
+      };
+      final fresh =
+          checks?.fresh() ??
+          FileUndoChecks(
+            client,
+            engineFlags: _ref.read(engineFlagsProvider),
+            partial: (place) =>
+                folders.contains((place.remote.fs, _folderOf(place.path))),
+          );
+      final where = await fresh.result(item, rename: false);
       return where == null ? null : 'Stopped. $where';
     }
     return job.error ?? 'The item could not be put back.';
@@ -131,6 +153,8 @@ class TransferService {
     required String dstPath,
     required JobType type,
     bool replaces = false,
+    bool sourcePartial = false,
+    bool destinationPartial = false,
     void Function(UndoItem?)? onArrival,
     UndoItem? restore,
     bool Function()? validRestore,
@@ -184,15 +208,47 @@ class TransferService {
       }
       final attempt = _attemptOf(job.id);
       final write = _begins(job.id, attempt, [(from: from, to: to)]);
-      // Learn whether the source is a directory.
-      var isDir = false;
+      // Learn whether the source is a directory. A partial S3 source only
+      // stats as a file (filesOnly), never listing its big parent.
+      var isDir = restore?.record.isDir ?? false;
       RcloneFile? item;
-      try {
-        item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
-        if (item?.isDir ?? false) isDir = true;
-      } catch (_) {
-        // If stat fails, fall back to the directory-safe sync path.
-        isDir = true;
+      if (restore != null) {
+        if (!isDir) {
+          try {
+            final res = await RcApi(client).operations.send('operations/stat', {
+              'fs': srcRemote.fs,
+              'remote': srcPath,
+              'opt': {'filesOnly': true},
+            });
+            final raw = res['item'];
+            if (raw is Map) {
+              item = RcloneFile.fromJson(raw.cast<String, dynamic>());
+            }
+          } catch (_) {}
+        }
+      } else if (sourcePartial) {
+        try {
+          final res = await RcApi(client).operations.send('operations/stat', {
+            'fs': srcRemote.fs,
+            'remote': srcPath,
+            'opt': {'filesOnly': true},
+          });
+          final raw = res['item'];
+          if (raw is Map) {
+            item = RcloneFile.fromJson(raw.cast<String, dynamic>());
+          }
+          isDir = item == null;
+        } catch (_) {
+          isDir = true;
+        }
+      } else {
+        try {
+          item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
+          if (item?.isDir ?? false) isDir = true;
+        } catch (_) {
+          // If stat fails, fall back to the directory-safe sync path.
+          isDir = true;
+        }
       }
       final link = isMove || isDir
           ? null
@@ -208,8 +264,21 @@ class TransferService {
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
+      final hugeFolders = <(String, String)>{
+        if (sourcePartial) (srcRemote.fs, _folderOf(srcPath)),
+        if (destinationPartial) (dstRemote.fs, _folderOf(dstPath)),
+      };
+      bool isHuge(String fs, String folder) =>
+          hugeFolders.contains((fs, folder));
       final one = link == null
-          ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
+          ? await _isItself(
+              client,
+              from,
+              to,
+              isDir: isDir,
+              replaces: replaces,
+              isHuge: hugeFolders.isEmpty ? null : isHuge,
+            )
           : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
       if (one != null) {
         jobs.markDone(job.id, JobStatus.failed, error: one);
@@ -235,6 +304,16 @@ class TransferService {
         }
       }
       final folders = BucketFolders(client);
+      Future<S3NameTaken> Function(String folder, String name)?
+      destinationNameTaken() => destinationPartial
+          ? (folder, name) => s3NameTaken(
+              client: client,
+              remote: dstRemote,
+              folder: folder,
+              name: name,
+              engineFlags: _ref.read(engineFlagsProvider),
+            )
+          : null;
       final keepsEmpty =
           isDir && (isMove || await folders.holdsEmpty(dstRemote.fs));
       // Object storage gets the files alone. Read before: a move removes the empty
@@ -333,7 +412,21 @@ class TransferService {
 
       final UndoPlace source = (remote: srcRemote, path: srcPath);
       final UndoPlace target = (remote: dstRemote, path: dstPath);
-      final checks = undoChecks ?? FileUndoChecks(client, links: links);
+      final partialFolders = <(String, String)>{
+        if (sourcePartial) (srcRemote.fs, _folderOf(srcPath)),
+        if (destinationPartial) (dstRemote.fs, _folderOf(dstPath)),
+      };
+      final checks =
+          undoChecks ??
+          FileUndoChecks(
+            client,
+            links: links,
+            engineFlags: _ref.read(engineFlagsProvider),
+            partial: (place) => partialFolders.contains((
+              place.remote.fs,
+              _folderOf(place.path),
+            )),
+          );
       // A move that replaces nothing has proof of its arrival in its success, so
       // nothing is listed here. Only a folder that is already there has to be
       // known: the move would go into it.
@@ -364,6 +457,8 @@ class TransferService {
               isDir: isDir,
               size: item?.size,
               link: wasLink,
+              oldPartial: sourcePartial,
+              arrivedPartial: destinationPartial,
             );
           }
           return why;
@@ -407,6 +502,8 @@ class TransferService {
               mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
                   ? (dstRemote, dstPath)
                   : null,
+              destinationPartial: destinationPartial,
+              nameTaken: destinationNameTaken(),
             );
             if (error != null) {
               return mayLose
@@ -458,7 +555,12 @@ class TransferService {
             }
             // Without a number the files have to say it.
             return !forgotten && files != null ||
-                    await _notThere(client, linked ?? where, isMove: isMove)
+                    await _notThere(
+                      client,
+                      linked ?? where,
+                      isMove: isMove,
+                      sourcePartial: sourcePartial,
+                    )
                 ? _thereByNow(isMove)
                 : null;
           });
@@ -578,7 +680,17 @@ class TransferService {
   }
 
   SamePlace? _known;
-  SamePlace _places(RcloneClient client) {
+  SamePlace _places(
+    RcloneClient client, {
+    bool Function(String fs, String folder)? isHuge,
+  }) {
+    if (isHuge != null) {
+      return SamePlace(
+        client,
+        identity: _ref.read(diskIdentityProvider),
+        isHuge: isHuge,
+      );
+    }
     final known = _known;
     return known != null && identical(known.client, client)
         ? known
@@ -720,18 +832,30 @@ class TransferService {
     required bool replaces,
     bool filtered = false,
     bool byName = true,
+    bool Function(String fs, String folder)? isHuge,
   }) async {
-    final places = _places(client);
-    if (isDir
-        ? await places.isOneFolder(from, to, trusts: false)
-        : await places.isOneFile(from, to, compare: replaces, trusts: false)) {
-      return 'The source and the destination are the same '
-          '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
+    final places = _places(client, isHuge: isHuge);
+    try {
+      if (isDir
+          ? await places.isOneFolder(from, to, trusts: false)
+          : await places.isOneFile(
+              from,
+              to,
+              compare: replaces,
+              trusts: false,
+            )) {
+        return 'The source and the destination are the same '
+            '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
+      }
+      return isDir &&
+              !filtered &&
+              await places.isInside(to, from, byName: byName)
+          ? 'The destination is inside the folder itself, under another name. '
+                'Nothing was changed.'
+          : null;
+    } on SamePlaceUnknown catch (e) {
+      return e.message;
     }
-    return isDir && !filtered && await places.isInside(to, from, byName: byName)
-        ? 'The destination is inside the folder itself, under another name. '
-              'Nothing was changed.'
-        : null;
   }
 
   /// Why a transfer that deletes cannot go on, or null when it can: a link to a
@@ -1682,10 +1806,24 @@ class TransferService {
     RcloneClient client,
     Map<String, String> where, {
     required bool isMove,
+    bool sourcePartial = false,
   }) async {
     final ops = RcApi(client).operations;
     try {
-      final from = await ops.stat(where['srcFs']!, where['srcRemote']!);
+      RcloneFile? from;
+      if (sourcePartial) {
+        final res = await ops.send('operations/stat', {
+          'fs': where['srcFs']!,
+          'remote': where['srcRemote']!,
+          'opt': {'filesOnly': true},
+        });
+        final raw = res['item'];
+        if (raw is Map) {
+          from = RcloneFile.fromJson(raw.cast<String, dynamic>());
+        }
+      } else {
+        from = await ops.stat(where['srcFs']!, where['srcRemote']!);
+      }
       if (from == null || isMove) return from != null;
       final to = await ops.stat(where['dstFs']!, where['dstRemote']!);
       return to != null &&
@@ -1702,8 +1840,23 @@ class TransferService {
   Future<bool> _folderIsThere(
     RcloneClient client,
     Remote remote,
-    String path,
-  ) async {
+    String path, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
+    if (nameTaken != null) {
+      try {
+        final slash = path.lastIndexOf('/');
+        final folder = slash < 0 ? '' : path.substring(0, slash);
+        final name = path.substring(slash + 1);
+        if (await nameTaken(folder, name) != S3NameTaken.none) return true;
+        await BucketFolders(
+          client,
+        ).make((fs: remote.fs, path: path), nameTaken: nameTaken);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     final ops = RcApi(client).operations;
     try {
       if (await ops.stat(remote.fs, path) != null) return true;
@@ -1732,6 +1885,8 @@ class TransferService {
     required bool replaces,
     (Remote, String)? mayBeMissing,
     (Place, List<String>)? arrives,
+    bool destinationPartial = false,
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
   }) async {
     if (error != null) {
       return error.contains('immutable file modified')
@@ -1741,9 +1896,18 @@ class TransferService {
     }
     final folders = BucketFolders(client);
     final lost = switch ((arrives, mayBeMissing)) {
-      ((final to, final all), _) => await folders.keep(to, all),
+      ((final to, final all), _) => await folders.keep(
+        to,
+        all,
+        nameTaken: nameTaken,
+      ),
       (_, (final remote, final path))
-          when !await _folderIsThere(client, remote, path) =>
+          when !await _folderIsThere(
+            client,
+            remote,
+            path,
+            nameTaken: nameTaken,
+          ) =>
         const [''],
       _ => const <String>[],
     };

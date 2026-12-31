@@ -192,6 +192,7 @@ extension _Dragging on _LinuxFileAreaState {
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
       knownNames: s.knownNamesIn(target.path),
+      destinationPartial: s.isBigFolderIncomplete && target.path == s.path,
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }

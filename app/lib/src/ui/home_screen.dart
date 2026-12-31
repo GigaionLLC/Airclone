@@ -347,6 +347,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       start < 0 ? 0 : start,
       // Unfiltered, for the subtitle files beside a video.
       allSiblings: st.entries,
+      parentIncomplete: st.isBigFolderIncomplete,
       onChanged: () => ctrl.refresh(tab: tab),
     );
   }
@@ -393,7 +394,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       "Couldn't rename ${displayName(f.name)}",
       () => ref
           .read(fileOpsProvider)
-          .rename(st.remote!, f.path, name, isDir: f.isDir, recordUndo: true),
+          .rename(
+            st.remote!,
+            f.path,
+            name,
+            isDir: f.isDir,
+            recordUndo: true,
+            folderPartial: st.isBigFolderIncomplete,
+          ),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     await ctrl.refresh(tab: tab);
