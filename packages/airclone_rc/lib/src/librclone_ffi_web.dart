@@ -32,6 +32,13 @@ String defaultLibrclonePath() => '';
 /// the web build on its own branch without a `kIsWeb` test at the call site.
 bool librcloneLibraryAvailable() => false;
 
+/// The browser has no native engine or environment to resolve a config from;
+/// only an explicit path could apply, and there is no library to hand it to.
+String? librcloneConfigPath({
+  String? configPath,
+  Map<String, String>? environment,
+}) => configPath;
+
 /// Thrown for a catastrophic FFI/worker failure. Retained on web so the shared
 /// `catch (e) on LibrcloneFfiException` clauses still compile.
 class LibrcloneFfiException implements Exception {

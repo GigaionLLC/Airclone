@@ -368,6 +368,130 @@ void main() {
     expect(fake.requests, hasLength(1));
   });
 
+  Future<void> expectSilentFallback({
+    required _PagingClient client,
+    required String path,
+  }) async {
+    final container = _container(client);
+    addTearDown(container.dispose);
+    final ctrl = container.read(browserAProvider.notifier);
+    unawaited(ctrl.open(_s3, path: path));
+    await _until(
+      () => container
+          .read(browserAProvider)
+          .entries
+          .any((e) => e.name == 'fallback.txt'),
+    );
+    final s = container.read(browserAProvider);
+    expect(s.error, isNull);
+    expect(s.loading, isFalse);
+    expect(s.bigFolder, isNull);
+    expect(client.configGets, 1);
+    expect(client.listCalls, greaterThanOrEqualTo(2));
+    expect(client.stops, isNotEmpty);
+  }
+
+  test('a direct listing 301 falls back to the normal listing', () async {
+    fake.put('b', 'x.txt', [1]);
+    fake.intercept = (r, bucket, key) async {
+      r.response
+        ..statusCode = 301
+        ..headers.set('location', 'http://other.invalid/b');
+      return true;
+    };
+    final client = _PagingClient(
+      _cfg(fake),
+      inlineAfterFirst: [
+        {
+          'Name': 'fallback.txt',
+          'Path': 'b/fallback.txt',
+          'IsDir': false,
+          'Size': 4,
+        },
+      ],
+    );
+    await expectSilentFallback(client: client, path: 'b');
+    expect(fake.requests, hasLength(1));
+  });
+
+  test('a wrong host style falls back to the normal listing', () async {
+    fake.put('bigb', 'x.txt', [1]);
+    var sawVirtualHost = false;
+    fake.intercept = (r, bucket, key) async {
+      // This server only accepts path style; the pager sends virtual host
+      // (bigb.localhost) for this AWS config, so refuse it.
+      if (r.headers.host?.startsWith('bigb.') ?? false) {
+        sawVirtualHost = true;
+        r.response
+          ..statusCode = 400
+          ..headers.contentType = ContentType('application', 'xml')
+          ..write('<Error><Code>InvalidHostStyle</Code></Error>');
+        return true;
+      }
+      return false;
+    };
+    final client = _PagingClient(
+      _cfg(
+        fake,
+        provider: 'AWS',
+        extra: {'endpoint': 'http://localhost:${fake.port}'},
+      ),
+      inlineAfterFirst: [
+        {
+          'Name': 'fallback.txt',
+          'Path': 'bigb/fallback.txt',
+          'IsDir': false,
+          'Size': 4,
+        },
+      ],
+    );
+    await expectSilentFallback(client: client, path: 'bigb');
+    expect(
+      sawVirtualHost,
+      isTrue,
+      reason: 'the direct pager tried its virtual-host URL',
+    );
+  });
+
+  test('a direct listing TLS error falls back to the normal listing', () async {
+    fake.put('b', 'x.txt', [1]);
+    final client = _PagingClient(
+      _cfg(fake, extra: {'endpoint': 'https://127.0.0.1:${fake.port}'}),
+      inlineAfterFirst: [
+        {
+          'Name': 'fallback.txt',
+          'Path': 'b/fallback.txt',
+          'IsDir': false,
+          'Size': 4,
+        },
+      ],
+    );
+    await expectSilentFallback(client: client, path: 'b');
+  });
+
+  test('a direct listing timeout falls back to the normal listing', () async {
+    final saved = s3PageRequestTimeout;
+    s3PageRequestTimeout = const Duration(milliseconds: 30);
+    addTearDown(() => s3PageRequestTimeout = saved);
+    fake.put('b', 'x.txt', [1]);
+    fake.intercept = (r, bucket, key) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      return true;
+    };
+    final client = _PagingClient(
+      _cfg(fake),
+      inlineAfterFirst: [
+        {
+          'Name': 'fallback.txt',
+          'Path': 'b/fallback.txt',
+          'IsDir': false,
+          'Size': 4,
+        },
+      ],
+    );
+    await expectSilentFallback(client: client, path: 'b');
+  });
+
   test(
     'scrolling more completes the folder and clears the partial state',
     () async {

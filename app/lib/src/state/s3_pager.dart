@@ -108,114 +108,363 @@ void checkS3NameParts(String path) {
 /// name there, hence [both].
 enum S3NameTaken { none, file, folder, both }
 
-const Set<String> _knownProviders = {
-  'AWS',
-  'Alibaba',
-  'ArvanCloud',
-  'Autonomys',
-  'BizflyCloud',
-  'Cellar',
-  'Ceph',
-  'ChinaMobile',
-  'Cloudflare',
-  'Cubbit',
-  'DigitalOcean',
-  'Dreamhost',
-  'Exaba',
+/// A provider's effective rclone S3 quirks (from backend/s3/provider/*.yaml).
+class _S3ProviderQuirks {
+  const _S3ProviderQuirks({
+    required this.pathStyle,
+    required this.listVersion,
+    required this.listUrlEncode,
+  });
+
+  /// rclone's provider quirk force_path_style == true. Providers without it
+  /// use virtual-host addressing even when the config writes true.
+  final bool pathStyle;
+
+  /// rclone's provider list_version quirk, or 2 when it has none.
+  final int listVersion;
+
+  /// rclone's provider list_url_encode quirk, or true when it has none.
+  final bool listUrlEncode;
+}
+
+const _S3ProviderQuirks _otherQuirks = _S3ProviderQuirks(
+  pathStyle: true,
+  listVersion: 1,
+  listUrlEncode: false,
+);
+
+/// Provider quirks across the four engines Airclone supports (1.73.5 to
+/// 1.76.1). A provider's quirks are the same in every version that has it;
+/// only which versions know it differs (see [_providerSince] and StackPath).
+const Map<String, _S3ProviderQuirks> _providerQuirks = {
+  'AWS': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Alibaba': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'ArvanCloud': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'Autonomys': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'BizflyCloud': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Cellar': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Ceph': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'ChinaMobile': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'Cloudflare': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Cubbit': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'DigitalOcean': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Dreamhost': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Exaba': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Fastly': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'FileLu': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'FlashBlade': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'GCS': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'HCP': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Hetzner': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'HuaweiOBS': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'IBMCOS': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'IDrive': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'IONOS': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'ImpossibleCloud': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Infomaniak': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Intercolo': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Leviia': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Liara': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Linode': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'LyveCloud': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Magalu': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'Mega': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Minio': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Neon': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Netease': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'OVHcloud': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Other': _otherQuirks,
+  'Outscale': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Petabox': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Qiniu': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Rabata': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'RackCorp': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Rclone': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'RelAix': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Scaleway': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Scality': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'SeaweedFS': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 1,
+    listUrlEncode: false,
+  ),
+  'Selectel': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'Servercore': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+  'SpectraLogic': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'StackPath': _otherQuirks,
+  'Storj': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Synology': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'TencentCOS': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 1,
+    listUrlEncode: true,
+  ),
+  'US3': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 1,
+    listUrlEncode: true,
+  ),
+  'Wasabi': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Zadara': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'Zata': _S3ProviderQuirks(
+    pathStyle: false,
+    listVersion: 2,
+    listUrlEncode: true,
+  ),
+  'ZeroServices': _S3ProviderQuirks(
+    pathStyle: true,
+    listVersion: 2,
+    listUrlEncode: false,
+  ),
+};
+
+/// Engine series (19735 etc.) from which a provider uses its own rclone
+/// quirks. Providers not listed here exist in all four engines; StackPath
+/// exists only in 1.73.5; US3 is listed from 1.74.4 but behaves as Other
+/// until 1.76.1. rclone treats a provider whose quirks its engine lacks as
+/// Other.
+const Map<String, int> _providerSince = {
+  'Fastly': 19744,
+  'HCP': 19744,
+  'ImpossibleCloud': 19744,
+  'US3': 19761,
+  'Zadara': 19744,
+  'Scality': 19752,
+  'ZeroServices': 19752,
+  'Autonomys': 19761,
+  'Cellar': 19761,
+  'Infomaniak': 19761,
+  'Neon': 19761,
+  'RelAix': 19761,
+};
+
+const Set<String> _providersWithVersionChanges = {
+  'StackPath',
   'Fastly',
-  'FileLu',
-  'FlashBlade',
-  'GCS',
   'HCP',
-  'Hetzner',
-  'HuaweiOBS',
-  'IBMCOS',
-  'IDrive',
-  'IONOS',
   'ImpossibleCloud',
-  'Infomaniak',
-  'Intercolo',
-  'Leviia',
-  'Liara',
-  'Linode',
-  'LyveCloud',
-  'Magalu',
-  'Mega',
-  'Minio',
-  'Neon',
-  'Netease',
-  'OVHcloud',
-  'Other',
-  'Outscale',
-  'Petabox',
-  'Qiniu',
-  'Rabata',
-  'RackCorp',
-  'Rclone',
-  'RelAix',
-  'Scaleway',
-  'Scality',
-  'SeaweedFS',
-  'Selectel',
-  'Servercore',
-  'SpectraLogic',
-  'Storj',
-  'Synology',
-  'TencentCOS',
   'US3',
-  'Wasabi',
   'Zadara',
-  'Zata',
+  'Scality',
   'ZeroServices',
-};
-
-/// Providers whose rclone quirk is force_path_style: true.
-const Set<String> _pathStyleProviders = {
-  'ArvanCloud',
   'Autonomys',
-  'BizflyCloud',
-  'Ceph',
-  'ChinaMobile',
-  'Cloudflare',
-  'Exaba',
-  'Fastly',
-  'FileLu',
-  'FlashBlade',
-  'HCP',
-  'IBMCOS',
-  'IDrive',
-  'IONOS',
+  'Cellar',
   'Infomaniak',
-  'Liara',
-  'Magalu',
-  'Mega',
-  'Minio',
   'Neon',
-  'Other',
-  'Outscale',
-  'Qiniu',
-  'Rclone',
-  'Scality',
-  'SeaweedFS',
-  'SpectraLogic',
-  'Zadara',
-  'ZeroServices',
+  'RelAix',
 };
 
-/// Providers whose rclone list_version quirk is 1.
-const Set<String> _listV1Providers = {
-  'ArvanCloud',
-  'Ceph',
-  'ChinaMobile',
-  'HuaweiOBS',
-  'IBMCOS',
-  'Magalu',
-  'Netease',
-  'Other',
-  'SeaweedFS',
-  'TencentCOS',
-  'US3',
-};
+/// How long one direct S3 page request may take before it is treated as a
+/// timeout and the normal listing goes on. Tests lower this.
+Duration s3PageRequestTimeout = const Duration(seconds: 10);
 
 String _configString(Map<dynamic, dynamic> m, String key) {
   final v = m[key];
@@ -223,9 +472,174 @@ String _configString(Map<dynamic, dynamic> m, String key) {
   return v.toString().trim();
 }
 
-bool _truthy(String v) {
-  final s = v.toLowerCase();
-  return s == 'true' || s == '1' || s == 'yes';
+/// Go's strconv.ParseBool, which rclone's config reader uses for every bool
+/// and tristate. Null means an invalid value (rclone would fail to open the
+/// backend too).
+bool? _parseGoBool(String raw) {
+  switch (raw) {
+    case '1':
+    case 't':
+    case 'T':
+    case 'TRUE':
+    case 'true':
+    case 'True':
+      return true;
+    case '0':
+    case 'f':
+    case 'F':
+    case 'FALSE':
+    case 'false':
+    case 'False':
+      return false;
+    default:
+      return null;
+  }
+}
+
+/// Parse an rclone Tristate. Null means invalid; [_unset] means unset/null.
+const Object _tristateUnset = Object();
+Object? _parseTristate(String raw) {
+  final s = raw.toLowerCase();
+  if (s.isEmpty || s == 'nil' || s == 'null' || s == 'unset') {
+    return _tristateUnset;
+  }
+  return _parseGoBool(s);
+}
+
+/// Parse rclone's Encoding option the way encoder.MultiEncoder.Set does:
+/// comma-separated names (or numbers), whitespace trimmed, order irrelevant.
+/// Returns the bit mask, or null for an unknown token.
+int? _parseEncoding(String raw) {
+  const aliases = <String, int>{
+    'Raw': 1,
+    'None': 0,
+    'Slash': 1 << 1,
+    'LtGt': 1 << 2,
+    'DoubleQuote': 1 << 3,
+    'SingleQuote': 1 << 4,
+    'BackQuote': 1 << 5,
+    'Dollar': 1 << 6,
+    'Colon': 1 << 7,
+    'Question': 1 << 8,
+    'Asterisk': 1 << 9,
+    'Pipe': 1 << 10,
+    'Hash': 1 << 11,
+    'Percent': 1 << 12,
+    'BackSlash': 1 << 13,
+    'CrLf': 1 << 14,
+    'Del': 1 << 15,
+    'Ctl': 1 << 16,
+    'LeftSpace': 1 << 17,
+    'LeftPeriod': 1 << 18,
+    'LeftTilde': 1 << 19,
+    'LeftCrLfHtVt': 1 << 20,
+    'RightSpace': 1 << 21,
+    'RightPeriod': 1 << 22,
+    'RightCrLfHtVt': 1 << 23,
+    'InvalidUtf8': 1 << 24,
+    'Dot': 1 << 25,
+    'SquareBracket': 1 << 26,
+    'Semicolon': 1 << 27,
+    'Exclamation': 1 << 28,
+  };
+  var mask = 0;
+  for (final part in raw.split(',')) {
+    final token = part.trim();
+    final bits = aliases[token];
+    if (bits != null) {
+      mask |= bits;
+      continue;
+    }
+    int? numeric;
+    if (token.startsWith('0x') || token.startsWith('0X')) {
+      numeric = int.tryParse(token.substring(2), radix: 16);
+    } else if (token.length > 1 && token.startsWith('0')) {
+      numeric = int.tryParse(token.substring(1), radix: 8);
+    } else {
+      numeric = int.tryParse(token);
+    }
+    if (numeric == null || numeric < 0) return null;
+    mask |= numeric;
+  }
+  return mask;
+}
+
+/// The default rclone S3 encoding: Slash, InvalidUtf8, Dot.
+const int _defaultEncodingMask = (1 << 1) | (1 << 24) | (1 << 25);
+
+/// `off` (any case) is rclone's unset default; the Go zero timestamp that
+/// `config providers` shows as the Default is also the zero Time (IsSet false).
+bool _versionAtIsUnset(String raw) {
+  if (raw.isEmpty || raw.toLowerCase() == 'off') return true;
+  final t = DateTime.tryParse(raw);
+  return t != null &&
+      t.isUtc &&
+      t.year == 1 &&
+      t.month == 1 &&
+      t.day == 1 &&
+      t.hour == 0 &&
+      t.minute == 0 &&
+      t.second == 0 &&
+      t.millisecond == 0 &&
+      t.microsecond == 0;
+}
+
+int? _engineSeriesFromVersion(String? version) {
+  if (version == null) return null;
+  final m = RegExp(r'v?(\d+)\.(\d+)\.(\d+)').firstMatch(version);
+  if (m == null) return null;
+  final major = int.parse(m.group(1)!);
+  final minor = int.parse(m.group(2)!);
+  final patch = int.parse(m.group(3)!);
+  if (major != 1) return null;
+  if (minor < 73 || (minor == 73 && patch < 5)) return 19735;
+  if (minor == 73) return 19735;
+  if (minor == 74) return patch < 4 ? 19735 : 19744;
+  if (minor == 75) return patch < 2 ? 19744 : 19752;
+  return 19761;
+}
+
+bool _providerKnownIn(int series, String provider) {
+  if (provider == 'StackPath') return series <= 19735;
+  final since = _providerSince[provider];
+  return since == null || series >= since;
+}
+
+bool _isIpLiteral(String host) {
+  final m = RegExp(
+    r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$',
+  ).firstMatch(host);
+  if (m == null) return false;
+  for (var i = 1; i <= 4; i++) {
+    if (int.parse(m.group(i)!) > 255) return false;
+  }
+  return true;
+}
+
+/// AWS SDK's IsVirtualHostableS3Bucket(bucket, false): 3..63 characters, no
+/// dots, lowercase, digits/hyphen/letters only, and not an IP literal.
+bool _isVirtualHostableS3Bucket(String bucket) {
+  if (bucket.length < 3 || bucket.length > 63) return false;
+  if (_isIpLiteral(bucket)) return false;
+  for (final c in bucket.codeUnits) {
+    if (c >= 65 && c <= 90) return false;
+    if (c >= 97 && c <= 122) continue;
+    if (c >= 48 && c <= 57) continue;
+    if (c == 45) continue;
+    return false;
+  }
+  return true;
+}
+
+String? _awsDnsSuffix(String region) {
+  // The AWS partitions the SDK has endpoints for. Unknown regions use the
+  // commercial partition, as the SDK's partition lookup does.
+  if (region.startsWith('cn-')) return 'amazonaws.com.cn';
+  if (region.startsWith('us-iso-')) return 'c2s.ic.gov';
+  if (region.startsWith('us-isob-')) return 'sc2s.sgov.gov';
+  if (region.startsWith('eu-isoe-')) return 'cloud.adc-e.uk';
+  if (region.contains('.')) return null;
+  return 'amazonaws.com';
 }
 
 // Engine flags that cannot change what a listing sees or how a connection is
@@ -431,9 +845,11 @@ class S3Pager {
   S3Pager._({
     required this.bucketPathStyle,
     required this.listVersion,
+    required this.listUrlEncode,
     required this.endpoint,
     required this.region,
     required this.retryBase,
+    required this.requestTimeout,
     DateTime Function()? clock,
     http.Client? httpClient,
   }) : _clock = clock ?? DateTime.now,
@@ -444,11 +860,13 @@ class S3Pager {
   String? _sessionToken;
   final bool bucketPathStyle;
   final int listVersion;
+  final bool listUrlEncode;
   final Uri endpoint;
   final String region;
   final DateTime Function() _clock;
   final http.Client _http;
   final Duration retryBase;
+  final Duration requestTimeout;
   bool _cancelled = false;
   bool _closed = false;
   String _basePath = '';
@@ -485,6 +903,7 @@ class S3Pager {
     http.Client? httpClient,
     DateTime Function()? clock,
     Duration retryBase = const Duration(milliseconds: 200),
+    Duration? requestTimeout,
   }) async {
     if (kIsWeb) return null;
     if (_isAttachedEngine(client)) return null;
@@ -501,61 +920,130 @@ class S3Pager {
       return null;
     }
     if (_configString(cfg, 'type') != 's3') return null;
-    if (_truthy(_configString(cfg, 'env_auth'))) return null;
+
+    bool? readBool(String key, bool fallback) {
+      final raw = _configString(cfg, key);
+      if (raw.isEmpty) return fallback;
+      return _parseGoBool(raw);
+    }
+
+    final envAuth = readBool('env_auth', false);
+    if (envAuth == null || envAuth) return null;
     if (_configString(cfg, 'role_arn').isNotEmpty) return null;
-    if (_truthy(_configString(cfg, 'v2_auth'))) return null;
-    if (_truthy(_configString(cfg, 'versions'))) return null;
-    if (_configString(cfg, 'version_at').isNotEmpty) return null;
-    if (_truthy(_configString(cfg, 'version_deleted'))) return null;
+    final v2Auth = readBool('v2_auth', false);
+    if (v2Auth == null || v2Auth) return null;
+    final versions = readBool('versions', false);
+    if (versions == null || versions) return null;
+    final versionAt = _configString(cfg, 'version_at');
+    if (!_versionAtIsUnset(versionAt)) return null;
+    final versionDeleted = readBool('version_deleted', false);
+    if (versionDeleted == null || versionDeleted) return null;
     final encoding = _configString(cfg, 'encoding');
-    if (encoding.isNotEmpty && encoding != 'Slash,InvalidUtf8,Dot') return null;
-    if (_truthy(_configString(cfg, 'directory_bucket'))) return null;
-    if (_truthy(_configString(cfg, 'requester_pays'))) return null;
+    if (encoding.isNotEmpty) {
+      final mask = _parseEncoding(encoding);
+      if (mask == null || mask != _defaultEncodingMask) return null;
+    }
+    final directoryBucket = readBool('directory_bucket', false);
+    if (directoryBucket == null || directoryBucket) return null;
+    final requesterPays = readBool('requester_pays', false);
+    if (requesterPays == null || requesterPays) return null;
+    if (_configString(cfg, 'sts_endpoint').isNotEmpty) return null;
+    final useDualStack = readBool('use_dual_stack', false);
+    if (useDualStack == null || useDualStack) return null;
+    final useAccelerate = readBool('use_accelerate_endpoint', false);
+    if (useAccelerate == null || useAccelerate) return null;
+    final useArnRegion = readBool('use_arn_region', false);
+    if (useArnRegion == null || useArnRegion) return null;
+
     final access = _configString(cfg, 'access_key_id');
     final secret = _configString(cfg, 'secret_access_key');
     if (access.isEmpty || secret.isEmpty) return null;
     final session = _configString(cfg, 'session_token');
+
     var provider = _configString(cfg, 'provider');
     if (provider.isEmpty) provider = 'Other';
-    if (!_knownProviders.contains(provider)) return null;
+    if (!_providerQuirks.containsKey(provider)) return null;
+    var quirks = _providerQuirks[provider]!;
+    if (_providersWithVersionChanges.contains(provider)) {
+      String? version;
+      try {
+        final res = await client.rpc('core/version');
+        final v = res['version'];
+        if (v is String) version = v;
+      } catch (_) {
+        version = null;
+      }
+      final series = _engineSeriesFromVersion(version) ?? 19761;
+      if (!_providerKnownIn(series, provider)) quirks = _otherQuirks;
+    }
 
-    var pathStyle = _pathStyleProviders.contains(provider);
-    final fps = _configString(cfg, 'force_path_style');
-    if (fps.isNotEmpty) pathStyle = _truthy(fps);
+    // rclone's setQuirks: providers with virtual-host style (no path-style
+    // quirk) force path style off, even when the config writes its default
+    // true. Providers with the quirk keep the config value (default true).
+    final forcePathRaw = readBool('force_path_style', true);
+    if (forcePathRaw == null) return null;
+    final configuredPathStyle = quirks.pathStyle ? forcePathRaw : false;
 
-    var listVersion = _listV1Providers.contains(provider) ? 1 : 2;
-    final lv = _configString(cfg, 'list_version');
-    if (lv == '1' || lv == '2') listVersion = int.parse(lv);
+    int listVersion;
+    final lvRaw = _configString(cfg, 'list_version');
+    if (lvRaw.isEmpty) {
+      listVersion = quirks.listVersion;
+    } else {
+      final lv = int.tryParse(lvRaw);
+      if (lv == null) return null;
+      listVersion = lv == 0 ? quirks.listVersion : (lv == 1 ? 1 : 2);
+    }
+
+    final lueRaw = _configString(cfg, 'list_url_encode');
+    final lue = _parseTristate(lueRaw);
+    if (lue == null) return null;
+    final bool listUrlEncode;
+    if (identical(lue, _tristateUnset)) {
+      listUrlEncode = quirks.listUrlEncode;
+    } else {
+      listUrlEncode = lue as bool;
+    }
 
     var region = _configString(cfg, 'region');
     if (region.isEmpty) region = 'us-east-1';
     if (region == 'other-v2-signature') return null;
 
-    var endpointText = _configString(cfg, 'endpoint');
-    if (endpointText.isEmpty) {
-      if (provider != 'AWS') return null;
-      endpointText = 'https://s3.$region.amazonaws.com';
-    }
-    if (!endpointText.startsWith('http://') &&
-        !endpointText.startsWith('https://')) {
-      endpointText = 'https://$endpointText';
-    }
-    final endpoint = Uri.tryParse(endpointText);
-    if (endpoint == null ||
-        endpoint.host.isEmpty ||
-        endpoint.host.contains(':') ||
-        endpointText.contains('://[') ||
-        (endpoint.scheme != 'http' && endpoint.scheme != 'https') ||
-        endpoint.hasQuery ||
-        endpoint.hasFragment) {
-      return null;
+    final endpointRaw = _configString(cfg, 'endpoint');
+    final Uri endpoint;
+    if (endpointRaw.isEmpty) {
+      if (region.contains('/') ||
+          region.contains(' ') ||
+          !RegExp(r'^[A-Za-z0-9-]+$').hasMatch(region)) {
+        return null;
+      }
+      final suffix = _awsDnsSuffix(region);
+      if (suffix == null) return null;
+      endpoint = Uri.parse('https://s3.$region.$suffix');
+    } else {
+      var endpointText = endpointRaw;
+      if (!endpointText.startsWith('http')) {
+        endpointText = 'https://$endpointText';
+      }
+      final parsed = Uri.tryParse(endpointText);
+      if (parsed == null ||
+          parsed.host.isEmpty ||
+          parsed.host.contains(':') ||
+          endpointText.contains('://[') ||
+          (parsed.scheme != 'http' && parsed.scheme != 'https') ||
+          parsed.hasQuery ||
+          parsed.hasFragment) {
+        return null;
+      }
+      endpoint = parsed;
     }
     final pager = S3Pager._(
-      bucketPathStyle: pathStyle,
+      bucketPathStyle: configuredPathStyle,
       listVersion: listVersion,
+      listUrlEncode: listUrlEncode,
       endpoint: endpoint,
       region: region,
       retryBase: retryBase,
+      requestTimeout: requestTimeout ?? s3PageRequestTimeout,
       clock: clock,
       httpClient: httpClient,
     );
@@ -615,17 +1103,26 @@ class S3Pager {
   }
 
   Uri _uriFor(String bucket, Map<String, String> query) {
-    final host = bucketPathStyle ? endpoint.host : '$bucket.${endpoint.host}';
+    // The AWS SDK falls back to path style for buckets that are not virtual
+    // host names (dots, uppercase, short, ...) even when virtual host is set.
+    final pathStyle =
+        bucketPathStyle ||
+        _isIpLiteral(endpoint.host) ||
+        !_isVirtualHostableS3Bucket(bucket);
+    final host = pathStyle ? endpoint.host : '$bucket.${endpoint.host}';
     final port = endpoint.hasPort ? endpoint.port : null;
     final defaultPort = endpoint.scheme == 'https' ? 443 : 80;
     final authority = port != null && port != defaultPort
         ? '$host:$port'
         : host;
-    final pathStylePart = bucketPathStyle
-        ? '/${_awsEncode(bucket, encodeSlash: false)}'
-        : '/';
-    final rawPath = '${_basePath.isEmpty ? '' : _basePath}$pathStylePart';
-    final canonicalPath = rawPath.isEmpty ? '/' : rawPath;
+    final String canonicalPath;
+    if (pathStyle) {
+      final bucketPart = '/${_awsEncode(bucket, encodeSlash: false)}';
+      final raw = '${_basePath.isEmpty ? '' : _basePath}$bucketPart';
+      canonicalPath = raw.isEmpty ? '/' : raw;
+    } else {
+      canonicalPath = endpoint.path.isEmpty ? '/' : endpoint.path;
+    }
     return Uri.parse(
       '${endpoint.scheme}://$authority$canonicalPath'
       '?${_canonicalQuery(query)}',
@@ -643,29 +1140,30 @@ class S3Pager {
     if (access == null || secret == null || _closed) {
       throw const S3PagingException('pager closed');
     }
-    final query = <String, String>{
-      if (listVersion == 2) 'list-type': '2',
-      if (prefix.isNotEmpty) 'prefix': prefix,
-      'delimiter': '/',
-      'max-keys': '$maxKeys',
-      'encoding-type': 'url',
-      if (continuation != null && continuation.isNotEmpty) ...{
-        if (listVersion == 2) 'continuation-token': continuation,
-        if (listVersion == 1) 'marker': continuation,
-      },
-    };
-    final Uri uri;
-    try {
-      uri = _uriFor(bucket, query);
-    } catch (_) {
-      throw const S3PagingException('bad request URL');
-    }
-    final host = uri.hasPort && uri.port != (uri.scheme == 'https' ? 443 : 80)
-        ? '${uri.host}:${uri.port}'
-        : uri.host;
+    var urlEncode = listUrlEncode;
     const maxAttempts = 4;
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       if (_cancelled) throw const S3PagingException('stopped');
+      final query = <String, String>{
+        if (listVersion == 2) 'list-type': '2',
+        if (prefix.isNotEmpty) 'prefix': prefix,
+        'delimiter': '/',
+        'max-keys': '$maxKeys',
+        if (urlEncode) 'encoding-type': 'url',
+        if (continuation != null && continuation.isNotEmpty) ...{
+          if (listVersion == 2) 'continuation-token': continuation,
+          if (listVersion == 1) 'marker': continuation,
+        },
+      };
+      final Uri uri;
+      try {
+        uri = _uriFor(bucket, query);
+      } catch (_) {
+        throw const S3PagingException('bad request URL');
+      }
+      final host = uri.hasPort && uri.port != (uri.scheme == 'https' ? 443 : 80)
+          ? '${uri.host}:${uri.port}'
+          : uri.host;
       final when = _clock().toUtc();
       final authorization = s3AuthorizationV4(
         method: 'GET',
@@ -688,7 +1186,10 @@ class S3Pager {
         if ((_sessionToken ?? '').isNotEmpty) {
           req.headers['x-amz-security-token'] = _sessionToken!;
         }
-        response = await _http.send(req);
+        response = await _http.send(req).timeout(requestTimeout);
+      } on TimeoutException {
+        if (_cancelled) throw const S3PagingException('stopped');
+        throw const S3PagingException('request timed out');
       } catch (_) {
         if (_cancelled) throw const S3PagingException('stopped');
         if (attempt + 1 >= maxAttempts) {
@@ -707,14 +1208,28 @@ class S3Pager {
       if (status == 200) {
         final List<int> bytes;
         try {
-          bytes = await _readBounded(response);
+          bytes = await _readBounded(response).timeout(requestTimeout);
+        } on TimeoutException {
+          if (_cancelled) throw const S3PagingException('stopped');
+          throw const S3PagingException('request timed out');
         } catch (e) {
           if (e is S3PagingException) rethrow;
           if (_cancelled) throw const S3PagingException('stopped');
           throw const S3PagingException('network error');
         }
         if (_cancelled) throw const S3PagingException('stopped');
-        return _parsePage(bytes, listVersion);
+        try {
+          return _parsePage(bytes, listVersion);
+        } on S3PagingException catch (e) {
+          if (!urlEncode && e.message == 'bad response XML') {
+            // rclone retries a raw listing with URL encoding when the XML
+            // cannot be parsed (e.g. a server returning non-XML entities).
+            urlEncode = true;
+            attempt--;
+            continue;
+          }
+          rethrow;
+        }
       }
       // Read a bounded error body only to get the S3 error code.
       String code = '';

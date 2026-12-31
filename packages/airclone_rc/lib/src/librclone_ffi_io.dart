@@ -90,6 +90,26 @@ String defaultLibrclonePath() =>
 /// Whether the in-process engine can be loaded in this build.
 bool librcloneLibraryAvailable() => File(defaultLibrclonePath()).existsSync();
 
+/// The config file path to hand to librclone, matching what the separate
+/// `rclone` program would open.
+///
+/// An explicit [configPath] (store builds, Android, or Settings' config
+/// override) always wins. When it is null, the process environment decides:
+/// rclone's command-line flags read `RCLONE_CONFIG`, but `librclone` starts at
+/// its own `Initialize()` without that flag layer and so ignores it. Passing
+/// the value to `config/setpath` closes that gap on desktop. A present but
+/// empty `RCLONE_CONFIG` means the same memory-only config the program uses,
+/// so preserve it as `''` rather than treating it as unset.
+String? librcloneConfigPath({
+  String? configPath,
+  Map<String, String>? environment,
+}) {
+  if (configPath != null) return configPath;
+  final env = environment ?? Platform.environment;
+  if (!env.containsKey('RCLONE_CONFIG')) return null;
+  return env['RCLONE_CONFIG'] ?? '';
+}
+
 /// Thrown for a catastrophic FFI/worker failure (symbol missing, isolate died) —
 /// distinct from an rclone-reported non-2xx status, which surfaces via the normal
 /// result path so [FfiRcloneClient] can map it to an `RcloneException`.
@@ -170,10 +190,11 @@ class LibrcloneEngine {
     );
     _commands = await ready.future;
     final unlocks = configPass != null && configPass.isNotEmpty;
+    final resolvedConfigPath = librcloneConfigPath(configPath: configPath);
     _commands!.send([
       'init',
       libPath,
-      configPath,
+      resolvedConfigPath,
       configPass,
       _keyHeld && !unlocks,
     ]);
@@ -318,7 +339,7 @@ class _Bindings {
 
     // Point rclone at a specific config file via the first-class RC method
     // (cleaner than an env var; runs after Initialize, before any config read).
-    if (configPath != null && configPath.isNotEmpty) {
+    if (configPath != null) {
       b._must('config/setpath', {'path': configPath});
     }
     // By RC and not by RCLONE_CONFIG_PASS: that one is looked up when the config

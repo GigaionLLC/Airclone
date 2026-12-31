@@ -593,9 +593,11 @@ the end or pressing `Load more` adds 5,000 more, up to 100,000. `Stop` stops loa
 keeps the rows already shown. `Name starts with` asks S3 for names with that prefix, so it
 can find items in a huge folder without loading all of it.
 
-It works for plain S3 connections with the access key and secret saved in Airclone and no
-engine flags that change what S3 lists; other clouds and other S3 setups keep the normal
-whole-folder listing.
+It works for S3 connections of any provider with the access key and secret saved in Airclone,
+and with no setting or engine flag that changes what S3 lists; connections using custom
+settings such as versions, a directory bucket, requester pays, dual-stack, an accelerated
+endpoint or another encoding keep the normal whole-folder listing. Other clouds keep the
+normal listing too.
 
 While the listing is only part of the folder (the notice says so):
 

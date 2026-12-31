@@ -193,13 +193,15 @@ void main() {
       final bare = (await p(_cfg(fake, endpoint: 'example.invalid')))!;
       expect(bare.endpoint.scheme, 'https');
       bare.dispose();
-      // force_path_style overrides provider defaults both ways.
+      // Provider quirks win over force_path_style = true on virtual-host
+      // providers (as rclone's setQuirks does); explicit false still switches
+      // a path-style provider to virtual host.
       final awsPath = (await p({
         ..._cfg(fake, endpoint: 'http://127.0.0.1:1'),
         'provider': 'AWS',
         'force_path_style': 'true',
       }))!;
-      expect(awsPath.bucketPathStyle, isTrue);
+      expect(awsPath.bucketPathStyle, isFalse);
       awsPath.dispose();
       final minioHost = (await p({
         ..._cfg(fake, endpoint: 'http://127.0.0.1:1', provider: 'Minio'),
