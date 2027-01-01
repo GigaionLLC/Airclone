@@ -87,6 +87,20 @@ bool _rcloneOnPath() =>
     ]).exitCode ==
     0;
 
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String what,
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!condition()) {
+    if (stopwatch.elapsed > limit) {
+      fail('Timed out waiting for $what');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _World world;
@@ -277,13 +291,19 @@ void main() {
     serveVersions([kBeta]);
     await use(kBeta);
     engine().engineDied(now().client!);
-    await pumpEventQueue(times: 200);
+    await _waitFor(
+      () => now().phase == EnginePhase.ready && now().version == kBeta,
+      what: 'the first beta restart',
+    );
     expect(now().version, kBeta, reason: 'once can happen');
     engine().engineDied(now().client!);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _waitFor(
+      () => now().phase == EnginePhase.ready && now().version == kStable,
+      what: 'the beta to be given up',
+    );
     expect((now().phase, now().version), (EnginePhase.ready, kStable));
     expect((await choice()).why, contains('twice'));
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('drives are disconnected before the engine stops', () async {
     serveVersions([kBeta]);

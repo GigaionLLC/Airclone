@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-01 03:41] - Four load-flaky tests wait for their conditions
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/test/transfer_may_not_start_test.dart`
+- `app/test/beta_engine_switch_test.dart`
+- `app/test/quick_connect_ui_test.dart`
+- `app/test/assistant_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Tests only. Wait for the user transfer to start before teardown, wait for the beta restart and give-up states instead of fixed delays, wait for Quick Connect dialogs/actions to reach their expected state instead of a fixed `_settle` loop, and give the real-engine privacy test a 3-minute timeout instead of the 30-second default.
+
 ## [2027-01-01 02:07] - Final 1.5.0 preflight corrections
 
 **Agent:** DeepSeek (V4.1 Flash)

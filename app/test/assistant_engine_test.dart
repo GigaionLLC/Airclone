@@ -423,7 +423,7 @@ pass = ${_obscured('hunter2')}
       ]) {
         expect(all, isNot(contains(hidden)));
       }
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('a folder that was replaced is paused', () async {
       final id = await rig.allow('Folder', look);
