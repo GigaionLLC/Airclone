@@ -196,6 +196,16 @@ class SourcePins(unittest.TestCase):
                    if isinstance(s, dict) and "flutter" in str(s.get("url"))]
         self.assertEqual(len(flutter), 1)
 
+    def test_update_app_source_updates_the_pin_comment(self):
+        original = (fr.ROOT / "app/linux/flathub/flatpak-flutter.yaml").read_text()
+        text = fr.update_app_source(original, fr.APP_URL, "v1.6.0", "a" * 40)
+        self.assertIn(
+            "# Airclone source pin: commit " + "a" * 40 + " (the\n"
+            "# 1.6.0 code, with all four engines).",
+            text,
+        )
+        self.assertNotIn("4186c07d4502bda820f7ee16e94a8529fbaee306", text)
+
     def test_update_flutter_source_replaces_the_tag(self):
         original = (fr.ROOT / "app/linux/flathub/flatpak-flutter.yaml").read_text()
         text = fr.update_flutter_source(original, "3.50.1")

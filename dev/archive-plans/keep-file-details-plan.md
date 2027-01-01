@@ -9,7 +9,7 @@
 | **Last Updated** | 2026-12-28 07:45 |
 
 ## 1️⃣ Phase 1: Expansion & Scoping
-* **Intent:** Offer Jake's "Keep file details (metadata)" choice in the sync/copy window, with a
+* **Intent:** Offer the owner's "Keep file details (metadata)" choice in the sync/copy window, with a
   remembered default for new tasks, and leave every copy that starts without that
   window unchanged.
 * **In Scope:** `TransferOptions` JSON field, RC `_config.Metadata`, command preview,

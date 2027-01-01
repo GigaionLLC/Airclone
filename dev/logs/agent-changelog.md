@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-01 02:07] - Final 1.5.0 preflight corrections
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/pubspec.yaml`, `dev/fdroid/com.gigaionllc.airclone.yml`, `tool/test_fdroid_recipe.py`, `fastlane/metadata/android/en-US/changelogs/{1189,2189,4189}.txt`
+- `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `dev/releases/v1.5.0.md`, `website/site.json`, `docs/guide/README.md`, `dev/archive-plans/keep-file-details-plan.md`
+- `tool/flathub_recipe.py`, `tool/test_flathub_recipe.py`
+
+**Database/API Changes:** none
+
+**Summary:** Build number 189 across pubspec, F-Droid recipe, recipe test and changelog filenames; MetaInfo date 2027-01-01; release-note sizes with "about" and the Settings live theme and quick S3 folder delete notes; engine-versions chapter placed in site.json and the guide index; owner name removed from the archived plan; `flathub_recipe.py renew` now updates the Flatpak pin header comment.
+
 ## [2026-12-31 02:12] - Merge release/v1.5.0 (833f1edc) into lane/old-look-words
 
 **Agent:** DeepSeek (V4.1 Flash)

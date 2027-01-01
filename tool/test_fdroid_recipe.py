@@ -77,8 +77,8 @@ class Recipe(unittest.TestCase):
         self.assertTrue(any("AIRCLONE_PLAY" in p for p in problems), problems)
 
     def test_a_stale_app_version_code_fails(self):
-        problems = self.mutated(lambda t: t.replace("versionCode: 2188", "versionCode: 2187"))
-        self.assertTrue(any("versionCode 2187" in p for p in problems), problems)
+        problems = self.mutated(lambda t: t.replace("versionCode: 2189", "versionCode: 2188"))
+        self.assertTrue(any("versionCode 2188" in p for p in problems), problems)
 
     def test_a_too_old_go_fails(self):
         problems = self.mutated(

@@ -555,8 +555,30 @@ def update_app_source(text: str, url: str, tag: str | None,
             new.append(f"        tag: {tag}\n")
         if commit:
             new.append(f"        commit: {commit}\n")
-        return "".join(lines[:i] + new + lines[j:])
+        text = "".join(lines[:i] + new + lines[j:])
+        return update_pin_comment(text, tag, commit)
     raise ValueError("flatpak-flutter.yaml has no Airclone git source")
+
+
+PIN_COMMENT = re.compile(
+    r"(?m)^# Airclone source pin: commit [0-9a-f]{40} \(the\n"
+    r"# ([^\n]+) code, with all four engines\)\.")
+
+
+def update_pin_comment(text: str, tag: str | None, commit: str | None) -> str:
+    """Keep the header's source-pin note in step with the renewed pin."""
+    if not commit:
+        return text
+    version = tag.lstrip("v") if tag else None
+
+    def repl(match: re.Match[str]) -> str:
+        return (f"# Airclone source pin: commit {commit} (the\n"
+                f"# {version or match.group(1)} code, with all four engines).")
+
+    text, count = PIN_COMMENT.subn(repl, text, count=1)
+    if count != 1:
+        raise ValueError("flatpak-flutter.yaml has no Airclone source pin comment")
+    return text
 
 
 def update_flutter_source(text: str, version: str) -> str:

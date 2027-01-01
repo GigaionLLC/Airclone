@@ -7,7 +7,7 @@
 # built from source and ship inside the APK; the app downloads no program code.
 # No Google Play library.
 # PLACEHOLDERS: "commit:" (three times) until v1.5.0 is tagged; the version codes are
-# 2000/1000/4000 + build number 188. Draft only until the AI statement and the
+# 2000/1000/4000 + build number 189. Draft only until the AI statement and the
 # signing key are decided (recipe/README.md). Path packages are scanignored
 # because app/pubspec.lock locks their versions.
 # Tested with the four-engine recipe in fdroidserver:buildserver-trixie; see README.md.
@@ -26,7 +26,7 @@ Repo: https://github.com/GigaionLLC/Airclone
 
 Builds:
   - versionName: 1.5.0
-    versionCode: 1188
+    versionCode: 1189
     commit: '0'
     subdir: app
     sudo:
@@ -93,7 +93,7 @@ Builds:
     ndk: 28.2.13676358
 
   - versionName: 1.5.0
-    versionCode: 2188
+    versionCode: 2189
     commit: '0'
     subdir: app
     sudo:
@@ -160,7 +160,7 @@ Builds:
     ndk: 28.2.13676358
 
   - versionName: 1.5.0
-    versionCode: 4188
+    versionCode: 4189
     commit: '0'
     subdir: app
     sudo:
@@ -234,4 +234,4 @@ VercodeOperation:
   - 4000 + %c
 UpdateCheckData: app/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
 CurrentVersion: 1.5.0
-CurrentVersionCode: 2188
+CurrentVersionCode: 2189
