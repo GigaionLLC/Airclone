@@ -117,7 +117,8 @@ void main() {
     for (final form in [DeviceForm.desktop, DeviceForm.phone]) {
       testWidgets('${layout.name}, ${form.name}: a server opens, says that it '
           'is temporary, and goes again', (t) async {
-        final shell = await pump(t, layout, form: form);
+        final engine = QuickEngine();
+        final shell = await pump(t, layout, form: form, engine: engine);
         final at = '${layout.name}_${form.name}';
         await shot(t, '${at}_home');
         await openWindow(t);
@@ -140,11 +141,10 @@ void main() {
         expect(find.text(kHostKey.fingerprint), findsOneWidget);
         await shot(t, '${at}_question');
         await t.tap(find.text('Yes, connect'));
-        await _settle(
-          t,
-          () => shell.state(0).remote != null,
-          'the server to open',
-        );
+        await _settle(t, () {
+          final state = shell.state(0);
+          return state.remote != null && !state.loading;
+        }, 'the server to open');
         expect(find.byType(QuickConnectDialog), findsNothing);
         expect(shell.state(0).remote!.name, startsWith('anna@files.example'));
         expect(shell.state(0).path, 'Photos');
@@ -157,14 +157,15 @@ void main() {
           expect('$k ${prefs.get(k)}', isNot(contains('files.example.com')));
           expect('${prefs.get(k)}', isNot(contains(kMarker)));
         }
+        final clearsBefore = engine.sent('fscache/clear').length;
         await t.tap(find.text('Disconnect').last);
-        await _settle(
-          t,
-          () =>
-              shell.state(0).remote == null &&
-              shell.container.read(quickConnectionsProvider).isEmpty,
-          'the server to disconnect',
-        );
+        await _settle(t, () {
+          final state = shell.state(0);
+          return state.remote == null &&
+              !state.loading &&
+              shell.container.read(quickConnectionsProvider).isEmpty &&
+              engine.sent('fscache/clear').length > clearsBefore;
+        }, 'the server to disconnect');
         expect(shell.state(0).remote, isNull);
         expect(shell.container.read(quickConnectionsProvider), isEmpty);
       }, variant: shellPlatform);
@@ -180,7 +181,10 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
     await t.pumpAndSettle();
     await t.tap(find.text('Yes, connect'));
-    await _settle(t, () => shell.state(0).remote != null, 'the server to open');
+    await _settle(t, () {
+      final state = shell.state(0);
+      return state.remote != null && !state.loading;
+    }, 'the server to open');
     final remote = shell.state(0).remote!;
     final home = t.element(find.byType(HomeScreen));
     final scope = CommandScope(
@@ -302,13 +306,12 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
     await t.pumpAndSettle();
     await t.tap(find.text('Yes, connect'));
-    await _settle(
-      t,
-      () =>
-          shell.state(0).remote != null &&
-          find.text('Save this connection').evaluate().isNotEmpty,
-      'the server to open',
-    );
+    await _settle(t, () {
+      final state = shell.state(0);
+      return state.remote != null &&
+          !state.loading &&
+          find.text('Save this connection').evaluate().isNotEmpty;
+    }, 'the server to open');
     await t.tap(find.text('Save this connection'));
     await t.pumpAndSettle();
     await shot(t, 'save');
@@ -318,13 +321,11 @@ void main() {
     expect(find.textContaining('Only letters'), findsOneWidget);
     await t.enterText(find.byType(TextField).last, 'work');
     await t.tap(find.widgetWithText(FilledButton, 'Save'));
-    await _settle(
-      t,
-      () =>
-          engine.config.containsKey('work') &&
-          find.text('Saved as "work".').evaluate().isNotEmpty,
-      'the connection to be saved',
-    );
+    await _settle(t, () {
+      return engine.config.containsKey('work') &&
+          shell.container.read(quickConnectionsProvider).isEmpty &&
+          find.text('Saved as "work".').evaluate().isNotEmpty;
+    }, 'the connection to be saved');
     expect(engine.config.keys, contains('work'));
     expect(find.text('Saved as "work".'), findsOneWidget);
     expect(shell.container.read(quickConnectionsProvider), isEmpty);

@@ -2,6 +2,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/rclone/beta_engine.dart';
@@ -290,17 +291,36 @@ void main() {
   test('a beta that stops twice in a minute is given up', () async {
     serveVersions([kBeta]);
     await use(kBeta);
-    engine().engineDied(now().client!);
-    await _waitFor(
-      () => now().phase == EnginePhase.ready && now().version == kBeta,
-      what: 'the first beta restart',
-    );
+    final first = now().client!;
+    engine().engineDied(first);
+    await _waitFor(() {
+      final ui = now();
+      return ui.phase == EnginePhase.ready &&
+          ui.version == kBeta &&
+          ui.client != null &&
+          engineBehind(ui.client!) != engineBehind(first);
+    }, what: 'the first beta restart');
+    await pumpEventQueue();
     expect(now().version, kBeta, reason: 'once can happen');
-    engine().engineDied(now().client!);
-    await _waitFor(
-      () => now().phase == EnginePhase.ready && now().version == kStable,
-      what: 'the beta to be given up',
-    );
+
+    const waiting = 'waiting for the beta to be given up';
+    c.read(engineRestartNoteProvider.notifier).state = waiting;
+    final noteChanged = Completer<void>();
+    final notes = c.listen(engineRestartNoteProvider, (_, next) {
+      if (next != waiting && !noteChanged.isCompleted) noteChanged.complete();
+    });
+    addTearDown(notes.close);
+
+    final second = now().client!;
+    engine().engineDied(second);
+    await noteChanged.future.timeout(const Duration(seconds: 30));
+    await _waitFor(() {
+      final ui = now();
+      return ui.phase == EnginePhase.ready &&
+          ui.version == kStable &&
+          ui.client != null &&
+          engineBehind(ui.client!) != engineBehind(second);
+    }, what: 'the beta to be given up');
     expect((now().phase, now().version), (EnginePhase.ready, kStable));
     expect((await choice()).why, contains('twice'));
   }, timeout: const Timeout(Duration(minutes: 2)));
