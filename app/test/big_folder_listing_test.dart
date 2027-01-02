@@ -424,7 +424,13 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('Showing upload dates'), findsOneWidget);
+    expect(
+      find.text(
+        'All 1,001 items are loaded. Showing upload dates: exact file dates '
+        'are not loaded in folders with more than 1,000 items.',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('more than 1,000 items'), findsOneWidget);
 
     fake.set(BrowserState(remote: _s3, loading: true, listingCount: 42));
