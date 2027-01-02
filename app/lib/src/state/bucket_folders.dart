@@ -64,10 +64,10 @@ const kRemoteWrapperTypes = {
 Duration bucketTopCheckLimit = const Duration(seconds: 2);
 
 /// Whether a transfer into [path] on [remote] would land at the top of a
-/// storage that keeps only buckets. Types that cannot be bucket storage are
-/// never asked; local disks, bucket backends, wrappers and unknown types are
-/// asked of [client] once with [BucketFolders.bucketIn], giving up (false) on
-/// failure or after [limit].
+/// storage that keeps only buckets. Local disks and types that cannot be
+/// bucket storage are never asked; bucket backends, wrappers and an unknown
+/// (empty) type are asked of [client] once with [BucketFolders.bucketIn],
+/// giving up (false) on failure or after [limit].
 Future<bool> destinationHoldsOnlyBuckets(
   RcloneClient client,
   Remote remote,
