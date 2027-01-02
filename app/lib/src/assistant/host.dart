@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../rclone/beta_engine.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/app_info.dart';
@@ -98,19 +99,27 @@ Future<RcloneClient> _engine(
   }
 }
 
-/// The one missing-program reason a CLI should print, once the engine has
-/// settled (the same condition scheduled runs use).
+/// The one missing-program reason a CLI should print.
+///
+/// Reads the saved choice before touching the engine: a call with no older
+/// series chosen and no untold fallback returns at once, so `cli status` and
+/// settings calls never wait for the engine. Only a chosen older series waits,
+/// for at most 3 s, for the engine to settle and write its fallback reason; if
+/// it does not settle in time this welcome has no warning.
 Future<String?> _engineWarning(Ref ref) async {
-  try {
-    await _engine(ref, timeout: const Duration(seconds: 10));
-    final choice = await ref.read(betaChoiceProvider.future);
-    if (choice.left != null && !choice.told) {
-      return betaGivenUpMessage(choice);
-    }
-  } catch (_) {
-    // No engine answer, or no warning to give.
+  final betas = await BetaEngines.here();
+  if (betas == null) return null;
+  final first = await betas.choice();
+  if (first.series == null) {
+    return first.left != null && !first.told ? betaGivenUpMessage(first) : null;
   }
-  return null;
+  try {
+    await _engine(ref, timeout: const Duration(seconds: 3));
+  } catch (_) {
+    return null;
+  }
+  final after = await betas.choice();
+  return after.left != null && !after.told ? betaGivenUpMessage(after) : null;
 }
 
 class _QuestionWindow implements QuestionWindow {

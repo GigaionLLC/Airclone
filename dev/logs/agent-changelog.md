@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 16:16] - Keep CLI welcome immediate without a chosen older engine
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/assistant/host.dart`, `app/test/assistant_host_test.dart`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none
+
+**Summary:** `_engineWarning` now reads the saved engine choice before touching the engine: no chosen older series and no untold fallback returns at once, so settings/status CLI calls do not wait for a stuck or locked engine; only a chosen older series waits at most 3 s for the engine to settle, with no warning if it does not. Tests cover the fast no-choice welcome, chosen + settled warning, and chosen + never-ready welcome after the limit.
+
 ## [2027-01-02 15:40] - Repair active older-program download and CLI fallback warning
 
 **Agent:** DeepSeek (V4.1 Flash)
