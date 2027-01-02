@@ -125,9 +125,14 @@ class CheckRecipe(unittest.TestCase):
             root = Path(tmp)
             copy_recipe(root)
             path = root / "app/linux/flathub/com.gigaionllc.airclone.yaml"
-            text = path.read_text().replace(
-                "4186c07d4502bda820f7ee16e94a8529fbaee306", "0" * 40)
-            path.write_text(text)
+            text = path.read_text()
+            doc = yaml.safe_load(text)
+            app = fr.modules_named(doc)["airclone"]
+            source = [s for s in app["sources"]
+                      if isinstance(s, dict) and "Airclone" in str(s.get("url"))][0]
+            commit = source["commit"]
+            self.assertEqual(len(commit), 40)
+            path.write_text(text.replace(commit, "0" * 40))
             problems = fr.check(root)
             self.assertTrue(any("Airclone source commit differs" in p
                                 for p in problems), problems)
@@ -204,7 +209,11 @@ class SourcePins(unittest.TestCase):
             "# 1.6.0 code, with all four engines).",
             text,
         )
-        self.assertNotIn("4186c07d4502bda820f7ee16e94a8529fbaee306", text)
+        doc = yaml.safe_load(original)
+        app = fr.modules_named(doc)["airclone"]
+        source = [s for s in app["sources"]
+                  if isinstance(s, dict) and "Airclone" in str(s.get("url"))][0]
+        self.assertNotIn(source["commit"], text)
 
     def test_update_flutter_source_replaces_the_tag(self):
         original = (fr.ROOT / "app/linux/flathub/flatpak-flutter.yaml").read_text()

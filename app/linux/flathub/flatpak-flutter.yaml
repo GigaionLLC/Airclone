@@ -12,7 +12,7 @@
 # flatpak-modules/ (the tray indicator), foreign.json (the two pdfium archives
 # and the console program's pubspec), and the rclone Go source lists.
 #
-# Airclone source pin: commit 4186c07d4502bda820f7ee16e94a8529fbaee306 (the
+# Airclone source pin: commit 098e1767882519d92a14ecac16a0757f2de24f3a (the
 # 1.5.0 code, with all four engines). When the release tag exists, run
 # `python3 tool/flathub_recipe.py renew --app-tag vX.Y.Z` to update it and the
 # offline source lists.
@@ -116,7 +116,6 @@ modules:
   - flatpak-modules/libayatana-appindicator-gtk3.json
 
   # BEGIN rclone engines (tool/flathub_recipe.py renew rewrites this section)
-  # rclone v1.76.1: current program and in-process library.
   - name: rclone-v1.76.1
     buildsystem: simple
     build-options:
@@ -124,7 +123,7 @@ modules:
       env:
         GOEXPERIMENT: nodwarf5
     build-commands:
-      - install -d /app/airclone /app/airclone/engines
+      - install -d /app/airclone
       - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1" -o /app/airclone/rclone .
       - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1" -o /app/airclone/librclone.so ./librclone
       - rm -f /app/airclone/librclone.h
@@ -134,8 +133,6 @@ modules:
         tag: v1.76.1
         commit: 90b51bb9bccc1df9ab0edb9524b30345315ab00b
       - rclone-v1.76.1.go.mod.yml
-
-  # rclone v1.75.2: older program and in-process library in engines/.
   - name: rclone-v1.75.2
     buildsystem: simple
     build-options:
@@ -153,8 +150,6 @@ modules:
         tag: v1.75.2
         commit: be8d6044eacb843b74d335db0c5fbe09222031fe
       - rclone-v1.75.2.go.mod.yml
-
-  # rclone v1.74.4.
   - name: rclone-v1.74.4
     buildsystem: simple
     build-options:
@@ -172,8 +167,6 @@ modules:
         tag: v1.74.4
         commit: 5bc93a2a7ab0ebd0a11352bc4968eabeffb18027
       - rclone-v1.74.4.go.mod.yml
-
-  # rclone v1.73.5.
   - name: rclone-v1.73.5
     buildsystem: simple
     build-options:
@@ -245,7 +238,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/GigaionLLC/Airclone.git
-        commit: 4186c07d4502bda820f7ee16e94a8529fbaee306
+        tag: v1.5.0
+        commit: 098e1767882519d92a14ecac16a0757f2de24f3a
       - type: git
         url: https://github.com/flutter/flutter.git
         tag: 3.47.0

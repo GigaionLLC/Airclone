@@ -84,7 +84,7 @@ modules:
       env:
         GOEXPERIMENT: nodwarf5
     build-commands:
-      - install -d /app/airclone /app/airclone/engines
+      - install -d /app/airclone
       - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1"
         -o /app/airclone/rclone .
       - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
@@ -207,7 +207,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/GigaionLLC/Airclone.git
-        commit: 4186c07d4502bda820f7ee16e94a8529fbaee306
+        tag: v1.5.0
+        commit: 098e1767882519d92a14ecac16a0757f2de24f3a
       - generated/sources/cargo.json
       - generated/sources/pubspec.json
     modules:
