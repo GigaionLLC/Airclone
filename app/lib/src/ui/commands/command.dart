@@ -15,6 +15,8 @@ import '../../state/arranged_layout.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/bucket_folders.dart'
+    show kBucketBasedTypes, kRemoteWrapperTypes;
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/engine_controller.dart';
@@ -210,11 +212,11 @@ class CommandScope {
     // A path behind the remote's name is inside a bucket, not at its top.
     if (placeOf(r.fs).length > 1) return false;
     // A wrapper may point at a bucket or inside one, so its type says nothing.
-    if (_wrapperTypes.contains(r.type)) return false;
+    if (kRemoteWrapperTypes.contains(r.type)) return false;
     final featureProvider = remoteFeaturesProvider(r.fs);
     final features = ref.exists(featureProvider) ? featuresOf(r) : null;
     if (features != null) return features['BucketBased'] == true;
-    return _bucketBasedTypes.contains(r.type);
+    return kBucketBasedTypes.contains(r.type);
   }
 
   /// Whether a move to [to] stays on the server: nothing is downloaded or
@@ -249,36 +251,6 @@ class CommandScope {
 /// A selection in search results can be spread over thousands of folders, and
 /// each of them is a question to the system. A menu says "Delete" then.
 const _mostBinFolders = 8;
-
-/// Backends whose `Features.BucketBased` is true in rclone v1.76.1. This set
-/// mirrors `BucketBased` in rclone, and is only a last guess for an unopened
-/// remote at its root; the transfer itself asks the engine. `azurefiles` is
-/// not in it: its root is a real folder and can take files.
-const _bucketBasedTypes = {
-  's3',
-  'b2',
-  'google cloud storage',
-  'azureblob',
-  'swift',
-  'oracleobjectstorage',
-  'qingstor',
-  'storj',
-  'internetarchive',
-  'memory',
-};
-
-/// Backends that show another remote's files, so their type never settles
-/// whether their top level holds buckets.
-const _wrapperTypes = {
-  'alias',
-  'cache',
-  'chunker',
-  'combine',
-  'compress',
-  'crypt',
-  'hasher',
-  'union',
-};
 
 /// Rebuild the calling widget when anything the commands look at changes.
 void watchCommands(WidgetRef ref) {

@@ -41,7 +41,6 @@ const _s3 = Remote(name: 'cloud', type: 's3', fs: 'cloud:');
 const _blob = Remote(name: 'blob', type: 'azureblob', fs: 'blob:');
 const _alias = Remote(name: 'aliased', type: 'alias', fs: 'aliased:');
 const _rooted = Remote(name: 'rooted', type: 'alias', fs: 'rooted:');
-const _hang = Remote(name: 'hang', type: 'alias', fs: 'hang:');
 const _broken = Remote(name: 'broken', type: 'alias', fs: 'broken:');
 const _offline = Remote(name: 'offline', type: 'sftp', fs: 'offline:');
 const _azureFiles = Remote(
@@ -85,7 +84,6 @@ class _RootsClient extends FilesClient {
     'blob:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'aliased:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'rooted:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
-    'hang:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'broken:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'azurefiles:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
     'storj:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
@@ -99,7 +97,6 @@ class _RootsClient extends FilesClient {
     'blob': {'type': 'azureblob'},
     'aliased': {'type': 'alias', 'remote': 'cloud:bucket/top'},
     'rooted': {'type': 'alias', 'remote': 'cloud:'},
-    'hang': {'type': 'alias', 'remote': 'cloud:'},
     'broken': {'type': 'alias', 'remote': 'cloud:'},
     'azurefiles': {'type': 'azurefiles'},
     'storj': {'type': 'storj'},
@@ -383,11 +380,11 @@ void main() {
       addTearDown(() => bucketTopCheckLimit = was);
       final client = _TroubleClient();
       final hold = Completer<Map<String, dynamic>>();
-      client.held['hang:'] = hold;
+      client.held['cloud:'] = hold;
       addTearDown(() {
         if (!hold.isCompleted) hold.complete(const {});
       });
-      await _startCopy(t, client, dest: _hang);
+      await _startCopy(t, client, dest: _s3);
       await t.tap(find.text('copy'));
       await t.pump();
       expect(client.writes, isEmpty);
@@ -405,10 +402,14 @@ void main() {
     expect(client.writes, isNotEmpty);
   });
 
-  testWidgets('azurefiles top copies: its root is a real folder', (t) async {
+  testWidgets('azurefiles top copies without a bucket check', (t) async {
     final client = _RootsClient();
     await _copyAfterPumps(t, client, dest: _azureFiles);
     expect(find.text(_reason), findsNothing);
+    expect(
+      client.sent('operations/fsinfo').where((p) => p['fs'] == 'azurefiles:'),
+      isEmpty,
+    );
     expect(client.writes, isNotEmpty);
   });
 
@@ -427,32 +428,16 @@ void main() {
     expect(client.writes, isNotEmpty);
   });
 
-  testWidgets(
-    'plain SFTP destination that never answers falls back after the limit',
-    (t) async {
-      final was = bucketTopCheckLimit;
-      bucketTopCheckLimit = const Duration(milliseconds: 50);
-      addTearDown(() => bucketTopCheckLimit = was);
-      final client = _TroubleClient();
-      final hold = Completer<Map<String, dynamic>>();
-      client.held['offline:'] = hold;
-      addTearDown(() {
-        if (!hold.isCompleted) hold.complete(const {});
-      });
-      await _startCopy(t, client, dest: _offline);
-      await t.tap(find.text('copy'));
-      await t.pump();
-      expect(
-        client.sent('operations/fsinfo').where((p) => p['fs'] == 'offline:'),
-        isNotEmpty,
-      );
-      expect(client.writes, isEmpty);
-      await t.pump(const Duration(milliseconds: 100));
-      await t.pumpAndSettle();
-      expect(find.text(_reason), findsNothing);
-      expect(client.writes, isNotEmpty);
-    },
-  );
+  testWidgets('plain SFTP top makes no extra fsinfo and copies', (t) async {
+    final client = _RootsClient();
+    await _copyAfterPumps(t, client, dest: _offline);
+    expect(find.text(_reason), findsNothing);
+    expect(
+      client.sent('operations/fsinfo').where((p) => p['fs'] == 'offline:'),
+      isEmpty,
+    );
+    expect(client.writes, isNotEmpty);
+  });
 
   testWidgets('picker Select while its check is unanswered cannot bypass the '
       'run path check', (t) async {

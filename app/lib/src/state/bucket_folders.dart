@@ -29,14 +29,45 @@ const kFolderKeeperNote =
 /// only buckets: a bucket has to be chosen first.
 const kChooseBucketFirst = 'Choose a bucket first.';
 
+/// Backends whose `Features.BucketBased` is true in rclone v1.76.1. This set
+/// mirrors `BucketBased` in rclone; `azurefiles` is not in it because its root
+/// is a real folder and can take files.
+const kBucketBasedTypes = {
+  's3',
+  'b2',
+  'google cloud storage',
+  'azureblob',
+  'swift',
+  'oracleobjectstorage',
+  'qingstor',
+  'storj',
+  'internetarchive',
+  'memory',
+};
+
+/// Backends that show another remote's files, so their type alone does not say
+/// whether their top level holds buckets. This is wider than the
+/// single-target wrappers that [BucketFolders] unwraps for markers and config.
+const kRemoteWrapperTypes = {
+  'alias',
+  'cache',
+  'chunker',
+  'combine',
+  'compress',
+  'crypt',
+  'hasher',
+  'union',
+};
+
 /// How long a copy or move waits for the bucket check of an unknown
 /// destination before going ahead. Tests lower this.
 Duration bucketTopCheckLimit = const Duration(seconds: 2);
 
 /// Whether a transfer into [path] on [remote] would land at the top of a
-/// storage that keeps only buckets. Local disks are never asked; any other
-/// non-empty place is asked of [client] once with [BucketFolders.bucketIn],
-/// giving up (false) on failure or after [limit].
+/// storage that keeps only buckets. Types that cannot be bucket storage are
+/// never asked; local disks, bucket backends, wrappers and unknown types are
+/// asked of [client] once with [BucketFolders.bucketIn], giving up (false) on
+/// failure or after [limit].
 Future<bool> destinationHoldsOnlyBuckets(
   RcloneClient client,
   Remote remote,
@@ -45,6 +76,12 @@ Future<bool> destinationHoldsOnlyBuckets(
 }) async {
   if (path.isNotEmpty) return false;
   if (remote.isLocal || remote.type == 'local' || Natures.isDisk(remote.fs)) {
+    return false;
+  }
+  final type = remote.type;
+  if (type.isNotEmpty &&
+      !kBucketBasedTypes.contains(type) &&
+      !kRemoteWrapperTypes.contains(type)) {
     return false;
   }
   try {
