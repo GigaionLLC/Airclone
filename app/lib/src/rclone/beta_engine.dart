@@ -613,7 +613,7 @@ class BetaEngines {
     }
     onStatus?.call('Checking rclone ${pin.version}…');
     control?.throwIfCancelled();
-    final program = await Isolate.run(() => _unpack(zip, '$folder/$_program'));
+    final program = await _unpackInIsolate(zip, '$folder/$_program');
     control?.throwIfCancelled();
     if (program == null) {
       throw const BetaEngineError(
@@ -701,7 +701,7 @@ class BetaEngines {
     final inZip = '$folder/$_program';
     final Uint8List? program;
     try {
-      program = await Isolate.run(() => _unpack(zip, inZip));
+      program = await _unpackInIsolate(zip, inZip);
     } catch (_) {
       throw const BetaEngineError('The download is damaged. Try again.');
     }
@@ -751,6 +751,13 @@ class BetaEngines {
       await _delete(part);
     }
   }
+
+  /// Keeps the isolate closure in a context of its own: only [zip] and [name]
+  /// can be captured here. Inline, the closure would share the enclosing
+  /// function's context with callbacks such as `onStatus`, which hold UI state
+  /// and cannot be sent to another isolate.
+  static Future<Uint8List?> _unpackInIsolate(Uint8List zip, String name) =>
+      Isolate.run(() => _unpack(zip, name));
 
   static Uint8List? _unpack(Uint8List zip, String name) {
     final entry = ZipDecoder().decodeBytes(zip).findFile(name);

@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:airclone/src/headless/cli_info.dart';
 import 'package:airclone/src/rclone/beta_engine.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'support/beta_harness.dart';
+import 'support/older_download_harness.dart';
 
 Matcher _says(String text) => throwsA(
   isA<BetaEngineError>().having((e) => e.message, 'message', contains(text)),
@@ -105,6 +107,57 @@ void main() {
 
       await betas.install(kBeta);
       expect(asked, hasLength(2), reason: 'it is there already');
+    });
+
+    test('an older-program download with status and cancel callbacks '
+        'whose closures hold unsendable objects', () async {
+      final pin = olderEngineVersion;
+      OlderProgramServer().install();
+      final statusPort = ReceivePort();
+      final cancelPort = ReceivePort();
+      addTearDown(() {
+        statusPort.close();
+        cancelPort.close();
+      });
+      final statuses = <String>[];
+      final control = BetaDownloadControl()
+        ..onCancel = () {
+          if (identical(statusPort, cancelPort)) cancelPort.close();
+        };
+      await betas.installStable(
+        pin,
+        onStatus: (message) {
+          statuses.add(message);
+          if (identical(statusPort, cancelPort)) statusPort.close();
+        },
+        control: control,
+      );
+      expect(statuses, isNotEmpty);
+      expect(statuses.last, contains('Checking rclone ${pin.version}'));
+      final path = await betas.installedProgram(pin);
+      expect(path, isNotNull);
+      expect(File(path!).readAsStringSync(), 'rclone ${pin.version}');
+    });
+
+    test('a beta download status callback whose closure holds an unsendable '
+        'object', () async {
+      serveVersions([kBeta]);
+      final statusPort = ReceivePort();
+      final otherPort = ReceivePort();
+      addTearDown(() {
+        statusPort.close();
+        otherPort.close();
+      });
+      final statuses = <String>[];
+      await betas.install(
+        kBeta,
+        onStatus: (message) {
+          statuses.add(message);
+          if (identical(statusPort, otherPort)) statusPort.close();
+        },
+      );
+      expect(statuses, isNotEmpty);
+      expect(await betas.works(kBeta), isTrue);
     });
 
     test('a version that is gone', () async {

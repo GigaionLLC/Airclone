@@ -20,8 +20,11 @@ import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/engine_mode.dart';
 import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/ui/beta_engine_section.dart';
+import 'package:airclone/src/ui/settings_screen.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1669,4 +1672,113 @@ void main() {
     expect(world.starts, [old.path]);
     expect((await choice()).series, pin.series);
   });
+
+  for (final engineMode in ['binary', 'auto']) {
+    testWidgets(
+      'choosing 1.75.2 through Settings reaches Now using rclone 1.75.2 '
+      '($engineMode)',
+      (t) async {
+        final pin = olderEngineVersion;
+        final server = OlderProgramServer()..install();
+        world.source = directSource(pin);
+        final config = File('${support.path}/rclone.conf')
+          ..writeAsStringSync('[cloud]\ntype = local\n');
+        final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+        world.versions[downloaded] = pin.version;
+        SharedPreferences.setMockInitialValues({
+          'engineMode': engineMode,
+          'configPath': config.path,
+        });
+        final c = open(
+          8101,
+          301,
+          overrides: [
+            betaEngineAllowedProvider.overrideWithValue(true),
+            newestStableProvider.overrideWith(
+              (_) async => currentEngineVersion.version,
+            ),
+            installedStableProvider.overrideWith(
+              (_) async => 'rclone ${currentEngineVersion.version}',
+            ),
+            inProcessLibraryAvailableProvider.overrideWithValue(false),
+          ],
+        );
+        await t.runAsync(() async {
+          await engine(c).bootstrap();
+        });
+        expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+        expect(ui(c).version, currentEngineVersion.version);
+        t.view
+          ..physicalSize = const Size(900, 6000)
+          ..devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 760,
+                    child: SingleChildScrollView(child: SettingsContent()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          await t.tap(
+            find.descendant(
+              of: find.byType(BetaEngineSection),
+              matching: find.byType(DropdownButtonFormField<String>),
+            ),
+          );
+        });
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          await t.tap(find.text('v1.75.2 (older)').last);
+        });
+        for (var i = 0; i < 200; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await t.pump();
+          if (find.text('Use rclone v1.75.2?').evaluate().isNotEmpty) break;
+        }
+        expect(find.text('Use rclone v1.75.2?'), findsOneWidget);
+        await t.runAsync(() async {
+          await t.tap(find.text('Use older version'));
+        });
+        for (var i = 0; i < 200; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await t.pump();
+          if (find.text('Now using rclone v1.75.2.').evaluate().isNotEmpty ||
+              find
+                  .text('That did not work. Please try again.')
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+        }
+        expect(find.text('That did not work. Please try again.'), findsNothing);
+        expect(find.text('Now using rclone v1.75.2.'), findsOneWidget);
+        expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+        expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.binary));
+        await t.runAsync(() async {
+          expect((await choice()).series, pin.series);
+          expect(
+            await (await BetaEngines.here())!.installedProgram(pin),
+            downloaded,
+          );
+        });
+        expect(server.asked, hasLength(1));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
 }

@@ -9,6 +9,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:airclone/src/rclone/beta_engine.dart';
 import 'package:airclone/src/rclone/engine_versions.dart';
@@ -50,11 +51,13 @@ bool _isNetworkOrServerFailure(String message) {
 /// checksum, pin or version failure is rethrown at once and never retried.
 Future<void> _installWithNetworkRetries(
   BetaEngines betas,
-  PinnedEngineVersion pin,
-) async {
+  PinnedEngineVersion pin, {
+  void Function(String message)? onStatus,
+  BetaDownloadControl? control,
+}) async {
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
-      await betas.installStable(pin);
+      await betas.installStable(pin, onStatus: onStatus, control: control);
       return;
     } on BetaEngineError catch (e) {
       if (!_isNetworkOrServerFailure(e.message)) rethrow;
@@ -120,7 +123,27 @@ void main() {
       addTearDown(() => BetaEngines.newClient = originalNewClient);
 
       final betas = BetaEngines(temp);
-      await _installWithNetworkRetries(betas, pin);
+      final statusPort = ReceivePort();
+      final cancelPort = ReceivePort();
+      addTearDown(() {
+        statusPort.close();
+        cancelPort.close();
+      });
+      var statusUpdates = 0;
+      final control = BetaDownloadControl()
+        ..onCancel = () {
+          if (identical(statusPort, cancelPort)) cancelPort.close();
+        };
+      await _installWithNetworkRetries(
+        betas,
+        pin,
+        control: control,
+        onStatus: (message) {
+          statusUpdates++;
+          if (identical(statusPort, cancelPort)) statusPort.close();
+        },
+      );
+      expect(statusUpdates, greaterThan(0), reason: 'status was reported');
       expect(requests, greaterThan(0), reason: 'the real server was asked');
 
       final path = await betas.installedProgram(pin);

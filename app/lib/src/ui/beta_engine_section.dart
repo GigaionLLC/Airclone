@@ -12,6 +12,7 @@ import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/build_flavor.dart';
+import '../state/diagnostics.dart';
 import '../state/engine_mode.dart';
 import '../state/host_platform.dart';
 import '../state/reconnect.dart';
@@ -222,6 +223,8 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
   String? _done;
   BetaDownloadControl? _downloadControl;
 
+  DiagnosticsLog get _log => ref.read(diagnosticsProvider.notifier);
+
   /// The newest ones that rclone's servers have, after looking.
   String? _newest;
   String? _newestStable;
@@ -248,7 +251,14 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
       await work();
     } on BetaEngineError catch (e) {
       _say(error: e.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      if (mounted) {
+        _log.error(
+          'engine',
+          'Changing the rclone engine failed',
+          detail: '$error\n$stackTrace',
+        );
+      }
       _say(error: 'That did not work. Please try again.');
     } finally {
       if (mounted) {

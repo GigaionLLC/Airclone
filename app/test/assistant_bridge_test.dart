@@ -151,6 +151,32 @@ void main() {
     expect((await rig.log.looks()).single.client, 'robot 1');
   });
 
+  test(
+    'a CLI welcome carries the missing-program warning, MCP does not',
+    () async {
+      const warning =
+          'The rclone v1.75.2 program is not downloaded, so rclone v1.76.1 runs '
+          'instead.';
+      final rig2 = AssistantRig(
+        FakeEngine((_, _) => <String, dynamic>{}),
+        engineWarning: () async => warning,
+      );
+      final door2 = _Door();
+      final server2 = BridgeServer(rig2.core, door2, version: '9.9');
+      addTearDown(server2.close);
+
+      final cli = await door2.open();
+      await cli.put(_hello(mode: 'cli'));
+      expect(cli.said.single['op'], 'welcome');
+      expect(cli.said.single['warning'], warning);
+
+      final mcp = await door2.open();
+      await mcp.put(_hello(mode: 'mcp'));
+      expect(mcp.said.single['op'], 'welcome');
+      expect(mcp.said.single.containsKey('warning'), isFalse);
+    },
+  );
+
   test('one program cannot end the call of another', () async {
     final id = await rig.allow('gd', {Permission.delete});
     rig.core.actions['delete'] = rig.core.changing(

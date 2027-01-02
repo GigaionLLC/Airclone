@@ -224,12 +224,23 @@ class _Session {
     _waiting?.cancel();
     unawaited(() async {
       final now = await _core.settings.load();
+      String? warning;
+      if (mode == 'cli') {
+        try {
+          final said = await _server._core.engineWarning?.call();
+          final line = said?.trim();
+          if (line != null && line.isNotEmpty) warning = line;
+        } catch (_) {
+          // A warning is best-effort; the welcome must still arrive.
+        }
+      }
       await _send({
         'op': 'welcome',
         'v': 1,
         'app': _server.version,
         'assistant': now.enabled,
         'cli': now.cliEnabled,
+        'warning': ?warning,
       });
     }());
   }

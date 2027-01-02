@@ -8,6 +8,7 @@ import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/build_flavor.dart';
+import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/engine_mode.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
@@ -576,6 +577,31 @@ void main() {
     );
     expect(engine.librariesAsked, isEmpty);
     expect(find.text('rclone $kStable'), findsNWidgets(2));
+  }, variant: desktop);
+
+  testWidgets('an unexpected failure keeps the plain words and logs the real '
+      'error and stack', (t) async {
+    final engine = await open(t);
+    engine.onPinnedStable = (pin, onStatus, control, mayRestart) async {
+      throw StateError('the real failure');
+    };
+    await pickVersion(t, 'v1.75.2 (older)');
+    await settle(t);
+    await t.tap(find.text('Use older version'));
+    await settle(t);
+    expect(find.text('That did not work. Please try again.'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      t.element(find.byType(SettingsContent)),
+      listen: false,
+    );
+    final entries = container.read(diagnosticsProvider);
+    expect(entries, isNotEmpty);
+    final error = entries.last;
+    expect(error.level, DiagLevel.error);
+    expect(error.area, 'engine');
+    expect(error.message, 'Changing the rclone engine failed');
+    expect(error.detail, contains('Bad state: the real failure'));
+    expect(error.detail, contains('#0'));
   }, variant: desktop);
 
   testWidgets('a deferred older program keeps the choice and Settings offers '

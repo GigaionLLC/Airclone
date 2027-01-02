@@ -56,10 +56,14 @@ class BridgeClient {
   final Duration retryDelay;
   final Duration welcomeTimeout;
 
+  /// Called once per client if Airclone includes a warning in its welcome.
+  final void Function(String warning)? onWarning;
+
   BridgeConnection? _connection;
   StreamSubscription<Map<String, Object?>>? _subscription;
   Future<void>? _connecting;
   bool _connected = false;
+  bool _warned = false;
   Completer<Map<String, Object?>>? _welcome;
   int _idCounter = 0;
   final Map<String, _PendingCall> _pending = {};
@@ -78,6 +82,7 @@ class BridgeClient {
     this.retryWindow = const Duration(seconds: 15),
     this.retryDelay = const Duration(milliseconds: 100),
     this.welcomeTimeout = const Duration(seconds: 15),
+    this.onWarning,
   });
 
   bool get isConnected => _connected;
@@ -172,6 +177,14 @@ class BridgeClient {
       appVersion = first['app'] is String ? first['app'] as String : null;
       assistant = first['assistant'] == true;
       cli = first['cli'] == true;
+      final warning = first['warning'];
+      if (warning is String && !_warned) {
+        final line = warning.trim();
+        if (line.isNotEmpty) {
+          _warned = true;
+          onWarning?.call(line);
+        }
+      }
       if (mode == 'mcp' && !assistant) {
         throw WireError(
           'off',

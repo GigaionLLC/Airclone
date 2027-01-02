@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 15:40] - Repair active older-program download and CLI fallback warning
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/rclone/beta_engine.dart`, `app/lib/src/ui/beta_engine_section.dart`, `app/lib/src/assistant/{core,host,bridge_server}.dart`
+- `app/test/{beta_engine,beta_engine_section,engine_choice_library,older_program_real_download,assistant_bridge,assistant_rig}.dart`
+- `packages/airclone_ipc/lib/src/frames.dart`, `packages/airclone_wire/lib/src/bridge/bridge_client.dart`, `packages/airclone_wire/lib/src/cli/runner.dart` and tests
+- `docs/guide/{command-line,engine-versions}.md`, `wiki/core/10-external-integrations.md`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none; optional `warning` field on the bridge welcome frame.
+
+**Summary:** Fixed the active Settings older-program (and beta) download isolate failure: `Isolate.run` now runs through a static helper taking only the archive bytes and entry name, keeping UI callbacks out of its captured context; unknown errors in `BetaEngineSection._run` still show the plain message but log the real error and stack to diagnostics. CLI welcome frames now carry the missing-program reason and `airclone-cli` prints it as one `airclone: ...` line on stderr (stdout and `--json` stay clean). Tests cover unsendable `onStatus`/`BetaDownloadControl` closures in unit, real-download, and real Settings widget flows in Binary and Auto, plus diagnostics logging and CLI stderr/JSON behavior.
+
 ## [2027-01-02 10:40] - Real older-program download test on real runners
 
 **Agent:** DeepSeek (V4.1 Flash)

@@ -33,6 +33,7 @@ import '../state/local_locations.dart';
 import '../state/places.dart';
 import '../state/tray_controller.dart';
 import '../state/window_tabs.dart';
+import '../ui/beta_engine_section.dart' show betaGivenUpMessage;
 import 'activity_log.dart';
 import 'approval.dart';
 import 'bridge.dart';
@@ -66,7 +67,10 @@ final bridgeListenProvider = Provider<BridgeListen?>(
 );
 
 /// The running engine. Waits while it starts.
-Future<RcloneClient> _engine(Ref ref) async {
+Future<RcloneClient> _engine(
+  Ref ref, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   final ready = Completer<RcloneClient>();
   void look(EngineUi now) {
     if (ready.isCompleted) return;
@@ -86,12 +90,27 @@ Future<RcloneClient> _engine(Ref ref) async {
   );
   try {
     return await ready.future.timeout(
-      const Duration(seconds: 30),
+      timeout,
       onTimeout: () => throw const AssistantError(AssistantCode.engineDown),
     );
   } finally {
     sub.close();
   }
+}
+
+/// The one missing-program reason a CLI should print, once the engine has
+/// settled (the same condition scheduled runs use).
+Future<String?> _engineWarning(Ref ref) async {
+  try {
+    await _engine(ref, timeout: const Duration(seconds: 10));
+    final choice = await ref.read(betaChoiceProvider.future);
+    if (choice.left != null && !choice.told) {
+      return betaGivenUpMessage(choice);
+    }
+  } catch (_) {
+    // No engine answer, or no warning to give.
+  }
+  return null;
 }
 
 class _QuestionWindow implements QuestionWindow {
@@ -193,6 +212,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
       final mode = ref.read(engineControllerProvider).mode;
       return mode == null ? null : engineModeLabel(mode);
     },
+    engineWarning: () => _engineWarning(ref),
     followsLinks: () => followsLinks(ref) ?? true,
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),

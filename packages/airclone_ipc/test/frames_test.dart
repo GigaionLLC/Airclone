@@ -130,7 +130,27 @@ void main() {
       expect(welcome.app, '1.3.1');
       expect(welcome.assistant, isTrue);
       expect(welcome.cli, isFalse);
+      expect(welcome.warning, isNull);
       expect(AppFrame.parse(welcome.toJson()).toJson(), welcome.toJson());
+
+      final warned =
+          AppFrame.parse(<String, Object?>{
+                'op': 'welcome',
+                'v': 1,
+                'app': '1.3.1',
+                'assistant': true,
+                'cli': true,
+                'warning':
+                    'The rclone v1.75.2 program is not downloaded, so '
+                    'rclone v1.76.1 runs instead.',
+              })
+              as BridgeWelcomeFrame;
+      expect(
+        warned.warning,
+        'The rclone v1.75.2 program is not downloaded, so rclone v1.76.1 '
+        'runs instead.',
+      );
+      expect(AppFrame.parse(warned.toJson()).toJson(), warned.toJson());
 
       final refused =
           AppFrame.parse(<String, Object?>{
@@ -475,6 +495,14 @@ void main() {
         'app': '1',
         'assistant': true,
         'cli': 1,
+      });
+      expectBadFrame(<String, Object?>{
+        'op': 'welcome',
+        'v': 1,
+        'app': '1',
+        'assistant': true,
+        'cli': true,
+        'warning': 7,
       });
       expectBadFrame(<String, Object?>{
         'op': 'refused',

@@ -44,6 +44,7 @@ class AssistantCore {
     ConsoleRuns? consoleRuns,
     this.engineIsUp = _yes,
     this.engineKind,
+    this.engineWarning,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
   }) : consoleJobs = consoleJobs ?? const NoConsoleJobs(),
@@ -75,6 +76,9 @@ class AssistantCore {
 
   /// The kind of engine really running, for the status answer.
   final String? Function()? engineKind;
+
+  /// One line for a CLI about a chosen engine that could not be used.
+  final Future<String?> Function()? engineWarning;
 
   /// The most that a call may take. Counting has a time of its own.
   final Duration callTime;
