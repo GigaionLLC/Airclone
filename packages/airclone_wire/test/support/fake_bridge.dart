@@ -87,6 +87,7 @@ class FakeBridgeApp {
   bool assistant = true;
   bool cli = true;
   String appVersion = '1.4.0';
+  String? warning;
 
   FakeBridgeApp(this.root);
 
@@ -152,6 +153,7 @@ class FakeBridgeApp {
           'app': appVersion,
           'assistant': assistant,
           'cli': cli,
+          if (warning != null) 'warning': warning,
         });
       }
       return;

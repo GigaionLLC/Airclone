@@ -72,6 +72,13 @@ jobs:
         with: { toolchain: stable }
       - run: flutter config --enable-linux-desktop
       - run: flutter pub get
+      - name: Real older rclone program download and run
+        # The test itself retries up to 3 times only when rclone.org or the
+        # network is unavailable; a wrong pinned checksum fails at once.
+        timeout-minutes: 15
+        env:
+          AIRCLONE_REAL_DOWNLOAD: '1'
+        run: flutter test --no-pub --reporter expanded test/older_program_real_download_test.dart
       - run: flutter build linux --release
       - name: Build airclone-cli beside the app
         run: dart ../tool/build_cli.dart --out build/linux/x64/release/bundle

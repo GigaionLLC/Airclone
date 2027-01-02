@@ -203,6 +203,26 @@ void main() {
     await client.close();
   });
 
+  test('a welcome warning is delivered once per client', () async {
+    final ctx = await setup();
+    ctx.app.warning = 'The rclone v1.75.2 program is not downloaded.';
+    await ctx.app.start();
+    ctx.app.onCall = (session, frame) async {
+      await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+    };
+    final warnings = <String>[];
+    final client = BridgeClient(
+      endpoint: ctx.endpoint,
+      mode: 'cli',
+      onWarning: warnings.add,
+    );
+    await client.call('places', {});
+    await client.close();
+    await client.call('places', {});
+    await client.close();
+    expect(warnings, ['The rclone v1.75.2 program is not downloaded.']);
+  });
+
   test('progress and asking frames are routed to callbacks', () async {
     final ctx = await setup();
     await ctx.app.start();

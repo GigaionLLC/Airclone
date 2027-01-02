@@ -69,6 +69,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late String mine;
   late String found;
+  late Directory support;
 
   Future<EngineUi> launch() async {
     _asked.clear();
@@ -86,7 +87,7 @@ void main() {
   setUp(() {
     _dead.clear();
     fakePrograms();
-    final support = useSupportFolder();
+    support = useSupportFolder();
     found =
         '${support.path}${Platform.pathSeparator}engine'
         '${Platform.pathSeparator}$programName';
@@ -119,6 +120,27 @@ void main() {
     _dead.clear();
     expect(running(await launch()), mine);
   });
+
+  test(
+    'a saved path to the removed bundled engine uses the running one',
+    () async {
+      // The settings file still names engines/rclone-v1.74.4 from 1.5.0 after an
+      // update removed it; a mount, a schedule and a background run all start
+      // here and must not fail.
+      final removed =
+          '${support.path}${Platform.pathSeparator}engines'
+          '${Platform.pathSeparator}rclone-v1.74.4';
+      SharedPreferences.setMockInitialValues({
+        'rclonePath': removed,
+        'engineMode': 'binary',
+        'configPath': '${support.path}/rclone.conf',
+      });
+      final ui = await launch();
+      expect(ui.phase, EnginePhase.ready, reason: ui.message);
+      expect(running(ui), found);
+      expect(File(removed).existsSync(), isFalse);
+    },
+  );
 
   test('with no other program the reason is shown, without a loop', () async {
     await launch();

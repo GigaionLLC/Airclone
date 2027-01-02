@@ -107,7 +107,9 @@ the transfers list after 1, 1 and 2 seconds, then every 5 seconds.
 ### Plain text and JSON
 
 Without `--json`, normal answers go to standard output and errors go to standard error, as
-`airclone: ...`.
+`airclone: ...`. If the saved rclone engine choice is missing (for example 1.75.2 was chosen on a
+direct download but its program is not downloaded), `airclone-cli` prints the one-line reason on
+standard error before the answer; standard output stays clean, also with `--json`.
 
 With `--json`, a command's answer is one JSON object on one line on standard output:
 

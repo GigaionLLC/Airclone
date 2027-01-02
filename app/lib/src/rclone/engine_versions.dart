@@ -53,7 +53,7 @@ const currentEngineVersion = PinnedEngineVersion(
   },
 );
 
-const older1EngineVersion = PinnedEngineVersion(
+const olderEngineVersion = PinnedEngineVersion(
   'v1.75.2',
   '2026-10-09',
   {
@@ -86,77 +86,9 @@ const older1EngineVersion = PinnedEngineVersion(
   },
 );
 
-const older2EngineVersion = PinnedEngineVersion(
-  'v1.74.4',
-  '2026-07-08',
-  {
-    'windows-amd64':
-        'ef097ef9de37a57feb7d9f9c7afb34148ad3c65be8025f1d8f7f521554a701ea',
-    'windows-arm64':
-        '72194ad0aaf210d7a55808801191fecc7e175444dab7be7491b7a63074521f3a',
-    'osx-amd64':
-        '4188aa84043d7a6240912923f47639a9d2da21f3b40a521c065c8d92e66563f6',
-    'osx-arm64':
-        'c2100e2d4a4b3be04c55cd45380cafe7647e1ad772bb055f52f00876ed701167',
-    'linux-amd64':
-        'fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d',
-    'linux-arm64':
-        '97685285c9ad6a0cf17d5844115d2a67245af6444db672187074bd9c358de419',
-  },
-  programSha256: {
-    'windows-amd64':
-        '492648a3867dbc620188a305e05ff3216aecbf4622bf1a6b5b978ed9c939e18c',
-    'windows-arm64':
-        '37a68118889876ce61930c8c9284cf868871a44c0ac93f22ed4de91c249caaa0',
-    'osx-amd64':
-        '465f240599c276f4542e673a96d052b212da49afb834223d5319f4137a25e585',
-    'osx-arm64':
-        '79dde6096c8d92c31495faac36fc764e3b3d557ee8569ce16c9fb07ce808024e',
-    'linux-amd64':
-        '9f56ca5edfac24a3ed37226c2ba1de69f1ec9e05fa2526cddee5cd97e202be6b',
-    'linux-arm64':
-        'e062d30596c386046c8471f3035611d0438c22ef5fa42d3d6128dbf48ed5c76c',
-  },
-);
-
-const older3EngineVersion = PinnedEngineVersion(
-  'v1.73.5',
-  '2026-04-19',
-  {
-    'windows-amd64':
-        '201567c54304935112b06dfac4ad754786287fb5acfad8889feca8d1cdeba92b',
-    'windows-arm64':
-        '8805406a984115e7cfe3b021a20a983b7060a70f198484cf373d687b6f625923',
-    'osx-amd64':
-        '19c709563e455d8f8e343d5521e741afa7a77e37c6552ad8f7b03034f8bc214b',
-    'osx-arm64':
-        'b9e265eb7a098743d0726c05c73fe207d355950fb8481e0b226c0c00173da1e8',
-    'linux-amd64':
-        '932cf4b7484de74d82b4875488e0009469fd21f9904673385184520fe11a1bf0',
-    'linux-arm64':
-        '8d465c921d95b2f54c5f2e79b24c97742ebc2082a0b8709a686361bed5ba7932',
-  },
-  programSha256: {
-    'windows-amd64':
-        'e5110b96f6ec918178c59d71813904ef3638d61282b4e4769b628759e0d02e0f',
-    'windows-arm64':
-        'cb262e3bdbc9193f71117904f29decf6d92ac8a659c70990bddfa123372ebdf6',
-    'osx-amd64':
-        'b407d6390ee09bf013bae21576a650dd5222393159705b5526dfa669a437e7b1',
-    'osx-arm64':
-        'ea7d5babc6813bd5916536002b47c843072a7b082f4fac110bc989142d7b6d3e',
-    'linux-amd64':
-        '87f8421b9e14cc1b7bd8c3c945ec092060a8a4cf88ee85d802cd9cd02d65f7fc',
-    'linux-arm64':
-        '0cb6cd35c0e4262c01aaed461dd554dbec53fe3170a6e434b605e8aae7543a68',
-  },
-);
-
 const pinnedEngineVersions = <PinnedEngineVersion>[
   currentEngineVersion,
-  older1EngineVersion,
-  older2EngineVersion,
-  older3EngineVersion,
+  olderEngineVersion,
 ];
 
 PinnedEngineVersion? pinnedEngineForSeries(String series) {

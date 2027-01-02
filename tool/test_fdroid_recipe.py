@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tool/fdroid_recipe.py and the F-Droid recipe's four-engine switch.
+"""Tests for tool/fdroid_recipe.py and the F-Droid recipe's two-engine switch.
 
 Run from the repo root: python3 tool/test_fdroid_recipe.py
 """
@@ -54,7 +54,7 @@ class Recipe(unittest.TestCase):
         self.assertTrue(any("hardcodes rclone version" in p for p in problems), problems)
 
     def test_a_hardcoded_rclone_series_fails(self):
-        problems = self.mutated(lambda t: t + "\n# only 1.74 is built\n")
+        problems = self.mutated(lambda t: t + "\n# only 1.75 is built\n")
         self.assertTrue(any("hardcodes rclone series" in p for p in problems), problems)
 
     def test_fetching_rclone_outside_the_pinned_script_fails(self):

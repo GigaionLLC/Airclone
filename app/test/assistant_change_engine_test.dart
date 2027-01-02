@@ -1,5 +1,6 @@
 /// New folders, renames, copies and moves with the real engine: set
 /// AIRCLONE_RCLONE to an rclone executable. It has a config of its own.
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:io';
@@ -65,7 +66,6 @@ void main() {
         extraArgs: flags,
       );
       await engine.start();
-      addTearDown(engine.quit);
       rig = AssistantRig(
         engine,
         local: [
@@ -74,6 +74,9 @@ void main() {
         ],
         followsLinks: flags.isNotEmpty,
       );
+      // After the rig's folder is made, so this stops the engine before that
+      // folder is removed when a test times out.
+      addTearDown(engine.quit);
       a = await rig.allow('A', _organize);
       b = await rig.allow('B', _organize);
     }

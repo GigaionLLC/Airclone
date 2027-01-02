@@ -2,6 +2,7 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show File, Platform, ProcessResult;
 
 import 'package:airclone/src/headless/headless_runner.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/registration_policy.dart';
 import 'package:airclone/src/state/scheduler_pause.dart';
 import 'package:airclone/src/state/scheduler_registration.dart';
@@ -121,6 +122,7 @@ List<String?> _switches(String xml) => [
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  tearDown(() => EngineController.unattended = false);
   final notWindows = Platform.isWindows ? false : 'schtasks is Windows-only';
 
   group('the definition', () {

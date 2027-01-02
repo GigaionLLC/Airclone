@@ -246,7 +246,7 @@ jobs:
           read -r ver expected < <(python -c '
           import json
           data = json.load(open("../dev/rclone-versions.json"))
-          old = max(data["older"], key=lambda v: [int(n) for n in v["version"][1:].split(".")])
+          old = data["older"]
           print(old["version"], old["sha256"]["windows-amd64"])' | tr -d '\r')
           work="$(mktemp -d)"
           zip="rclone-${ver}-windows-amd64.zip"
@@ -258,8 +258,8 @@ jobs:
           AIRCLONE_WINDOWS_GUARD="$ver" \
             AIRCLONE_RCLONE="$(cygpath -m "$work/extract/rclone-${ver}-windows-amd64/rclone.exe")" \
             flutter test test/old_engine_guard_windows_test.dart
-      - name: The four pinned Windows engines fetch, verify and say their versions
-        # The packaging path on Windows, beside the guard test above: all four
+      - name: The two pinned Windows engines fetch, verify and say their versions
+        # The packaging path on Windows, beside the guard test above: both
         # programs are downloaded with both pinned SHA-256 checks, and each one
         # is started to confirm it says its own version.
         if: runner.os == 'Windows'
@@ -269,12 +269,12 @@ jobs:
           set -euo pipefail
           msys="$(mktemp -d)"
           win="$(cygpath -m "$msys")"
-          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win"
+          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win" --part both
           python - "$win" <<'PY'
           import json, os, subprocess, sys
           dest = sys.argv[1]
           data = json.load(open('dev/rclone-versions.json'))
-          versions = [data['current']['version']] + [v['version'] for v in data['older']]
+          versions = [data['current']['version'], data['older']['version']]
           for version in versions:
               path = os.path.join(dest, 'rclone.exe' if version == versions[0]
                                   else os.path.join('engines', f'rclone-{version}.exe'))
@@ -408,15 +408,15 @@ jobs:
       - name: Test the desktop engine files, hashes and checks
         working-directory: .
         # tool/desktop_engines.py fills engines/ and writes engines.json;
-        # tool/build_desktop_libraries.py builds the four librclone versions.
+        # tool/build_desktop_libraries.py builds both librclone versions.
         run: python tool/test_desktop_engines.py
       - name: Test the packaging layout of Windows, Linux and macOS
         working-directory: .
         run: python tool/test_packaging.py
       - name: Test the F-Droid recipe against the pins
         working-directory: .
-        # The recipe builds all four rclone versions from dev/rclone-versions.json
-        # only; the hooks strip the Play library but must keep the older engines
+        # The recipe builds both rclone versions from dev/rclone-versions.json
+        # only; the hooks strip the Play library but must keep the older engine
         # and the Settings switch (AIRCLONE_OLDER_ENGINES=true).
         run: |
           pip install --quiet pyyaml

@@ -59,6 +59,10 @@ class _QuietServeController extends ServeController {
   List<ServeServer> build() => const [];
 }
 
+/// A version older than the two newest, for the sign-in limit text. People
+/// can still point Airclone at their own older rclone on a computer.
+const _olderThan175 = PinnedEngineVersion('v1.74.4', '2026-07-08', {});
+
 const _drive = RcloneProvider(
   name: 'drive',
   description: 'Google Drive',
@@ -289,7 +293,7 @@ void main() {
     // command line or a program to install.
     for (final text in [
       browserSignInEngineTooOldText('v1.74.4'),
-      olderEngineBrowserSignInLimit(older2EngineVersion),
+      olderEngineBrowserSignInLimit(_olderThan175),
       serveUnavailableText(inProcess: true, subprocessAllowed: false),
     ]) {
       final lower = text.toLowerCase();
@@ -414,7 +418,7 @@ void main() {
 
   testWidgets('confirmOlderEngine lists the browser sign-in limit only for '
       'in-process and below 1.75', (tester) async {
-    await _pumpConfirmOlder(tester, pin: older2EngineVersion, inProcess: true);
+    await _pumpConfirmOlder(tester, pin: _olderThan175, inProcess: true);
     expect(
       find.textContaining(
         'With the in-process engine, rclone 1.74.4 cannot open a sign-in page '
@@ -425,14 +429,14 @@ void main() {
     expect(find.textContaining('rclone 1.75.2 or newer can'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
-    await _pumpConfirmOlder(tester, pin: older2EngineVersion, inProcess: false);
+    await _pumpConfirmOlder(tester, pin: _olderThan175, inProcess: false);
     expect(
       find.textContaining('cannot open a sign-in page inside Airclone'),
       findsNothing,
     );
 
     await tester.pumpWidget(const SizedBox());
-    await _pumpConfirmOlder(tester, pin: older1EngineVersion, inProcess: true);
+    await _pumpConfirmOlder(tester, pin: olderEngineVersion, inProcess: true);
     expect(
       find.textContaining('cannot open a sign-in page inside Airclone'),
       findsNothing,
@@ -440,11 +444,9 @@ void main() {
     );
   });
 
-  testWidgets('Settings choosing 1.74.4 in-process shows that limit', (
+  testWidgets('Settings offers 1.75.2 and not the retired versions', (
     tester,
   ) async {
-    // Exercised through confirmOlderEngine directly above; this checks the
-    // Settings call site passes the in-process kind.
     tester.view
       ..physicalSize = const Size(900, 6000)
       ..devicePixelRatio = 1;
@@ -472,12 +474,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('v1.74.4 (older)').last);
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('cannot open a sign-in page inside Airclone'),
-      findsOneWidget,
-    );
+    expect(find.text('v1.75.2 (older)'), findsWidgets);
+    expect(find.text('v1.74.4 (older)'), findsNothing);
+    expect(find.text('v1.73.5 (older)'), findsNothing);
   });
 
   test('Serve texts: in-process advice and a no-program sentence', () {

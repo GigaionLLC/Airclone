@@ -157,6 +157,7 @@ BridgeClient _bridgeFor(
   CliEnvironment env, {
   required String mode,
   String? only,
+  CliTerminal? terminal,
 }) {
   final launcher = _launcherFor(env);
   return BridgeClient(
@@ -168,6 +169,14 @@ BridgeClient _bridgeFor(
     spawnHost: launcher.start,
     retryWindow: env.retryWindow,
     retryDelay: env.retryDelay,
+    onWarning: mode == 'cli' && terminal != null
+        ? (warning) {
+            final line = warning.replaceAll(RegExp(r'\s+'), ' ').trim();
+            if (line.isEmpty) return;
+            terminal.writeErr('airclone: $line\n');
+            unawaited(terminal.flush());
+          }
+        : null,
   );
 }
 
@@ -177,7 +186,7 @@ Future<int> _runCall(
   CliTerminal terminal,
   String programName,
 ) async {
-  final bridge = _bridgeFor(env, mode: 'cli');
+  final bridge = _bridgeFor(env, mode: 'cli', terminal: terminal);
   var toldAsking = false;
   try {
     if (action.renderKind == 'console') {
@@ -893,7 +902,7 @@ Future<int> _runSettings(
       terminal.writeOut('\n');
     }
   }
-  final bridge = _bridgeFor(env, mode: 'cli');
+  final bridge = _bridgeFor(env, mode: 'cli', terminal: terminal);
   try {
     final result = await bridge.settings(action.action, action.args);
     final data = Map<String, Object?>.from(result.data);

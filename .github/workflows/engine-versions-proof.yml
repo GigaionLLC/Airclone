@@ -1,10 +1,11 @@
 name: Engine versions (Apple proof)
 
-# Several rclone versions INSIDE the app on iPhone, iPad and the Mac App Store:
-# one framework (iOS) or dylib (macOS) per version, the chosen one opened at
-# start. This builds them, starts the app five times on a simulator and five
-# times sandboxed on a Mac, and measures sizes. Needs no Apple secret and sends
-# nothing to Apple. Push a branch engine-proof/<name> to run it.
+# The two newest rclone versions INSIDE the app on iPhone, iPad and the Mac App
+# Store: one framework (iOS) or dylib (macOS) per version, the chosen one opened
+# at start. This builds them, starts the app three times on a simulator and
+# three times sandboxed on a Mac (both carry the same two engines), and measures
+# sizes. Needs no Apple secret and sends nothing to Apple. Push a branch
+# engine-proof/<name> to run it.
 
 on:
   workflow_dispatch:
@@ -81,7 +82,7 @@ jobs:
           run "one engine linked into the program, nothing opened" "$RUNNER_TEMP/probe-linked"
           run "one linked, one opened" "$RUNNER_TEMP/probe-linked" "$B"
 
-      - name: Five starts on the simulator, one version each
+      - name: Three starts on the simulator, one version each
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         working-directory: app
@@ -94,7 +95,7 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           DATA="$(xcrun simctl get_app_container "$UDID" com.gigaionllc.airclone data)"
           mkdir -p ../artifacts
-          for n in 1 2 3 4 5; do
+          for n in 1 2 3; do
             xcrun simctl launch "$UDID" com.gigaionllc.airclone
             for _ in $(seq 1 120); do
               F="$(find "$DATA" -name results.jsonl 2>/dev/null | head -1)"
@@ -105,7 +106,7 @@ jobs:
             xcrun simctl terminate "$UDID" com.gigaionllc.airclone 2>/dev/null || true
           done
           cp "$(find "$DATA" -name results.jsonl | head -1)" ../artifacts/ios-results.jsonl
-          python3 ../dev/apple-engines/check-proof.py ../artifacts/ios-results.jsonl
+          python3 ../dev/apple-engines/check-proof.py ../artifacts/ios-results.jsonl ios
 
       - name: The device archive, and what each version costs
         # The same unsigned archive ios-release.yml makes, with the app's own
@@ -128,7 +129,7 @@ jobs:
             (cd "$d" && zip -qry9 app.ipa Payload)
             stat -f%z "$d/app.ipa"
           }
-          echo "IPA with every version (unsigned): $(ipa "$APP") bytes; unpacked $(du -sk "$APP" | cut -f1) KiB"
+          echo "IPA with both versions (unsigned): $(ipa "$APP") bytes; unpacked $(du -sk "$APP" | cut -f1) KiB"
           ONE="$(mktemp -d)/Runner.app"; cp -R "$APP" "$ONE"
           for fw in "$ONE"/Frameworks/RcloneEngine_*.framework; do
             rm -rf "${fw:?}"
@@ -176,7 +177,7 @@ jobs:
             echo "exit=$?"
           done
 
-      - name: Five sandboxed starts of a Mac App Store build
+      - name: Three sandboxed starts of a Mac App Store build
         working-directory: app
         run: |
           set -euo pipefail
@@ -192,20 +193,20 @@ jobs:
           codesign --force --timestamp=none --entitlements macos/Runner/MacAppStore.entitlements -s - "$APP"
           codesign --verify --strict --deep "$APP"
           [[ "$(codesign -d --entitlements - "$APP" 2>&1)" == *app-sandbox* ]]
-          for n in 1 2 3 4 5; do
+          for n in 1 2 3; do
             # macOS has no `timeout`; perl's alarm survives the exec.
             perl -e 'alarm 120; exec @ARGV' "$APP/Contents/MacOS/Airclone" >> ../artifacts/mac-stdout.txt 2>&1 \
               || { cat ../artifacts/mac-stdout.txt; echo "::error::start $n ended badly"; exit 1; }
           done
           grep '^ENGINE-PROOF ' ../artifacts/mac-stdout.txt > ../artifacts/mac-results.jsonl
-          python3 ../dev/apple-engines/check-proof.py ../artifacts/mac-results.jsonl
+          python3 ../dev/apple-engines/check-proof.py ../artifacts/mac-results.jsonl macos
 
           echo "--- sizes: dylib, zipped ---"
           for f in "$APP/Contents/Frameworks"/librclone*.dylib; do
             echo "$(basename "$f"): $(stat -f%z "$f"), $(gzip -9c "$f" | wc -c | tr -d ' ')"
           done
           zipped() { local z; z="$(mktemp -d)/a.zip"; ditto -c -k --keepParent "$1" "$z"; stat -f%z "$z"; }
-          echo "app with every version: $(du -sk "$APP" | cut -f1) KiB, zipped $(zipped "$APP") bytes"
+          echo "app with both versions: $(du -sk "$APP" | cut -f1) KiB, zipped $(zipped "$APP") bytes"
           ONE="$(mktemp -d)/Airclone.app"; cp -R "$APP" "$ONE"
           for f in "$ONE/Contents/Frameworks"/librclone-*.dylib; do rm -f "${f:?}"; done
           echo "app with the current version only: $(du -sk "$ONE" | cut -f1) KiB, zipped $(zipped "$ONE") bytes"

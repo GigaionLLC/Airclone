@@ -42,7 +42,12 @@ void main() {
     expect(source.canChoose, isTrue);
     expect(source.delivery, EngineDelivery.insideApp);
     expect(await source.installedProgram(pin), path('old'));
-    expect(await source.installedProgram(pinnedEngineVersions[2]), isNull);
+    expect(
+      await source.installedProgram(
+        const PinnedEngineVersion('v1.74.4', '2026-07-08', {}),
+      ),
+      isNull,
+    );
     final engines = BetaEngines(temp, source: source);
     expect(await engines.installedProgram(pin), path('old'));
     expect(await engines.intact(path('old')), isTrue);
@@ -182,6 +187,69 @@ void main() {
     expect(await engines.intact('${temp.path}/elsewhere'), isTrue);
   });
 
+  test('one version can take its library from engines.json and its program '
+      'from the downloaded folder, each by its own trust', () async {
+    final oldProgramText = 'rclone ${pin.version}';
+    final oldProgramHash = sha256.convert(oldProgramText.codeUnits).toString();
+    final libraryHash = sha256.convert('library'.codeUnits).toString();
+    final currentHash = sha256.convert('current-library'.codeUnits).toString();
+    final betaRoot = Directory(
+      '${temp.path}${Platform.pathSeparator}engine-beta',
+    );
+    betaRoot.createSync(recursive: true);
+    final oldProgram = File(BetaEngines(betaRoot).stableProgramPath(pin))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(oldProgramText);
+    final oldLibrary = File(
+      '$folder${Platform.pathSeparator}librclone-${pin.version}',
+    )..writeAsStringSync('library');
+    write(
+      kBundledEngineList,
+      '{"engines":['
+      '{"version":"${pin.version}","kind":"library",'
+      '"file":"librclone-${pin.version}",'
+      '"sha256":"$libraryHash"},'
+      '{"version":"${currentEngineVersion.version}","kind":"library",'
+      '"sha256":"$currentHash"}'
+      ']}',
+    );
+    final originalHash = BetaEngines.hashOf;
+    final originalProgramHash = BetaEngines.programHashFor;
+    addTearDown(() {
+      BetaEngines.hashOf = originalHash;
+      BetaEngines.programHashFor = originalProgramHash;
+      ProgramHashes.forget();
+    });
+    BetaEngines.hashOf = (path) async {
+      try {
+        return sha256.convert(await File(path).readAsBytes()).toString();
+      } catch (_) {
+        return null;
+      }
+    };
+    BetaEngines.programHashFor = (p, triple) =>
+        p.version == pin.version ? oldProgramHash : p.programSha256[triple];
+
+    expect(source.downloadsProgram, isTrue);
+    expect(await source.includesProgram(pin), isFalse);
+    final engines = BetaEngines(betaRoot, source: source);
+    expect(await engines.installedLibrary(pin), oldLibrary.path);
+    expect(await engines.installedProgram(pin), oldProgram.path);
+    expect(await engines.intact(oldProgram.path), isTrue);
+    expect(await engines.intact(oldLibrary.path), isTrue);
+
+    // A changed listed library breaks its list hash.
+    oldLibrary.writeAsStringSync('changed-library');
+    ProgramHashes.forget();
+    expect(await source.installedLibrary(pin), isNull);
+    expect(await engines.intact(oldLibrary.path), isFalse);
+    // A changed downloaded program breaks its pinned program hash.
+    oldProgram.writeAsStringSync('rclone ${pin.version} plus');
+    ProgramHashes.forget();
+    expect(await engines.intact(oldProgram.path), isFalse);
+    expect(await engines.installedProgram(pin), isNull);
+  });
+
   test('the Apple library paths match the build scripts', () {
     expect(
       appleEngineLibraryPath(
@@ -223,9 +291,9 @@ void main() {
         macAppStore: true,
         executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
         separator: '/',
-        version: 'v1.73.5',
+        version: 'v1.75.2',
       ),
-      '/Applications/Airclone.app/Contents/Frameworks/librclone-1.73.5.dylib',
+      '/Applications/Airclone.app/Contents/Frameworks/librclone-1.75.2.dylib',
     );
     expect(
       appleEngineLibraryPath(
@@ -239,19 +307,41 @@ void main() {
     );
   });
 
-  test('Apple builds list all four pinned libraries with no hash', () {
-    final libs = appleEngineLibraries(
-      isIOS: true,
-      macAppStore: false,
-      executable: '/A/Runner.app/Runner',
-      separator: '/',
-    );
-    expect(libs.keys.toList(), pinnedEngineVersions.map((p) => p.version));
-    expect(libs.values.every((v) => v.sha256 == null), isTrue);
-    expect(
-      libs['v1.73.5']!.path,
-      '/A/Runner.app/Frameworks/RcloneEngine_1_73_5.framework/'
-      'RcloneEngine_1_73_5',
-    );
-  });
+  test(
+    'every Apple build lists the two newest rclone versions, with no hash',
+    () {
+      final ios = appleEngineLibraries(
+        isIOS: true,
+        macAppStore: false,
+        executable: '/A/Runner.app/Runner',
+        separator: '/',
+      );
+      expect(ios.keys.toList(), ['v1.76.1', 'v1.75.2']);
+      expect(ios.keys.toList(), pinnedEngineVersions.map((p) => p.version));
+      expect(ios.values.every((v) => v.sha256 == null), isTrue);
+      expect(
+        ios['v1.75.2']!.path,
+        '/A/Runner.app/Frameworks/RcloneEngine_1_75_2.framework/'
+        'RcloneEngine_1_75_2',
+      );
+      expect(ios, isNot(contains('v1.74.4')));
+      expect(ios, isNot(contains('v1.73.5')));
+
+      final mac = appleEngineLibraries(
+        isIOS: false,
+        macAppStore: true,
+        executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
+        separator: '/',
+      );
+      expect(mac.keys.toList(), ['v1.76.1', 'v1.75.2']);
+      expect(mac.keys.toList(), pinnedEngineVersions.map((p) => p.version));
+      expect(mac.values.every((v) => v.sha256 == null), isTrue);
+      expect(
+        mac['v1.75.2']!.path,
+        '/Applications/Airclone.app/Contents/Frameworks/librclone-1.75.2.dylib',
+      );
+      expect(mac, isNot(contains('v1.74.4')));
+      expect(mac, isNot(contains('v1.73.5')));
+    },
+  );
 }

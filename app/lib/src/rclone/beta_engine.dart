@@ -62,13 +62,69 @@ bool pinnedArchiveMatches(
   return expected != null && sha256.convert(bytes).toString() == expected;
 }
 
-/// Why a beta is not used, in words for the user.
+/// How big the older rclone program download is for people (28-35 MB by
+/// platform at the current pin). The exact archive size is shown while it
+/// downloads, from the server's Content-Length.
+const kOlderProgramDownloadSize = 'about 30 MB';
+
+/// Word for a download the user cancelled.
+const kDownloadCancelled = 'The download was cancelled. Nothing was changed.';
+
+/// Why an engine download or choice did not go through, in words for the user.
 class BetaEngineError implements Exception {
-  const BetaEngineError(this.message);
+  const BetaEngineError(
+    this.message, {
+    this.cancelled = false,
+    this.canUseInProcess = false,
+  });
   final String message;
+
+  /// The person cancelled the download; nothing was changed.
+  final bool cancelled;
+
+  /// Auto mode can offer the in-process library of the same version instead.
+  final bool canUseInProcess;
   @override
   String toString() => message;
 }
+
+/// Cancels a pinned older-program download in progress. Nothing half-written
+/// is left: the staging folder is removed; the running engine is untouched.
+class BetaDownloadControl {
+  final Completer<void> _cancelled = Completer<void>();
+  void Function()? onCancel;
+  bool get isCancelled => _cancelled.isCompleted;
+
+  /// Completes when [cancel] is called, so a waiting request or response
+  /// stream can stop at once instead of waiting for the next chunk.
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (_cancelled.isCompleted) return;
+    _cancelled.complete();
+    onCancel?.call();
+  }
+
+  void throwIfCancelled() {
+    if (_cancelled.isCompleted) {
+      throw const BetaEngineError(kDownloadCancelled, cancelled: true);
+    }
+  }
+}
+
+/// The stable series 1.5.0 offered that this build no longer carries. Kept so
+/// a saved choice can still be named in its one-time fallback notice.
+const retiredEngineVersions = <String, String>{
+  'v1.74': 'v1.74.4',
+  'v1.73': 'v1.73.5',
+};
+
+/// What a saved series is called in a notice: its pinned version, the retired
+/// version 1.5.0 shipped for it, or the series itself when it is unknown.
+String engineVersionForSeries(String series) =>
+    pinnedEngineForSeries(series)?.version ??
+    retiredEngineVersions[series] ??
+    series;
 
 /// What `choice.json` says.
 @immutable
@@ -88,7 +144,7 @@ class BetaChoice {
     String? name(Object? v) => v is String ? betaVersionName(v) : null;
     String? series(Object? v) =>
         v is String &&
-            pinnedEngineForSeries(v) != null &&
+            RegExp(r'^v\d+\.\d+$').hasMatch(v) &&
             v != currentEngineVersion.series
         ? v
         : null;
@@ -97,8 +153,7 @@ class BetaChoice {
       series: series(data['series']),
       left: switch (data['left']) {
         final String s when name(s) != null => name(s),
-        final String s when pinnedEngineVersions.any((v) => v.version == s) =>
-          s,
+        final String s when RegExp(r'^v\d+\.\d+(?:\.\d+)?$').hasMatch(s) => s,
         _ => null,
       },
       why: switch (data['why']) {
@@ -161,10 +216,43 @@ class BetaEngines {
       _delivered?.delivery ?? EngineDelivery.download;
 
   /// The program of [pin], if this installation has it.
+  ///
+  /// A direct desktop build lists only the older library in engines.json; its
+  /// older program comes from [stableProgramPath], checked against the pinned
+  /// program SHA-256 in [intact]. A package that lists the program itself
+  /// (MSIX, marked Flathub, Docker) only uses that listed file, by the hash in
+  /// its list; it never falls back to a downloaded one.
   Future<String?> installedProgram(PinnedEngineVersion pin) async {
-    if (_delivered case final source?) return source.installedProgram(pin);
+    if (_delivered case final source?) {
+      final delivered = await source.installedProgram(pin);
+      if (delivered != null) return delivered;
+      if (!source.downloadsProgram || await source.includesProgram(pin)) {
+        return null;
+      }
+    }
     final path = stableProgramPath(pin);
     return await File(path).exists() && await intact(path) ? path : null;
+  }
+
+  /// Whether this build/package lists the older program itself.
+  Future<bool> includesProgram(PinnedEngineVersion pin) async =>
+      await _delivered?.includesProgram(pin) ?? false;
+
+  /// Whether this installation may download a missing older program from
+  /// rclone. False in stores, marked Flathub builds, the Apple library lists,
+  /// Android and the phones; true for the direct computer downloads.
+  Future<bool> missingProgramIsDownloadable(PinnedEngineVersion pin) async {
+    if (!HostPlatform.isDesktop ||
+        !subprocessAllowedHere ||
+        RcloneEngine.isStoreManaged()) {
+      return false;
+    }
+    final source = _delivered;
+    if (source != null) {
+      if (!source.downloadsProgram) return false;
+      if (await source.includesProgram(pin)) return false;
+    }
+    return true;
   }
 
   /// The librclone of [pin] for the engine inside the app. Null where this
@@ -215,6 +303,18 @@ class BetaEngines {
 
   @visibleForTesting
   static http.Client Function() newClient = http.Client.new;
+
+  /// Tests replace the pinned integrity checks with a fake server's hashes.
+  @visibleForTesting
+  static bool Function(PinnedEngineVersion pin, String triple, List<int> bytes)
+  archiveMatches = pinnedArchiveMatches;
+
+  @visibleForTesting
+  static String? Function(PinnedEngineVersion pin, String triple)
+  programHashFor = _pinnedProgramHash;
+
+  static String? _pinnedProgramHash(PinnedEngineVersion pin, String triple) =>
+      pin.programSha256[triple];
 
   /// Asks a program which rclone it is.
   @visibleForTesting
@@ -285,7 +385,7 @@ class BetaEngines {
     }
     for (final pin in pinnedEngineVersions) {
       if (path != stableProgramPath(pin)) continue;
-      final expected = pin.programSha256[_triple];
+      final expected = programHashFor(pin, _triple);
       return expected != null && await hashOf(path) == expected;
     }
     final chosen = await choice();
@@ -331,11 +431,13 @@ class BetaEngines {
         now.left == null) {
       return;
     }
+    final series = now.series;
     await _write(
       BetaChoice(
         left: because == null
             ? null
-            : now.version ?? pinnedEngineForSeries(now.series ?? '')?.version,
+            : now.version ??
+                  (series == null ? null : engineVersionForSeries(series)),
         why: because,
         agreed: now.agreed,
       ),
@@ -347,8 +449,48 @@ class BetaEngines {
     final now = await choice();
     if (now.left == null || now.told) return;
     await _write(
-      BetaChoice(left: now.left, why: now.why, told: true, agreed: now.agreed),
+      BetaChoice(
+        version: now.version,
+        series: now.series,
+        left: now.left,
+        why: now.why,
+        told: true,
+        agreed: now.agreed,
+        hash: now.hash,
+      ),
     );
+  }
+
+  /// Keeps the chosen older series while its program is not here and the
+  /// reason is shown once. Unlike [leave], the choice is not lost: a later
+  /// start (or the button in Settings) can download it and clear this.
+  Future<void> deferSeries(
+    PinnedEngineVersion pin,
+    String why, {
+    bool told = false,
+  }) async {
+    final now = await choice();
+    if (now.series != pin.series) return;
+    final same = now.left == pin.version && now.why == why;
+    final wantTold = told || (same && now.told);
+    if (same && wantTold == now.told) return;
+    await _write(
+      BetaChoice(
+        series: pin.series,
+        left: pin.version,
+        why: why,
+        told: wantTold,
+        agreed: now.agreed,
+      ),
+    );
+  }
+
+  /// The program arrived: the deferred notice goes but the series stays.
+  Future<void> clearDeferred(PinnedEngineVersion pin) async {
+    final now = await choice();
+    if (now.series != pin.series) return;
+    if (now.left == null && now.why == null && !now.told) return;
+    await _write(BetaChoice(series: now.series, agreed: now.agreed));
   }
 
   /// The program of the chosen beta, if there is one and it is still there.
@@ -396,28 +538,50 @@ class BetaEngines {
   }
 
   /// Makes [pin] something that [installedProgram] finds.
+  ///
+  /// A package that lists the program itself (MSIX, marked Flathub, Docker,
+  /// Android) uses only that checked file. A direct desktop build downloads
+  /// the pinned program from rclone when it is missing, with the pinned archive
+  /// and program SHA-256 checks and nothing half-written left behind.
   Future<void> installStable(
     PinnedEngineVersion pin, {
     void Function(String message)? onStatus,
+    BetaDownloadControl? control,
   }) async {
     if (pin.version == currentEngineVersion.version ||
         pinnedEngineForSeries(pin.series) != pin) {
       throw const BetaEngineError('This rclone version is not offered.');
     }
     if (await worksStable(pin)) return;
-    if (_delivered case final source?) {
+    final source = _delivered;
+    if (source != null && await source.includesProgram(pin)) {
       await source.makeAvailable(pin, onStatus: onStatus);
       if (await worksStable(pin)) return;
       throw BetaEngineError('rclone ${pin.version} did not start.');
     }
-    await _download(pin, onStatus: onStatus);
+    if (!await missingProgramIsDownloadable(pin)) {
+      throw BetaEngineError(
+        source != null
+            ? 'rclone ${pin.version} is missing or damaged in this copy of '
+                  'Airclone.'
+            : 'rclone ${pin.version} is missing, changed or does not run.',
+      );
+    }
+    await _download(pin, onStatus: onStatus, control: control);
+    if (!await worksStable(pin)) {
+      throw BetaEngineError('rclone ${pin.version} did not start.');
+    }
   }
+
+  static String _mb(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   /// The same staging and version probe as a beta, with a pinned hash from our
   /// release list. The server's own checksum file cannot authorize its bytes.
   Future<void> _download(
     PinnedEngineVersion pin, {
     void Function(String message)? onStatus,
+    BetaDownloadControl? control,
   }) async {
     final expected = pin.checksumFor(_triple);
     if (expected == null) {
@@ -426,36 +590,53 @@ class BetaEngines {
       );
     }
     final folder = 'rclone-${pin.version}-$_triple';
-    onStatus?.call('Downloading rclone ${pin.version}…');
+    onStatus?.call(
+      'Downloading rclone ${pin.version} from rclone.org '
+      '($kOlderProgramDownloadSize)…',
+    );
+    control?.throwIfCancelled();
     final (zip, _) = await _get(
       '/${pin.version}/$folder.zip',
       _maxZip,
       host: 'downloads.rclone.org',
+      control: control,
+      onProgress: (got, total) {
+        final of = total != null && total > 0 ? ' of ${_mb(total)}' : '';
+        onStatus?.call('Downloading rclone ${pin.version}… ${_mb(got)}$of');
+      },
     );
-    if (!pinnedArchiveMatches(pin, _triple, zip)) {
+    control?.throwIfCancelled();
+    if (!archiveMatches(pin, _triple, zip)) {
       throw const BetaEngineError(
         'The rclone download failed the pinned SHA256 check. Nothing changed.',
       );
     }
-    final program = await Isolate.run(() => _unpack(zip, '$folder/$_program'));
+    onStatus?.call('Checking rclone ${pin.version}…');
+    control?.throwIfCancelled();
+    final program = await _unpackInIsolate(zip, '$folder/$_program');
+    control?.throwIfCancelled();
     if (program == null) {
       throw const BetaEngineError(
         'The verified download has no rclone program.',
       );
     }
-    if (sha256.convert(program).toString() != pin.programSha256[_triple]) {
+    if (sha256.convert(program).toString() != programHashFor(pin, _triple)) {
       throw const BetaEngineError(
         'The rclone program failed the pinned SHA256 check. Nothing changed.',
       );
     }
+    control?.throwIfCancelled();
     final part = Directory(_in(root.path, 'stable-${pin.version}.part'));
     await _delete(part);
     try {
+      control?.throwIfCancelled();
       await part.create(recursive: true);
       final path = _in(part.path, _program);
       await File(path).writeAsBytes(program, flush: true);
+      control?.throwIfCancelled();
       if (!HostPlatform.isWindows) await Process.run('chmod', ['+x', path]);
       final says = await askVersion(path, timeout: _patience);
+      control?.throwIfCancelled();
       if (says != 'rclone ${pin.version}') {
         throw BetaEngineError(
           'The download reports ${says ?? 'no version'}, not '
@@ -520,7 +701,7 @@ class BetaEngines {
     final inZip = '$folder/$_program';
     final Uint8List? program;
     try {
-      program = await Isolate.run(() => _unpack(zip, inZip));
+      program = await _unpackInIsolate(zip, inZip);
     } catch (_) {
       throw const BetaEngineError('The download is damaged. Try again.');
     }
@@ -571,6 +752,13 @@ class BetaEngines {
     }
   }
 
+  /// Keeps the isolate closure in a context of its own: only [zip] and [name]
+  /// can be captured here. Inline, the closure would share the enclosing
+  /// function's context with callbacks such as `onStatus`, which hold UI state
+  /// and cannot be sent to another isolate.
+  static Future<Uint8List?> _unpackInIsolate(Uint8List zip, String name) =>
+      Isolate.run(() => _unpack(zip, name));
+
   static Uint8List? _unpack(Uint8List zip, String name) {
     final entry = ZipDecoder().decodeBytes(zip).findFile(name);
     if (entry == null || !entry.isFile || entry.size > _maxProgram) return null;
@@ -613,23 +801,39 @@ class BetaEngines {
     }
   }
 
-  /// What is at [path] on rclone's server for betas, and when it was put there.
+  /// What is at [path] on rclone's server, and when it was put there.
   static Future<(Uint8List, DateTime?)> _get(
     String path,
     int max, {
     String? missing,
     String host = _host,
+    BetaDownloadControl? control,
+    void Function(int received, int? total)? onProgress,
   }) async {
     const tooBig = BetaEngineError(
       'The download is far bigger than rclone is, so it was stopped.',
     );
+    control?.throwIfCancelled();
     final client = newClient();
+    control?.onCancel = client.close;
     try {
       var url = Uri.https(host, path);
       for (var hops = 0; hops < 4; hops++) {
-        final reply = await client
+        control?.throwIfCancelled();
+        final sending = client
             .send(http.Request('GET', url)..followRedirects = false)
             .timeout(_patience);
+        final reply = control == null
+            ? await sending
+            : await Future.any([
+                sending,
+                control.whenCancelled.then<http.StreamedResponse>((_) {
+                  throw const BetaEngineError(
+                    kDownloadCancelled,
+                    cancelled: true,
+                  );
+                }),
+              ]);
         if (reply.statusCode >= 300 && reply.statusCode < 400) {
           final next = url.resolve(reply.headers['location'] ?? '');
           if (next.scheme != 'https' ||
@@ -642,6 +846,7 @@ class BetaEngines {
             );
           }
           url = next;
+          control?.throwIfCancelled();
           continue;
         }
         if (reply.statusCode == 404 && missing != null) {
@@ -649,29 +854,70 @@ class BetaEngines {
         }
         if (reply.statusCode != 200) {
           throw BetaEngineError(
-            "rclone's server for betas answered with an error "
+            "rclone's server answered with an error "
             '(${reply.statusCode}). Try again later.',
           );
         }
         if ((reply.contentLength ?? 0) > max) throw tooBig;
         final bytes = BytesBuilder(copy: false);
-        await for (final part in reply.stream.timeout(_patience)) {
-          bytes.add(part);
-          if (bytes.length > max) throw tooBig;
+        final done = Completer<void>();
+        late final StreamSubscription<List<int>> subscription;
+        var stopped = false;
+        subscription = reply.stream
+            .timeout(_patience)
+            .listen(
+              (part) {
+                if (stopped) return;
+                bytes.add(part);
+                if (bytes.length > max) {
+                  stopped = true;
+                  unawaited(subscription.cancel());
+                  done.completeError(tooBig);
+                  return;
+                }
+                onProgress?.call(bytes.length, reply.contentLength);
+              },
+              onError: (Object e, StackTrace st) {
+                if (!done.isCompleted) done.completeError(e, st);
+              },
+              onDone: () {
+                if (!done.isCompleted) done.complete();
+              },
+              cancelOnError: true,
+            );
+        if (control != null) {
+          unawaited(
+            control.whenCancelled.then((_) {
+              if (stopped) return;
+              stopped = true;
+              unawaited(subscription.cancel());
+              if (!done.isCompleted) {
+                done.completeError(
+                  const BetaEngineError(kDownloadCancelled, cancelled: true),
+                );
+              }
+            }),
+          );
         }
+        await done.future;
+        control?.throwIfCancelled();
         return (bytes.takeBytes(), _date(reply.headers['last-modified']));
       }
       throw const BetaEngineError(
-        "rclone's server for betas sent Airclone in circles. Try again later.",
+        "rclone's server sent Airclone in circles. Try again later.",
       );
     } on BetaEngineError {
       rethrow;
     } catch (_) {
+      if (control?.isCancelled ?? false) {
+        throw const BetaEngineError(kDownloadCancelled, cancelled: true);
+      }
       throw const BetaEngineError(
-        "rclone's server for betas could not be reached. Check your internet "
-        'connection and try again.',
+        "rclone's server could not be reached. Check your internet connection "
+        'and try again.',
       );
     } finally {
+      control?.onCancel = null;
       client.close();
     }
   }
@@ -723,6 +969,11 @@ class BetaEngines {
           ? '${pin.version} (chosen older series, released ${pin.released})'
           : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
                 'using current stable)';
+    }
+    if (betas != null && choice?.series != null) {
+      final version = engineVersionForSeries(choice!.series!);
+      return '${currentEngineVersion.version} (chosen $version is not '
+          'included; using current stable)';
     }
     if (betas != null && await betas.chosenProgram() != null) {
       final version = choice?.version;

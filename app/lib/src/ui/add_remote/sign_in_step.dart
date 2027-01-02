@@ -28,7 +28,7 @@ import 'fields.dart';
 /// before it starts.
 String browserSignInEngineTooOldText(String runningVersion) {
   final current = shortRcloneVersion(runningVersion);
-  final newer = shortRcloneVersion(older1EngineVersion.version);
+  final newer = shortRcloneVersion(olderEngineVersion.version);
   return 'rclone $current cannot open a sign-in page inside Airclone. Choose '
       'rclone $newer or newer in Settings > Engine, add this cloud, then you '
       'can go back.';

@@ -18,6 +18,16 @@ enum EngineDelivery { download, insideApp, store }
 abstract interface class EngineVersionSource {
   EngineDelivery get delivery;
   bool get canChoose;
+
+  /// Whether a program this source does not carry may be downloaded from
+  /// rclone at run time. True only for the direct desktop builds; false for a
+  /// store, the Apple library lists and Android/iPhone.
+  bool get downloadsProgram;
+
+  /// Whether this build/package itself carries the program for [pin] (listed
+  /// in engines.json, bundled in the APK, or delivered by its store).
+  Future<bool> includesProgram(PinnedEngineVersion pin);
+
   Future<void> makeAvailable(
     PinnedEngineVersion pin, {
     void Function(String message)? onStatus,
@@ -71,8 +81,8 @@ String? appleEngineLibraryPath({
   return join(['Frameworks', name]);
 }
 
-/// The four libraries of a signed Apple bundle: every pinned version, at its
-/// own path, with no byte hash.
+/// The libraries of a signed Apple bundle: the two versions the app carries,
+/// each at its own path, with no byte hash.
 ///
 /// The list comes from [pinnedEngineVersions] compiled into the app (generated
 /// from `dev/rclone-versions.json`), never from a writable file, so it cannot
@@ -124,7 +134,7 @@ EngineVersionSource? libraryListEngineSource() {
 }
 
 /// The source of this platform when it is not the download that
-/// `BetaEngines` does itself: Android, where the older engines come inside the
+/// `BetaEngines` does itself: Android, where the older engine comes inside the
 /// APK or from the store, a build that lists its own libraries, and a computer
 /// build that has them beside or inside the app. Null for none. A function,
 /// because the headless and background entry points must find it too, without

@@ -470,26 +470,33 @@ the listing, the tester notes and the capability justification true for the buil
 
 **A. Build + VERIFY the package you are about to submit**
 1. Cut a release tag `vX.Y.Z` → CI's windows job builds the portable zip, the Inno installer and the
-   `--store` MSIX, bundles the four SHA256-verified rclone versions into all three, and
-   Artifact-Signs the exes (Gigaion, LLC). The MSIX itself is **unsigned by design** — Partner
-   Center signs it.
+   `--store` MSIX. The direct zip and installer carry the current pinned rclone program and both
+   pinned libraries (`engines\librclone-v1.75.2.dll`); the Store MSIX additionally gets the older
+   pinned rclone program (`engines\rclone-v1.75.2.exe`) before packing, because a Store copy may not
+   download it. CI Artifact-Signs the exes (Gigaion, LLC), rewrites `engines.json` for the direct
+   files after signing and again for the MSIX with the older program listed. The MSIX itself is
+   **unsigned by design** — Partner Center signs it.
 2. **Verify the artifact — do NOT trust the green check** (a `continue-on-error` bundle
-   step once masked a real failure). Download the installer + zip: confirm the installer
-   is about 215 MB (four rclone versions bundled), `rclone.exe` and `engines\` with the
-   three older programs and libraries are inside the zip, and `Get-AuthenticodeSignature`
-   on the installer + `airclone.exe` + the rclone programs all return
-   **Valid / CN="Gigaion, LLC"**, timestamped. Since v0.5.5 also confirm the zip carries
-   **`msvcp140.dll` + `vcruntime140.dll` + `vcruntime140_1.dll`** next to `airclone.exe`
-   (the app-local MSVC runtime — policy 10.2.4.1, and without it the app will not start on
-   a clean machine). The build step is a hard gate, so this is a re-check, not the gate.
+   step once masked a real failure). Download the installer + zip: confirm the direct files have
+   `rclone.exe`, the current library, the older library (`engines\librclone-v1.75.2.dll`,
+   `librclone-v1.75.2` on Linux) and no `engines\rclone-v1.75.2.exe`, and that
+   `engines.json` lists exactly the current library and the two older-version entries for that
+   channel. `Get-AuthenticodeSignature` on the installer + `airclone.exe` + the bundled current
+   `rclone.exe` returns **Valid / CN="Gigaion, LLC"**, timestamped; the older program in the MSIX
+   is the official rclone binary checked by its pinned archive and program SHA256. Since v0.5.5
+   also confirm the zip carries **`msvcp140.dll` + `vcruntime140.dll` + `vcruntime140_1.dll`** next
+   to `airclone.exe` (the app-local MSVC runtime — policy 10.2.4.1, and without it the app will not
+   start on a clean machine). The build step is a hard gate, so this is a re-check, not the gate.
 3. Then open the MSIX itself — as a zip, or `makeappx unpack` (§2c) — and confirm what the
    submission is about to promise a reviewer: `AppxManifest.xml` carries the reserved identity and
    not `PLACEHOLDER.*` (the workflow checks this too, but seconds beat days), has exactly one
    Application, no `AppListEntry="none"` and only its `airclone.exe` execution alias (`airclone-cli.exe`
    is in the package without an alias; the Store refuses a headless app and Windows allows one
    app execution alias Extension per Application), `rclone.exe` and the three MSVC DLLs are inside
-   the package, and `librclone.dll` and `engines\` with the older engines too: step D2 names those
-   files to the reviewer. The workflow makes no package without all four engines.
+   the package, and `librclone.dll`, `engines\rclone-v1.75.2.exe`, `engines\librclone-v1.75.2.dll`
+   and an `engines.json` with all three entries are inside too: step D2 names those files to the
+   reviewer. The workflow makes no package without the engines its channel requires, and
+   `desktop_engines.py verify --store --run` checks the finished MSIX.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged

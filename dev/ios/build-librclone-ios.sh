@@ -11,8 +11,9 @@
 #    not. Two of them in one process are not supported. That is why the current
 #    version is a framework too: linked into the app it would always be running.
 #
-# Versions: the current one (RCLONE_VERSION below) as RcloneEngine.framework, and
-# every "older" one of dev/rclone-versions.json as RcloneEngine_X_Y_Z.framework.
+# Versions: the two pinned in dev/rclone-versions.json. The current one
+# (RCLONE_VERSION below) is RcloneEngine.framework; the other one is
+# RcloneEngine_X_Y_Z.framework. Every platform carries these same two.
 #
 #  - The package built is dev/ios/librclone_ios.go, a trimmed re-export, NOT
 #    rclone's own librclone. See that file for why cmd/mount2 makes the stock one
@@ -54,9 +55,17 @@ CLANG="${REPO_ROOT}/dev/ios/clangwrap.sh"
 
 OLDER=""
 if [ -z "$CURRENT_ONLY" ]; then
-  OLDER="$(python3 -c 'import json,sys
-for v in json.load(open(sys.argv[1]))["older"]: print(v["version"])' \
-    "${REPO_ROOT}/dev/rclone-versions.json")"
+  OLDER="$(python3 - "$REPO_ROOT" "$RCLONE_VERSION" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "tool"))
+import engine_versions as ev
+current = sys.argv[2]
+version = ev.read()["older"]["version"]
+if version != current:
+    print(version)
+PY
+)"
 fi
 
 mkdir -p "${OUT_DIR:?}"

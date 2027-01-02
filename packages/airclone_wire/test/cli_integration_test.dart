@@ -91,6 +91,34 @@ void main() {
   });
 
   test(
+    'a welcome warning goes to stderr, never stdout, and --json stays JSON',
+    () async {
+      const warning =
+          'The rclone v1.75.2 program is not downloaded, so rclone v1.76.1 runs '
+          'instead.';
+      final ctx = await startApp((session, frame) async {
+        await session.sendResult('${frame['id']}', {'places': <Object?>[]});
+      });
+      ctx.app.warning = warning;
+
+      final text = await runCliBinary(binary, ['places'], environment: ctx.env);
+      expect(text.exitCode, 0);
+      expect(text.stderr, 'airclone: $warning\n');
+      expect(text.stdout, isNot(contains(warning)));
+
+      final json = await runCliBinary(binary, [
+        'places',
+        '--json',
+      ], environment: ctx.env);
+      expect(json.exitCode, 0);
+      expect(json.stderr, 'airclone: $warning\n');
+      expect(json.stdout, isNot(contains(warning)));
+      final decoded = jsonDecode('${json.stdout}') as Map<String, Object?>;
+      expect(decoded['ok'], isTrue);
+    },
+  );
+
+  test(
     'ls text and JSON goldens, hostile shown, limit and colon path',
     () async {
       final ctx = await startApp((session, frame) async {

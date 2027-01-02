@@ -3,7 +3,7 @@
 # Built from the ALREADY-BUILT Flutter bundle rather than from source: the
 # Flutter SDK is not in the GNOME SDK, and vendoring a toolchain into a manifest
 # to rebuild what CI has already produced buys nothing for a direct download.
-# Our own offline source recipe (all four rclone versions as program and
+# Our own offline source recipe (the two newest rclone versions as program and
 # in-process, x86_64 and aarch64) is in app/linux/flathub/, separate from this
 # release manifest. It is not submitted while Flathub does not accept AI-assisted packaging.
 # See dev/plans/flathub-plan.md.

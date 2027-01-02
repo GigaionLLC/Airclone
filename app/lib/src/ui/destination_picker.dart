@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
+import '../state/bucket_folders.dart' show kChooseBucketFirst;
 import '../state/closed_folder.dart';
 import '../state/engine_controller.dart';
 import '../state/local_locations.dart';
 import '../state/name_order.dart';
+import '../state/remote_features.dart';
 import '../state/remotes_provider.dart';
 import '../state/windows_disks.dart';
 import 'layout_kit/service_logo.dart';
@@ -437,6 +439,11 @@ class _DestinationPickerDialogState
   // Step 2 — browse into folders of the chosen remote.
   Widget _buildBrowseStep(AircloneColors c) {
     final remote = _selectedRemote!;
+    final bucketsOnly =
+        ref
+            .watch(bucketsOnlyAtProvider((fs: remote.fs, path: _currentPath)))
+            .valueOrNull ??
+        false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -466,6 +473,14 @@ class _DestinationPickerDialogState
         const SizedBox(height: Space.x3),
         Expanded(child: TvFirst(child: _folderList(c))),
         const SizedBox(height: Space.x3),
+        if (bucketsOnly)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.x2),
+            child: Text(
+              kChooseBucketFirst,
+              style: TextStyle(color: c.textMuted, fontSize: 12),
+            ),
+          ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -478,7 +493,7 @@ class _DestinationPickerDialogState
             TvFirst(
               when: !_loading && _error == null && _dirs.isEmpty,
               child: FilledButton(
-                onPressed: _confirm,
+                onPressed: bucketsOnly ? null : _confirm,
                 child: const Text('Select this folder'),
               ),
             ),

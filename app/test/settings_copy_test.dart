@@ -135,6 +135,7 @@ void main() {
     restart();
   });
   tearDown(() async {
+    engine.EngineController.unattended = false;
     SharedPreferences.setMockInitialValues({});
     await Future<void>.delayed(const Duration(milliseconds: 40));
     await settings.keep();

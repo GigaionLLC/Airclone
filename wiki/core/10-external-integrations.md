@@ -176,9 +176,10 @@ months ago outranked every newer, security-fixed engine later app releases bundl
 | Concern | Behaviour |
 | :--- | :--- |
 | **Store-managed gate** | `isStoreManaged()` calls kernel32 `GetCurrentPackageFullName` with a null name buffer: `APPMODEL_ERROR_NO_PACKAGE` (15700) ⇒ unpackaged, anything else ⇒ MSIX. Needed because the MSIX repackages the **identical** compiled exe (`msix:create --build-windows false`), so nothing at compile time tells them apart. `downloadLatestToStaging()` throws for a Store build and for Android. A future sandboxed macOS App Store build must add its own check here before shipping. |
-| **Download is fail-closed** | Resolves `downloads.rclone.org/version.txt`, fetches `rclone-<ver>-<os>-<arch>.zip`, and refuses to install if the official `SHA256SUMS` cannot be fetched, parsed for that zip name, or matched — a `StateError`, never an unverified engine. |
+| **Download is fail-closed** | Resolves `downloads.rclone.org/version.txt`, fetches `rclone-<ver>-<os>-<arch>.zip`, and refuses to install if the official `SHA256SUMS` cannot be fetched, parsed for that zip name, or matched — a `StateError`, never an unverified engine. The pinned older program used by a direct desktop download is fetched from `downloads.rclone.org/<version>/rclone-<version>-<triple>.zip`, checked against the archive SHA-256 **and** the program SHA-256 pinned in the app, written to an `engine-beta/stable-<version>.part` staging folder, and started only after its version matches; a failure or Cancel removes staging and leaves the running engine alone. |
 | **Swap is recoverable** | Downloads land in a `.new` staging file; `installStaged` renames the current binary to `<managed>.old` (undone by `rollbackEngine`), with a 10×200 ms rename retry because Windows briefly holds a handle on a just-exited process's image. |
 | **A beta of rclone** | [`beta_engine.dart`](../../app/lib/src/rclone/beta_engine.dart): only where `BetaEngines.allowedHere` (the desktop downloads; no store, no Flatpak). It lives in `<applicationSupport>/engine-beta/<version>/`, and `choice.json` there is the only record of the choice, read by the app, scheduled runs and `--version` alike (the last on Windows only: the Linux and macOS runners answer that flag natively). Upstream has no checksums for betas: the version is validated strictly, redirects to another host are refused, the size is limited, and the program must report exactly that version. One that does not start while the stable one does is given up (`EngineController._startWith`). Betas sort before their release (`RcloneVersion`). Test releases: [dev/beta-engine.md](../../dev/beta-engine.md). |
+| **Older rclone program on direct downloads** | Direct desktop builds list only the two libraries in `engines.json`; `BetaEngines.installedProgram` accepts a downloaded older program at `<applicationSupport>/engine-beta/stable-<version>/rclone[.exe]` only after checking the pinned `program_sha256` before every start. A chosen 1.5.0 series downloads it in the background of a foreground start when online, or under an explicit Settings click; progress and Cancel are exposed through `BetaDownloadControl`. The background download never restarts the running engine: it clears any deferred notice, sets the existing restart note (`engineRestartNoteProvider`, `rclone v1.75.2 will be used after Airclone restarts`), and the next start uses the downloaded program (an engine restart that resolves the choice again may use it sooner). Headless, scheduled, CLI, Web UI and assistant-host processes set `EngineController.unattended` once for their whole life and never reset it, so later engine restarts also never download or wait on a question: Auto uses the included in-process library and Binary keeps the current program with a one-time deferred reason (`choice.json` keeps `series` and shows how to retry); a CLI welcome prints that reason once on standard error without touching standard output. MSIX, marked Flathub and Docker carry the older program inside instead. |
 | **Minimum version** | `minRcloneVersion = '1.73.5'`, enforced fail-closed — an unparseable version does **not** meet the minimum. |
 | **Security version** | `secureRcloneVersion = '1.75.1'` (archive zip-slip, listing and symlink escapes). Not a start gate — raising the floor would strand PATH, Store and Flatpak users with no in-app download — so below it only `archive extract` is refused (`ArchiveService.runJob` asks the binary it is about to spawn) and Settings shows a warning under the engine version. |
 
@@ -433,12 +434,16 @@ Everything else that crosses into native code does so through a **pub plugin's o
 | **A Rust crate** (via cargokit, for `super_drag_and_drop` / `super_native_extensions`) | Real OS drag payloads in and out. Desktop **and** Android builds therefore need a Rust toolchain on `PATH`. | pub package, compiled at build time |
 | **MSVC runtime** (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) | App-local so the build is self-contained. Microsoft Store certification failed on 2026-07-29 under policy 10.2.4.1 for the undisclosed dependency, and a clean device cannot start the app without them. CI **hard-gates** on their presence in the artifact. | `windows/CMakeLists.txt` via `InstallRequiredSystemLibraries`, verified in [`release.yml`](../../.github/workflows/release.yml) |
 
-**The rclone version is pinned once**, as `RCLONE_VERSION` in
-[`release.yml`](../../.github/workflows/release.yml) — the value bundled on Windows, built into
-librclone, and built as the Android jniLib. [`ci.yml`](../../.github/workflows/ci.yml) greps that line
-and warns when any of the three build scripts drift from it, or when the pin falls behind the latest
-upstream release (rclone ships security fixes in patch releases). A test release can carry a beta, from a pin of
-its own that is empty otherwise: [dev/beta-engine.md](../../dev/beta-engine.md).
+**The rclone versions are pinned once**, as `current` and `older` in
+[`dev/rclone-versions.json`](../../dev/rclone-versions.json): the two newest rclone versions
+(`v1.76.1` and `v1.75.2`) that every platform offers. Every build carries both libraries; the
+current program is bundled everywhere, and the older program is bundled only in MSIX, the marked
+Flathub build, Android/iOS and the Docker image, while direct Windows, macOS, Linux and
+Release-page Flatpak builds carry its libraries only and download the program on choice.
+[`ci.yml`](../../.github/workflows/ci.yml) checks the build sites against that pin and warns when
+the pin falls behind the latest upstream release (rclone ships security fixes in patch releases).
+A test release can carry a beta, from a pin of its own that is empty otherwise:
+[dev/beta-engine.md](../../dev/beta-engine.md).
 
 Release/packaging mechanics — signing, notarization, Store submission — belong to
 [dev/README.md](../../dev/README.md), not here.

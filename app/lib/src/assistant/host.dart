@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../rclone/beta_engine.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/app_info.dart';
@@ -33,6 +34,7 @@ import '../state/local_locations.dart';
 import '../state/places.dart';
 import '../state/tray_controller.dart';
 import '../state/window_tabs.dart';
+import '../ui/beta_engine_section.dart' show betaGivenUpMessage;
 import 'activity_log.dart';
 import 'approval.dart';
 import 'bridge.dart';
@@ -66,7 +68,10 @@ final bridgeListenProvider = Provider<BridgeListen?>(
 );
 
 /// The running engine. Waits while it starts.
-Future<RcloneClient> _engine(Ref ref) async {
+Future<RcloneClient> _engine(
+  Ref ref, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   final ready = Completer<RcloneClient>();
   void look(EngineUi now) {
     if (ready.isCompleted) return;
@@ -86,12 +91,35 @@ Future<RcloneClient> _engine(Ref ref) async {
   );
   try {
     return await ready.future.timeout(
-      const Duration(seconds: 30),
+      timeout,
       onTimeout: () => throw const AssistantError(AssistantCode.engineDown),
     );
   } finally {
     sub.close();
   }
+}
+
+/// The one missing-program reason a CLI should print.
+///
+/// Reads the saved choice before touching the engine: a call with no older
+/// series chosen and no untold fallback returns at once, so `cli status` and
+/// settings calls never wait for the engine. Only a chosen older series waits,
+/// for at most 3 s, for the engine to settle and write its fallback reason; if
+/// it does not settle in time this welcome has no warning.
+Future<String?> _engineWarning(Ref ref) async {
+  final betas = await BetaEngines.here();
+  if (betas == null) return null;
+  final first = await betas.choice();
+  if (first.series == null) {
+    return first.left != null && !first.told ? betaGivenUpMessage(first) : null;
+  }
+  try {
+    await _engine(ref, timeout: const Duration(seconds: 3));
+  } catch (_) {
+    return null;
+  }
+  final after = await betas.choice();
+  return after.left != null && !after.told ? betaGivenUpMessage(after) : null;
 }
 
 class _QuestionWindow implements QuestionWindow {
@@ -193,6 +221,7 @@ final assistantCoreProvider = FutureProvider<AssistantCore>((ref) async {
       final mode = ref.read(engineControllerProvider).mode;
       return mode == null ? null : engineModeLabel(mode);
     },
+    engineWarning: () => _engineWarning(ref),
     followsLinks: () => followsLinks(ref) ?? true,
     window: RealWindow(ref),
     approvals: ref.read(approvalsProvider),

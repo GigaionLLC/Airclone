@@ -42,6 +42,16 @@ final _hugeState = BrowserState(
 
 final _hugeMobileState = _hugeState.copyWith(filter: '');
 
+final _completeState = BrowserState(
+  remote: _s3,
+  path: 'bucket/b',
+  entries: _entries.take(1001).toList(),
+);
+
+const _completeText =
+    'All 1,001 items are loaded. Showing upload dates: exact file dates are '
+    'not loaded in folders with more than 1,000 items.';
+
 class _HugeBrowser extends BrowserController {
   _HugeBrowser(this.initial);
   final BrowserState initial;
@@ -79,8 +89,11 @@ Future<Shell> _pump(
   WidgetTester t,
   AppLayout style,
   DeviceForm form,
-  Size size,
-) async {
+  Size size, {
+  BrowserState? state,
+  double textScale = 0.5,
+  Remote? open,
+}) async {
   final skin = switch (style) {
     AppLayout.explorer => Skin.windows,
     AppLayout.mac => Skin.macos,
@@ -90,7 +103,8 @@ Future<Shell> _pump(
     t,
     skin: skin,
     size: size,
-    open: null,
+    open: open,
+    textScale: textScale,
     prefs: {
       'show_experimental_layouts': true,
       'layout_${form.name}': style.name,
@@ -99,7 +113,7 @@ Future<Shell> _pump(
     overrides: [
       browserAProvider.overrideWith(
         () => _HugeBrowser(
-          form == DeviceForm.desktop ? _hugeState : _hugeMobileState,
+          state ?? (form == DeviceForm.desktop ? _hugeState : _hugeMobileState),
         ),
       ),
       if (form != DeviceForm.desktop)
@@ -204,5 +218,32 @@ void main() {
         await _cleanup(t);
       }, variant: TargetPlatformVariant.only(TargetPlatform.android));
     }
+
+    testWidgets('${_label(style)} phone: complete notice fits at 200% text', (
+      t,
+    ) async {
+      const size = Size(360, 800);
+      await _pump(
+        t,
+        style,
+        DeviceForm.phone,
+        size,
+        state: _completeState,
+        textScale: 2,
+        open: _s3,
+      );
+      expect(find.text(_completeText), findsOneWidget);
+      expect(find.byType(BigFolderNotice), findsOneWidget);
+      for (final box in [
+        t.getRect(find.byType(BigFolderNotice)),
+        t.getRect(find.text(_completeText)),
+      ]) {
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.top, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(size.width + .01));
+        expect(box.bottom, lessThanOrEqualTo(size.height + .01));
+      }
+      await _cleanup(t);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 }

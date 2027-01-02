@@ -133,9 +133,10 @@ const _S3ProviderQuirks _otherQuirks = _S3ProviderQuirks(
   listUrlEncode: false,
 );
 
-/// Provider quirks across the four engines Airclone supports (1.73.5 to
-/// 1.76.1). A provider's quirks are the same in every version that has it;
-/// only which versions know it differs (see [_providerSince] and StackPath).
+/// Provider quirks across the older engines Airclone copes with (1.73.5 to
+/// 1.76.1, including a person's own rclone). A provider's quirks are the same
+/// in every version that has it; only which versions know it differs (see
+/// [_providerSince] and StackPath).
 const Map<String, _S3ProviderQuirks> _providerQuirks = {
   'AWS': _S3ProviderQuirks(
     pathStyle: false,
@@ -427,8 +428,9 @@ const Map<String, _S3ProviderQuirks> _providerQuirks = {
 };
 
 /// Engine series (19735 etc.) from which a provider uses its own rclone
-/// quirks. Providers not listed here exist in all four engines; StackPath
-/// exists only in 1.73.5; US3 is listed from 1.74.4 but behaves as Other
+/// quirks. Providers not listed here exist in all four engine versions the
+/// quirks table covers; StackPath exists only in 1.73.5; US3 is listed from
+/// 1.74.4 but behaves as Other
 /// until 1.76.1. rclone treats a provider whose quirks its engine lacks as
 /// Other.
 const Map<String, int> _providerSince = {

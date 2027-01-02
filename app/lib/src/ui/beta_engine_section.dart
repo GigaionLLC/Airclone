@@ -12,7 +12,9 @@ import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/build_flavor.dart';
+import '../state/diagnostics.dart';
 import '../state/engine_mode.dart';
+import '../state/host_platform.dart';
 import '../state/reconnect.dart';
 import '../state/settings_controller.dart';
 import 'engine_restart_dialog.dart';
@@ -53,28 +55,74 @@ Future<bool> confirmBetaEngine(BuildContext context) async =>
     ) ??
     false;
 
-/// What Airclone says when it stopped using a beta by itself.
-String betaGivenUpText(BetaChoice choice) =>
-    '${engineLabel(choice.left)} did not work, so Airclone went back to the '
-    'stable engine.';
+/// What Airclone says when it stopped using an engine by itself.
+String betaGivenUpText(BetaChoice choice) {
+  if (choice.why case final why?
+      when why.contains(kEngineNotIncludedInBuild) || choice.series != null) {
+    return why;
+  }
+  return '${engineLabel(choice.left)} did not work, so Airclone went back to '
+      'the stable engine.';
+}
 
 /// [betaGivenUpText] with why it stopped, in one message for a snack bar or a
 /// background log.
-String betaGivenUpMessage(BetaChoice choice) =>
-    [betaGivenUpText(choice), ?choice.why].join(' ');
+String betaGivenUpMessage(BetaChoice choice) {
+  final text = betaGivenUpText(choice);
+  final why = choice.why;
+  return why == null || text.contains(why) ? text : '$text $why';
+}
 
 /// The in-process browser sign-in limit of [pin], for the list in
 /// [confirmOlderEngine].
 String olderEngineBrowserSignInLimit(PinnedEngineVersion pin) =>
     'With the in-process engine, rclone ${shortRcloneVersion(pin.version)} '
     'cannot open a sign-in page inside Airclone; rclone '
-    '${shortRcloneVersion(older1EngineVersion.version)} or newer can.';
+    '${shortRcloneVersion(olderEngineVersion.version)} or newer can.';
+
+/// When a download fails in Auto mode, ask before using the in-process copy
+/// of the same version instead.
+Future<bool> confirmInProcessFallback(
+  BuildContext context,
+  PinnedEngineVersion pin,
+  String why,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dctx) => EscapeCancels(
+        child: AlertDialog(
+          title: Text('Use the in-process rclone ${pin.version}?'),
+          scrollable: true,
+          content: Text(
+            'The rclone ${pin.version} program could not be downloaded.\n\n'
+            '$why\n\n'
+            'Auto mode can use the in-process rclone ${pin.version} that is '
+            'already included in Airclone instead. You can try the program '
+            'download again in Settings > Engine when you have internet.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dctx, false),
+              child: const Text('Keep current version'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dctx, true),
+              child: const Text('Use in-process'),
+            ),
+          ],
+        ),
+      ),
+    ) ??
+    false;
 
 Future<bool> confirmOlderEngine(
   BuildContext context,
   PinnedEngineVersion pin,
   List<String> unavailable, {
   required bool downloads,
+  bool autoFallback = false,
+  bool downloadedAlready = false,
   bool fromStore = false,
   bool included = false,
   bool inProcess = false,
@@ -106,9 +154,10 @@ Future<bool> confirmOlderEngine(
             'Some newer clouds may not open. '
             '${unavailable.isEmpty ? '' : 'These configured clouds will not open: ${unavailable.join(', ')}. '}'
             'You can go back to ${currentEngineVersion.version} at any time.'
+            '${downloads ? ' Airclone will download the rclone ${pin.version} program from rclone.org ($kOlderProgramDownloadSize) and check it against its own pinned SHA256 value before changing anything.${autoFallback ? ' If it cannot be downloaded, Auto mode can use the in-process copy of rclone ${pin.version} included in Airclone.' : ''}' : ''}'
+            '${downloadedAlready ? ' The rclone ${pin.version} program is already downloaded.' : ''}'
             '${fromStore ? ' If it is not here yet, Airclone first downloads it from Google Play, $kEngineDownloadSize.' : ''}'
-            '${included ? ' It is included in Airclone.' : ''}'
-            '${downloads ? ' Airclone checks the download against its own pinned SHA256 value before changing.' : ''}',
+            '${included ? ' It is included in Airclone.' : ''}',
           ),
           actions: [
             TextButton(
@@ -172,6 +221,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
   bool _asking = false;
   String? _error;
   String? _done;
+  BetaDownloadControl? _downloadControl;
+
+  DiagnosticsLog get _log => ref.read(diagnosticsProvider.notifier);
 
   /// The newest ones that rclone's servers have, after looking.
   String? _newest;
@@ -199,10 +251,22 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
       await work();
     } on BetaEngineError catch (e) {
       _say(error: e.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      if (mounted) {
+        _log.error(
+          'engine',
+          'Changing the rclone engine failed',
+          detail: '$error\n$stackTrace',
+        );
+      }
       _say(error: 'That did not work. Please try again.');
     } finally {
-      if (mounted) setState(() => _picks++);
+      if (mounted) {
+        setState(() {
+          _picks++;
+          _downloadControl = null;
+        });
+      }
     }
   }
 
@@ -251,29 +315,43 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
   Future<void> _usePinned(PinnedEngineVersion pin) => _run(() async {
     final container = ProviderScope.containerOf(context, listen: false);
     await container.read(settingsControllerProvider.notifier).ensureLoaded();
-    final delivered = BetaEngines.platformSource() != null;
+    final source = BetaEngines.platformSource();
+    final delivery = source?.delivery;
     final unavailable = await container
         .read(engineControllerProvider.notifier)
         .unsupportedRemotesFor(pin);
-    final engine = container.read(engineControllerProvider);
+    final setting = container.read(settingsControllerProvider).engineMode;
+    final libraryHere = container.read(inProcessLibraryAvailableProvider);
+    // Auto treats a missing older program as downloadable in program mode,
+    // even while the in-process engine of the same version is running.
     final inProcess =
         !subprocessAllowedHere ||
-        engine.mode == EngineMode.inProcess ||
-        (container.read(settingsControllerProvider).engineMode ==
-                EngineMode.inProcess &&
-            container.read(inProcessLibraryAvailableProvider));
+        (setting == EngineMode.inProcess && libraryHere);
+    final engines = await BetaEngines.here();
+    final programHere =
+        !inProcess &&
+        engines != null &&
+        await engines.installedProgram(pin) != null;
+    final sourceHasProgram =
+        !inProcess && source != null && await source.includesProgram(pin);
+    final canDownload =
+        !inProcess &&
+        !sourceHasProgram &&
+        (engines != null
+            ? await engines.missingProgramIsDownloadable(pin)
+            : HostPlatform.isDesktop && !RcloneEngine.isStoreManaged());
+    final downloads = canDownload && !programHere;
     if (!mounted ||
         !await _ask(
           () => confirmOlderEngine(
             context,
             pin,
             unavailable,
-            downloads: !delivered,
-            included:
-                BetaEngines.platformSource()?.delivery ==
-                EngineDelivery.insideApp,
-            fromStore:
-                BetaEngines.platformSource()?.delivery == EngineDelivery.store,
+            downloads: downloads,
+            autoFallback: downloads && setting == EngineMode.auto,
+            downloadedAlready: programHere && !sourceHasProgram,
+            included: !downloads && delivery == EngineDelivery.insideApp,
+            fromStore: delivery == EngineDelivery.store,
             inProcess: inProcess,
             twoWayTasks: container
                 .read(tasksProvider)
@@ -281,24 +359,58 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
                 .length,
           ),
         )) {
-      return _say();
+      return _say(done: 'Nothing was changed.');
     }
-    final used = await container
-        .read(engineControllerProvider.notifier)
-        .usePinnedStable(
+    final control = downloads ? BetaDownloadControl() : null;
+    if (control != null && mounted) {
+      setState(() => _downloadControl = control);
+    }
+    try {
+      final controller = container.read(engineControllerProvider.notifier);
+      Future<bool> mayRestart() =>
+          _ask(() => confirmEngineRestart(context, container));
+      bool used;
+      try {
+        used = await controller.usePinnedStable(
           pin,
-          mayRestart: () =>
-              _ask(() => confirmEngineRestart(context, container)),
+          mayRestart: mayRestart,
           onStatus: (message) => _say(busy: message),
+          downloadControl: control,
         );
-    if (!used) return _say(done: 'Nothing was changed.');
-    if (mounted) setState(() => _open = false);
-    final note = container.read(engineRestartNoteProvider);
-    _say(
-      done: note != null
-          ? 'rclone ${pin.version} will be used after Airclone restarts.'
-          : 'Now using rclone ${pin.version}.',
-    );
+      } on BetaEngineError catch (e) {
+        if (e.cancelled) {
+          _say(done: e.message);
+          return;
+        }
+        if (e.canUseInProcess) {
+          final take = await _ask(
+            () => confirmInProcessFallback(context, pin, e.message),
+          );
+          if (!take) {
+            _say(done: 'Nothing was changed.');
+            return;
+          }
+          _say(busy: 'Taking effect…');
+          used = await controller.usePinnedLibrary(
+            pin,
+            mayRestart: mayRestart,
+            why: e.message,
+          );
+        } else {
+          rethrow;
+        }
+      }
+      if (!used) return _say(done: 'Nothing was changed.');
+      if (mounted) setState(() => _open = false);
+      final note = container.read(engineRestartNoteProvider);
+      _say(
+        done: note != null
+            ? 'rclone ${pin.version} will be used after Airclone restarts.'
+            : 'Now using rclone ${pin.version}.',
+      );
+    } finally {
+      if (mounted) setState(() => _downloadControl = null);
+    }
   });
 
   Future<void> _back() => _run(() async {
@@ -346,6 +458,11 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
         ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
     final using = choice.version;
     final series = choice.series;
+    final seriesOffered =
+        series != null && pinnedEngineForSeries(series) != null;
+    final deferredPin = using == null && seriesOffered
+        ? pinnedEngineForSeries(series)
+        : null;
     final betas = ref.watch(betaEngineAllowedProvider);
     final settings = ref.watch(settingsControllerProvider);
     final engine = ref.watch(engineControllerProvider);
@@ -373,7 +490,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
           key: ValueKey((using, series, _open, _picks)),
           initialValue: using != null || _open
               ? 'beta'
-              : series ?? currentEngineVersion.series,
+              : seriesOffered
+              ? series
+              : currentEngineVersion.series,
           // Narrow windows and large text.
           isExpanded: true,
           itemHeight: null,
@@ -423,6 +542,19 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
               ),
             ],
           ),
+          if (deferredPin != null) ...[
+            const SizedBox(height: Space.x2),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: idle ? () => _usePinned(deferredPin) : null,
+                icon: const Icon(Icons.download_outlined, size: 16),
+                label: Text(
+                  'Download the rclone ${deferredPin.version} program',
+                ),
+              ),
+            ),
+          ],
         ],
         if (using != null || _open) ...[
           gap(),
@@ -530,6 +662,15 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
               ),
               const SizedBox(width: Space.x2),
               Expanded(child: Text(_busy!, style: small)),
+              if (_downloadControl case final control?
+                  when !control.isCancelled)
+                TextButton(
+                  onPressed: () {
+                    control.cancel();
+                    _say(busy: 'Cancelling…');
+                  },
+                  child: const Text('Cancel'),
+                ),
             ],
           ),
         ] else if (_error != null) ...[

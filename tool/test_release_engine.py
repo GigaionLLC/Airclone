@@ -36,9 +36,10 @@ def workflow(name: str) -> str:
 def full_desktop(name: str) -> dict[str, bytes]:
     """A complete archive's contents for a desktop release file."""
     platform = r.DESKTOP[name]
-    files, current, prefix = r.desktop_files(platform)
+    older_program = name in r.OLDER_PROGRAM
+    files, current, prefix = r.desktop_files(platform, older_program=older_program)
     data = engine_versions.read()
-    versions = [data["current"]["version"], *[v["version"] for v in data["older"]]]
+    versions = [data["current"]["version"], data["older"]["version"]]
     inside: dict[str, bytes] = {"airclone": b"x"}
     for path in files:
         inside[path] = b"engine"
@@ -47,11 +48,12 @@ def full_desktop(name: str) -> dict[str, bytes]:
         "sha256": hashlib.sha256(b"engine").hexdigest(),
     }]
     for version in versions[1:]:
-        program = de.program_name(version, platform == "windows")
+        if older_program:
+            program = de.program_name(version, platform == "windows")
+            entries.append({"version": version, "kind": "program",
+                            "file": program,
+                            "sha256": hashlib.sha256(b"engine").hexdigest()})
         library = de.library_name(platform, version)
-        entries.append({"version": version, "kind": "program",
-                        "file": program,
-                        "sha256": hashlib.sha256(b"engine").hexdigest()})
         entries.append({"version": version, "kind": "library",
                         "file": library,
                         "sha256": hashlib.sha256(b"engine").hexdigest()})
@@ -91,7 +93,7 @@ class Files(unittest.TestCase):
             code = r.main(list(paths))
         return code, out.getvalue()
 
-    def test_every_desktop_file_has_all_four_engines(self):
+    def test_every_desktop_file_has_its_engines(self):
         for name in r.DESKTOP:
             full = full_desktop(name)
             with self.subTest(name, case="full"):
@@ -113,7 +115,7 @@ class Files(unittest.TestCase):
         full = full_desktop("airclone-linux-x64.tar.gz")
         # One listed file changed after the list was written.
         inside = dict(full)
-        inside["engines/rclone-v1.75.2"] = b"changed"
+        inside["engines/librclone-v1.75.2.so"] = b"changed"
         code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
         self.assertEqual(code, 1)
         self.assertIn("SHA-256", out)
@@ -125,7 +127,7 @@ class Files(unittest.TestCase):
         self.assertIn("not part of this release", out)
         # Licence missing.
         inside = dict(full)
-        inside.pop("engines/licenses/rclone-v1.73.5.txt")
+        inside.pop("engines/licenses/rclone-v1.75.2.txt")
         code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
         self.assertEqual(code, 1)
         # A beta note in the Store package is refused.
@@ -134,6 +136,38 @@ class Files(unittest.TestCase):
         code, out = self.run_on(self.make("airclone.msix", inside))
         self.assertEqual(code, 1)
         self.assertIn("beta", out)
+
+    def test_direct_downloads_carry_no_older_program_but_msix_does(self):
+        for name in ("airclone-windows-x64.zip",
+                     "airclone-linux-x64.tar.gz",
+                     "airclone-linux-arm64.tar.gz",
+                     "airclone-macos.zip"):
+            full = full_desktop(name)
+            platform = r.DESKTOP[name]
+            _, _, prefix = r.desktop_files(platform, older_program=True)
+            old_program = cmd = (f"{prefix}/rclone-v1.75.2.exe"
+                                 if platform == "windows"
+                                 else f"{prefix}/rclone-v1.75.2")
+            with self.subTest(name):
+                self.assertEqual(self.run_on(self.make(name, full))[0], 0)
+                inside = dict(full)
+                inside[old_program] = b"engine"
+                code, out = self.run_on(self.make(name, inside))
+                self.assertEqual(code, 1)
+                self.assertIn("not part of this release", out)
+        # MSIX must have the older program, with its manifest entry.
+        store = full_desktop("airclone.msix")
+        self.assertIn("engines/rclone-v1.75.2.exe", store)
+        without = {k: v for k, v in store.items()
+                   if k != "engines/rclone-v1.75.2.exe"}
+        code, out = self.run_on(self.make("airclone.msix", without))
+        self.assertEqual(code, 1)
+        self.assertIn("engines/rclone-v1.75.2.exe", out)
+        doc = json.loads(store["engines/engines.json"].decode())
+        self.assertEqual({(e["version"], e["kind"]) for e in doc["engines"]},
+                         {("v1.76.1", "library"),
+                          ("v1.75.2", "library"),
+                          ("v1.75.2", "program")})
 
     def test_a_c_header_in_engines_is_refused(self):
         full = full_desktop("airclone-linux-x64.tar.gz")

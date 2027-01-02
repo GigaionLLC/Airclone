@@ -13,6 +13,126 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 16:16] - Keep CLI welcome immediate without a chosen older engine
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/assistant/host.dart`, `app/test/assistant_host_test.dart`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none
+
+**Summary:** `_engineWarning` now reads the saved engine choice before touching the engine: no chosen older series and no untold fallback returns at once, so settings/status CLI calls do not wait for a stuck or locked engine; only a chosen older series waits at most 3 s for the engine to settle, with no warning if it does not. Tests cover the fast no-choice welcome, chosen + settled warning, and chosen + never-ready welcome after the limit.
+
+## [2027-01-02 15:40] - Repair active older-program download and CLI fallback warning
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/rclone/beta_engine.dart`, `app/lib/src/ui/beta_engine_section.dart`, `app/lib/src/assistant/{core,host,bridge_server}.dart`
+- `app/test/{beta_engine,beta_engine_section,engine_choice_library,older_program_real_download,assistant_bridge,assistant_rig}.dart`
+- `packages/airclone_ipc/lib/src/frames.dart`, `packages/airclone_wire/lib/src/bridge/bridge_client.dart`, `packages/airclone_wire/lib/src/cli/runner.dart` and tests
+- `docs/guide/{command-line,engine-versions}.md`, `wiki/core/10-external-integrations.md`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none; optional `warning` field on the bridge welcome frame.
+
+**Summary:** Fixed the active Settings older-program (and beta) download isolate failure: `Isolate.run` now runs through a static helper taking only the archive bytes and entry name, keeping UI callbacks out of its captured context; unknown errors in `BetaEngineSection._run` still show the plain message but log the real error and stack to diagnostics. CLI welcome frames now carry the missing-program reason and `airclone-cli` prints it as one `airclone: ...` line on stderr (stdout and `--json` stay clean). Tests cover unsendable `onStatus`/`BetaDownloadControl` closures in unit, real-download, and real Settings widget flows in Binary and Auto, plus diagnostics logging and CLI stderr/JSON behavior.
+
+## [2027-01-02 10:40] - Real older-program download test on real runners
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/test/older_program_real_download_test.dart` (new), `.github/workflows/{macos-runner,windows-runner,linux-runner}.yml`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none
+
+**Summary:** Opt-in `AIRCLONE_REAL_DOWNLOAD=1` test downloads the real older rclone program from downloads.rclone.org with the app's real pinned archive/program SHA-256 checks into a temporary folder, checks its bytes, version and that a second call makes no request, then starts it as rcd and asks `core/version`. Retries up to 3 attempts only on network/rclone.org availability failures with a clear third-party/network message; checksum/pin errors fail immediately. One timeout-bounded step runs it in macos-runner, windows-runner and linux-runner's compile job; on macOS it also prints `uname -m`, `xattr -l` and `codesign -dv` of the downloaded file via expanded test output.
+
+## [2027-01-02 10:05] - Repair unattended engine restarts and background-download restart note
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/main.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/src/webui/webui_runner.dart`, `app/lib/src/state/{engine_controller,jobs_controller}.dart`
+- `app/test/{engine_choice_library,headless_breaker,headless_first_run,settings_copy,windows_task_lease}_test.dart`
+- `docs/guide/{engine-versions,getting-started,platforms}.md`, `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** none; removes `activeJobCountProvider`.
+
+**Summary:** `EngineController.unattended` is now set once at each unattended process entry (main for assistant host, `--webui` and headless, plus `runHeadlessInProcess`, `runWebUi` and `startEngineUnattended`) and never reset, so a long headless/Web UI process that later restarts its engine cannot start a download; tests reset the static in tearDown and check an engine death/restart/bootstrap makes no download request. The automatic engine switch after a background older-program download is gone: the running engine stays untouched, `clearDeferred` removes the deferred reason, the existing `engineRestartNoteProvider` says `rclone v1.75.2 will be used after Airclone restarts` for the next start, and the next start uses the downloaded program. Removed `_engineIdleForSwitch`, `_waitForResolve`, `_waitForStartSettled`, `_resolveSettled`, `activeJobCountProvider` and its job-controller hook, and moved background fetch scheduling to after the bootstrap engine has started. Updated guide and wiki wording.
+
+## [2027-01-02 09:37] - Older rclone program downloads on direct desktop builds
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `tool/{desktop_engines,release_engine,flathub_recipe}.py`, `tool/test_{desktop_engines,release_engine,packaging}.py`
+- `.github/workflows/{release,ci}.yml`, `app/linux/flathub/{flatpak-flutter.yaml,com.gigaionllc.airclone.yaml,README.md}`
+- `app/lib/src/rclone/{beta_engine,engine_version_source,bundled_engine_source,android_engine_source}.dart`, `app/lib/src/state/{engine_controller,jobs_controller}.dart`, `app/lib/src/ui/beta_engine_section.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/main.dart`
+- `app/test/{older_program_test,beta_engine_section_test,engine_choice_library_test,bundled_engine_source_test}.dart`, `app/test/support/older_download_harness.dart`
+- `README.md`, `docs/guide/{installing,engine-versions,platforms,getting-started,README}.md`, `wiki/core/{10-external-integrations,14-performance-standards,15-security}.md`, `dev/windows-signing-and-store.md`, `dev/store-release-playbook.md`
+
+**Database/API Changes:** none; `EngineVersionSource` gains `downloadsProgram` and `includesProgram(pin)`.
+
+**Summary:** Direct desktop downloads (Windows installer/zip, macOS dmg/zip, Linux tar/AppImage, GitHub-release Flatpak) now carry the current rclone program and both libraries, and no older 1.75.2 program. Choosing 1.75.2 in Auto or Binary explains the ~30 MB rclone.org download, checks the pinned archive and program SHA-256 values, shows MB progress with Cancel, stages under `engine-beta/stable-v1.75.2.part`, and only renames after the version probe; failures/cancel/offline/wrong checksum/full disk leave the running engine and choice untouched and no half-written program. Once downloaded it runs offline and is checked against the pinned program hash before each start. MSIX (added to the same Windows build before packing and rewriting `engines.json`), the marked Flathub build, Android, iOS and the Docker/Web UI image keep the older program inside; `desktop_engines.py` exact file/manifest verification, `release_engine.py` per-channel sets and `verify --store` enforce that. A saved 1.5.0 1.75.2 program choice on direct builds fetches in the background of a foreground start online and switches when no job/mount/serve is active; offline Auto uses the in-process 1.75.2 library, otherwise 1.76.1 runs with a one-time deferred reason that keeps `series` in `choice.json` and adds a Settings retry button; headless/scheduled/CLI/Web UI/assistant-host runs never download or wait on a question. Measured savings from removing the older program (compressed contribution in the existing two-engine packages): Windows zip 29,965,024 bytes (28.58 MiB), macOS zip 63,131,965 bytes (60.21 MiB), Linux x64 tar.gz 29,214,975 bytes (27.86 MiB), Linux arm64 tar.gz 26,330,767 bytes (25.11 MiB); installer/DMG/AppImage/Flatpak save the same removed binary's compressed size, while MSIX/Flathub/Docker save none. Tests cover fake server success/progress/cancel/stalled cancel/offline/wrong archive/program/version/full disk, mixed source trust, per-channel workflow ordering and UI dialogs/fallback/retry; docs and wiki updated, macOS proof notes the same engine-beta download path as a beta with arch zip (not universal), no quarantine xattr from Dart HTTP, and official signed/notarized rclone binaries.
+
+## [2027-01-02 06:30] - Review repairs: installer sweep, verify-only extras, recipe texts
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/windows/installer/airclone.iss`, `.github/workflows/release.yml`, `tool/test_packaging.py`
+- `tool/desktop_engines.py`, `tool/build_desktop_libraries.py`, `tool/test_desktop_engines.py`, `dev/desktop/build-librclone-older.sh`
+- `dev/fdroid/com.gigaionllc.airclone.yml`, `app/linux/flathub/{README.md,flatpak-flutter.yaml}`, `tool/flathub_recipe.py`
+
+**Database/API Changes:** none
+
+**Summary:** Restored the v1.5.0 `[InstallDelete]` engines-folder sweep in the Windows installer, its release test and packaging test. Removed the fixed retired-version cleanup from desktop build tools and scripts; `desktop_engines.py verify` already fails on any unpinned file under `engines/` and now has a test proving it does not delete the extra file. Restored the F-Droid recipe text to the 508b1dee version (it is pinned to the four-engine 1.5.0 commit); the recipe check validates the current pin list and does not read the pinned commit's list. Reworded the Flathub recipe README/header to say the rclone modules are prepared for the two newest versions but the pinned 1.5.0 source has not been built or tested as a two-engine recipe; `flathub_recipe.py` still renews the old pin comment to the new wording.
+
+## [2027-01-02 05:54] - Every platform carries the two newest rclone engines
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/rclone-versions.json`, `tool/engine_versions.py`, `app/lib/src/rclone/engine_versions.dart`, `tool/desktop_engines.py`, `tool/release_engine.py`, `tool/build_desktop_libraries.py`, `tool/build_android_engines.py`, `tool/check_engine_version.py`, `tool/flathub_recipe.py`, `tool/fdroid_recipe.py`, `tool/fdroid_hooks.py`
+- `app/lib/src/rclone/{beta_engine,engine_version_source,android_engine_source}.dart`, `app/lib/src/state/{engine_controller,host_platform,s3_pager,build_flavor}.dart`, `app/lib/src/ui/{beta_engine_section,add_remote/sign_in_step}.dart`
+- `app/windows/installer/airclone.iss`, `dev/ios/*`, `dev/desktop/build-librclone-older.sh`, `dev/macos/check-engines.sh`, `dev/fdroid/com.gigaionllc.airclone.yml`, `app/linux/flathub/*` (dropped the two old Go module lists), `.github/workflows/{ci,librclone,release,rclone-bump,engine-versions-proof}.yml`, `dev/apple-engines/check-proof.py`
+- Docs/store/wiki: `README.md`, `docs/guide/*`, `docs/store/{apple,play,windows,store-release-notes-*}` , `fastlane/metadata/android/en-US/full_description.txt`, `wiki/core/{08-core-architecture,10-external-integrations}.md`, `dev/README.md`, `dev/apple-engines/README.md`, `dev/windows-signing-and-store.md`, `dev/store-release-playbook.md`, `app/linux/packaging/com.gigaionllc.airclone.{metainfo.xml,yml}`
+- Tests: `app/test/{engine_choice_library,bundled_engine_source,beta_engine_section,beta_engine,engine_texts,startup_heal}_test.dart`, `tool/test_{packaging,desktop_engines,release_engine,flathub_recipe,fdroid_recipe,check_engine_version}.py`
+
+**Database/API Changes:** none
+
+**Summary:** One pin list now defines the two newest rclone versions (`v1.76.1` and `v1.75.2`) for every platform; the `platforms` map, generated platform list, `HostPlatform.enginePlatform` and `versions --platform` are gone, and the tool requires exactly two pins. `refresh` selects the newest upstream series and the series before it. Builds, libraries, Android APKs/AAB, Apple frameworks, Flatpak/F-Droid recipes, Docker/Web UI, checks, proofs and workflows carry those two. A saved 1.5.0 choice of 1.74.4 or 1.73.5, or a choice file from another device naming an unavailable series, starts 1.76.1 in both engine modes and in background/scheduled runs, leaves settings and remotes untouched, and says why once; desktop runs also fall back when the saved program path is gone. The Windows installer removes the six exact files of the two dropped engines by full name (build tools clean those same names from reused build folders); AppImage replaces its single file atomically and the portable zip has no self-updater over a folder. The iOS raw-size guard stays. Docs and store listings now say "the two newest rclone versions"; `dev/releases/v1.5.0.md` and older release notes stay history.
+
+## [2027-01-02 05:35] - iPhone and iPad carry two rclone engines
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/rclone-versions.json`, `tool/engine_versions.py`, `app/lib/src/rclone/engine_versions.dart`
+- `dev/ios/build-librclone-ios.sh`, `dev/ios/check-engines.sh`, `dev/apple-engines/check-proof.py`, `.github/workflows/engine-versions-proof.yml`, `.github/workflows/release.yml`
+- `app/lib/src/rclone/beta_engine.dart`, `app/lib/src/rclone/engine_version_source.dart`, `app/lib/src/state/engine_controller.dart`, `app/lib/src/state/host_platform.dart`, `app/lib/src/ui/beta_engine_section.dart` and their tests
+- `README.md`, `docs/guide/`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes-ios.txt`, `wiki/core/`, `dev/README.md`, `dev/apple-engines/README.md`, `tool/test_packaging.py`
+
+**Database/API Changes:** none
+
+**Summary:** The one pin file now has a `platforms` map: iPhone and iPad carry rclone 1.76.1 and 1.75.2, while Windows, macOS, Linux, Android and the Mac App Store keep all four. iOS builds, checks, app library lists and Settings use that list; an iPhone choice of 1.74.4 or 1.73.5 from 1.5.0, or a choice file from another device naming a version this platform lacks, starts 1.76.1 with settings and remotes untouched and says why once in plain words. The iOS check rejects missing and extra engine frameworks and fails over 220,000,000 raw bytes (Apple processed 1.5.0 at 0.906 x 329.6 MB raw; two engines estimate 203 MB raw and 184-196 MB processed). The engine size audit found `-s -w`, `-trimpath`, dead-strip, exported-symbol list and device `strip -x` already in place, dSYMs outside the app and only tiny plist resources; no risk-free material reduction beyond removing the two engines, so no build flag changed. Docs and iOS store texts now say two on iPhone and iPad.
+
+## [2027-01-01 03:41] - Four load-flaky tests wait for their conditions
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/test/transfer_may_not_start_test.dart`
+- `app/test/beta_engine_switch_test.dart`
+- `app/test/quick_connect_ui_test.dart`
+- `app/test/assistant_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Tests only. Wait for the user transfer to start before teardown, wait for the beta restart and give-up states instead of fixed delays, wait for Quick Connect dialogs/actions to reach their expected state instead of a fixed `_settle` loop, and give the real-engine privacy test a 3-minute timeout instead of the 30-second default.
+
 ## [2027-01-01 02:07] - Final 1.5.0 preflight corrections
 
 **Agent:** DeepSeek (V4.1 Flash)

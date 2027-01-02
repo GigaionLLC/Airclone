@@ -78,6 +78,14 @@ jobs:
       - run: flutter config --enable-macos-desktop
       - run: flutter pub get
         working-directory: app
+      - name: Real older rclone program download and run
+        # The test itself retries up to 3 times only when rclone.org or the
+        # network is unavailable; a wrong pinned checksum fails at once.
+        timeout-minutes: 15
+        env:
+          AIRCLONE_REAL_DOWNLOAD: '1'
+        working-directory: app
+        run: flutter test --no-pub --reporter expanded test/older_program_real_download_test.dart
       - run: flutter build macos --release
         working-directory: app
       - name: The built app asks for the camera only

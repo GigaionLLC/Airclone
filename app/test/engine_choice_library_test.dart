@@ -18,14 +18,19 @@ import 'package:airclone/src/rclone/startup_probe_memory.dart';
 import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/engine_mode.dart';
+import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/ui/beta_engine_section.dart';
+import 'package:airclone/src/ui/settings_screen.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/beta_harness.dart';
+import 'support/older_download_harness.dart';
 
 const _livingPid = 424242;
 const _deadPid = 111111;
@@ -39,6 +44,7 @@ class _World {
   final probes = <String>[];
   final starts = <String>[];
   final programs = <String>[];
+  final rpcs = <(String, String, String)>[];
   final failStarts = <String>{};
   final failProbes = <String>{};
   String? expectedPassword;
@@ -91,7 +97,10 @@ class _FakeClient implements RcloneClient {
   Future<Map<String, dynamic>> rpc(
     String method, [
     Map<String, dynamic>? params,
-  ]) async => {};
+  ]) async {
+    world.rpcs.add((kind, path, method));
+    return {};
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -152,6 +161,18 @@ class _TestController extends EngineController {
   }
 }
 
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String what,
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!condition()) {
+    if (stopwatch.elapsed > limit) fail('Timed out waiting for $what');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final originalHashOf = BetaEngines.hashOf;
@@ -179,12 +200,17 @@ void main() {
   Future<BetaChoice> choice() async =>
       await (await BetaEngines.here())!.choice();
 
-  ProviderContainer open(int pid, int started) {
+  ProviderContainer open(
+    int pid,
+    int started, {
+    List<Override> overrides = const [],
+  }) {
     final c = ProviderContainer(
       overrides: [
         engineControllerProvider.overrideWith(
           () => _TestController(world, pid, started),
         ),
+        ...overrides,
       ],
     );
     addTearDown(c.dispose);
@@ -231,6 +257,7 @@ void main() {
     BetaEngines.platformSource = originalSource;
     StartupProbeMemory.processAliveCheck = null;
     EngineController.backgroundTask = false;
+    EngineController.unattended = false;
     // ignore: invalid_use_of_visible_for_testing_member
     ProgramHashes.forget();
   });
@@ -244,6 +271,31 @@ void main() {
     ),
     ...extra,
   }, currentLibrary: world.currentPath);
+
+  /// A direct desktop build: engines.json lists both libraries and no program.
+  BundledEngineSource directSource(PinnedEngineVersion pin) {
+    final sep = Platform.pathSeparator;
+    final folder = Directory('${root.path}${sep}engines')..createSync();
+    final oldLib = writeLib('engines${sep}librclone-1752', pin.version);
+    File('${folder.path}${sep}engines.json').writeAsStringSync(
+      jsonEncode({
+        'engines': [
+          {
+            'version': currentEngineVersion.version,
+            'kind': 'library',
+            'sha256': world.currentSha,
+          },
+          {
+            'version': pin.version,
+            'kind': 'library',
+            'file': 'librclone-1752',
+            'sha256': oldLib.sha256,
+          },
+        ],
+      }),
+    );
+    return BundledEngineSource(folder.path, currentLibrary: world.currentPath);
+  }
 
   test(
     'a chosen older library runs in-process, its probe opens it and it stays '
@@ -426,8 +478,8 @@ void main() {
     'a chosen library with the wrong hash is reported once, is never opened, '
     'and 1.76.1 runs',
     () async {
-      final pin = pinnedEngineVersions[2];
-      final old = writeLib('librclone-1744', pin.version);
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
       world.source = BundledEngineSource.libraries({
         currentEngineVersion.version: (
           path: world.currentPath,
@@ -1005,4 +1057,728 @@ void main() {
       );
     },
   );
+
+  test(
+    'a 1.5.0 choice of 1.74.4 falls back in program mode and says why once',
+    () async {
+      final current = currentEngineVersion.version;
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'binary',
+        'themeMode': 'dark',
+        'configPath': config.path,
+      });
+      world.source = libraryList();
+      final choiceFile = File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"v1.74","agreed":true}');
+
+      final c = open(7001, 171);
+      attachGlobalDiagnostics(c.read(diagnosticsProvider.notifier));
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, current);
+      expect(ui(c).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram]);
+      expect(world.starts, isEmpty);
+      final after = await choice();
+      expect((after.series, after.left), (null, 'v1.74.4'));
+      expect(after.why, contains(kEngineNotIncludedInBuild));
+      expect(
+        after.why,
+        'rclone v1.74.4 $kEngineNotIncludedInBuild, so rclone $current runs '
+        'instead.',
+      );
+      expect(after.told, isFalse);
+      expect(betaGivenUpText(after), after.why);
+      expect(betaGivenUpMessage(after), after.why);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('engineMode'), 'binary');
+      expect(prefs.getString('themeMode'), 'dark');
+      expect(prefs.getString('configPath'), config.path);
+      expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+      final warnings = c
+          .read(diagnosticsProvider)
+          .where((e) => e.area == 'engine' && e.level == DiagLevel.warning)
+          .toList();
+      expect(warnings, hasLength(1));
+
+      final c2 = open(7002, 172);
+      await engine(c2).bootstrap();
+      expect(ui(c2).version, current);
+      expect(ui(c2).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram, stableProgram]);
+      expect((await choice()).left, 'v1.74.4');
+      expect(
+        c2
+            .read(diagnosticsProvider)
+            .where((e) => e.area == 'engine' && e.level == DiagLevel.warning),
+        isEmpty,
+        reason: 'reported once, not every start',
+      );
+      expect(choiceFile.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'a desktop background run or schedule with a removed program choice uses '
+    'the running version',
+    () async {
+      final current = currentEngineVersion.version;
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      world.source = libraryList();
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'binary',
+        'themeMode': 'dark',
+        'configPath': config.path,
+      });
+      // 1.5.0 saved the removed bundled program as the chosen series. A
+      // background wake or OS schedule starts without a window and must not
+      // try the deleted engines/rclone-v1.74.4 file.
+      File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"v1.74","agreed":true}');
+      EngineController.backgroundTask = true;
+
+      final c = open(7006, 176);
+      expect(await startEngineUnattended(c), isNull);
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, current);
+      expect(ui(c).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram]);
+      expect(await engine(c).program(), stableProgram);
+      // A mounted drive started from here uses the engine that is running,
+      // not the removed program file the choice named.
+      await c
+          .read(mountControllerProvider.notifier)
+          .mount(fs: 'cloud:', mountPoint: 'X:');
+      expect(world.rpcs.where((r) => r.$3 == 'mount/mount'), [
+        ('program', stableProgram, 'mount/mount'),
+      ]);
+      final after = await choice();
+      expect((after.series, after.left), (null, 'v1.74.4'));
+      expect(after.why, contains(kEngineNotIncludedInBuild));
+      expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+      expect(
+        (await SharedPreferences.getInstance()).getString('themeMode'),
+        'dark',
+      );
+    },
+  );
+
+  test('a 1.5.0 choice of 1.73.5 falls back in-process and says why', () async {
+    final current = currentEngineVersion.version;
+    final old = writeLib('librclone-1752', olderEngineVersion.version);
+    world.source = libraryList(extra: {olderEngineVersion.version: old});
+    // Rewrite the choice file as 1.5.0 left it for the version this build no
+    // longer carries.
+    final choiceFile = File('${support.path}/engine-beta/choice.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"series":"v1.73","agreed":true}');
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'inProcess',
+      'themeMode': 'dark',
+      'configPath': config.path,
+    });
+
+    final c = open(7003, 173);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, current);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [world.currentPath]);
+    final after = await choice();
+    expect((after.series, after.left), (null, 'v1.73.5'));
+    expect(
+      after.why,
+      'rclone v1.73.5 $kEngineNotIncludedInBuild, so rclone $current runs '
+      'instead.',
+    );
+    expect(after.told, isFalse);
+    expect(betaGivenUpText(after), after.why);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('engineMode'), 'inProcess');
+    expect(prefs.getString('themeMode'), 'dark');
+    expect(prefs.getString('configPath'), config.path);
+    expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+    final saved = jsonDecode(choiceFile.readAsStringSync()) as Map;
+    expect(saved['left'], 'v1.73.5');
+    expect(saved['series'], isNull);
+  });
+
+  test(
+    'a choice file from another device naming an unavailable series falls back',
+    () async {
+      final current = currentEngineVersion.version;
+      world.source = libraryList();
+      SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
+      File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"v1.70"}');
+
+      final c = open(7004, 174);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, current);
+      final after = await choice();
+      expect((after.series, after.left), (null, 'v1.70'));
+      expect(
+        after.why,
+        'rclone v1.70 $kEngineNotIncludedInBuild, so rclone $current runs '
+        'instead.',
+      );
+      expect(after.told, isFalse);
+      expect(
+        (await SharedPreferences.getInstance()).getString('engineMode'),
+        'inProcess',
+      );
+    },
+  );
+
+  test('a saved older choice on a direct build downloads in the background, '
+      'keeps the running engine, and runs it on the next start', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    world.source = directSource(pin);
+    final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+    world.versions[downloaded] = pin.version;
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': config.path,
+    });
+
+    final c = open(7101, 181);
+    await engine(c).bootstrap();
+    final running = ui(c).client;
+    expect(running, isNotNull);
+    final fetch = engine(c).olderProgramFetchForTest(pin.version);
+    expect(fetch, isNotNull);
+    await fetch;
+    await Future<void>.delayed(Duration.zero);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    // The download runs beside the current engine; nothing restarts here.
+    expect(
+      (ui(c).version, ui(c).mode),
+      (currentEngineVersion.version, EngineMode.binary),
+    );
+    expect(ui(c).client, same(running));
+    expect(world.programs, [stableProgram]);
+    expect(File(downloaded).readAsStringSync(), 'rclone ${pin.version}');
+    expect(server.asked, hasLength(1));
+    expect(
+      c.read(engineRestartNoteProvider),
+      'rclone ${pin.version} will be used after Airclone restarts. The '
+      'engine running now is unchanged.',
+    );
+    var after = await choice();
+    expect((after.series, after.left, after.why), (pin.series, null, null));
+
+    // The next start uses it with no internet and asks the server nothing.
+    server.offline = true;
+    final before = server.asked.length;
+    final c2 = open(7102, 182);
+    await engine(c2).bootstrap();
+    expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
+    expect((ui(c2).version, ui(c2).mode), (pin.version, EngineMode.binary));
+    expect(world.programs.last, downloaded);
+    expect(server.asked, hasLength(before));
+    expect(c2.read(engineRestartNoteProvider), isNull);
+    after = await choice();
+    expect((after.series, after.left, after.why), (pin.series, null, null));
+  });
+
+  test(
+    'a binary start offline keeps the choice, says why once and downloads it '
+    'later when internet returns',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final server = OlderProgramServer()..install();
+      server.offline = true;
+      world.source = directSource(pin);
+      await setChoiceSeries(pin);
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'binary',
+        'configPath': config.path,
+      });
+
+      final c1 = open(7201, 191);
+      attachGlobalDiagnostics(c1.read(diagnosticsProvider.notifier));
+      await engine(c1).bootstrap();
+      await engine(c1).olderProgramFetchForTest(pin.version);
+      await Future<void>.delayed(Duration.zero);
+      expect(ui(c1).phase, EnginePhase.ready, reason: ui(c1).message);
+      expect(
+        (ui(c1).version, ui(c1).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+      expect(world.programs, [stableProgram]);
+      var it = await choice();
+      expect(it.series, pin.series);
+      expect(it.left, pin.version);
+      expect(it.why, contains('not downloaded'));
+      expect(it.why, contains('Settings > Engine'));
+      expect(it.told, isFalse);
+      expect(
+        c1.read(diagnosticsProvider).last.message,
+        contains('Settings > Engine'),
+      );
+
+      // The person was told; the choice is still remembered, not cleared.
+      await (await BetaEngines.here())!.markTold();
+      it = await choice();
+      expect((it.series, it.left, it.told), (pin.series, pin.version, true));
+
+      // Another offline start does not show the notice again.
+      final c2 = open(7202, 192);
+      await engine(c2).bootstrap();
+      await engine(c2).olderProgramFetchForTest(pin.version);
+      it = await choice();
+      expect((it.series, it.left, it.told), (pin.series, pin.version, true));
+
+      // Internet returns: the next start downloads it in the background,
+      // keeping the running engine until the start after that.
+      server.offline = false;
+      final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+      world.versions[downloaded] = pin.version;
+      final c3 = open(7203, 193);
+      await engine(c3).bootstrap();
+      final running = ui(c3).client;
+      await engine(c3).olderProgramFetchForTest(pin.version);
+      await Future<void>.delayed(Duration.zero);
+      expect(ui(c3).phase, EnginePhase.ready, reason: ui(c3).message);
+      expect(
+        (ui(c3).version, ui(c3).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+      expect(ui(c3).client, same(running));
+      expect(
+        c3.read(engineRestartNoteProvider),
+        contains('rclone ${pin.version} will be used after Airclone restarts'),
+      );
+      it = await choice();
+      expect((it.series, it.left, it.why), (pin.series, null, null));
+
+      // The following start runs the downloaded program, even offline.
+      server.offline = true;
+      final before = server.asked.length;
+      final c4 = open(7204, 194);
+      await engine(c4).bootstrap();
+      expect(ui(c4).phase, EnginePhase.ready, reason: ui(c4).message);
+      expect((ui(c4).version, ui(c4).mode), (pin.version, EngineMode.binary));
+      expect(world.programs.last, downloaded);
+      expect(server.asked, hasLength(before));
+      expect(c4.read(engineRestartNoteProvider), isNull);
+      it = await choice();
+      expect((it.series, it.left, it.why), (pin.series, null, null));
+    },
+  );
+
+  test('auto start offline runs the same-version in-process library and says the '
+      'program is not downloaded', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    server.offline = true;
+    world.source = directSource(pin);
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'auto',
+      'configPath': config.path,
+    });
+    final oldLib =
+        '${root.path}${Platform.pathSeparator}engines${Platform.pathSeparator}librclone-1752';
+
+    final c = open(7301, 201);
+    await engine(c).bootstrap();
+    await engine(c).olderProgramFetchForTest(pin.version);
+    await Future<void>.delayed(Duration.zero);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.inProcess));
+    expect(world.starts, [oldLib]);
+    expect(world.programs, isEmpty);
+    final it = await choice();
+    expect(it.series, pin.series);
+    expect(it.left, pin.version);
+    expect(it.why, contains('in-process copy'));
+    expect(it.why, contains('Settings > Engine'));
+  });
+
+  test('Auto offline without the in-process library runs 1.76.1, keeps the '
+      'choice and says how to get 1.75.2 back', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    server.offline = true;
+    world.source = directSource(pin);
+    final sep = Platform.pathSeparator;
+    File(
+      '${root.path}${sep}engines${sep}librclone-1752',
+    ).writeAsStringSync('damaged');
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'auto',
+      'configPath': config.path,
+    });
+    final c = open(7351, 205);
+    await engine(c).bootstrap();
+    await engine(c).olderProgramFetchForTest(pin.version);
+    await Future<void>.delayed(Duration.zero);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(
+      (ui(c).version, ui(c).mode),
+      (currentEngineVersion.version, EngineMode.binary),
+    );
+    final it = await choice();
+    expect(it.series, pin.series);
+    expect(it.left, pin.version);
+    expect(it.why, contains('runs instead'));
+    expect(it.why, contains('Settings > Engine'));
+  });
+
+  test(
+    'choosing 1.75.2 in Auto offline throws a same-version in-process offer, '
+    'and the old engine keeps running',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final server = OlderProgramServer()..install();
+      server.offline = true;
+      world.source = directSource(pin);
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'auto',
+        'configPath': config.path,
+      });
+      final c = open(7401, 211);
+      await engine(c).bootstrap();
+      expect(
+        (ui(c).version, ui(c).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+
+      Object? error;
+      try {
+        await engine(c).usePinnedStable(pin, mayRestart: () async => true);
+      } catch (e) {
+        error = e;
+      }
+      expect(error, isA<BetaEngineError>());
+      final e = error! as BetaEngineError;
+      expect(e.canUseInProcess, isTrue);
+      expect(e.message, contains('server could not be reached'));
+      // The old engine is still the one running and the choice is unchanged.
+      expect(ui(c).phase, EnginePhase.ready);
+      expect(ui(c).version, currentEngineVersion.version);
+      expect(world.programs, [stableProgram]);
+      expect((await choice()).series, isNull);
+
+      final used = await engine(
+        c,
+      ).usePinnedLibrary(pin, mayRestart: () async => true);
+      expect(used, isTrue);
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.inProcess));
+      var chosen = await choice();
+      expect(chosen.series, pin.series);
+      expect(chosen.left, pin.version);
+      expect(chosen.why, contains('in-process copy'));
+      expect(chosen.why, contains('Settings > Engine'));
+      expect(chosen.told, isTrue, reason: 'the dialog already said why');
+
+      // Internet returns and the Settings button tries the download again.
+      server.offline = false;
+      final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+      world.versions[downloaded] = pin.version;
+      final retried = await engine(
+        c,
+      ).usePinnedStable(pin, mayRestart: () async => true);
+      expect(retried, isTrue);
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.binary));
+      expect(world.programs.last, downloaded);
+      chosen = await choice();
+      expect(
+        (chosen.series, chosen.left, chosen.why),
+        (pin.series, null, null),
+      );
+    },
+  );
+
+  test('choosing 1.75.2 in Binary offline says to switch mode, and a wrong '
+      'checksum leaves the old engine running', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    server.offline = true;
+    world.source = directSource(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': config.path,
+    });
+    final c = open(7501, 221);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready);
+    expect(ui(c).mode, EngineMode.binary);
+
+    await expectLater(
+      engine(c).usePinnedStable(pin, mayRestart: () async => true),
+      throwsA(
+        isA<BetaEngineError>().having(
+          (e) => e.message,
+          'message',
+          allOf(
+            contains('server could not be reached'),
+            contains('Switch to Auto or In-process'),
+          ),
+        ),
+      ),
+    );
+    expect(ui(c).phase, EnginePhase.ready);
+    expect(
+      (ui(c).version, ui(c).mode),
+      (currentEngineVersion.version, EngineMode.binary),
+    );
+    expect(world.programs, [stableProgram]);
+    expect((await choice()).series, isNull);
+
+    // A wrong pinned program hash also changes nothing.
+    server.offline = false;
+    server.acceptProgram = false;
+    await expectLater(
+      engine(c).usePinnedStable(pin, mayRestart: () async => true),
+      throwsA(
+        isA<BetaEngineError>().having(
+          (e) => e.message,
+          'message',
+          contains('program failed the pinned SHA256 check'),
+        ),
+      ),
+    );
+    expect(ui(c).phase, EnginePhase.ready);
+    expect(ui(c).version, currentEngineVersion.version);
+    expect(world.programs, [stableProgram]);
+    expect((await choice()).series, isNull);
+  });
+
+  test(
+    'unattended start never starts a download: Auto uses the in-process copy '
+    'and Binary falls back to the current program with the reason',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final server = OlderProgramServer()..install();
+      world.source = directSource(pin);
+      await setChoiceSeries(pin);
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'auto',
+        'configPath': config.path,
+      });
+      final auto = open(7601, 231);
+      expect(await startEngineUnattended(auto), isNull);
+      expect(
+        (ui(auto).version, ui(auto).mode),
+        (pin.version, EngineMode.inProcess),
+      );
+      expect(server.asked, isEmpty);
+      expect((await choice()).series, pin.series);
+
+      final before = server.asked.length;
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'binary',
+        'configPath': config.path,
+      });
+      final binary = open(7602, 232);
+      expect(await startEngineUnattended(binary), isNull);
+      expect(
+        (ui(binary).version, ui(binary).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+      expect(
+        server.asked,
+        hasLength(before),
+        reason: 'headless/Web UI must not wait on a download',
+      );
+      final it = await choice();
+      expect((it.series, it.left), (pin.series, pin.version));
+      expect(it.why, contains('Settings > Engine'));
+    },
+  );
+
+  test('a Web UI or headless process stays unattended when its engine dies and '
+      'restarts, and makes no download request', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    world.source = directSource(pin);
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': config.path,
+    });
+
+    final c = open(7701, 241);
+    expect(await startEngineUnattended(c), isNull);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(EngineController.unattended, isTrue);
+    expect(server.asked, isEmpty);
+
+    // The engine dies and restarts by itself.
+    final first = ui(c).client!;
+    engine(c).engineDied(first);
+    await _waitFor(
+      () =>
+          ui(c).phase == EnginePhase.ready &&
+          ui(c).client != null &&
+          !identical(ui(c).client, first),
+      what: 'the unattended engine restart',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(server.asked, isEmpty);
+
+    // A later restart/switch resolves the engine again (bootstrap): the
+    // process-wide flag is still set, so no background download starts.
+    await engine(c).switchEngineAndStart();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(server.asked, isEmpty);
+    expect(EngineController.unattended, isTrue);
+  });
+
+  test('every platform keeps a choice this build still carries', () async {
+    final pin = olderEngineVersion;
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    final c = open(7005, 175);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [old.path]);
+    expect((await choice()).series, pin.series);
+  });
+
+  for (final engineMode in ['binary', 'auto']) {
+    testWidgets(
+      'choosing 1.75.2 through Settings reaches Now using rclone 1.75.2 '
+      '($engineMode)',
+      (t) async {
+        final pin = olderEngineVersion;
+        final server = OlderProgramServer()..install();
+        world.source = directSource(pin);
+        final config = File('${support.path}/rclone.conf')
+          ..writeAsStringSync('[cloud]\ntype = local\n');
+        final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+        world.versions[downloaded] = pin.version;
+        SharedPreferences.setMockInitialValues({
+          'engineMode': engineMode,
+          'configPath': config.path,
+        });
+        final c = open(
+          8101,
+          301,
+          overrides: [
+            betaEngineAllowedProvider.overrideWithValue(true),
+            newestStableProvider.overrideWith(
+              (_) async => currentEngineVersion.version,
+            ),
+            installedStableProvider.overrideWith(
+              (_) async => 'rclone ${currentEngineVersion.version}',
+            ),
+            inProcessLibraryAvailableProvider.overrideWithValue(false),
+          ],
+        );
+        await t.runAsync(() async {
+          await engine(c).bootstrap();
+        });
+        expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+        expect(ui(c).version, currentEngineVersion.version);
+        t.view
+          ..physicalSize = const Size(900, 6000)
+          ..devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 760,
+                    child: SingleChildScrollView(child: SettingsContent()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          await t.tap(
+            find.descendant(
+              of: find.byType(BetaEngineSection),
+              matching: find.byType(DropdownButtonFormField<String>),
+            ),
+          );
+        });
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          await t.tap(find.text('v1.75.2 (older)').last);
+        });
+        for (var i = 0; i < 200; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await t.pump();
+          if (find.text('Use rclone v1.75.2?').evaluate().isNotEmpty) break;
+        }
+        expect(find.text('Use rclone v1.75.2?'), findsOneWidget);
+        await t.runAsync(() async {
+          await t.tap(find.text('Use older version'));
+        });
+        for (var i = 0; i < 200; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await t.pump();
+          if (find.text('Now using rclone v1.75.2.').evaluate().isNotEmpty ||
+              find
+                  .text('That did not work. Please try again.')
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+        }
+        expect(find.text('That did not work. Please try again.'), findsNothing);
+        expect(find.text('Now using rclone v1.75.2.'), findsOneWidget);
+        expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+        expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.binary));
+        await t.runAsync(() async {
+          expect((await choice()).series, pin.series);
+          expect(
+            await (await BetaEngines.here())!.installedProgram(pin),
+            downloaded,
+          );
+        });
+        expect(server.asked, hasLength(1));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
 }

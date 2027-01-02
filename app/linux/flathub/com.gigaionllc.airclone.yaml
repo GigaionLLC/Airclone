@@ -84,7 +84,7 @@ modules:
       env:
         GOEXPERIMENT: nodwarf5
     build-commands:
-      - install -d /app/airclone /app/airclone/engines
+      - install -d /app/airclone
       - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1"
         -o /app/airclone/rclone .
       - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
@@ -117,46 +117,6 @@ modules:
         tag: v1.75.2
         commit: be8d6044eacb843b74d335db0c5fbe09222031fe
       - rclone-v1.75.2.go.mod.yml
-  - name: rclone-v1.74.4
-    buildsystem: simple
-    build-options:
-      append-path: /usr/lib/sdk/golang/bin
-      env:
-        GOEXPERIMENT: nodwarf5
-    build-commands:
-      - install -d /app/airclone/engines
-      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4"
-        -o /app/airclone/engines/rclone-v1.74.4 .
-      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
-        -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4" -o /app/airclone/engines/librclone-v1.74.4.so
-        ./librclone
-      - rm -f /app/airclone/engines/librclone-v1.74.4.h
-    sources:
-      - type: git
-        url: https://github.com/rclone/rclone.git
-        tag: v1.74.4
-        commit: 5bc93a2a7ab0ebd0a11352bc4968eabeffb18027
-      - rclone-v1.74.4.go.mod.yml
-  - name: rclone-v1.73.5
-    buildsystem: simple
-    build-options:
-      append-path: /usr/lib/sdk/golang/bin
-      env:
-        GOEXPERIMENT: nodwarf5
-    build-commands:
-      - install -d /app/airclone/engines
-      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5"
-        -o /app/airclone/engines/rclone-v1.73.5 .
-      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
-        -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5" -o /app/airclone/engines/librclone-v1.73.5.so
-        ./librclone
-      - rm -f /app/airclone/engines/librclone-v1.73.5.h
-    sources:
-      - type: git
-        url: https://github.com/rclone/rclone.git
-        tag: v1.73.5
-        commit: 2c12ca64d451d79252982fcf96b09dff1d55b55e
-      - rclone-v1.73.5.go.mod.yml
   - name: airclone
     buildsystem: simple
     subdir: app
@@ -194,8 +154,8 @@ modules:
         /app/airclone-cli-launcher
       - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount3
       - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount
-      - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone
-      - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone
+      - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone --older-program
+      - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone --store
       - install -Dm644 linux/packaging/com.gigaionllc.airclone.desktop -t /app/share/applications/
       - install -Dm644 linux/packaging/com.gigaionllc.airclone.metainfo.xml -t /app/share/metainfo/
       - install -Dm644 linux/packaging/icons/64.png /app/share/icons/hicolor/64x64/apps/com.gigaionllc.airclone.png
@@ -207,7 +167,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/GigaionLLC/Airclone.git
-        commit: 4186c07d4502bda820f7ee16e94a8529fbaee306
+        tag: v1.5.0
+        commit: 098e1767882519d92a14ecac16a0757f2de24f3a
       - generated/sources/cargo.json
       - generated/sources/pubspec.json
     modules:

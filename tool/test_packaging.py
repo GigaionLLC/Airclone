@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""The packaging rules for the four rclone engines, checked in the repo.
+"""The packaging rules for the two rclone engines, checked in the repo.
 
 Run from the repo root: python tool/test_packaging.py
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +60,7 @@ class Release(unittest.TestCase):
     def setUp(self):
         self.text = read(".github/workflows/release.yml")
 
-    def test_librclone_builds_four_versions_and_caches_by_go_and_script(self):
+    def test_librclone_builds_both_versions_and_caches_by_go_and_script(self):
         text = self.text
         self.assertIn("tool/build_desktop_libraries.py --platform", text)
         self.assertIn("--reuse", text)
@@ -101,13 +103,22 @@ class Release(unittest.TestCase):
                       text)
         self.assertIn('desktop_engines.py verify --platform windows --root "$dir" --store --run',
                       text)
-        # Linux tar.gz, AppImage, installed Flatpak.
+        # Linux tar.gz, AppImage, installed GitHub-release Flatpak (direct: no
+        # older program), and the marked Flathub recipe (all inside).
         self.assertIn('desktop_engines.py verify --platform linux --root "$tmp" --run',
                       text)
         self.assertIn('desktop_engines.py verify --platform linux --root squashfs-root/usr/bin --run',
                       text)
-        self.assertIn('desktop_engines.py verify --platform linux --root "$root" --store --run',
+        self.assertIn('desktop_engines.py verify --platform linux --root "$root" --run',
                       text)
+        self.assertNotIn('desktop_engines.py verify --platform linux --root "$root" --store', text)
+        flathub = read("app/linux/flathub/flatpak-flutter.yaml")
+        self.assertIn("verify --platform linux --root /app/airclone --store", flathub)
+        self.assertIn("write-list --platform linux --root /app/airclone --older-program", flathub)
+        # Docker's Web UI image keeps the older program inside too.
+        self.assertIn('desktop_engines.py programs --triple "linux-${{ matrix.platform }}" --dest docker/bundle --part older', text)
+        self.assertIn('desktop_engines.py write-list --platform linux --root docker/bundle --older-program', text)
+        self.assertIn('desktop_engines.py verify --platform linux --root docker/bundle --older-program --run', text)
         # macOS zip, stapled zip, DMG.
         self.assertGreaterEqual(
             text.count('desktop_engines.py verify --platform macos --root'), 3)
@@ -117,6 +128,13 @@ class Release(unittest.TestCase):
         windows = text.index("        run: python tool/desktop_engines.py write-list --platform windows")
         signing = text.index("Sign app binary (Azure Trusted Signing)")
         self.assertLess(signing, windows)
+        store_older = text.index("desktop_engines.py programs --triple windows-amd64 --dest app/build/windows/x64/runner/Release --part older")
+        store_list = text.index("desktop_engines.py write-list --platform windows --root app/build/windows/x64/runner/Release --older-program")
+        msix = text.index("Build MSIX (Microsoft Store package)")
+        installer = text.index("Build installer (Inno Setup)")
+        self.assertLess(signing, store_older)
+        self.assertLess(installer, store_older)
+        self.assertLess(store_list, msix)
         # On macOS the write happens inside the codesign step BEFORE the outer
         # app is signed (otherwise engines.json would break the app's seal).
         codesign = text.index("- name: Codesign (Hardened Runtime)")
@@ -146,7 +164,7 @@ class Release(unittest.TestCase):
         self.assertIn("Keep a test beta out of the Flatpak", text)
         self.assertIn("rm -f \"$BUNDLE/rclone-beta.json\"", text)
 
-    def test_librclone_standalone_gate_covers_all_four(self):
+    def test_librclone_standalone_gate_covers_both(self):
         text = read(".github/workflows/librclone.yml")
         self.assertIn("tool/build_desktop_libraries.py", text)
         self.assertIn("tool/desktop_engines.py check-libraries", text)
@@ -158,7 +176,7 @@ class Release(unittest.TestCase):
         text = read(".github/workflows/ci.yml")
         self.assertIn("python tool/test_desktop_engines.py", text)
         self.assertIn("python tool/test_packaging.py", text)
-        self.assertIn("The four pinned Windows engines fetch", text)
+        self.assertIn("The two pinned Windows engines fetch", text)
 
     def test_ci_checks_the_source_flatpak_recipe_cheaply(self):
         text = read(".github/workflows/ci.yml")
@@ -174,6 +192,52 @@ class Release(unittest.TestCase):
         self.assertIn("dev/fdroid/com.gigaionllc.airclone.yml",
                       read("tool/fdroid_recipe.py"))
 
+
+class PinnedEngines(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "tool"))
+        import engine_versions
+        self.ev = engine_versions
+        self.data = engine_versions.read()
+
+    def test_the_one_pin_file_has_exactly_two_versions(self):
+        self.assertEqual(set(self.data), {"current", "older"})
+        self.assertEqual(self.data["current"]["version"], "v1.76.1")
+        self.assertEqual(self.data["older"]["version"], "v1.75.2")
+        self.assertNotIn("platforms", self.data)
+
+    def test_the_tool_refuses_any_count_other_than_two(self):
+        for change in (
+            lambda d: d.update(older=[d["older"], d["older"]]),
+            lambda d: d.pop("older"),
+            lambda d: d.update(platforms={}),
+            lambda d: d["older"].update(version=d["current"]["version"]),
+        ):
+            wrong = json.loads(json.dumps(self.data))
+            change(wrong)
+            with self.assertRaises(AssertionError):
+                self.ev.validate(wrong)
+
+    def test_the_ios_build_and_check_use_the_one_list_and_size_guard(self):
+        build = read("dev/ios/build-librclone-ios.sh")
+        check = read("dev/ios/check-engines.sh")
+        self.assertIn("engine_versions", build)
+        self.assertIn('ev.read()["older"]["version"]', build)
+        self.assertNotIn("--platform", build)
+        self.assertIn('data["older"]["version"]', check)
+        self.assertNotIn("versions_for", check)
+        self.assertIn("is not one of the app's engines", check)
+        self.assertIn("IOS_APP_RAW_LIMIT=220000000", check)
+        self.assertIn("200 / 0.906 = 220.7 MB", check)
+
+    def test_flutter_engine_list_has_no_platform_table(self):
+        dart = read("app/lib/src/rclone/engine_versions.dart")
+        self.assertNotIn("engineVersionsByPlatform", dart)
+        self.assertNotIn("engineVersionsForPlatform", dart)
+        self.assertIn("olderEngineVersion", dart)
+        self.assertNotIn("older1EngineVersion", dart)
+        self.assertNotIn("older2EngineVersion", dart)
+        self.assertNotIn("older3EngineVersion", dart)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build librclone for every rclone version pinned in dev/rclone-versions.json.
+"""Build librclone for the two rclone versions pinned in dev/rclone-versions.json.
 
     python3 tool/build_desktop_libraries.py --platform linux|windows|macos --out DIR
 
-Writes the current version to DIR/librclone.dll|so|dylib and each older one to
+Writes the current version to DIR/librclone.dll|so|dylib and the older one to
 DIR/engines/librclone-vX.Y.Z.dll|so|dylib, the names tool/desktop_engines.py
 expects. Linux and Windows build for the host processor natively (one runner
 for each). macOS builds a universal dylib (arm64 + x86_64) with lipo, as
@@ -102,7 +102,7 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
     ext = ""
     if platform_name == "windows":
         ext = ".dll"
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.dll" if v == current else
                     out / "engines" / f"librclone-{v}.dll")
@@ -116,7 +116,7 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
                   "aarch64": "arm64", "arm64": "arm64"}.get(uname)
         if goarch is None:
             raise ValueError(f"unsupported Linux architecture: {uname}")
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.so" if v == current else
                     out / "engines" / f"librclone-{v}.so")
@@ -126,7 +126,7 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
             build_one(v, dest, "linux", goarch, "gcc")
     elif platform_name == "macos":
         ext = ".dylib"
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.dylib" if v == current else
                     out / "engines" / f"librclone-{v}.dylib")

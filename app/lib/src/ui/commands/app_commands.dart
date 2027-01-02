@@ -17,6 +17,7 @@ import '../../rclone/models/remote.dart';
 import '../../state/android_native.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/bucket_folders.dart' show kChooseBucketFirst;
 import '../../state/build_flavor.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/device_form.dart';
@@ -1372,6 +1373,8 @@ abstract final class AppCommands {
       if (to.remote == s.remote && to.openFolder == s.state.openFolder) {
         return 'Both sides show the same folder';
       }
+      final bucket = _bucketRootBlocked(s, to.remote!, to.openFolder);
+      if (bucket != null) return bucket;
       return _sendBlocked(s.remote!, s.groups, (
         remote: to.remote!,
         path: to.openFolder,
@@ -2048,6 +2051,11 @@ String? _onlyTab(CommandScope s) =>
     ? 'This is the only tab'
     : null;
 
+/// Why nothing can go to the top level of a bucket-only storage, or null when
+/// it can take files.
+String? _bucketRootBlocked(CommandScope s, Remote remote, String path) =>
+    s.holdsOnlyBuckets(remote, path) ? kChooseBucketFirst : null;
+
 /// Why [groups] on [from] cannot go to [to], or null when they can.
 String? _sendBlocked(
   Remote from,
@@ -2071,6 +2079,8 @@ String? _sendBlocked(
 String? _pasteBlocked(CommandScope s, FolderRef to, {bool move = false}) {
   final clip = s.ref.read(clipboardControllerProvider);
   if (clip.isEmpty || clip.remote == null) return 'Cut or copy something first';
+  final bucket = _bucketRootBlocked(s, to.remote, to.path);
+  if (bucket != null) return bucket;
   // What is there already does not keep the rest from coming.
   String? why;
   for (final g in clip.folders) {
@@ -2107,10 +2117,12 @@ List<List<AppCommand>> _destinations(CommandScope s, {required bool move}) {
       icon: icon == null ? null : (_) => icon,
       glyph: glyph,
       detail: (_) => pathText(remote, path),
-      blocked: (s) => _sendBlocked(s.remote!, s.groups, (
-        remote: remote,
-        path: path,
-      ), move: move),
+      blocked: (s) =>
+          _bucketRootBlocked(s, remote, path) ??
+          _sendBlocked(s.remote!, s.groups, (
+            remote: remote,
+            path: path,
+          ), move: move),
       run: (s) => sendGroupsTo(
         s.context,
         s.ref,

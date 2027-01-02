@@ -10,6 +10,7 @@ import 'src/headless/cli_info.dart';
 import 'src/headless/headless_runner.dart';
 import 'src/state/android_native.dart';
 import 'src/state/app_layout.dart';
+import 'src/state/engine_controller.dart';
 import 'src/state/host_platform.dart';
 import 'src/state/interface_scale.dart';
 import 'src/state/local_locations.dart';
@@ -51,6 +52,7 @@ Future<void> main(List<String> args) async {
     await runUpdateCliAndExit(args);
   }
   if (isHeadlessInvocation(args)) {
+    EngineController.unattended = true;
     return runHeadless(args);
   }
   // Web UI host (`--webui`): boot the engine and serve this app's web build to
@@ -61,6 +63,7 @@ Future<void> main(List<String> args) async {
   // the browser build this branch and the server behind it are eliminated
   // entirely: the page you are looking at cannot also be the thing serving it.
   if (!HostPlatform.isWeb && isWebUiInvocation(args)) {
+    EngineController.unattended = true;
     return runWebUi(args);
   }
   // Started by a program that wants to ask Airclone something: the ordinary app
@@ -68,6 +71,9 @@ Future<void> main(List<String> args) async {
   // such access must not stay behind unseen.
   final assistantHost = args.contains(kAssistantHostFlag);
   if (assistantHost && !assistantPossibleHere) exit(4);
+  // The hidden host answers CLI/MCP calls: it must not wait on a question or
+  // start a download in the background of its start.
+  if (assistantHost) EngineController.unattended = true;
   // Desktop gets Airclone's own Interface size (issue #32): a binding that can
   // scale the whole window. It has to be the FIRST binding, so it replaces the
   // plain one here rather than wrapping it. The size is read before anything

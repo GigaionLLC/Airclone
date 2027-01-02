@@ -19,9 +19,9 @@ Claims that must not come back:
 - **A history of versions.** A folder backup keeps one older version of a file (`.replaced`), not all.
 - **"Encrypted" thumbnails.** Without a config password the key comes from the name of
   the remote, which `cache_crypto.dart` itself calls obfuscation only.
-- **Four rclone versions inside the Play app.** The base app carries the current one; Google
-  Play delivers each older version as an on-demand module when the user chooses it. Say that
-  you can choose the version, not that all four are installed.
+- **Both rclone versions inside the Play app.** The base app carries the current one; Google
+  Play delivers the older one as an on-demand module when the user chooses it. Say that you
+  can choose between the two newest rclone versions, not that both are installed.
 
 Before sending a changed text, check Play Console → **Data safety** against the copy: the app reads
 the camera roll and copies it to storage the user chose. The form belongs to
@@ -86,7 +86,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is included, so there is nothing else to install, and you don't need to know any commands. You can choose the version of rclone that Airclone uses in Settings; older ones are downloaded when you choose. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is included, so there is nothing else to install, and you don't need to know any commands. You can choose between the two newest rclone versions in Settings; the older one is downloaded when you choose. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 HELP
 The user guide is on our website: https://airclone.app/guide/

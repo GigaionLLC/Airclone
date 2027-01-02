@@ -1,6 +1,7 @@
 /// A two-way task saved before Android compared times: its first sync again,
 /// against the real engine. Opt-in: set AIRCLONE_RCLONE to an rclone 1.76.1
 /// executable.
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:io';

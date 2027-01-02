@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/bucket_folders.dart';
 import '../state/clipboard_controller.dart';
 import '../state/engine_controller.dart';
 import '../state/engine_flags.dart';
@@ -181,6 +182,12 @@ Future<bool> transferSourcesInto(
     return false;
   }
   return _whileBusy(w, () async {
+    final client = w.ref.read(engineControllerProvider).client;
+    if (client != null &&
+        await destinationHoldsOnlyBuckets(client, destRemote, destPath)) {
+      if (w.context.mounted) _say(w.context, kChooseBucketFirst);
+      return false;
+    }
     final dest = await _destination(
       w,
       destRemote,

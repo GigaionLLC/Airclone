@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The older engines of the Mac App Store build: one universal dylib for each
-# "older" version of dev/rclone-versions.json, librclone-X.Y.Z.dylib, beside the
+# The older engine of the Mac App Store build: one universal dylib for the
+# `older` version of dev/rclone-versions.json, librclone-X.Y.Z.dylib, beside the
 # current librclone.dylib. The app opens one of them at start.
 #
 # Usage: dev/desktop/build-librclone-older.sh [-o OUT_DIR]
@@ -17,7 +17,7 @@ done
 mkdir -p "${OUT_DIR}/dSYMs"
 
 versions="$(python3 -c 'import json,sys
-for v in json.load(open(sys.argv[1]))["older"]: print(v["version"])' \
+print(json.load(open(sys.argv[1]))["older"]["version"])' \
   "${REPO_ROOT}/dev/rclone-versions.json")"
 for v in $versions; do
   one="$(mktemp -d)"

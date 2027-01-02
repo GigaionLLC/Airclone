@@ -244,6 +244,9 @@ Future<HeadlessOutcome> runHeadlessInProcess(
   bool background = false,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A headless task run is unattended for its whole life, including any engine
+  // restart after the initial start.
+  EngineController.unattended = true;
   final request = parseHeadlessArgs(args);
   final container = testContainer ?? ProviderContainer();
   final summary = <String>[];
@@ -444,16 +447,19 @@ const Set<EnginePhase> _transientPhases = {
 /// behave identically for a scheduled task and for a server that has just been
 /// started by systemd.
 Future<String?> startEngineUnattended(ProviderContainer container) async {
+  // This process is unattended for its whole life, not only this start: a
+  // later engineDied/restart/unlock bootstrap must never start a download.
+  EngineController.unattended = true;
   final engine = container.read(engineControllerProvider.notifier);
   await engine.bootstrap();
   var phase = await _awaitEngineSettled(container);
 
-  // Encrypted config: there is no human to type the password. bootstrap() itself
-  // already attempts a silent unlock from the OS vault (DPAPI / Keychain / Secret
-  // Service) on a cold start, so parking in needsPassword means that attempt was
-  // absent or failed. Fall back to an explicit vault read + unlock (which also
-  // retries past a transient start failure); an absent password → we genuinely
-  // can't proceed unattended.
+  // Encrypted config: there is no human to type the password. bootstrap()
+  // itself already attempts a silent unlock from the OS vault (DPAPI /
+  // Keychain / Secret Service) on a cold start, so parking in needsPassword
+  // means that attempt was absent or failed. Fall back to an explicit vault
+  // read + unlock (which also retries past a transient start failure); an
+  // absent password → we genuinely can't proceed unattended.
   if (phase == EnginePhase.needsPassword) {
     final password = await container.read(configPasswordVaultProvider).read();
     if (password == null || password.isEmpty) {

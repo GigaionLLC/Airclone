@@ -9,7 +9,7 @@ separate from the direct-download Flatpak in app/linux/packaging/.
     python3 tool/flathub_recipe.py check
         Cheap check (no network, no build): the manifest and the generated
         offline lists agree with dev/rclone-versions.json and app/pubspec.lock
-        (plus packages/airclone_wire/pubspec.lock), all four rclone versions are
+        (plus packages/airclone_wire/pubspec.lock), both rclone versions are
         built as program and in-process from their tags, and no build step asks
         for network or a local directory.
 
@@ -60,7 +60,7 @@ def load_json(path: Path):
 
 def pinned_versions(root: Path = ROOT) -> list[str]:
     data = load_json(root / "dev/rclone-versions.json")
-    return [data["current"]["version"], *[v["version"] for v in data["older"]]]
+    return [data["current"]["version"], data["older"]["version"]]
 
 
 def modules_named(doc: dict) -> dict[str, dict]:
@@ -154,8 +154,8 @@ def check(root: Path = ROOT) -> list[str]:
     # The rclone pins: module names, tags, vendored Go sources, and both kinds
     # of engine for every version.
     versions = pinned_versions(root)
-    if len(versions) != 4 or len(set(versions)) != 4:
-        problems.append(f"dev/rclone-versions.json does not pin four versions: {versions}")
+    if len(versions) != 2 or len(set(versions)) != 2:
+        problems.append(f"dev/rclone-versions.json does not pin two versions: {versions}")
     expected_rclone = {f"rclone-{v}" for v in versions}
     inp_mods = modules_named(inp)
     man_mods = modules_named(man)
@@ -280,8 +280,8 @@ def check(root: Path = ROOT) -> list[str]:
         commands = "\n".join(str(c) for c in app.get("build-commands", []))
         for token in ("setup-flutter.sh", "flutter build linux --release --no-pub",
                       "dart ../tool/build_cli.dart",
-                      "python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone",
-                      "python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone",
+                      "python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone --older-program",
+                      "python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone --store",
                       "/app/bin/airclone", "/app/bin/airclone-cli",
                       "linux/packaging/com.gigaionllc.airclone.desktop",
                       "linux/packaging/com.gigaionllc.airclone.metainfo.xml",
@@ -562,7 +562,7 @@ def update_app_source(text: str, url: str, tag: str | None,
 
 PIN_COMMENT = re.compile(
     r"(?m)^# Airclone source pin: commit [0-9a-f]{40} \(the\n"
-    r"# ([^\n]+) code, with all four engines\)\.")
+    r"# ([^\n]+) code, with (?:all four engines|the two newest rclone versions)\)\.")
 
 
 def update_pin_comment(text: str, tag: str | None, commit: str | None) -> str:
@@ -573,7 +573,7 @@ def update_pin_comment(text: str, tag: str | None, commit: str | None) -> str:
 
     def repl(match: re.Match[str]) -> str:
         return (f"# Airclone source pin: commit {commit} (the\n"
-                f"# {version or match.group(1)} code, with all four engines).")
+                f"# {version or match.group(1)} code, with the two newest rclone versions).")
 
     text, count = PIN_COMMENT.subn(repl, text, count=1)
     if count != 1:

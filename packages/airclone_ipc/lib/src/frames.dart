@@ -146,7 +146,15 @@ sealed class AppFrame extends BridgeFrame {
     final op = _string(map, 'op');
     switch (op) {
       case 'welcome':
-        _checkKeys(map, const {'op', 'v', 'app', 'assistant', 'cli'});
+        final hasWarning = map.containsKey('warning');
+        _checkKeys(map, {
+          'op',
+          'v',
+          'app',
+          'assistant',
+          'cli',
+          if (hasWarning) 'warning',
+        });
         final v = _int(map, 'v');
         if (v != BridgeLimits.version) {
           throw const BridgeFrameException('unsupported frame version');
@@ -155,6 +163,7 @@ sealed class AppFrame extends BridgeFrame {
           app: _string(map, 'app'),
           assistant: _bool(map, 'assistant'),
           cli: _bool(map, 'cli'),
+          warning: hasWarning ? _string(map, 'warning') : null,
         );
       case 'refused':
         _checkKeys(map, const {'op', 'code', 'message'});
@@ -345,11 +354,15 @@ class BridgeWelcomeFrame extends AppFrame {
     required this.app,
     required this.assistant,
     required this.cli,
+    this.warning,
   });
 
   final String app;
   final bool assistant;
   final bool cli;
+
+  /// Optional one-line engine warning for `airclone-cli`, printed on stderr.
+  final String? warning;
 
   @override
   String get op => 'welcome';
@@ -361,6 +374,7 @@ class BridgeWelcomeFrame extends AppFrame {
     'app': app,
     'assistant': assistant,
     'cli': cli,
+    if (warning != null) 'warning': warning,
   };
 }
 

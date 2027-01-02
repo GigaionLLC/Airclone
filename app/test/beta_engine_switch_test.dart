@@ -2,6 +2,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airclone/src/rclone/beta_engine.dart';
@@ -86,6 +87,20 @@ bool _rcloneOnPath() =>
       'rclone',
     ]).exitCode ==
     0;
+
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String what,
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!condition()) {
+    if (stopwatch.elapsed > limit) {
+      fail('Timed out waiting for $what');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -276,14 +291,39 @@ void main() {
   test('a beta that stops twice in a minute is given up', () async {
     serveVersions([kBeta]);
     await use(kBeta);
-    engine().engineDied(now().client!);
-    await pumpEventQueue(times: 200);
+    final first = now().client!;
+    engine().engineDied(first);
+    await _waitFor(() {
+      final ui = now();
+      return ui.phase == EnginePhase.ready &&
+          ui.version == kBeta &&
+          ui.client != null &&
+          engineBehind(ui.client!) != engineBehind(first);
+    }, what: 'the first beta restart');
+    await pumpEventQueue();
     expect(now().version, kBeta, reason: 'once can happen');
-    engine().engineDied(now().client!);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    const waiting = 'waiting for the beta to be given up';
+    c.read(engineRestartNoteProvider.notifier).state = waiting;
+    final noteChanged = Completer<void>();
+    final notes = c.listen(engineRestartNoteProvider, (_, next) {
+      if (next != waiting && !noteChanged.isCompleted) noteChanged.complete();
+    });
+    addTearDown(notes.close);
+
+    final second = now().client!;
+    engine().engineDied(second);
+    await noteChanged.future.timeout(const Duration(seconds: 30));
+    await _waitFor(() {
+      final ui = now();
+      return ui.phase == EnginePhase.ready &&
+          ui.version == kStable &&
+          ui.client != null &&
+          engineBehind(ui.client!) != engineBehind(second);
+    }, what: 'the beta to be given up');
     expect((now().phase, now().version), (EnginePhase.ready, kStable));
     expect((await choice()).why, contains('twice'));
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('drives are disconnected before the engine stops', () async {
     serveVersions([kBeta]);

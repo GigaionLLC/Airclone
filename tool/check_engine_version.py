@@ -110,7 +110,7 @@ def version_of(label: str, current: str) -> str:
     digits = found.group(1) if found else None
     if digits is None:
         return current
-    for item in engine_versions.read()["older"]:
+    for item in [engine_versions.read()["older"]]:
         if build_android_engines.series_digits(item["version"]) == digits:
             return item["version"]
     return ""
