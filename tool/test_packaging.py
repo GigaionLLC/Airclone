@@ -28,20 +28,10 @@ class Windows(unittest.TestCase):
                          r'[^)]*/engines', re.S)
         self.assertNotRegex(text, r'install\(DIRECTORY[^)]*engines')
 
-    def test_installer_removes_only_the_two_dropped_engines_by_name(self):
+    def test_installer_includes_sweeps_and_kills_the_new_files(self):
         text = read("app/windows/installer/airclone.iss")
-        section = text.split("[InstallDelete]", 1)[1].split("[Files]", 1)[0]
-        for name in (
-            r"{app}\engines\rclone-v1.74.4.exe",
-            r"{app}\engines\rclone-v1.73.5.exe",
-            r"{app}\engines\librclone-v1.74.4.dll",
-            r"{app}\engines\librclone-v1.73.5.dll",
-            r"{app}\engines\licenses\rclone-v1.74.4.txt",
-            r"{app}\engines\licenses\rclone-v1.73.5.txt",
-        ):
-            self.assertIn(f'Type: files; Name: "{name}"', section)
-        self.assertNotIn("filesandordirs", section)
-        self.assertNotIn("*", section)
+        self.assertIn("[InstallDelete]", text)
+        self.assertRegex(text, r'\[InstallDelete\][^\[]*engines')
         self.assertRegex(text, r'Source: "\{#SourceDir\}\\?\*"[^\n]*recursesubdirs')
         self.assertIn('Type: filesandordirs; Name: "{app}"', text)
         self.assertIn("TerminateProcessesInAppDir", text)

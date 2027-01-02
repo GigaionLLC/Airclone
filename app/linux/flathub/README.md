@@ -5,10 +5,12 @@ It is our own recipe; it is separate from the direct-download Flatpak manifest
 in `../packaging/com.gigaionllc.airclone.yml` and its `dev/linux/build-flatpak.sh`
 script. It is **not submitted while Flathub does not accept AI-assisted packaging**.
 
-The recipe builds the two newest rclone versions pinned in
-`dev/rclone-versions.json` (`v1.76.1`, `v1.75.2`) from their upstream tags, each
-as the `rclone` program and as the in-process `librclone.so`. The current
-version is installed beside the app and the older version goes in `engines/`;
+The Airclone source is still pinned to the 1.5.0 commit, which expects four
+rclone engines, so this is not yet a tested two-engine recipe. Its rclone
+section has been prepared for the two newest versions pinned in
+`dev/rclone-versions.json` (`v1.76.1`, `v1.75.2`), each as the `rclone` program
+and as the in-process `librclone.so`, for the next renewal. The current version
+will be installed beside the app and the older version in `engines/`;
 `engines.json` and the licences are written from the exact installed bytes and
 checked during the build.
 
@@ -36,7 +38,7 @@ python3 tool/flathub_recipe.py renew --app-tag vX.Y.Z
 ```
 
 It resolves the Airclone tag, updates the source pin, regenerates the Go module
-sources for the two rclone pins in `dev/rclone-versions.json`, updates the
+sources for the rclone pins in `dev/rclone-versions.json`, updates the
 Flutter tag (or pass `--flutter-version`), runs `flatpak-flutter`, and checks the
 result. To bump rclone itself, run `python3 tool/engine_versions.py refresh`
 first, then run this. If `pdfium_dart` changes in `app/pubspec.lock`, update

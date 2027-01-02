@@ -540,30 +540,19 @@ jobs:
             Write-Output "installer placed airclone-cli.exe beside airclone.exe and --help works"
             python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
             if ($LASTEXITCODE -ne 0) { throw "the installed copy does not have or start every engine" }
-            # A reinstall is the in-app updater's path: the exact files of the
-            # two engines dropped after 1.5.0 left in engines\ must be removed
-            # by [InstallDelete], never stay beside the new set.
-            $stale = @(
-              'engines\rclone-v1.74.4.exe', 'engines\librclone-v1.74.4.dll',
-              'engines\rclone-v1.73.5.exe', 'engines\librclone-v1.73.5.dll',
-              'engines\licenses\rclone-v1.74.4.txt',
-              'engines\licenses\rclone-v1.73.5.txt'
-            )
-            foreach ($name in $stale) {
-              $path = Join-Path $dir $name
-              New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
-              Set-Content -Path $path -Value 'stale'
-            }
+            # A reinstall is the in-app updater's path: a file of a former
+            # engine version left in engines\ must be swept by [InstallDelete],
+            # never stay beside the new set.
+            $stale = Join-Path $dir 'engines\rclone-v1.60.0.exe'
+            Set-Content -Path $stale -Value 'stale'
             $p2 = Start-Process -FilePath $setup `
               -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$dir" `
               -Wait -PassThru
             if ($p2.ExitCode -ne 0) { throw "second installer run exited $($p2.ExitCode)" }
-            foreach ($name in $stale) {
-              if (Test-Path (Join-Path $dir $name)) { throw "installer left $name behind in engines\ on reinstall" }
-            }
+            if (Test-Path $stale) { throw "installer left a stale file in engines\ on reinstall" }
             python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
             if ($LASTEXITCODE -ne 0) { throw "the reinstalled copy does not have or start every engine" }
-            Write-Output "installer upgrade removes the two dropped engines and installs the new set"
+            Write-Output "installer upgrade sweeps engines\ and installs the new set"
           } finally {
             $un = Join-Path $dir 'unins000.exe'
             if (Test-Path $un) {

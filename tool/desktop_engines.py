@@ -97,10 +97,6 @@ PLATFORMS = ("windows", "linux", "macos")
 TRIPLES = ("windows-amd64", "windows-arm64", "linux-amd64", "linux-arm64",
            "osx-amd64", "osx-arm64")
 EXTENSIONS = {"windows": ".dll", "linux": ".so", "macos": ".dylib"}
-# The two versions 1.5.0 carried that this release no longer does. A build
-# folder reused across releases must not keep their files (and never sweep a
-# whole folder): only these exact names are removed.
-RETIRED_VERSIONS = ("v1.74.4", "v1.73.5")
 
 
 def sha256_of(data: bytes) -> str:
@@ -205,25 +201,6 @@ def lipo_create(inputs: list[str], output: Path) -> None:
     subprocess.run(["lipo", "-create", *inputs, "-output", str(output)], check=True)
 
 
-def remove_retired_engines(engines: Path, platform: str) -> None:
-    """Remove the exact files of the two dropped engines, if they are there."""
-    if not engines.is_dir():
-        return
-    prog_ext = ".exe" if platform == "windows" else ""
-    lib_ext = EXTENSIONS[platform]
-    for version in RETIRED_VERSIONS:
-        for path in (
-            engines / f"rclone-{version}{prog_ext}",
-            engines / f"librclone-{version}{lib_ext}",
-            engines / LICENSE_DIR / f"rclone-{version}.txt",
-        ):
-            try:
-                if path.is_file():
-                    path.unlink()
-            except OSError:
-                pass
-
-
 def fetch_programs(triple: str, dest: Path, data: dict | None = None,
                    fetch_one=fetch, lipo=lipo_create) -> None:
     data = data or engine_versions.read()
@@ -231,7 +208,6 @@ def fetch_programs(triple: str, dest: Path, data: dict | None = None,
     dest = dest.resolve()
     windows = triple.startswith("windows")
     if triple == "osx-universal":
-        remove_retired_engines(mac_engines_for_program_dir(dest), "macos")
         for item in versions(data):
             version = item["version"]
             arm = checked_program(version, "osx-arm64", item, fetch_one)
@@ -251,12 +227,6 @@ def fetch_programs(triple: str, dest: Path, data: dict | None = None,
         return
     if triple not in TRIPLES:
         raise ValueError(f"unknown triple {triple}")
-    if windows:
-        remove_retired_engines(dest / "engines", "windows")
-    elif triple.startswith("osx"):
-        remove_retired_engines(mac_engines_for_program_dir(dest), "macos")
-    else:
-        remove_retired_engines(dest / "engines", "linux")
     for item in versions(data):
         version = item["version"]
         program = checked_program(version, triple, item, fetch_one)

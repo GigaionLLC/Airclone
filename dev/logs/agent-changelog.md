@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 06:30] - Review repairs: installer sweep, verify-only extras, recipe texts
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/windows/installer/airclone.iss`, `.github/workflows/release.yml`, `tool/test_packaging.py`
+- `tool/desktop_engines.py`, `tool/build_desktop_libraries.py`, `tool/test_desktop_engines.py`, `dev/desktop/build-librclone-older.sh`
+- `dev/fdroid/com.gigaionllc.airclone.yml`, `app/linux/flathub/{README.md,flatpak-flutter.yaml}`, `tool/flathub_recipe.py`
+
+**Database/API Changes:** none
+
+**Summary:** Restored the v1.5.0 `[InstallDelete]` engines-folder sweep in the Windows installer, its release test and packaging test. Removed the fixed retired-version cleanup from desktop build tools and scripts; `desktop_engines.py verify` already fails on any unpinned file under `engines/` and now has a test proving it does not delete the extra file. Restored the F-Droid recipe text to the 508b1dee version (it is pinned to the four-engine 1.5.0 commit); the recipe check validates the current pin list and does not read the pinned commit's list. Reworded the Flathub recipe README/header to say the rclone modules are prepared for the two newest versions but the pinned 1.5.0 source has not been built or tested as a two-engine recipe; `flathub_recipe.py` still renews the old pin comment to the new wording.
+
 ## [2027-01-02 05:54] - Every platform carries the two newest rclone engines
 
 **Agent:** DeepSeek (V4.1 Flash)

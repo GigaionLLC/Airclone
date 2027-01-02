@@ -75,16 +75,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [InstallDelete]
-; Remove exactly the engine files of the two versions dropped after 1.5.0.
-; Inno replaces and adds files but does not delete extras, so without these
-; the old rclone 1.74.4 and 1.73.5 programs, libraries and licences would stay
-; beside the new set. By full name only: never sweep a folder or a pattern.
-Type: files; Name: "{app}\engines\rclone-v1.74.4.exe"
-Type: files; Name: "{app}\engines\rclone-v1.73.5.exe"
-Type: files; Name: "{app}\engines\librclone-v1.74.4.dll"
-Type: files; Name: "{app}\engines\librclone-v1.73.5.dll"
-Type: files; Name: "{app}\engines\licenses\rclone-v1.74.4.txt"
-Type: files; Name: "{app}\engines\licenses\rclone-v1.73.5.txt"
+; engines\ holds the rclone versions of THIS release. When a later release
+; moves dev/rclone-versions.json, files of a former version would otherwise
+; stay behind (Inno replaces and adds files but does not delete extras). The
+; engines.json the app reads is replaced just after this; sweeping the whole
+; folder keeps the installed set exactly what the new release ships. It also
+; removes any beta note of a test release replaced by a normal one.
+Type: filesandordirs; Name: "{app}\engines"
 
 [Files]
 ; The whole Release tree: airclone.exe + Flutter/plugin DLLs + data\ (and

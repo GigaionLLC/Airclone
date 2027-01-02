@@ -6,14 +6,15 @@
 # generated/. Nothing is submitted to Flathub while Flathub does not accept
 # AI-assisted packaging.
 #
-# The two pinned rclone versions are built from their tags here, each as the
-# program and as the in-process librclone, and installed together with
-# engines.json and the licences the app checks at start. Also in this folder:
+# The rclone section holds the two newest pinned versions for the next renewal,
+# each as the program and as the in-process librclone. The Airclone source pin
+# below is still the 1.5.0 code, which expects four engines; this recipe has
+# not been built or tested as a two-engine recipe. Also in this folder:
 # flatpak-modules/ (the tray indicator), foreign.json (the two pdfium archives
 # and the console program's pubspec), and the rclone Go source lists.
 #
 # Airclone source pin: commit 098e1767882519d92a14ecac16a0757f2de24f3a (the
-# 1.5.0 code, with the two newest rclone versions). When the release tag exists, run
+# 1.5.0 code, with all four engines). When the release tag exists, run
 # `python3 tool/flathub_recipe.py renew --app-tag vX.Y.Z` to update it and the
 # offline source lists.
 id: com.gigaionllc.airclone
@@ -190,7 +191,7 @@ modules:
       - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount3
       - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount
       # Write engines.json and the licences from the exact bytes just installed,
-      # then verify the two programs, the two libraries and the layout.
+      # then verify the built engines and the layout.
       - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone
       - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone
       - install -Dm644 linux/packaging/com.gigaionllc.airclone.desktop -t /app/share/applications/

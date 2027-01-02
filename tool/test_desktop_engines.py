@@ -181,6 +181,8 @@ class Files(unittest.TestCase):
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("rclone-v1.74.4" in p and "not part of this release" in p
                             for p in problems), problems)
+        self.assertTrue((root2 / "engines" / "rclone-v1.74.4").is_file(),
+                        "verify must not delete files")
 
     def test_a_c_header_in_engines_is_refused(self):
         root = self.tree("linux")
@@ -288,44 +290,6 @@ class Files(unittest.TestCase):
             "b/A.app/Contents/MacOS/rclone",
             f"b/A.app/Contents/Resources/engines/rclone-{data['older']['version']}",
         ])
-
-    def test_fetch_removes_only_the_two_dropped_engines(self):
-        programs = {"v1.76.1": b"prog-176", "v1.75.2": b"prog-175"}
-        zips = {}
-        for version, body in programs.items():
-            zips[("linux-amd64", version)] = make_zip(version, "linux-amd64", body)
-        data = {"current": {"version": "v1.76.1", "sha256": {},
-                            "program_sha256": {}},
-                "older": {"version": "v1.75.2", "sha256": {},
-                          "program_sha256": {}}}
-        for item in [data["current"], data["older"]]:
-            v = item["version"]
-            body = programs[v]
-            z = zips[("linux-amd64", v)]
-            item["sha256"]["linux-amd64"] = hashlib.sha256(z).hexdigest()
-            item["program_sha256"]["linux-amd64"] = hashlib.sha256(body).hexdigest()
-
-        def fetch_one(url: str) -> bytes:
-            for (t, v), z in zips.items():
-                if f"/{v}/rclone-{v}-{t}.zip" in url:
-                    return z
-            raise AssertionError(url)
-
-        dest = self.root / "clean"
-        engines = dest / "engines"
-        (engines / "licenses").mkdir(parents=True)
-        for version in ("v1.74.4", "v1.73.5"):
-            (engines / f"rclone-{version}").write_bytes(b"old")
-            (engines / f"librclone-{version}.so").write_bytes(b"old")
-            (engines / "licenses" / f"rclone-{version}.txt").write_bytes(b"old")
-        (engines / "mine.txt").write_bytes(b"keep")
-        de.fetch_programs("linux-amd64", dest, data=data, fetch_one=fetch_one)
-        for version in ("v1.74.4", "v1.73.5"):
-            self.assertFalse((engines / f"rclone-{version}").exists())
-            self.assertFalse((engines / f"librclone-{version}.so").exists())
-            self.assertFalse((engines / "licenses" / f"rclone-{version}.txt").exists())
-        self.assertEqual((engines / "mine.txt").read_bytes(), b"keep")
-        self.assertTrue((engines / "rclone-v1.75.2").is_file())
 
 
 class OldPython(unittest.TestCase):

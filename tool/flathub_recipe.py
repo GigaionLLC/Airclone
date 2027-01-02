@@ -562,7 +562,7 @@ def update_app_source(text: str, url: str, tag: str | None,
 
 PIN_COMMENT = re.compile(
     r"(?m)^# Airclone source pin: commit [0-9a-f]{40} \(the\n"
-    r"# ([^\n]+) code, with the two newest rclone versions\)\.")
+    r"# ([^\n]+) code, with (?:all four engines|the two newest rclone versions)\)\.")
 
 
 def update_pin_comment(text: str, tag: str | None, commit: str | None) -> str:

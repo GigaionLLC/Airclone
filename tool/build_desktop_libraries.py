@@ -31,7 +31,6 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import desktop_engines as de  # noqa: E402
 import engine_versions  # noqa: E402
 
 WORK_ROOT = Path.home() / ".airclone-librclone-desktop"
@@ -95,12 +94,9 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     # A cached/old artifact directory may still hold headers from an earlier
-    # build, or a library of one of the two dropped versions; clean both the
-    # root and engines/ before and after building. Only the exact retired names
-    # are removed, never a whole folder.
+    # build; clean both the root and engines/ before and after building.
     remove_headers(out)
     remove_headers(out / "engines")
-    de.remove_retired_engines(out / "engines", platform_name)
     uname = uname or platform.machine()
     current = data["current"]["version"]
     ext = ""
