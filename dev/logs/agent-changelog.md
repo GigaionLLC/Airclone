@@ -13,6 +13,17 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 10:40] - Real older-program download test on real runners
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/test/older_program_real_download_test.dart` (new), `.github/workflows/{macos-runner,windows-runner,linux-runner}.yml`, `dev/logs/agent-changelog.md`
+
+**Database/API Changes:** none
+
+**Summary:** Opt-in `AIRCLONE_REAL_DOWNLOAD=1` test downloads the real older rclone program from downloads.rclone.org with the app's real pinned archive/program SHA-256 checks into a temporary folder, checks its bytes, version and that a second call makes no request, then starts it as rcd and asks `core/version`. Retries up to 3 attempts only on network/rclone.org availability failures with a clear third-party/network message; checksum/pin errors fail immediately. One timeout-bounded step runs it in macos-runner, windows-runner and linux-runner's compile job; on macOS it also prints `uname -m`, `xattr -l` and `codesign -dv` of the downloaded file via expanded test output.
+
 ## [2027-01-02 10:05] - Repair unattended engine restarts and background-download restart note
 
 **Agent:** DeepSeek (V4.1 Flash)
