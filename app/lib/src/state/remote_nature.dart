@@ -5,32 +5,6 @@ import 'package:airclone_rc/airclone_rc.dart';
 import 'name_conflict.dart';
 import 'same_place.dart';
 
-/// rclone backend types sold by bucket: their top level holds buckets (or
-/// containers) only.
-const Set<String> kBucketBackendTypes = {
-  's3',
-  'b2',
-  'google cloud storage',
-  'azureblob',
-  'azurefiles',
-  'swift',
-  'oracleobjectstorage',
-  'qingstor',
-};
-
-/// rclone backend types that show another remote's files. Their top level may
-/// hold buckets or files, depending on what they point at.
-const Set<String> kRemoteWrapperTypes = {
-  'alias',
-  'cache',
-  'chunker',
-  'combine',
-  'compress',
-  'crypt',
-  'hasher',
-  'union',
-};
-
 /// What is behind a remote, as far as it matters for finding out whether two
 /// of them lead to one place (see [SamePlace]).
 class Nature {

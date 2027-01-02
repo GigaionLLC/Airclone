@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../rclone/models/remote.dart';
 import '../../state/local_locations.dart';
-import '../../state/remote_nature.dart';
 import '../file_icon.dart';
 import '../layout_kit/service_logo.dart';
 
@@ -174,14 +173,8 @@ class ExplorerPlaceIcon extends StatelessWidget {
         _blue,
       ),
       null when _servers.contains(remote.type) => (_Art.server, _grey),
-      null when kBucketBackendTypes.contains(remote.type) => (
-        _Art.cloud,
-        _orange,
-      ),
-      null when kRemoteWrapperTypes.contains(remote.type) => (
-        _Art.cloud,
-        _grey,
-      ),
+      null when _buckets.contains(remote.type) => (_Art.cloud, _orange),
+      null when _wrappers.contains(remote.type) => (_Art.cloud, _grey),
       null => (_Art.cloud, _blue),
     };
     final own = _picture(
@@ -197,6 +190,30 @@ class ExplorerPlaceIcon extends StatelessWidget {
 
   /// A machine someone runs, rather than a service.
   static const _servers = {'sftp', 'ftp', 'smb', 'webdav', 'http', 'hdfs'};
+
+  /// Storage sold by the bucket.
+  static const _buckets = {
+    's3',
+    'b2',
+    'google cloud storage',
+    'azureblob',
+    'azurefiles',
+    'swift',
+    'oracleobjectstorage',
+    'qingstor',
+  };
+
+  /// Remotes that show another remote's files.
+  static const _wrappers = {
+    'alias',
+    'cache',
+    'chunker',
+    'combine',
+    'compress',
+    'crypt',
+    'hasher',
+    'union',
+  };
 }
 
 const _sheets = {'xlsx', 'xls', 'ods', 'csv', 'gsheet'};

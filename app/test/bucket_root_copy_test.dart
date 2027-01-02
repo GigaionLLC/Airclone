@@ -44,7 +44,24 @@ const _rooted = Remote(name: 'rooted', type: 'alias', fs: 'rooted:');
 const _hang = Remote(name: 'hang', type: 'alias', fs: 'hang:');
 const _broken = Remote(name: 'broken', type: 'alias', fs: 'broken:');
 const _offline = Remote(name: 'offline', type: 'sftp', fs: 'offline:');
-const _remotes = <Remote>[kBox, kDrive, _s3, _blob, _alias, _offline];
+const _azureFiles = Remote(
+  name: 'azurefiles',
+  type: 'azurefiles',
+  fs: 'azurefiles:',
+);
+const _storj = Remote(name: 'storj', type: 'storj', fs: 'storj:');
+const _deep = Remote(name: 'deep', type: 's3', fs: 's3:bucket/dir');
+const _remotes = <Remote>[
+  kBox,
+  kDrive,
+  _s3,
+  _blob,
+  _alias,
+  _offline,
+  _azureFiles,
+  _storj,
+  _deep,
+];
 const _reason = 'Choose a bucket first.';
 
 /// An engine that tells bucket storage from a storage whose top can take files.
@@ -58,6 +75,7 @@ class _RootsClient extends FilesClient {
       ],
       'Photos': [file('Photos/one.txt')],
       'bucket': [file('bucket/inside.txt')],
+      'bucket/dir': [],
       'source': [file('source/fresh.txt')],
     };
   }
@@ -69,6 +87,9 @@ class _RootsClient extends FilesClient {
     'rooted:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'hang:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'broken:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
+    'azurefiles:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
+    'storj:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
+    's3:bucket/dir': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'work:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
     'box:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
   };
@@ -80,6 +101,9 @@ class _RootsClient extends FilesClient {
     'rooted': {'type': 'alias', 'remote': 'cloud:'},
     'hang': {'type': 'alias', 'remote': 'cloud:'},
     'broken': {'type': 'alias', 'remote': 'cloud:'},
+    'azurefiles': {'type': 'azurefiles'},
+    'storj': {'type': 'storj'},
+    's3': {'type': 's3'},
     'work': {'type': 'drive'},
     'box': {'type': 'dropbox'},
   };
@@ -108,6 +132,7 @@ class _RootsClient extends FilesClient {
 
 class _TroubleClient extends _RootsClient {
   final held = <String, Completer<Map<String, dynamic>>>{};
+  final heldOnce = <String, Completer<Map<String, dynamic>>>{};
   final failing = <String>{};
 
   @override
@@ -117,7 +142,14 @@ class _TroubleClient extends _RootsClient {
   ]) {
     final p = params ?? const <String, dynamic>{};
     if (method == 'operations/fsinfo') {
-      if (held[p['fs']] case final hold?) return hold.future;
+      if (heldOnce.remove(p['fs']) case final hold?) {
+        calls.add((method, p));
+        return hold.future;
+      }
+      if (held[p['fs']] case final hold?) {
+        calls.add((method, p));
+        return hold.future;
+      }
       if (failing.contains(p['fs'])) {
         calls.add((method, p));
         return Future.error(StateError('offline'));
@@ -281,8 +313,27 @@ void main() {
     'building a toolbar and opening Copy to asks no unopened remote',
     (t) async {
       final client = _RootsClient();
-      const unopened = {'work:', 'cloud:', 'blob:', 'aliased:', 'offline:'};
-      const names = {'work', 'cloud', 'blob', 'aliased', 'offline'};
+      const unopened = {
+        'work:',
+        'cloud:',
+        'blob:',
+        'aliased:',
+        'offline:',
+        'azurefiles:',
+        'storj:',
+        's3:bucket/dir',
+      };
+      const names = {
+        'work',
+        'cloud',
+        'blob',
+        'aliased',
+        'offline',
+        'azurefiles',
+        'storj',
+        'deep',
+        's3',
+      };
       List<String> asked() => [
         for (final (method, params) in client.calls)
           if (const {'operations/fsinfo', 'config/get'}.contains(method) &&
@@ -354,11 +405,60 @@ void main() {
     expect(client.writes, isNotEmpty);
   });
 
+  testWidgets('azurefiles top copies: its root is a real folder', (t) async {
+    final client = _RootsClient();
+    await _copyAfterPumps(t, client, dest: _azureFiles);
+    expect(find.text(_reason), findsNothing);
+    expect(client.writes, isNotEmpty);
+  });
+
+  testWidgets('storj top says why and sends nothing', (t) async {
+    final client = _RootsClient();
+    await _copyAfterPumps(t, client, dest: _storj);
+    expect(find.text(_reason), findsOneWidget);
+    expect(client.writes, isEmpty);
+    expect(client.sent('operations/list'), isEmpty);
+  });
+
+  testWidgets('s3 with a path behind the remote name copies', (t) async {
+    final client = _RootsClient();
+    await _copyAfterPumps(t, client, dest: _deep);
+    expect(find.text(_reason), findsNothing);
+    expect(client.writes, isNotEmpty);
+  });
+
+  testWidgets(
+    'plain SFTP destination that never answers falls back after the limit',
+    (t) async {
+      final was = bucketTopCheckLimit;
+      bucketTopCheckLimit = const Duration(milliseconds: 50);
+      addTearDown(() => bucketTopCheckLimit = was);
+      final client = _TroubleClient();
+      final hold = Completer<Map<String, dynamic>>();
+      client.held['offline:'] = hold;
+      addTearDown(() {
+        if (!hold.isCompleted) hold.complete(const {});
+      });
+      await _startCopy(t, client, dest: _offline);
+      await t.tap(find.text('copy'));
+      await t.pump();
+      expect(
+        client.sent('operations/fsinfo').where((p) => p['fs'] == 'offline:'),
+        isNotEmpty,
+      );
+      expect(client.writes, isEmpty);
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pumpAndSettle();
+      expect(find.text(_reason), findsNothing);
+      expect(client.writes, isNotEmpty);
+    },
+  );
+
   testWidgets('picker Select while its check is unanswered cannot bypass the '
       'run path check', (t) async {
     final client = _TroubleClient();
     final hold = Completer<Map<String, dynamic>>();
-    client.held['cloud:'] = hold;
+    client.heldOnce['cloud:'] = hold;
     addTearDown(() {
       if (!hold.isCompleted) hold.complete(const {});
     });
@@ -441,7 +541,11 @@ void main() {
     final s = _scopeOf(shell);
 
     for (final move in [false, true]) {
-      for (final blocked in ['copyTo:cloud:', 'copyTo:blob:']) {
+      for (final blocked in [
+        'copyTo:cloud:',
+        'copyTo:blob:',
+        'copyTo:storj:',
+      ]) {
         final id = move ? blocked.replaceFirst('copyTo', 'moveTo') : blocked;
         final c = _dest(s, id, move: move);
         expect(c.blocked(s), _reason, reason: id);
@@ -451,6 +555,8 @@ void main() {
         'copyTo:work:',
         'copyTo:aliased:',
         'copyTo:cloud:bucket',
+        'copyTo:azurefiles:',
+        'copyTo:s3:bucket/dir',
       ]) {
         final id = move ? allowed.replaceFirst('copyTo', 'moveTo') : allowed;
         expect(
@@ -565,7 +671,8 @@ void main() {
       expect(_row(menu, 'cloud').blocked, _reason, reason: label);
       expect(_row(menu, 'cloud').enabled, isFalse);
       expect(_row(menu, 'blob').blocked, _reason, reason: label);
-      for (final allowed in ['work', 'aliased']) {
+      expect(_row(menu, 'storj').blocked, _reason, reason: label);
+      for (final allowed in ['work', 'aliased', 'azurefiles', 'deep']) {
         expect(
           _row(menu, allowed).blocked,
           isNull,

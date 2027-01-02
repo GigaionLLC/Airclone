@@ -34,9 +34,9 @@ const kChooseBucketFirst = 'Choose a bucket first.';
 Duration bucketTopCheckLimit = const Duration(seconds: 2);
 
 /// Whether a transfer into [path] on [remote] would land at the top of a
-/// storage that keeps only buckets. Plain backends are settled by type;
-/// wrappers and unknown types are asked of [client] once with
-/// [BucketFolders.bucketIn], giving up (false) on failure or after [limit].
+/// storage that keeps only buckets. Local disks are never asked; any other
+/// non-empty place is asked of [client] once with [BucketFolders.bucketIn],
+/// giving up (false) on failure or after [limit].
 Future<bool> destinationHoldsOnlyBuckets(
   RcloneClient client,
   Remote remote,
@@ -44,8 +44,7 @@ Future<bool> destinationHoldsOnlyBuckets(
   Duration? limit,
 }) async {
   if (path.isNotEmpty) return false;
-  if (kBucketBackendTypes.contains(remote.type)) return true;
-  if (remote.type.isNotEmpty && !kRemoteWrapperTypes.contains(remote.type)) {
+  if (remote.isLocal || remote.type == 'local' || Natures.isDisk(remote.fs)) {
     return false;
   }
   try {
