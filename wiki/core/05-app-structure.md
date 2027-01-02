@@ -8,11 +8,13 @@ description: "The application shell, navigation models, and screen layouts for d
 
 # 🏗️ App Structure & Layouts
 
-Airclone is **one product in two layouts and three input models**. The same domain models,
+Airclone is **one product in three styles and three input models**. The same domain models,
 `RcloneClient`, and component primitives back all of them; only the shell and the navigation model
-differ. Mobile is **not** a shrunken desktop — it is touch-first, single-pane by default, and its
-second pane is an opt-in the user toggles rather than a standing commander; and a television is the
-mobile shell wrapped for a five-key remote, not a fourth design.
+differ. The styles are Windows Style (`explorer`), macOS Style (`mac`) and Linux Style (`linux`);
+each is a layout with its own shell, forms for every device, key table and menus. Mobile is **not** a
+shrunken desktop — it is touch-first, single-pane by default, and its second pane is an opt-in the user
+toggles rather than a standing commander; and a television is a form of the shared layout kit for a
+five-key remote, not a fourth style.
 
 **When to read this:** you are adding or moving a surface in the app shell — a toolbar verb, a
 sidebar entry, a pane or tab, the job panel, a bottom-nav tab or the FAB — and need to know where it
@@ -21,7 +23,7 @@ break.
 
 ---
 
-## 🖥️ Desktop — File Explorer + Dual-Pane Commander
+## 🪟 The window: three styles over one model
 
 A **rebuilt file explorer purpose-built for rclone** — this in-app browser is the **primary, hero
 surface** of Airclone, not a fallback for the OS mount. It **opens single-pane**: one wide explorer,
@@ -41,100 +43,29 @@ folder row**, exactly like dragging into a folder in a native explorer.
 > the in-app explorer and treats mount as secondary. See
 > [08-core-architecture.md §4](08-core-architecture.md).
 
-**Anatomy**
+**The three styles.** [`AppLayout`](../../app/lib/src/state/app_layout.dart) has `explorer`, `mac`
+and `linux`; [`layout_spec.dart`](../../app/lib/src/ui/layouts/layout_spec.dart) maps each to a
+`LayoutSpec` beside its shell (`explorer_spec.dart`, `mac_spec.dart`, `linux_spec.dart`). The spec
+says its forms, key table, parts, Settings rows and theme. `HomeScreen` picks the shell from
+`chosenLayoutProvider`; `arrangeWindow` ([layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart))
+switches providers and views when the style changes.
 
-- **Global toolbar (top, 44px):** sidebar show/hide · the Airclone wordmark + version (quieted on the
-  OS skins) · a **bandwidth-limit popup menu** — fixed presets (Unlimited / 1M / 5M / 10M / 50M /
-  100M) plus "Schedule…", not a slider
-  ([bandwidth_control.dart](../../app/lib/src/ui/bandwidth_control.dart)) · the inspector toggle (Ctrl+I) · the transfers-dock toggle · then, **only in Advanced
-  mode**, Saved tasks, Serve / Share on LAN and Mount as a drive — the last two also hidden outright
-  where policy forbids them (the sandboxed Mac App Store build) · keyboard shortcuts (F1) · Settings,
-  which is where the look and the theme live. The **file verbs are not here**, on purpose: they sit next to
-  the rows they act on. `Split` is in the address row of a pane, after `+`. Add-remote is on the sidebar's CLOUD header; Copy / Move to the other side,
-  "Copy / Move / Sync…" and Compare are on the pane's command bar and its row context menus.
-  [top_bar.dart](../../app/lib/src/ui/shell/top_bar.dart).
-- **Left sidebar (240px default, collapsible *and* drag-resizable):** four labelled, collapsible
-  groups in this order until the user drags them to another — **LOCATIONS** (folders the user added and
-  pinned folders, with its own `+` picker; dropped folders are pinned where the line is; no `+` on iOS, which has no filesystem to pick from), **FROM EXPLORER** (the file manager places of this computer, named `From Finder` on a Mac and `From the file manager` on Linux; shown only when there are places and `LayoutOptions.explorerPlaces` is on), **DISKS**
-  (auto-detected, and the header is rendered only when the list is non-empty — a heading over nothing
-  is worse than no heading), then **CLOUD** (the rclone remotes, with a `+` popup offering *Add a
-  remote…* / *Encrypt a remote…*). Local locations sit **above** the cloud remotes, under their own
-  header, not below a divider. A new user finds LOCATIONS and CLOUD open and FROM EXPLORER and DISKS closed; the first choice is kept in `collapsedSectionsProvider` (`collapsed_sidebar_sections`, [local_locations.dart](../../app/lib/src/state/local_locations.dart)). A row is an icon + the name + (on skins that ask for it) the remote
-  type, and a `⋮` menu (also on a right click) offering **Test connection · Edit remote… · Duplicate remote… ·
-  Remove · Move up · Move down · Move the group** — mount, serve and browse are reached elsewhere. A name too long for its row is **not** ellipsised:
-  line one stays at full size and the overflow continues on a second line in smaller text
-  (`OverflowName`), because remotes whose names differ only in the last two characters otherwise
-  render as identical rows. A name that fits is untouched — nearly every row. Removing every remote
-  at once is deliberately **not** here: it lives in Settings, behind a named list and an
-  acknowledgement ([15-security.md §3.3](15-security.md)).
-- **Browser (center stage):** one pane, or two independent ones side by side over a draggable,
-  persisted divider. Each has **tabs**, and a tab has a *kind* — a **browser** tab (a remote + path)
-  or a **console** tab running the rclone command console, opened from the `+`-adjacent terminal
-  button on the tab strip. A browser tab can have a console **below its files** as well, from the
-  `Console` button or `Ctrl+J`: [with_console.dart](../../app/lib/src/ui/with_console.dart), in every
-  look (`PaneKind` in
-  [browser_controller.dart](../../app/lib/src/state/browser_controller.dart),
-  [tab_strip.dart](../../app/lib/src/ui/tab_strip.dart)). A browser tab carries its own provider
-  switcher + editable path bar + breadcrumb, sortable columns (Name / Size / Modified / Status), and
-  a per-pane filter box. Panes/tabs retarget to any remote — Drive left, S3 right, cloud-to-cloud in
-  one drag; either pane opens more tabs rather than forcing a second window. **A pane with no
-  location open is not blank:** once at least one remote exists it renders `HomeView`, the pane's
-  quick-access home — Favorites · Recent · This device · Cloud as tiles, over a filter field
-  ([home_view.dart](../../app/lib/src/ui/home_view.dart)) — which is what a user sees on every
-  launch. A pane never says "Empty folder" over a listing rclone shortened: when a `crypt` remote's
-  key does not match its data, rclone drops the entries it cannot decrypt and still answers 200, so
-  the pane counts those notices across its own request and reports **"N items hidden"** instead
-  ([07-state-context.md](07-state-context.md), `hiddenUndecryptable`). On the OS skins that ask for
-  it, single-pane mode **hoists** the active pane's toolbar to a full-width band above the sidebar,
-  which changes the shell's top-level layout — so a change to the toolbar has to be checked in both
-  modes.
-- **Inspector (right, 300px, toggleable):** a details column beside the panes, off by default and
-  toggled from the top bar or Ctrl+I (`inspectorVisibleProvider`,
-  [inspector_panel.dart](../../app/lib/src/ui/inspector_panel.dart)). What it *shows* is owned by
-  [20-explorer-design.md](20-explorer-design.md); what matters here is that it is a shell region, and
-  the shell is `top bar · [ sidebar | explorer | inspector ] · jobs dock · status bar`.
-- **Transfer / Job panel (bottom, dockable):** persistent, and the always-on observability surface.
-  Two tabs, not three: **Transfers** (the live per-file strip over the job list — type, source → dest,
-  per-file progress, speed, ETA, status, with Stop / Stop-all / Clear-finished) and **Recent
-  activity**, which reads `core/transferred` from the engine rather than keeping a history of its own.
-  There is no search. *Scheduled* work is not a dock tab — saved transfers live in the Tasks dialog,
-  backed by `tasksProvider` and run by `schedulerProvider`. See
-  [jobs_dock.dart](../../app/lib/src/ui/jobs_dock.dart).
-  **Resizable, and everything in it has to grow with it:** drag its top edge, double-click that
-  edge, or use the chevron in its tab strip. The live per-file strip (`StatsPanel`) takes up to half
-  the dock's height rather than a fixed box — a dock the user made taller that still shows three
-  in-flight files is the bug report "the transfers list is compacted … I couldn't resize it". A job
-  moving more files than its row shows offers a tappable expander, never a dead "+N more".
-- **Status bar (bottom, 24px):** on the left the engine-health dot and its label (`engine ok · rclone
-  <version>`, or the phase when it is not ready); on the right a summary of the **active pane** —
-  item count · selection count and size · free-of-total space — and, on the skins that ask for it,
-  the Details / Large-thumbnails view switcher for that pane. It carries **no** Mount or CLI button
-  and **no** aggregate speed/jobs/ETA readout: mount moved to the top bar (Advanced + policy), the
-  console has its button in the top bar, and live transfer figures belong to the dock above it.
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ☰  ◉ Airclone v0.8.0                                                   [bw ▾] [i] [⇅] [F1] [⚙] │
-├────────────────┬───────────────────────────────┬──────────────────────────┬────────────────────┤
-│ LOCATIONS    + │ ⊞gdrive ⊞dropbox >_console +  │ ⊞s3:backups ⊞gdrive   +  │ DETAILS          ✕ │
-│  📁 Projects   │ [gdrive ▾]  ⌂ › Work › Q1     │ [s3:backups ▾] ⌂ › 2026  │ ┌────────────────┐ │
-│  📁 Photos     │ 🔎 filter…             ⇅ Name │ 🔎 filter…    ⇅ Modified │ │  hero.png      │ │
-├────────────────┼───────────────────────────────┼──────────────────────────┼────────────────────┤
-│ DISKS          │ 📁 designs/            —   2d │ 📁 jan/        —   5 Jan │ │   (preview)    │ │
-│  💽 Local C:   │ 📁 contracts/          —   1w │ 📁 feb/        —   3 Feb │ └────────────────┘ │
-│  💽 SD card    │ 📄 plan.pdf        2.1MB   3h │ 📄 plan.pdf  2.1MB today │ 8.4 MB · PNG       │
-│ CLOUD        + │ 📄 budget.xlsx     140KB   1d │ 📄 notes.md    4KB today │ 1920 × 1080        │
-│  ☁ Google Drive│ 🖼 hero.png        8.4MB   2h │                          │ modified 2h ago    │
-│  ☁ S3 backups  │                               │    (drag A → B = copy)   │ gdrive:/Work/Q1    │
-│  ☁ OneDrive   ⋮│                               │                          │                    │
-├────────────────┴───────────────────────────────┴──────────────────────────┴────────────────────┤
-│ [Transfers] Recent activity                                                  ⌃ [Stop All] [⌫]  │
-│ ▸ Copy  gdrive:/Q1/hero.png → s3:backups/2026   ▓▓▓▓▓▓░░  73%  8.4MB/s  ETA 0:03               │
-│ ▸ Sync  Local C:/Photos → onedrive:/Photos      ▓▓░░░░░░  18%  2.1MB/s  ETA 4:21               │
-├────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ ● engine ok · rclone 1.75.1              5 items · 1 selected · 8.4 MB · 120 GB free of 931 GB │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+- **Windows Style** (`ui/explorer/`): `ExplorerShell` picks `ExplorerWideShell`, `ExplorerMediumShell`,
+  `ExplorerCompactShell` or `ExplorerTvShell` from the form in
+  [explorer_form.dart](../../app/lib/src/ui/explorer/explorer_form.dart). Its top row has the window
+  tabs, address row and command bar; the navigation pane, details/preview and status bar follow the
+  active pane. `ExplorerSession` owns the layout's own switches and widths. See below for its details.
+- **macOS Style** (`ui/mac/`): `MacShell` places the side bar, toolbar, path bar and columns; narrow and
+  touch forms are `MacCompactShell` / `MacTouchShell`; TV is `KitTvShell` with `MacTvStyle`.
+- **Linux Style** (`ui/linux/`): `LinuxShell` / `LinuxWideShell` / `LinuxNarrowShell`; its fit comes
+  from [linux_fit.dart](../../app/lib/src/ui/linux/linux_fit.dart), and TV uses `KitTvShell` with
+  `LinuxTvStyle`.
+- **Shared across the styles:** panes and tabs are one `BrowserController` per side
+  ([browser_controller.dart](../../app/lib/src/state/browser_controller.dart)); two sides stand in
+  `KitSides` ([sides.dart](../../app/lib/src/ui/layout_kit/sides.dart)); commands and their menu
+  rows come from [`ui/commands/`](../../app/lib/src/ui/commands/) and the shared menu/place/side-kit
+  widgets in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/). Quick Look, Preview, dialogs,
+  transfers and the Settings body are shared too. Ask the `LayoutSpec`, never "is this Explorer?".
 
 **Drag-and-drop**
 
@@ -148,15 +79,13 @@ folder row**, exactly like dragging into a folder in a native explorer.
 | Multi-select + drag | Batch copy (onto a folder or pane) |
 | Folders → between two pins of the side bar | Pinned there, nothing is copied; see [20-explorer-design.md](20-explorer-design.md) |
 
-**Every drag is a copy in the Airclone layout.** (The layouts built on `ui/layout_kit/` also move: see
-`dropMoves` in [drag.dart](../../app/lib/src/ui/layout_kit/drag.dart), and
-[same_disk.dart](../../app/lib/src/state/same_disk.dart) for two local places on one disk.) The drag session declares `DropOperation.copy` and nothing in the drop path
-reads a modifier key: there is no Shift-to-move and no Alt/right-drag menu, so a dropped row can
-never be the one that removed the original. Move is a named verb instead — "Move to the other side" on
-the pane command bar, cut-then-paste, or "Copy / Move / Sync…" for the full options dialog. Drops are
-**target-aware**: hovering a folder row drops *into* that folder, hovering empty pane space drops at
-the pane path. Every drag produces a real `_async` job in the Job panel — never a silent operation —
-and within a single remote uses **server-side** copy so no bytes round-trip through your machine.
+**Dragging moves or copies by the shared rule.** `dropMoves` in
+[drag.dart](../../app/lib/src/ui/layout_kit/drag.dart) decides: within one remote that can move on its
+side it moves; between two folders of this computer it moves when [same_disk.dart](../../app/lib/src/state/same_disk.dart)
+says they are on one disk; everywhere else it copies. Hold `Ctrl` to force a copy or `Shift` to force a
+move (`Option` / `Command` on a Mac, as the system does). Drops are **target-aware**: hovering a folder
+row drops *into* that folder, hovering empty pane space drops at the pane path. Every drag produces a
+real `_async` job in the transfers list — never a silent operation.
 
 Dragging *out* to the OS is narrower than it looks and the table row above is literal: a drag carries
 real files only when the source row is on a **local** remote (then all that are selected, from every
@@ -256,14 +185,12 @@ cryptic error. Mount exists so a remote is reachable *inside other
 apps*; for uploading and moving files, the in-app explorer is faster (it avoids the VFS cache), and
 the UI gently nudges users there for heavy file work.
 
-**Onboarding is one card, not a wizard.** Once the remotes list has *loaded* and is empty — never
-while it is still loading, or the card flashes over a list that is about to arrive — the pane shows a
-single centred **"Connect your first remote"** panel: an icon, a line naming what a remote is, and an
-**"Add a remote"** button straight into the add-remote dialog. There is no Welcome step, no "You're
-set" step, no seeded dual pane and no coach-mark. As soon as one remote exists that card is replaced
-by the pane's `HomeView` quick-access screen. Both states are pinned by
-[onboarding_test.dart](../../app/test/onboarding_test.dart); `_empty` in
-[browser_pane.dart](../../app/lib/src/ui/browser_pane.dart) is the branch.
+**Start pages.** With no folder open, each style shows its own start page: Windows Style's **This PC**
+(or its compact phone page), macOS Style's start page, Linux Style's **All locations** page. They are
+built from the shared places and cloud folders in [`ui/layout_kit/places.dart`](../../app/lib/src/ui/layout_kit/places.dart)
+and the style's own files; `NewFolderNote`-style empty states are replaced by `Add a remote` entry
+points on those pages. The shared behaviour is tested by `startup_browsing_test.dart` and each style's
+own start-page tests.
 
 ---
 
@@ -276,22 +203,21 @@ has, whether it uses window tabs, its key table, its parts (path bar, preview pa
 rows in Settings, its theme and title bar. **Ask the spec, never "is this Explorer?"**; a command finds it
 as `CommandScope.spec`.
 
-- A form the shell does not have shows the Airclone layout, with Airclone's keys and tabs.
+- A form the shell does not have is arranged as Windows Style, its keys and tabs.
 - [`arrangeWindow`](../../app/lib/src/ui/layouts/layout_session.dart) switches layouts just after the frame,
   and arranges the first one before the first frame is drawn.
   Between two layouts with window tabs, the tabs are not touched. Until it has run, `arrangedLayoutProvider`
   still names the layout before.
 - **Window tabs and "Continue where I left off".** A layout with `windowTabs` (Explorer, macOS, Linux) starts
   `TabKeeper` when it enters ([layout_session.dart](../../app/lib/src/ui/layouts/layout_session.dart),
-  [restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart)). The setting is `restoreTabsProvider`
+  [restore_tabs.dart](../../app/lib/src/state/restore_tabs.dart)); all three styles have window tabs. The setting is `restoreTabsProvider`
   (`restore_tabs`), named "Continue where I left off" (formerly "Restore tabs when Airclone starts"): on by
   default for phones and tablets, off on a desktop, and its switch is in Windows Style's Settings → Appearance.
   It restores the places and split sides from `window_tabs_v1` at once, a cloud as an unnamed "Cloud folder"
   until the engine and remotes are ready (on a Mac that needs it, all of it waits for the folder grants), and only
-  then writes them back; switched off, it keeps no list. The Airclone layout starts on Home. A preview
+  then writes them back; switched off, it keeps no list. A preview
   look and temporary Quick Connect remotes are not written.
-- Keys: one table per layout, by command id, beside its shell (`mac_keys.dart` ...). Airclone's, and what
-  others share, are in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
+- Keys: one table per layout, by command id, beside its shell (`explorer_keys.dart`, `mac_keys.dart`, `linux_keys.dart`). What they share is in [layout_keys.dart](../../app/lib/src/ui/commands/layout_keys.dart). Menus, tooltips, F1 and the keyboard read the same table. `primary: true` is Command on Apple
   keyboards and Ctrl elsewhere.
 - `AppLayout.mac` is left out of a build with `AIRCLONE_IOS_STORE` (`kMacLayoutInBuild`). The Mac App Store app
   (`AIRCLONE_MAS`) and the Web UI inside it (`AIRCLONE_MAS_WEB`) have it since 1.2.1, called "macOS Style" and
@@ -309,7 +235,7 @@ as `CommandScope.spec`.
 - `explorer`, `mac` and `linux` have a form for every device and every size of window, and are `confirmed` on all of
   them since 2026-12-23. To take one back on one kind of device, set that line of `AppLayout.status` to `experimental`:
   it is then offered there only with **Show experimental layouts**, which Settings shows while there is such a layout.
-  Without Windows Style on a device nobody is asked there and the Airclone design is the default again.
+  On a form where Windows Style is not confirmed nobody is asked there; Windows Style remains the default and fallback.
 - What is in the side bar and in which order is shared by all layouts: "Side Bar: Pins and Order" in
   [20-explorer-design.md](20-explorer-design.md).
 - In `mac`, the side bar starts with `From Finder` (where the platform has it; absent in the Mac App Store build) and `Locations` closed, while Favorites and Cloud stay open; the first fold is kept in `mac_folded_sections` ([mac_sidebar_sections.dart](../../app/lib/src/ui/mac/mac_sidebar_sections.dart)), and the compact Browse page (phone form) shows every group open.
@@ -323,9 +249,9 @@ as `CommandScope.spec`.
 
 ## 🪟 The Explorer layout (Windows Style)
 
-A second arrangement over the same state, and what a new user gets. `HomeScreen` picks the shell from `chosenLayoutProvider`
-([app_layout.dart](../../app/lib/src/state/app_layout.dart)). It has no minimum window: the phone shell
-and its 700 px rule belong to the Airclone layout.
+The default style, over the same state. `HomeScreen` picks the shell from `chosenLayoutProvider`
+([app_layout.dart](../../app/lib/src/state/app_layout.dart)). It has no minimum window: below its
+compact threshold it uses the phone form (`ExplorerCompactShell`).
 
 It takes one of four **forms** from the device, the window and the input
 ([explorer_form.dart](../../app/lib/src/ui/explorer/explorer_form.dart), pure and tested):
@@ -349,8 +275,7 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
 
 - [`ExplorerShell`](../../app/lib/src/ui/explorer/explorer_shell.dart) picks the form and holds what all
   forms share: keys, the system's Back (`KitBack`), and the one `ExplorerContent`, whose global key
-  keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`), **not** from the shortcuts in
-  `HomeScreen`, which belong to the classic shell: Backspace is Back here and Up there.
+  keeps the file area alive when the form changes. A form only places that content. Its keys come from the command list (`runCommandKey`): Backspace is Back here and Up there.
 - A region never compares the window's width or holds a row height: it reads `ExplorerFormScope` and
   `ExplorerSizing`. Commands show and hide side panes through
   [`sidePanesProvider`](../../app/lib/src/ui/commands/side_panes.dart), which knows whether a pane docks
@@ -387,8 +312,8 @@ counts, transfers, bandwidth, engine        ExplorerStatusBar
   fingers in macOS Style). Over them it hid the files at the edge. Where it has to float it covers the whole
   width or dims the files, and a press beside it closes it.
 - An action goes into [`ui/commands/`](../../app/lib/src/ui/commands/) and a menu, never into a region.
-  [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the classic
-  shell and fails when one has no place here.
+  [explorer_shell_test.dart](../../app/test/explorer_shell_test.dart) walks every surface of the
+  Explorer shell and fails when one has no place here.
 - **What another layout can use is in [`ui/layout_kit/`](../../app/lib/src/ui/layout_kit/)**: menus, places and drops on
   them, the order of the side bar and pinning by dropping, addresses, item geometry, the selection box, drags, the rename field, transfers, facts and the "could not
   open this folder" card. The kit imports no layout (`layout_kit_test.dart` checks it): colors, icons and words like the name of the start page are
@@ -432,32 +357,31 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
 [`look_intro_preview.dart`](../../app/lib/src/ui/look_intro_preview.dart). `LookIntroGate` wraps the home screen in
 `app.dart` and shows it once; Settings → Appearance → **Choose with pictures…** opens the same page.
 
-- **One table**, `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): Windows, macOS, Linux, Airclone,
+- **One table**, `kLookRows` ([`look_intro.dart`](../../app/lib/src/state/look_intro.dart)): Windows, macOS, Linux,
   always in that order, here and in Settings → Appearance → Layout. A row has its layout, skin, names, sentence, drawing, the
   systems it is suggested on, and its `LookNews`. Each style is a layout of its own in its own skin. Light and dark are not
   part of a look. In a build without macOS Style (`AppLayout.isInBuild`) its row is never offered.
-- **The Airclone design is retired** (`LookRow.isRetired`, 2026-12-22), and Windows Style is the default (`defaultLook()`)
-  wherever the Explorer layout is confirmed, which is everywhere. `offeredLooksProvider` has the old one only for whoever
-  wears it, and a new user who closes the page gets the suggested look (`newUserLookProvider`) rather than a design that is
-  not on offer. Its code stays: it is what people have who never chose a layout, and what `resolveLayout()` falls back to.
-- **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
-  suggestion. When one becomes confirmed where people have already answered, add a `LookNews` with the next revision for
-  those devices, or they never hear of it.
-- **Nobody is asked before the look meant for their device is confirmed there** (`lookIsReady()`): that is Windows Style
-  on every system. The question comes once, and agreeing with what stands in would be stored as their own choice. Opened from Settings the page works as ever, selects Airclone without calling it the suggestion,
-  and does not count as having been asked.
+- **Windows Style is the default and fallback** (`defaultLook()`), and the only style with `suggestedOn`
+  (every system). The older Airclone look is gone: `AppLayout` has three values, its drawing and row
+  are deleted, and `resolveLayout()` falls back to Windows Style for nothing saved, an unknown name,
+  a form the layout does not support, or a style that is not shown.
+- **The old-look question once (`lookIntroAsk`, `startLookIntro`)**: someone with a stored `airclone`
+  layout, or nothing stored but not a new install, is asked once more with
+  *The older Airclone look is gone.*; a new install gets the normal page without that sentence;
+  anyone with `explorer`, `mac` or `linux` stored is never asked by itself. Closing the page counts as
+  an answer. Revision 1 is the Windows Style row's `LookNews`; the old-look page uses revision 2.
+- **Migration before the page** ([migrateOldLookPreferences](../../app/lib/src/state/app_layout.dart)):
+  `layout_<form>=airclone` is rewritten to `explorer` (1.4.x understands it again), and the old
+  `airclone_*` session keys are copied to `explorer_*` only where absent, leaving the old keys for a
+  return to 1.4.x. A marker `look_intro_old_gone_<form>` keeps the question open until it is answered
+  or closed. Headless, CLI and Web UI host starts return before this and neither rewrite nor use up the
+  question.
 - **What is selected**: the look someone picked before (`pickedLook()`: a stored layout, or the stored skin alone, as version
-  1.1.0 left it, which means the row with that skin), else Windows Style, on every system (`suggestLook()`; owner's decision,
-  2026-12-22). Somebody with the macOS colors in a build without that style gets the suggestion.
-- **A foldable is asked once.** The choice made folded holds open too, and the other way round, until there is another one for
-  that side (`savedLayoutFor()`).
-- **Existing users never lose their look.** `startLookIntro()` decides new or existing in `main()`, before anything is stored:
-  existing if there is any preference or a remote in rclone's config, and whenever in doubt. Someone who has
-  chosen a layout, skin or theme is never new. When the selected look is not theirs there is "Keep what I have now". A
-  combination that is no row, such as the Airclone layout with the Windows skin, stays in use and has an entry of its own in
-  Settings (`lookName()`). Only what differs is written, and only by the button "Use this look". A stored layout that is not in
-  use (hidden, or of a newer version) stays when the look being worn is confirmed, and is replaced by any other, or it would
-  come back by itself later. Preferences that cannot be read mean nobody is asked.
+  1.1.0 left it, which means the row with that skin), else Windows Style, on every system (`suggestLook()`). Somebody with
+  the macOS colors in a build without that style gets the suggestion. A foldable follows its partner form
+  (`savedLayoutFor()`, and phone/tablet follow for the old-look marker).
+- **A look is offered where its layout is confirmed**, else only with experimental layouts shown, and then it is never the
+  suggestion. Nobody is asked before the look meant for their device is confirmed there (`lookIsReady()`).
 - **Trying a look on stores nothing.** `lookPreviewProvider` goes before the stored look in `HomeScreen` and `app.dart`.
   Window tabs merge the tabs of both panes, so `LookPreview` keeps each pane's list and puts it back afterwards. Meanwhile
   `TabKeeper` neither writes the open tabs down nor opens those of last time. The page itself does not move when another look
@@ -468,138 +392,55 @@ One page with one choice, a **look**: a layout and a skin together. [`look_intro
 
 ---
 
-## 📱 Mobile — Touch-First Browser + System Storage
+## 📱 Phone and tablet forms
 
-Touch-first, single-pane **by default** — and no FUSE mount. The shell is chosen by **width**, not by
-platform: `< 700px` (or a television) gets `MobileHomeScreen`, so an Android tablet in landscape runs
-the desktop shell — see [06-design-system.md](06-design-system.md) for the one real breakpoint.
+Every style has touch-first forms for phones and tablets; they are not a second product. Each is
+single-pane by default and opens the side bar or navigation pane as a page or a drawer, with the main
+buttons in the bar at the bottom (Windows Style's `ExplorerCompactShell`, macOS Style's
+`MacCompactShell` / `MacTouchShell`, Linux Style's `LinuxNarrowShell`). The shared rule for the
+window's form is in each style's fit/spec: `ExplorerForm`, `MacFit`, `LinuxFit`.
 
-**`Split` shows the second pane, on a phone too.** The sign is in the header of a folder, and with its word above the list of
-locations. It is the split the desktop shell has: `singlePaneProvider` decides, the same button, the same x on each side, and
-the same rule for the room (`sidesFit`). In the `⋯` actions sheet Adaptive / Side by side / Stacked can overrule how the
-sides stand. Each pane keeps its own slim header so both stay independently navigable. System-back walks the active pane up
-and then closes a side that shows the list of locations, before it leaves the app.
-`paneSplitOrientationProvider` in [pane_layout.dart](../../app/lib/src/state/pane_layout.dart) ·
-[mobile_home.dart](../../app/lib/src/ui/mobile_home.dart) (`_MobileBrowser`) ·
-[pane_sides.dart](../../app/lib/src/ui/shell/pane_sides.dart). The design for every style and size is in
-[20-explorer-design.md](20-explorer-design.md), "Two Sides".
+**`Split` shows the second pane, on a phone too.** The sign is in the header of a folder, or in the
+bottom bar. It is the split the desktop forms have: `singlePaneProvider` decides, the same button, the
+same x on each side, and the same room rule (`sidesFit`). The stored orientation
+(`paneSplitOrientationProvider`: `adaptive`, `sideBySide`, `stacked`, default `adaptive`) is honoured
+by `KitSides` in all three styles, and offered from the shared command tables: the Split button on
+hold or right-click, menus and sheets, the command palette and TV. System-back walks the active pane
+up and then closes a side that shows the list of locations, before it leaves the app.
+`paneSplitOrientationProvider` is in [pane_layout.dart](../../app/lib/src/state/pane_layout.dart);
+the design for every style and size is in [20-explorer-design.md](20-explorer-design.md), "Two Sides".
+Each touch form keeps its main buttons in a bar at the bottom and its own sheets for the phone's actions.
 
-The intended headline feature is **system integration**: remotes appearing in the phone's own Files
-app via an Android `DocumentsProvider` / iOS File Provider, toggled per remote. **Neither bridge is
-built** — there is no `DocumentsProvider` in `app/android/` and no File Provider target in
-`app/ios/`, so the "Show in Files" toggle and its secondary line ("Available in Files app" / "Not
-shown in system files") are design, not shipped UI.
-[02-product-context.md](02-product-context.md) owns that status; the left half of the wireframe below
-is a sketch of the intended shell, and shows the toggle — and the remote cards that carry it — for
-that reason.
+**System integration is still design, not shipped.** Remotes appearing in the phone's own Files app via
+an Android `DocumentsProvider` / iOS File Provider, toggled per remote, is planned; there is no
+`DocumentsProvider` in `app/android/` and no File Provider target in `app/ios/`.
+[02-product-context.md](02-product-context.md) owns that status.
 
-**Bottom nav — three destinations:** **Files** · **Transfers** · **Settings**. There is **no Remotes
-tab**: the locations list *is* the Files tab's opening screen (`_MobileLocations`), and the tab swaps
-to the browser once a location is open or a split is up. A television replaces this bar with
-`TvNavRail` (below).
-
-**The `+` FAB is not context-aware across tabs.** It renders only on the Files tab, only once a real
-folder is open in the pane it would target (never over a console tab, and in single-pane always pane
-0 — `activePane` can linger at 1 after "Open on the other side" and the FAB must not aim at a hidden
-pane). It opens the **create sheet**: New folder · Upload from URL · Paste here
-([mobile_action_sheets.dart](../../app/lib/src/ui/mobile_action_sheets.dart),
-`showMobileCreateSheet`).
-
-**The locations list** is headed with the name of the device (`thisOneTitle`: *This phone*, *This iPhone*;
-auto-detected drives), *Locations* (the folders the user added and pinned) and *Cloud* (the rclone remotes, with
-a `+` for add / encrypt / import). A row is a compact tile —
-icon, name, the remote type as a subtitle, and a `⋮` opening the remote sheet — not a card with a
-connection dot and a storage bar.
-
-**Touch browser:** full-width 56px rows, horizontally-scrolling breadcrumb, long-press multi-select →
-contextual action bar (Copy, Move, Download, Share link, Delete), on-demand **materialization**
-(open → download-then-open with progress; "still uploading" state surfaced after edits).
-
-```
-   Files — locations (sketch)  Files — browser
-┌─────────────────────────┐  ┌─────────────────────────┐
-│  Airclone          ⚙    │  │ ‹  gdrive › Work › Q1   │
-│  Your remotes           │  │ ⌂  Work  Q1            🔎│
-├─────────────────────────┤  ├─────────────────────────┤
-│ ┌─────────────────────┐ │  │ 📁 designs/         2d › │
-│ │ ▣  Google Drive   ● │ │  │ 📁 contracts/       1w › │
-│ │ ▓▓▓▓▓▓░░░  64% used │ │  │ 📄 plan.pdf  2.1MB  3h ⋯ │
-│ │ ☁ Available in Files │ │  │ 📄 budget.xlsx 140KB 1d ⋯│
-│ │ Show in Files  [ ●○]│ │  │ 🖼 hero.png  8.4MB  2h ⋯ │
-│ └─────────────────────┘ │  │                         │
-│ ┌─────────────────────┐ │  │  (long-press to select) │
-│ │ ▣  S3 backups     ● │ │  │                         │
-│ │ Not shown in files  │ │  │                     (+) │
-│ │ Show in Files  [○ ○]│ │  ├─────────────────────────┤
-│ └─────────────────────┘ │  │    📁      ⇅      ⚙     │
-│                         │  │ Files Transfers Settings│
-└─────────────────────────┘  └─────────────────────────┘
-```
-
-**Background work is not framed in the Transfers tab.** That tab is a plain **Transfers / Recent**
-segmented switch over the same bodies the desktop dock uses — there is **no "Background sync" card**,
-so nothing there tells the user what a scheduled run will and will not do; the opt-in lives in
-Settings → **Automation** instead. Active transfers do mirror to a system notification: on Android a
-`dataSync` foreground service holds one while anything is queued or running, so the OS does not
-freeze the app — and the rclone child process with it — when the user switches away
-([android_transfer_service.dart](../../app/lib/src/state/android_transfer_service.dart)). Running
-with the app *closed* is a WorkManager poll on Android and a Task Scheduler entry on Windows; **iOS
-has neither**, and there is no `BGTaskScheduler` anywhere in the project.
-[feat-scheduling.md](../features/feat-scheduling.md) owns all of it.
+**Background work** is in the shared transfers surface: Android mirrors active transfers to a
+`dataSync` foreground service ([android_transfer_service.dart](../../app/lib/src/state/android_transfer_service.dart));
+running with the app closed is a WorkManager poll on Android and a Task Scheduler entry on Windows;
+iOS has neither. [feat-scheduling.md](../features/feat-scheduling.md) owns it.
 
 ---
 
-## 📺 Television — the mobile shell, wrapped
+## 📺 Television forms
 
-Android TV and Google TV run the **same APK and the same `MobileHomeScreen`**, wrapped in `TvShell`.
-It is a wrapper rather than a third layout on purpose: a television is a phone-shaped, single-pane
-browser operated with a five-key remote, so what changes is *input*, not structure. Everything TV-
-specific lives in one file, [`ui/tv.dart`](../../app/lib/src/ui/tv.dart), so the affordances can be
-audited against Google's TV requirements in one read rather than chased through `if (tv)` branches.
+Every style has a television form built on the shared `KitTvShell` (`ui/layout_kit/kit_tv_*.dart`) with
+its own look (`ExplorerTvStyle`, `MacTvStyle`, `LinuxTvStyle`). A television is not a separate shell:
+the form gets large tiles and rows and a five-key remote through the shared kit. Everything specific to
+the remote lives in the style's TV style files and the shared layout kit, with keys routed through the
+same command tables as keyboard layouts. `tv.dart` carries the shared television helpers; see
+[dev/android-tv.md](../../dev/android-tv.md) for driving a TV build.
 
 **INVARIANT — every TV branch gates on `androidIsTelevision`, and nothing in `tv.dart` may run off a
-television.** That flag is a plain `bool` resolved once by `initAndroidIsTelevision()` in `main()`
-**before `runApp`** — the shell is chosen inside a synchronous `build()`, so it cannot be a future.
-It is `false` on every other platform *and* until that call returns, so a channel failure degrades a
-TV to the touch shell instead of handing a phone the TV one.
-[`android_native.dart`](../../app/lib/src/state/android_native.dart) ·
-[`home_screen.dart`](../../app/lib/src/ui/home_screen.dart) (`androidIsTelevision || width < 700`) ·
-[`app.dart`](../../app/lib/src/ui/app.dart) (the `TvShell` wrap, width-independent).
+television.** That flag is resolved once by `initAndroidIsTelevision()` in `main()` before `runApp`.
+[`android_native.dart`](../../app/lib/src/state/android_native.dart).
 
 **INVARIANT — Airclone draws the focus ring itself, once, from outside the widget tree.** With no
-pointer the ring *is* the cursor. Material's default focus overlay is a ~10% wash designed for
-someone whose finger is already on the control, and across a room it reads as nothing; worse, several
-widgets this app is built from decline to draw one at all — `NavigationRail` ignores
-`ThemeData.focusColor` outright, and file rows rendered nothing while focus was demonstrably
-travelling through them (pressing centre after two arrow presses activated a different tab, while the
-screenshots either side were byte-identical). Setting a theme colour and assuming it took looks
-exactly like success, which is the trap. The **refuted alternative** was to chase it widget by
-widget: that re-opens the question on every screen added afterwards. `TvFocusOverlay` instead tracks
-`FocusManager` and paints one ring over whatever holds focus, re-measuring post-frame and on every
-scroll notification, so a screen written later is covered without knowing it exists.
-
-`TvShell` composes four things, and the placement of the wrap is itself the fix — it is installed
-from `MaterialApp.builder`, **above the Navigator**, because a `showDialog` route is a sibling of the
-home screen and not a descendant. Wrapping the home `Scaffold` gave dialogs none of this, and the
-field report was exactly that: a passphrase could be typed but Unlock could never be reached.
-
-| Part | What it does |
-| :--- | :--- |
-| `TvFocusTheme` | Raises `focusColor` to the app accent at 34% for the TV subtree only — read from `AircloneTheme`, not `colorScheme`, which handed the ring Material's default purple. |
-| `TvFocusOverlay` | The ring, above. |
-| `TvDpadEscape` | Rebinds bare ArrowUp/ArrowDown to `DirectionalFocusIntent(ignoreTextFields: false)`. Flutter binds those to a text-editing intent on Android, and `EditableText` enables it whenever the selection is valid — always — so the key is consumed to move the caret and never reaches traversal. Vertical only: LEFT/RIGHT stay with the caret so a typo is still fixable. |
-| `TvFocusSeed` | Directional traversal needs an *origin*; with only a bare `FocusScopeNode` focused (what a freshly pushed route leaves) every arrow press is a no-op. This re-seeds whenever the primary focus is a scope, and settles by itself because a real widget is not a scope. |
-
-Inside the shell, `MobileHomeScreen` swaps its bottom bar for `TvNavRail` and wraps itself in
-`TvInitialFocus` — **a side rail, because a bottom bar is the wrong shape for a D-pad**: reaching a
-bottom bar means pressing DOWN through every row of the file list first, where one LEFT press reaches
-a side rail from anywhere. The rail is hand-built for the `NavigationRail` reason above.
-`TvInitialFocus` is the home shell's counterpart to `TvFocusSeed` — it owns its own `FocusScopeNode`
-rather than looking one up, because the ambient route scope can already report a focused child for
-reasons that have nothing to do with the file list, which made the "is anything focused?" guard read
-yes and the seed never run. The whole frame sits inside `tvOverscan` (48dp across, 27dp down —
-Google's 5% guidance at 1080p), because a television crops the edge of the picture by an amount an app
-cannot query; without it the wordmark and the settings button sat hard against the bezel.
+pointer the ring *is* the cursor. `TvFocusOverlay` tracks `FocusManager` and paints one ring over
+whatever holds focus, re-measuring post-frame and on every scroll notification; `TvFocusSeed`,
+`TvDpadEscape` and `TvFocusTheme` sit beside it in `ui/tv.dart` so a screen written later is covered
+without knowing it exists.
 
 ---
 

@@ -27,6 +27,7 @@ class TaskRunRecord {
     this.error,
     this.duration = Duration.zero,
     this.bytes,
+    this.notice,
   });
 
   /// When the run reached its terminal state.
@@ -37,6 +38,9 @@ class TaskRunRecord {
 
   /// Engine error text for a failed run, if any.
   final String? error;
+
+  /// What the user has to know about it, however it went: see [Job.notice].
+  final String? notice;
 
   /// Wall-clock run time (from dispatch to terminal).
   final Duration duration;
@@ -51,6 +55,7 @@ class TaskRunRecord {
     if (error != null) 'error': error,
     if (duration != Duration.zero) 'durationMs': duration.inMilliseconds,
     if (bytes != null) 'bytes': bytes,
+    if (notice != null) 'notice': notice,
   };
 
   factory TaskRunRecord.fromJson(Map<String, dynamic> j) => TaskRunRecord(
@@ -61,6 +66,7 @@ class TaskRunRecord {
     error: j['error'] as String?,
     duration: Duration(milliseconds: (j['durationMs'] as num?)?.toInt() ?? 0),
     bytes: (j['bytes'] as num?)?.toInt(),
+    notice: j['notice'] as String?,
   );
 
   @override
@@ -70,10 +76,11 @@ class TaskRunRecord {
       other.ok == ok &&
       other.error == error &&
       other.duration == duration &&
-      other.bytes == bytes;
+      other.bytes == bytes &&
+      other.notice == notice;
 
   @override
-  int get hashCode => Object.hash(at, ok, error, duration, bytes);
+  int get hashCode => Object.hash(at, ok, error, duration, bytes, notice);
 }
 
 /// A saved, re-runnable transfer: a From → To pair plus its [TransferOptions].
@@ -298,15 +305,16 @@ class TasksController extends Notifier<List<TransferTask>> {
     await _persist();
   }
 
-  Future<void> _persist() async {
+  /// Whether the list is on the disk now. Only [updateSaved] has to know.
+  Future<bool> _persist() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(
+      return await p.setString(
         _key,
         jsonEncode(state.map((t) => t.toJson()).toList()),
       );
     } catch (_) {
-      // best-effort
+      return false;
     }
   }
 
@@ -322,6 +330,13 @@ class TasksController extends Notifier<List<TransferTask>> {
     _persist();
   }
 
+  /// [update] for what a restart must not forget: over once it is written, and
+  /// false when it could not be.
+  Future<bool> updateSaved(TransferTask t) {
+    state = [for (final x in state) x.id == t.id ? t : x];
+    return _persist();
+  }
+
   void remove(String id) {
     state = state.where((t) => t.id != id).toList();
     _persist();
@@ -330,20 +345,25 @@ class TasksController extends Notifier<List<TransferTask>> {
   /// Prepends a run outcome to the task's [TransferTask.history] (newest first),
   /// caps it at the 10 most recent, and persists. No-op if [id] isn't found — the
   /// task may have been deleted while its run was still in flight.
-  void recordRun(String id, TaskRunRecord r) {
+  ///
+  /// With [onlyOnce], [r] takes the place of a newest record with the same
+  /// error: what is said again and again must not push the runs out.
+  Future<void> recordRun(String id, TaskRunRecord r, {bool onlyOnce = false}) {
     state = [
       for (final t in state)
         if (t.id == id)
           t.copyWith(
             history: [
               r,
-              ...t.history,
+              ...t.history.skip(
+                onlyOnce && t.history.firstOrNull?.error == r.error ? 1 : 0,
+              ),
             ].take(TransferTask._historyCap).toList(growable: false),
           )
         else
           t,
     ];
-    _persist();
+    return _persist();
   }
 }
 

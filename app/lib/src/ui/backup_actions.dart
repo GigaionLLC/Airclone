@@ -12,6 +12,7 @@ import 'commands/command.dart';
 import 'commands/file_actions.dart' show openInOtherPane;
 import 'commands/split_commands.dart';
 import 'dialog_body.dart';
+import 'format.dart';
 import 'size_total.dart';
 import 'theme/tokens.dart';
 
@@ -72,118 +73,253 @@ Future<void> showVersionCleanup(
   final preview = await pruner.prune(fs: task.dstFs, retentionDays: days);
   if (!context.mounted) return;
 
+  // The files with no time in their name are taken only where this is ticked,
+  // and it is off every time.
+  var withUnstamped = false;
+  final unstamped = [
+    for (final f in preview.all)
+      if (replacedAt(f.name) == null) f,
+  ];
+  var picked = pickVersions(preview.all);
+
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dctx) {
-      final c = AircloneTheme.of(dctx);
-      final n = preview.candidates.length;
-      final size = SizeTotal.ofFiles(preview.candidates).label;
-      return AlertDialog(
-        backgroundColor: c.surfaceRaised,
-        title: const Text('Clean up old versions'),
-        content: DialogBody(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (preview.error != null)
-                  Text(
-                    'Could not read the backup folder, so nothing will be '
-                    'deleted.\n\n${preview.error}',
-                    style: TextStyle(color: c.error, fontSize: 12),
-                  )
-                else if (preview.abortedOverCap)
-                  Text(
-                    // The refusal explained rather than reported: a pass this
-                    // large is more likely a bug than a real backlog.
-                    '$n old versions would be deleted, which is more than one '
-                    'cleanup will do at once. Nothing has been deleted. This '
-                    'is unusual enough to be worth looking at the folder '
-                    'yourself before continuing.',
-                    style: TextStyle(color: c.warning, fontSize: 12),
-                  )
-                else if (n == 0)
-                  Text(
-                    'Nothing to clean up. Versions are kept for $days days.',
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
-                  )
-                else ...[
-                  Text(
-                    'Delete $n old version${n == 1 ? '' : 's'} '
-                    '${size == null ? '' : '($size) '}kept from more than $days days ago?',
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Current files are never touched, and neither is a version '
-                    'whose current file no longer exists — that one is the last '
-                    'copy left.',
-                    style: TextStyle(color: c.textFaint, fontSize: 11),
-                  ),
-                  const SizedBox(height: Space.x3),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    decoration: BoxDecoration(
-                      color: c.surfaceSunken,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                      border: Border.all(color: c.border),
+    builder: (dctx) => StatefulBuilder(
+      builder: (dctx, setState) {
+        final c = AircloneTheme.of(dctx);
+        final n = picked.candidates.length;
+        final more = picked.total - n;
+        final size = SizeTotal.ofFiles(picked.candidates).label;
+        return AlertDialog(
+          backgroundColor: c.surfaceRaised,
+          title: const Text('Clean up old versions'),
+          content: DialogBody(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (preview.error != null)
+                    Text(
+                      'Could not read the backup folder, so nothing will be '
+                      'deleted.\n\n${preview.error}',
+                      style: TextStyle(color: c.error, fontSize: 12),
+                    )
+                  else if (n == 0)
+                    Text(
+                      unstamped.isEmpty
+                          ? 'Nothing to clean up. Versions are kept for $days '
+                                'days.'
+                          : 'No version with a date in its name is older than '
+                                '$days days.',
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    )
+                  else ...[
+                    Text(
+                      more == 0
+                          ? 'Delete $n old version${n == 1 ? '' : 's'} '
+                                '${size == null ? '' : '($size) '}'
+                                'kept from more than $days days ago?'
+                          : 'There are ${groupedNumber(picked.total)} old '
+                                'versions from more than $days days ago. This '
+                                'time the ${groupedNumber(n)} oldest '
+                                '${size == null ? '' : '($size) '}are deleted. '
+                                'Run it again for the other '
+                                '${groupedNumber(more)}.',
+                      style: TextStyle(color: c.text, fontSize: 13),
                     ),
-                    child: ListView(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.all(Space.x2),
-                      children: [
-                        for (final v in preview.candidates)
-                          Text(
-                            displayName(v.path),
-                            style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11,
-                              fontFamily: 'monospace',
+                    const SizedBox(height: Space.x2),
+                    Text(
+                      'Current files are never touched, and neither is a version '
+                      'whose current file no longer exists — that one is the last '
+                      'copy left.',
+                      style: TextStyle(color: c.textFaint, fontSize: 11),
+                    ),
+                    const SizedBox(height: Space.x3),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 180),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.all(Space.x2),
+                        children: [
+                          for (final v in picked.candidates)
+                            Text(
+                              displayName(v.path),
+                              style: TextStyle(
+                                color: c.textMuted,
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
+                  if (preview.error == null && unstamped.isNotEmpty) ...[
+                    const SizedBox(height: Space.x3),
+                    Text(
+                      unstamped.length == 1
+                          ? '1 file without a date in the name may be a copy '
+                                'kept by an older Airclone, or a file of your '
+                                'own.'
+                          : '${groupedNumber(unstamped.length)} files without a '
+                                'date in the name may be copies kept by an older '
+                                'Airclone, or files of your own.',
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                    CheckboxListTile(
+                      value: withUnstamped,
+                      onChanged: (v) => setState(() {
+                        withUnstamped = v ?? false;
+                        picked = pickVersions(
+                          preview.all,
+                          includeUnstamped: withUnstamped,
+                        );
+                      }),
+                      title: Text(
+                        'Delete these too',
+                        style: TextStyle(color: c.text, fontSize: 13),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 100),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          [
+                            for (final v in unstamped) displayName(v.path),
+                          ].join('\n'),
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dctx).pop(false),
-            child: Text(n == 0 || preview.error != null ? 'Close' : 'Cancel'),
-          ),
-          if (n > 0 && preview.error == null && !preview.abortedOverCap)
-            FilledButton(
-              onPressed: () => Navigator.of(dctx).pop(true),
-              child: const Text('Delete them'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dctx).pop(false),
+              child: Text(n == 0 || preview.error != null ? 'Close' : 'Cancel'),
             ),
-        ],
-      );
-    },
+            if (n > 0 && preview.error == null)
+              FilledButton(
+                onPressed: () => Navigator.of(dctx).pop(true),
+                child: Text(
+                  more == 0 ? 'Delete them' : 'Delete ${groupedNumber(n)}',
+                ),
+              ),
+          ],
+        );
+      },
+    ),
   );
 
   if (confirmed != true || !context.mounted) return;
 
-  final done = await pruner.prune(
-    fs: task.dstFs,
-    retentionDays: days,
-    dryRun: false,
+  final done = await showDialog<PruneResult>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _Deleting(
+      of: picked.candidates.length,
+      run: (stopped, onDeleted) => pruner.prune(
+        fs: task.dstFs,
+        retentionDays: days,
+        dryRun: false,
+        includeUnstamped: withUnstamped,
+        stopped: stopped,
+        onDeleted: onDeleted,
+      ),
+    ),
   );
-  if (!context.mounted) return;
-  final freed = SizeTotal.ofFiles(done.candidates).label;
+  if (done == null || !context.mounted) return;
+  final freed = SizeTotal.ofFiles(
+    done.candidates.take(done.deleted).toList(),
+  ).label;
+  final left = done.total - done.deleted;
+  final versions =
+      '${groupedNumber(done.deleted)} old version'
+      '${done.deleted == 1 ? '' : 's'}';
+  final rest = left == 0
+      ? ''
+      : ' ${groupedNumber(left)} ${left == 1 ? 'is' : 'are'} left: run it '
+            'again.';
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
         done.error != null
             ? 'Deleted ${done.deleted} before stopping: ${done.error}'
-            : 'Deleted ${done.deleted} old version'
-                  '${done.deleted == 1 ? '' : 's'}'
-                  '${freed == null ? '' : ', freeing $freed'}.',
+            : '${done.stopped ? 'Stopped. ' : ''}Deleted $versions'
+                  '${freed == null ? '' : ', freeing $freed'}.$rest',
       ),
     ),
   );
+}
+
+/// Runs the deleting with a count and a Stop, and closes with what it did.
+class _Deleting extends StatefulWidget {
+  const _Deleting({required this.of, required this.run});
+
+  final int of;
+  final Future<PruneResult> Function(
+    bool Function() stopped,
+    void Function(int) onDeleted,
+  )
+  run;
+
+  @override
+  State<_Deleting> createState() => _DeletingState();
+}
+
+class _DeletingState extends State<_Deleting> {
+  int _deleted = 0;
+  bool _stop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final done = await widget.run(() => _stop, (n) {
+      if (mounted) setState(() => _deleted = n);
+    });
+    if (mounted) Navigator.of(context).pop(done);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AircloneTheme.of(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        backgroundColor: c.surfaceRaised,
+        title: const Text('Deleting old versions'),
+        content: Text(
+          '${groupedNumber(_deleted)} of ${groupedNumber(widget.of)}',
+          style: TextStyle(color: c.text, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _stop ? null : () => setState(() => _stop = true),
+            child: Text(_stop ? 'Stopping…' : 'Stop'),
+          ),
+        ],
+      ),
+    );
+  }
 }

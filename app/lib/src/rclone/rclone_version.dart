@@ -1,6 +1,14 @@
 /// Versions of rclone: their order, and how they are written for people.
 library;
 
+/// The release number of [version] without a leading `v`, for a sentence:
+/// `1.74.4`.
+String shortRcloneVersion(String version) {
+  final parsed = RcloneVersion.parse(version);
+  return parsed?.release ??
+      (version.startsWith('v') ? version.substring(1) : version);
+}
+
 /// `v1.76.1`, or a beta such as `v1.77.0-beta.10947.8c7410122`: number 10947 of
 /// the way to 1.77.0, made from commit 8c7410122.
 class RcloneVersion {

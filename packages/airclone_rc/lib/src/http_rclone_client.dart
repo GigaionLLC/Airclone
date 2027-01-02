@@ -75,6 +75,13 @@ bool isEngineFailureLine(String line) {
   return true;
 }
 
+/// Whether a line that rclone words as an error is only something to know:
+/// the storage keeps no extra file attributes, so rclone stops asking for them.
+/// Nothing fails; Android says it at the first picture that is shown.
+bool isEngineNoticeLine(String line) => _noXattrs.hasMatch(line);
+
+final RegExp _noXattrs = RegExp(r'xattrs not supported - disabling: [^:]*$');
+
 /// Whether a drained line is rclone's crypt "I could not decrypt this name"
 /// notice, e.g.
 ///
@@ -436,6 +443,14 @@ class HttpRcloneClient
     }
   }
 
+  /// Asked before anything is done that goes to the files, and throws to refuse
+  /// it: with the rc method and its parameters, a command as `core/command`.
+  Future<void> Function(String method, Map<String, dynamic> params)? before;
+
+  /// Asked before the program is started, or starts itself again for a command,
+  /// and throws when it may not be.
+  Future<void> Function()? beforeProcess;
+
   /// Streams straight through to `operations/uploadfile`. No temp file: the
   /// bytes go from the browser's socket to the engine's socket, so a 40GB upload
   /// needs 40GB of destination and nothing else.
@@ -450,6 +465,7 @@ class HttpRcloneClient
     Stream<List<int>> bytes, {
     int? length,
   }) async {
+    await before?.call('operations/uploadfile', {'fs': fs, 'remote': remote});
     final port = _port;
     final auth = _authHeader;
     if (port == null || auth == null) {
@@ -520,7 +536,24 @@ class HttpRcloneClient
   @override
   Future<void> start() async {
     if (_process != null) return;
+    _starting = true;
+    try {
+      await _startEngine();
+    } finally {
+      _starting = false;
+    }
+  }
 
+  /// True while [start] runs. The engine is not listening yet, so a refused
+  /// connection is expected and is no news; [_awaitReady] reports a start that
+  /// never gets there.
+  bool _starting = false;
+
+  /// How long [start] waits for the engine to answer.
+  @visibleForTesting
+  static Duration readyTimeout = const Duration(seconds: 15);
+
+  Future<void> _startEngine() async {
     // Reap any rcd child orphaned by a prior hard exit before spawning a new one.
     await _reapPreviousRcd();
 
@@ -568,6 +601,7 @@ class HttpRcloneClient
     // and other variables stay, but no RCLONE_RC_* of the parent reaches rcd.
     final env = rcdEnvironment(pass);
     startupMark('rclone rcd');
+    await beforeProcess?.call();
     _process = await Process.start(
       rclonePath,
       args,
@@ -662,6 +696,12 @@ class HttpRcloneClient
     List<String> args, {
     String? workingDirectory,
   }) async {
+    if (args.isNotEmpty) {
+      await before?.call('core/command', {
+        'command': args.first,
+        'arg': args.sublist(1),
+      });
+    }
     final config = await engineConfigPath();
     // Before the verb: after a user's `--` rclone would take `--config` and its
     // path as two more positional paths.
@@ -675,6 +715,7 @@ class HttpRcloneClient
       ...extraEnv,
     };
     final ready = _withConfigPassword(env);
+    await beforeProcess?.call();
     final proc = await Process.start(
       rclonePath,
       fullArgs,
@@ -809,7 +850,7 @@ class HttpRcloneClient
     _lastLoggedLine = line;
     _loggedLines++;
     logSink(
-      RcloneLogLevel.error,
+      isEngineNoticeLine(line) ? RcloneLogLevel.notice : RcloneLogLevel.error,
       'engine',
       redactEngineLine(line, sessionSecrets: _sessionSecrets),
     );
@@ -851,13 +892,15 @@ class HttpRcloneClient
 
   Future<void> _awaitReady() async {
     final elapsed = Stopwatch()..start();
-    while (elapsed.elapsed < const Duration(seconds: 15)) {
+    Object? last;
+    while (elapsed.elapsed < readyTimeout) {
       if (_process == null) break;
       try {
         final res = await rpc('core/version');
         _version = res['version'] as String?;
         return;
-      } catch (_) {
+      } catch (e) {
+        last = e;
         final wait = switch (elapsed.elapsedMilliseconds) {
           < 250 => 25,
           < 1000 => 75,
@@ -865,6 +908,15 @@ class HttpRcloneClient
         };
         await Future<void>.delayed(Duration(milliseconds: wait));
       }
+    }
+    // An engine that exited has its own entry, with the exit code.
+    if (_process != null) {
+      logSink(
+        RcloneLogLevel.warning,
+        'engine',
+        'the engine did not become ready',
+        detail: redactEngineLine('$last', sessionSecrets: _sessionSecrets),
+      );
     }
     throw RcloneException('start', 'rclone rcd did not become ready in time');
   }
@@ -875,6 +927,7 @@ class HttpRcloneClient
     Map<String, dynamic>? params,
   ]) async {
     final p = params ?? const <String, dynamic>{};
+    await before?.call(method, p);
     final sweep = _jobSweep;
     await sweep?.beforeCall(method, p);
     final result = await _rawCall(method, p);
@@ -913,6 +966,8 @@ class HttpRcloneClient
         error: RcloneException(method, 'engine not started'),
       );
     }
+    // Asked when the call is made: it may fail only after the start is over.
+    final duringStart = _starting;
     http.Response res;
     try {
       res = await sendWithConnectionRetry(
@@ -927,8 +982,10 @@ class HttpRcloneClient
               body: jsonEncode(params),
             )
             .timeout(requestTimeout),
-        onTransportFailure: (e, {required recovered}) =>
-            _noteTransportFailure(method, e, recovered: recovered),
+        onTransportFailure: (e, {required recovered}) {
+          if (duringStart) return;
+          _noteTransportFailure(method, e, recovered: recovered);
+        },
       );
     } on Object catch (e) {
       return (
@@ -1063,6 +1120,8 @@ class HttpRcloneClient
     if (_port == null) {
       throw RcloneException('core/command', 'engine not started');
     }
+    await before?.call('core/command', {'command': command, 'arg': args});
+    await beforeProcess?.call();
     final req = http.Request('POST', _uri('core/command'))
       ..headers['Authorization'] = _authHeader!
       ..headers['Content-Type'] = 'application/json'

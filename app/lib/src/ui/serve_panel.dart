@@ -10,6 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/models/remote.dart';
+import '../state/build_flavor.dart';
+import '../state/engine_controller.dart';
+import '../state/engine_mode.dart';
 import '../state/remotes_provider.dart';
 import '../state/serve_controller.dart';
 import '../state/serve_policy.dart';
@@ -113,6 +116,7 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     final enabled = ref.watch(serveEnabledProvider);
+    final mode = ref.watch(engineControllerProvider.select((e) => e.mode));
     return Dialog(
       backgroundColor: c.surfaceRaised,
       shape: RoundedRectangleBorder(
@@ -158,7 +162,7 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
                   ? ListView(
                       padding: const EdgeInsets.all(Space.x5),
                       children: [
-                        ..._startForm(c),
+                        ..._startForm(c, mode),
                         const SizedBox(height: Space.x5),
                         ..._running(c),
                       ],
@@ -175,13 +179,13 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
     child: Padding(
       padding: const EdgeInsets.all(Space.x6),
       child: Text(
-        'Serving is disabled by policy.',
+        serveDisabledText(subprocessAllowed: subprocessAllowedHere),
         style: TextStyle(color: c.textMuted, fontSize: 13),
       ),
     ),
   );
 
-  List<Widget> _startForm(AircloneColors c) {
+  List<Widget> _startForm(AircloneColors c, EngineMode? mode) {
     final remotes = savedOnly(ref.watch(remotesProvider).valueOrNull);
     final types = ref.watch(serveTypesProvider).valueOrNull ?? const ['http'];
     return [
@@ -196,8 +200,11 @@ class _ServeDialogState extends ConsumerState<_ServeDialog> {
       const SizedBox(height: Space.x3),
       if (types.isEmpty)
         Text(
-          'The rclone engine cannot start a server. It is not running, or it is '
-          'too old. See Engine in Settings.',
+          serveUnavailableText(
+            inProcess: mode == EngineMode.inProcess,
+            subprocessAllowed: subprocessAllowedHere,
+          ),
+          key: const ValueKey('serve-unavailable'),
           style: TextStyle(color: c.textMuted, fontSize: 13),
         )
       else

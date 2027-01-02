@@ -18,7 +18,7 @@ import 'package:airclone/src/state/thumbnail_queue.dart';
 import 'package:airclone/src/state/thumbnail_reload.dart';
 import 'package:airclone/src/state/thumbnail_rule.dart';
 import 'package:airclone/src/state/thumbnail_service.dart';
-import 'package:airclone/src/ui/browser_pane.dart' show buildThumbRequest;
+import 'package:airclone/src/ui/thumb_request.dart' show buildThumbRequest;
 import 'package:airclone/src/ui/commands/command.dart';
 import 'package:airclone/src/ui/commands/thumbnail_commands.dart';
 import 'package:airclone/src/ui/explorer/explorer_details_pane.dart';

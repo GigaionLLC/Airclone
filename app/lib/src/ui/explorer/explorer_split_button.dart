@@ -42,31 +42,39 @@ class ExplorerSplitButton extends ConsumerWidget {
       color: look.on ? c.primary : color,
       style: kExplorerGlyphStyle,
     );
-    return ExplorerChromeButton(
-      key: const ValueKey('split-button'),
-      tooltip: look.tooltip,
-      label: SplitButtonLook.label,
-      on: look.on,
-      toggled: look.on,
-      width: widthOf(context, word: word),
-      height: height,
-      onPressed: () => toggleSplit(CommandScope(context, ref)),
-      child: ExcludeSemantics(
-        child: word
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  sign,
-                  const SizedBox(width: 6),
-                  Text(
-                    SplitButtonLook.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: _style(context).copyWith(color: color),
-                  ),
-                ],
-              )
-            : sign,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      onSecondaryTapDown: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      onLongPressStart: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      child: ExplorerChromeButton(
+        key: const ValueKey('split-button'),
+        tooltip: look.tooltip,
+        label: SplitButtonLook.label,
+        on: look.on,
+        toggled: look.on,
+        width: widthOf(context, word: word),
+        height: height,
+        onPressed: () => toggleSplit(CommandScope(context, ref)),
+        child: ExcludeSemantics(
+          child: word
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    sign,
+                    const SizedBox(width: 6),
+                    Text(
+                      SplitButtonLook.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: _style(context).copyWith(color: color),
+                    ),
+                  ],
+                )
+              : sign,
+        ),
       ),
     );
   }

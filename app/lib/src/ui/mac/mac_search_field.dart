@@ -147,11 +147,7 @@ class _MacSearchFieldState extends ConsumerState<MacSearchField> {
     final provider = paneProvider(widget.pane);
     final (filter, subfolders, open) = ref.watch(
       provider.select(
-        (p) => (
-          p.filter,
-          p.search.inSubfolders,
-          p.remote != null && !p.activeIsConsole,
-        ),
+        (p) => (p.filter, p.search.inSubfolders, !p.activeIsConsole),
       ),
     );
     // Going somewhere clears the text, and another tab has its own.

@@ -1,17 +1,19 @@
 import 'dart:async';
 
+import '../state/local_locations.dart';
+import '../state/task_places.dart';
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
 import '../state/cache_crypto.dart';
 import '../state/config_password_vault.dart';
 import '../state/engine_controller.dart';
+import '../state/file_times.dart';
 import '../state/host_platform.dart';
-import '../state/jobs_controller.dart';
 import '../state/scheduler_controller.dart';
 import '../state/poll_cadence.dart';
 import '../state/registration_policy.dart';
@@ -29,12 +31,12 @@ import '../state/task_kind.dart';
 import '../state/task_run_gate.dart';
 import '../state/backup_retention.dart';
 import 'backup_actions.dart';
+import 'two_way_off_dialog.dart';
 import 'backup_wizard.dart';
 import 'dialog_body.dart';
 import 'from_to_picker.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
-import 'overflow_name.dart';
 
 /// Opens the saved-tasks dialog (list · run · delete · new).
 Future<void> showTasksDialog(BuildContext context) =>
@@ -61,140 +63,195 @@ class _TasksDialog extends ConsumerWidget {
       child: DialogBody(
         width: 560,
         height: 480,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.x5,
-                Space.x4,
-                Space.x2,
-                Space.x3,
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.checklist_rounded, size: 20, color: c.primary),
-                  const SizedBox(width: Space.x2),
-                  Text(
-                    'Saved tasks',
-                    style: TextStyle(
-                      color: c.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // A phone held sideways, a split screen or very large text: a
+            // fixed header and notes would leave the list no room, so the
+            // whole dialog scrolls.
+            final short =
+                box.maxHeight < MediaQuery.textScalerOf(context).scale(360);
+            final close = IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close, size: 18),
+              color: c.textMuted,
+              tooltip: 'Close',
+            );
+            final banner = [if (paused != null) _PausedBanner(pause: paused)];
+            final notes = <Widget>[
+              if (tasks.any((t) => t.schedule != null)) ...[
+                Divider(height: 1, color: c.border),
+                if (sched.skippedWhileUnavailable != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.x5,
+                      Space.x2,
+                      Space.x5,
+                      0,
                     ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: () => _newTask(context, ref),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('New task'),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, size: 18),
-                    color: c.textMuted,
-                    tooltip: 'Close',
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: c.border),
-            if (paused != null) _PausedBanner(pause: paused),
-            Expanded(
-              child: tasks.isEmpty
-                  ? _empty(c)
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: Space.x1),
-                      itemCount: tasks.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: c.border),
-                      itemBuilder: (_, i) => _TaskRow(task: tasks[i]),
-                    ),
-            ),
-            if (tasks.any((t) => t.schedule != null)) ...[
-              Divider(height: 1, color: c.border),
-              if (sched.skippedWhileUnavailable != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.x5,
-                    Space.x2,
-                    Space.x5,
-                    0,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 13,
-                        color: c.warning,
-                      ),
-                      const SizedBox(width: Space.x2),
-                      Expanded(
-                        child: Text(
-                          'A scheduled task was due while the engine was '
-                          'locked — unlock to let it run.',
-                          style: TextStyle(color: c.warning, fontSize: 11),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 13,
+                          color: c.warning,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: Space.x2),
+                        Expanded(
+                          child: Text(
+                            'A scheduled task was due while the engine was '
+                            'locked — unlock to let it run.',
+                            style: TextStyle(color: c.warning, fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              // A due task held back because its previous run is still going.
-              // Not a warning: nothing is wrong, the slot just waits for it.
-              if (sched.skippedWhileRunning.isNotEmpty)
+                // A due task held back because its previous run is still going.
+                // Not a warning: nothing is wrong, the slot just waits for it.
+                if (sched.skippedWhileRunning.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.x5,
+                      Space.x2,
+                      Space.x5,
+                      0,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.hourglass_top_rounded,
+                          size: 13,
+                          color: c.textFaint,
+                        ),
+                        const SizedBox(width: Space.x2),
+                        Expanded(
+                          child: Text(
+                            skippedWhileRunningMessage([
+                              for (final t in tasks)
+                                if (sched.skippedWhileRunning.contains(t.id))
+                                  t.name,
+                            ]),
+                            style: TextStyle(color: c.textFaint, fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.x5,
-                    Space.x2,
-                    Space.x5,
-                    0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.x5,
+                    vertical: Space.x2,
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.hourglass_top_rounded,
-                        size: 13,
-                        color: c.textFaint,
-                      ),
+                      Icon(Icons.info_outline, size: 13, color: c.textFaint),
                       const SizedBox(width: Space.x2),
                       Expanded(
                         child: Text(
-                          skippedWhileRunningMessage([
-                            for (final t in tasks)
-                              if (sched.skippedWhileRunning.contains(t.id))
-                                t.name,
-                          ]),
+                          // Per-platform, not a fixed sentence: on Windows and
+                          // Android a schedule DOES fire with the app closed, and
+                          // this panel used to tell those users the opposite —
+                          // contradicting the Settings section a few pixels away,
+                          // which has always used this same helper.
+                          schedulingSummary,
                           style: TextStyle(color: c.textFaint, fontSize: 11),
                         ),
                       ),
                     ],
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.x5,
-                  vertical: Space.x2,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 13, color: c.textFaint),
-                    const SizedBox(width: Space.x2),
-                    Expanded(
-                      child: Text(
-                        // Per-platform, not a fixed sentence: on Windows and
-                        // Android a schedule DOES fire with the app closed, and
-                        // this panel used to tell those users the opposite —
-                        // contradicting the Settings section a few pixels away,
-                        // which has always used this same helper.
-                        schedulingSummary,
-                        style: TextStyle(color: c.textFaint, fontSize: 11),
+              ],
+            ];
+            final list = tasks.isEmpty
+                ? _empty(c)
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: Space.x1),
+                    shrinkWrap: short,
+                    physics: short
+                        ? const NeverScrollableScrollPhysics()
+                        : null,
+                    itemCount: tasks.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.border),
+                    itemBuilder: (_, i) => _TaskRow(task: tasks[i]),
+                  );
+            final all = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.x5,
+                    Space.x4,
+                    Space.x2,
+                    Space.x3,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        // The button moves under the title when both do not fit.
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            // The icon stays with the title when the button
+                            // goes under them.
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.checklist_rounded,
+                                  size: 20,
+                                  color: c.primary,
+                                ),
+                                const SizedBox(width: Space.x2),
+                                Flexible(
+                                  child: Text(
+                                    'Saved tasks',
+                                    style: TextStyle(
+                                      color: c.text,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _newTask(context, ref),
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('New task'),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      // Where it is short the close button stays put, above
+                      // the scrolling header, which leaves it this room.
+                      short ? const SizedBox(width: 48) : close,
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ],
+                Divider(height: 1, color: c.border),
+                ...banner,
+                short ? list : Expanded(child: list),
+                ...notes,
+              ],
+            );
+            if (!short) return all;
+            return Stack(
+              children: [
+                SingleChildScrollView(child: all),
+                Positioned(
+                  top: Space.x4,
+                  right: Space.x2,
+                  child: Material(
+                    color: c.surfaceRaised,
+                    shape: const CircleBorder(),
+                    child: close,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -218,8 +275,7 @@ class _TasksDialog extends ConsumerWidget {
           ),
           const SizedBox(height: Space.x1),
           Text(
-            'Press Split, open a source on one side and a destination on '
-            'the other, then click "New task".',
+            'Choose "New task", then what to copy from and where to.',
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textFaint, fontSize: 12),
           ),
@@ -254,8 +310,33 @@ class _TasksDialog extends ConsumerWidget {
     final dstLabel = '${picked.dst.remote.name}:${picked.dst.path}';
     final options = await showTransferOptionsDialog(
       context,
+      newTask: true,
       fromLabel: srcLabel,
       toLabel: dstLabel,
+      command: (o) => rcloneCmdPreview(
+        o,
+        '${picked.src.remote.fs}${picked.src.path}',
+        '${picked.dst.remote.fs}${picked.dst.path}',
+      ),
+      note: sizeOnlyNote(
+        ref.read(engineControllerProvider).client,
+        '${picked.src.remote.fs}${picked.src.path}',
+        '${picked.dst.remote.fs}${picked.dst.path}',
+        ref.read(fileTimesProvider),
+      ),
+      noDetails: (
+        from: refusesDetails(
+          '${picked.src.remote.fs}${picked.src.path}',
+          ref.read(fileTimesProvider),
+        ),
+        to: refusesDetails(
+          '${picked.dst.remote.fs}${picked.dst.path}',
+          ref.read(fileTimesProvider),
+        ),
+      ),
+      fromPhone:
+          ref.read(fileTimesProvider) != null &&
+          '${picked.src.remote.fs}${picked.src.path}'.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
     final name = await _promptName(context, '$srcLabel → $dstLabel');
@@ -297,34 +378,64 @@ Future<void> editTask(
     ref.read(tasksProvider.notifier).update(task.copyWith(name: name));
     return;
   }
-  final remotes = ref.read(remotesProvider).valueOrNull ?? const [];
-  FolderRef? seed(String fs) {
-    // The remote whose fs is the longest prefix of the stored one; the rest
-    // is the folder within it.
-    Remote? best;
-    for (final r in remotes) {
-      if (fs.startsWith(r.fs) && r.fs.length > (best?.fs.length ?? -1)) {
-        best = r;
-      }
-    }
-    return best == null
-        ? null
-        : (remote: best, path: fs.substring(best.fs.length));
+  // The places of this device are not among the remotes, and on Android none of
+  // them is: a phone folder came up as "Not chosen yet".
+  await ref.read(userLocationsProvider.notifier).ready;
+  var remotes = const <Remote>[];
+  try {
+    remotes = await ref.read(remotesProvider.future);
+  } catch (_) {
+    // With no engine the folders of this device are still there.
   }
+  if (!context.mounted) return;
+  final known = [
+    ...remotes,
+    for (final l in ref.read(userLocationsProvider)) l.remote,
+    for (final d in ref.read(drivesProvider)) d.remote,
+  ];
+  final from = savedPlace(task.srcFs, task.srcLabel, known);
+  final to = savedPlace(task.dstFs, task.dstLabel, known);
 
   final picked = await showFromToPicker(
     context,
-    src: seed(task.srcFs),
-    dst: seed(task.dstFs),
+    title: 'Edit task',
+    src: from.ref,
+    dst: to.ref,
+    savedSrc: (label: task.srcLabel, missing: from.missing),
+    savedDst: (label: task.dstLabel, missing: to.missing),
   );
   if (picked == null || !context.mounted) return;
-  final srcLabel = '${picked.src.remote.name}:${picked.src.path}';
-  final dstLabel = '${picked.dst.remote.name}:${picked.dst.path}';
+  // An end left as it was keeps what the task stored, to the letter.
+  final sameSrc = picked.src == from.ref;
+  final sameDst = picked.dst == to.ref;
+  final srcFs = sameSrc
+      ? task.srcFs
+      : '${picked.src.remote.fs}${picked.src.path}';
+  final dstFs = sameDst
+      ? task.dstFs
+      : '${picked.dst.remote.fs}${picked.dst.path}';
+  final srcLabel = sameSrc ? task.srcLabel : folderRefLabel(picked.src);
+  final dstLabel = sameDst ? task.dstLabel : folderRefLabel(picked.dst);
   final options = await showTransferOptionsDialog(
     context,
     fromLabel: srcLabel,
     toLabel: dstLabel,
     initial: task.options,
+    command: (o) => rcloneCmdPreview(o, srcFs, dstFs),
+    note: sizeOnlyNote(
+      ref.read(engineControllerProvider).client,
+      srcFs,
+      dstFs,
+      ref.read(fileTimesProvider),
+    ),
+    noDetails: (
+      from: refusesDetails(srcFs, ref.read(fileTimesProvider)),
+      to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
+    ),
+    fromPhone: ref.read(fileTimesProvider) != null && srcFs.startsWith('/'),
+    // An existing task shows its own Keep file details value, never the
+    // remembered default for new windows.
+    editingExisting: true,
   );
   if (options == null || !context.mounted) return;
   final name = await promptTaskName(context, task.name);
@@ -334,9 +445,9 @@ Future<void> editTask(
       .update(
         task.copyWith(
           name: name,
-          srcFs: '${picked.src.remote.fs}${picked.src.path}',
+          srcFs: srcFs,
           srcLabel: srcLabel,
-          dstFs: '${picked.dst.remote.fs}${picked.dst.path}',
+          dstFs: dstFs,
           dstLabel: dstLabel,
           options: options,
         ),
@@ -458,7 +569,7 @@ class AutomationSettingsSection extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Keep replaced file versions for',
+                  'Clean up may delete replaced files older than',
                   style: TextStyle(color: c.textMuted, fontSize: 12),
                 ),
               ),
@@ -469,10 +580,7 @@ class AutomationSettingsSection extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(Radii.md),
                 items: [
                   for (final d in kRetentionDayChoices)
-                    DropdownMenuItem(
-                      value: d,
-                      child: Text(d == 0 ? 'no versions' : '$d days'),
-                    ),
+                    DropdownMenuItem(value: d, child: Text('$d days')),
                 ],
                 onChanged: (v) => v == null
                     ? null
@@ -482,8 +590,9 @@ class AutomationSettingsSection extends ConsumerWidget {
           ),
           Text(
             'A file that gets overwritten is kept beside the new one so you '
-            'can restore it. Cleaning them up is per backup, from the button '
-            'on its row — nothing is deleted on a timer.',
+            'can restore it. Every earlier one is kept and takes up space in '
+            'your storage until you clean up, per backup, from the button on '
+            'its row. Nothing is deleted on a timer.',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
         ],
@@ -572,6 +681,36 @@ class _AutomationRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A task's text beside its controls, or above them where the controls would
+/// leave it one letter a line (a phone, very large text).
+///
+/// [children] are the row's: the [Expanded] text, the gap, then the controls.
+class _BesideOrBelow extends StatelessWidget {
+  const _BesideOrBelow({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(440)) {
+        return Row(children: children);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          (children.first as Expanded).child,
+          const SizedBox(height: Space.x2),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children.sublist(2),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Shown while the delete-cap circuit breaker is tripped, or while the tasks came
@@ -673,12 +812,18 @@ class _TaskRow extends ConsumerWidget {
     // Re-time the schedule labels below (due now / next / last ran) whenever the
     // scheduler ticks (~30 s) so they don't go stale while the dialog is open.
     ref.watch(schedulerProvider);
+    final again = needsFirstSyncAgain(
+      task.options,
+      task.srcFs,
+      task.dstFs,
+      ref.watch(fileTimesProvider),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Space.x4,
         vertical: Space.x3,
       ),
-      child: Row(
+      child: _BesideOrBelow(
         children: [
           Expanded(
             child: Column(
@@ -694,12 +839,14 @@ class _TaskRow extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${task.options.mode.name} · '
-                  '${task.srcLabel} → ${task.dstLabel}',
+                  task.options.mode == TransferMode.bisync
+                      ? 'two-way · ${task.srcLabel} ⇄ ${task.dstLabel}'
+                      : '${task.options.mode.name} · '
+                            '${task.srcLabel} → ${task.dstLabel}',
                   style: TextStyle(color: c.textFaint, fontSize: 11),
                 ),
                 if (task.options.mode == TransferMode.bisync &&
-                    !task.options.baselineEstablished) ...[
+                    (!task.options.baselineEstablished || again)) ...[
                   const SizedBox(height: 3),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -710,15 +857,28 @@ class _TaskRow extends ConsumerWidget {
                         color: c.warning,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Needs first run — baseline not established',
-                        style: TextStyle(
-                          color: c.warning,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          again
+                              ? 'Needs its first sync again after an update: tap Run'
+                              : 'Needs its first sync: tap Run',
+                          style: TextStyle(
+                            color: c.warning,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
+                  ),
+                ],
+                if (comparesSizeOnly(task, ref.watch(fileTimesProvider))) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Only file sizes are compared, so a file changed without '
+                    'changing its size is missed. "Do the first sync again" '
+                    'below also compares contents, if the storage can.',
+                    style: TextStyle(color: c.warning, fontSize: 11),
                   ),
                 ],
                 if (task.schedule != null) ...[
@@ -736,7 +896,7 @@ class _TaskRow extends ConsumerWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -763,12 +923,13 @@ class _TaskRow extends ConsumerWidget {
           // way to force a fresh --resync, so a task whose listings rclone has
           // lost would fail forever. Only shown for already-baselined bisync tasks.
           if (task.options.mode == TransferMode.bisync &&
-              task.options.baselineEstablished)
+              task.options.baselineEstablished &&
+              !again)
             IconButton(
               onPressed: () => _run(context, ref, reestablish: true),
               icon: const Icon(Icons.restart_alt, size: 18),
               color: c.textFaint,
-              tooltip: 'Re-establish baseline…',
+              tooltip: 'Do the first sync again…',
             ),
           // Backups only: the destination is an ordinary folder, so restoring
           // is opening it and copying back through the preflight everything
@@ -849,7 +1010,7 @@ class _TaskRow extends ConsumerWidget {
 
   /// Runs the task. A two-way (bisync) task that hasn't established its baseline
   /// shows a guarded confirm first, then runs `--resync`; on a successful
-  /// (non-dry-run) baseline run it flips `baselineEstablished` so later runs are
+  /// (non-dry-run) baseline run [startBaselineRun] flips `baselineEstablished` so later runs are
   /// normal two-way syncs.
   ///
   /// [reestablish] forces that same guarded `--resync` confirm for a task whose
@@ -893,83 +1054,84 @@ class _TaskRow extends ConsumerWidget {
     // Read from the EFFECTIVE options, not the stored ones: a backup forced back
     // to copy has no baseline to establish, so it must not take the bisync path
     // on the strength of a mode it is not going to run in.
+    final again = needsFirstSyncAgain(
+      effectiveOptions,
+      task.srcFs,
+      task.dstFs,
+      container.read(fileTimesProvider),
+    );
     final needsBaseline =
         effectiveOptions.mode == TransferMode.bisync &&
-        !effectiveOptions.baselineEstablished;
+        (!effectiveOptions.baselineEstablished || again);
 
     try {
-      if (!needsBaseline && !reestablish) {
+      final dry = await askTwoWayOff(
+        context,
+        container.read(engineControllerProvider).client,
+        effectiveOptions,
+      );
+      if (!context.mounted || dry == false) {
+        gate.release(task.id);
+        return;
+      }
+      if (dry == true) {
+        if (needsBaseline || reestablish) {
+          await startBaselineRun(
+            container,
+            task,
+            resyncMode: again ? 'newer' : task.options.resyncMode,
+            dryRun: true,
+          );
+        } else {
+          await startClaimedTask(
+            container.read,
+            task,
+            effectiveOptions.copyWith(dryRun: true),
+          );
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Trying "${displayName(task.name)}"; nothing is changed',
+            ),
+          ),
+        );
+      } else if (!needsBaseline && !reestablish) {
         await startClaimedTask(container.read, task, effectiveOptions);
         messenger.showSnackBar(
           SnackBar(content: Text('Started "${displayName(task.name)}"')),
         );
       } else {
-        final choice = await showBaselineDialog(context, task);
+        final choice = await showBaselineDialog(
+          context,
+          task,
+          again: again,
+          keeps: comparesSizeOnly(task, ref.read(fileTimesProvider)),
+        );
         if (choice == null || !context.mounted) {
           gate.release(task.id);
           return;
         }
-        final jobId = await startClaimedTask(
-          container.read,
+        await startBaselineRun(
+          container,
           task,
-          task.options.copyWith(
-            resyncMode: choice.resyncMode,
-            dryRun: choice.dryRun,
-          ),
-          forceResync: true,
+          resyncMode: choice.resyncMode,
+          dryRun: choice.dryRun,
         );
         messenger.showSnackBar(
           SnackBar(
             content: Text(
               choice.dryRun
-                  ? 'Dry-run baseline for "${displayName(task.name)}" started'
-                  : 'Establishing baseline for "${displayName(task.name)}"…',
+                  ? 'Trying the first sync of "${displayName(task.name)}"; nothing is changed'
+                  : 'First sync of "${displayName(task.name)}" started…',
             ),
           ),
         );
-        // A dry-run proves nothing on disk, so it must NOT mark the baseline done.
-        if (!choice.dryRun) _flipBaselineOnSuccess(ref, jobId);
       }
     } catch (_) {
       gate.release(task.id);
       rethrow;
     }
-  }
-
-  /// Watches [jobId] to a terminal state; on success, records that this task's
-  /// two-way baseline is now established (so subsequent runs don't re-resync).
-  void _flipBaselineOnSuccess(WidgetRef ref, int jobId) {
-    late final ProviderSubscription<List<Job>> sub;
-    sub = ref.listenManual(jobsControllerProvider, (_, jobs) {
-      Job? job;
-      for (final j in jobs) {
-        if (j.id == jobId) {
-          job = j;
-          break;
-        }
-      }
-      if (job == null) return;
-      if (job.status == JobStatus.success) {
-        // Read the CURRENT task before flipping — the build-time `task` snapshot
-        // carries a stale history, and recordRunOutcome (which supervises the
-        // SAME job on its own poller) may have prepended this run's success
-        // record first. A full-replace from the snapshot would clobber that
-        // record (lost update); read-modify-write on the live task preserves it.
-        final notifier = ref.read(tasksProvider.notifier);
-        final cur =
-            ref.read(tasksProvider).where((t) => t.id == task.id).firstOrNull ??
-            task;
-        notifier.update(
-          cur.copyWith(
-            options: cur.options.copyWith(baselineEstablished: true),
-          ),
-        );
-        sub.close();
-      } else if (job.status == JobStatus.failed ||
-          job.status == JobStatus.canceled) {
-        sub.close();
-      }
-    });
   }
 
   /// The last-run outcome line: a status glyph + relative time (red "· failed"
@@ -994,7 +1156,7 @@ class _TaskRow extends ConsumerWidget {
                 color: last.ok ? c.textFaint : c.error,
                 fontSize: 11,
               ),
-              maxLines: 1,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1012,6 +1174,8 @@ class _TaskRow extends ConsumerWidget {
         _lastRanLabel(r.at),
         if (r.duration > Duration.zero) _fmtRunDuration(r.duration),
         if (r.error != null) r.error!,
+        if (r.notice != null && !(r.error?.contains(r.notice!) ?? false))
+          r.notice!,
       ].join(' · '),
   ].join('\n');
 }
@@ -1021,9 +1185,11 @@ class _TaskRow extends ConsumerWidget {
 /// choice, and a Dry-run-first option. Returns null on cancel.
 Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
   BuildContext context,
-  TransferTask task,
-) {
-  var mode = task.options.resyncMode;
+  TransferTask task, {
+  bool again = false,
+  bool keeps = false,
+}) {
+  var mode = again ? 'newer' : task.options.resyncMode;
   return showDialog<({String resyncMode, bool dryRun})>(
     context: context,
     builder: (dctx) {
@@ -1032,25 +1198,44 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
         builder: (dctx, setState) => AlertDialog(
           scrollable: true,
           backgroundColor: c.surfaceRaised,
-          title: const Text('Establish two-way baseline'),
+          title: Text(
+            again || keeps ? 'First sync again' : 'First two-way sync',
+          ),
           content: DialogBody(
             width: 440,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'The first two-way sync matches both sides. The winning side '
-                  'overwrites differing files on the other; deletions are not '
-                  'propagated on this run. This cannot be undone.',
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                ),
+                for (final said in [
+                  if (again)
+                    'An update changed how this phone compares files, so '
+                        'both sides have to be matched once more.'
+                  else
+                    'This makes both sides the same. A file that is only on '
+                        'one side is copied to the other. Nothing is deleted.',
+                  if (again)
+                    'A file you deleted on one side since the last sync '
+                        'comes back.',
+                  if (again || keeps)
+                    'A file that gets replaced is not lost. It is moved into '
+                        'a folder named "$kKeptFolder …" on the same side. '
+                        'Look there afterwards: a file can look newer and '
+                        'still be the older one.'
+                  else
+                    'Where a file differs, the one you choose below replaces '
+                        'the other. This cannot be undone.',
+                ]) ...[
+                  Text(
+                    said,
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
+                  const SizedBox(height: Space.x2),
+                ],
+                if (again || keeps) _DifferingFiles(task),
                 const SizedBox(height: Space.x3),
-                _pathRow(c, 'Path1', task.srcLabel),
-                _pathRow(c, 'Path2', task.dstLabel),
-                const SizedBox(height: Space.x3),
                 Text(
-                  'On conflict, this side wins:',
+                  'Where a file differs, keep:',
                   style: TextStyle(color: c.text, fontSize: 12),
                 ),
                 const SizedBox(height: Space.x1),
@@ -1060,17 +1245,23 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
                   // As high as its lines: large text needs more than one.
                   itemHeight: null,
                   dropdownColor: c.surfaceRaised,
-                  items: const [
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'newer',
+                      child: Text('The newer one'),
+                    ),
+                    const DropdownMenuItem(
+                      value: 'older',
+                      child: Text('The older one'),
+                    ),
                     DropdownMenuItem(
                       value: 'path1',
-                      child: Text('Path1 wins (the "From" side)'),
+                      child: Text('The one on ${task.srcLabel}'),
                     ),
                     DropdownMenuItem(
                       value: 'path2',
-                      child: Text('Path2 wins (the other side)'),
+                      child: Text('The one on ${task.dstLabel}'),
                     ),
-                    DropdownMenuItem(value: 'newer', child: Text('Newer wins')),
-                    DropdownMenuItem(value: 'older', child: Text('Older wins')),
                   ],
                   onChanged: (v) => setState(() => mode = v ?? mode),
                 ),
@@ -1090,7 +1281,7 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
             FilledButton(
               onPressed: () =>
                   Navigator.of(dctx).pop((resyncMode: mode, dryRun: false)),
-              child: const Text('Establish baseline'),
+              child: const Text('Start first sync'),
             ),
           ],
         ),
@@ -1099,30 +1290,70 @@ Future<({String resyncMode, bool dryRun})?> showBaselineDialog(
   );
 }
 
-Widget _pathRow(AircloneColors c, String label, String value) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 2),
-  child: Row(
-    children: [
-      SizedBox(
-        width: 48,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: c.textFaint,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+/// How far the two sides of [task] are apart, so far as that can be said
+/// without moving anything.
+class _DifferingFiles extends ConsumerStatefulWidget {
+  const _DifferingFiles(this.task);
+  final TransferTask task;
+
+  @override
+  ConsumerState<_DifferingFiles> createState() => _DifferingFilesState();
+}
+
+class _DifferingFilesState extends ConsumerState<_DifferingFiles> {
+  late final Future<String> _said = _count();
+
+  Future<String> _count() async {
+    const unknown = 'The two sides could not be compared just now.';
+    final client = ref.read(engineControllerProvider).client;
+    if (client == null) return unknown;
+    final task = widget.task;
+    try {
+      final r = await client.rpc('operations/check', {
+        'srcFs': task.srcFs,
+        'dstFs': task.dstFs,
+        'differ': true,
+        'missingOnSrc': true,
+        'missingOnDst': true,
+        '_filter': task.options.keptFolders.fold<Object?>(
+          filterBlock(task.options),
+          filterLeavingOut,
         ),
+      });
+      int many(String key) => switch (r[key]) {
+        final List<Object?> l => l.length,
+        _ => 0,
+      };
+      String files(int n) => n == 1 ? '1 file is' : '$n files are';
+      final differ = many('differ');
+      final said = [
+        if (differ > 0) '${files(differ)} different on the two sides.',
+        for (final (n, side) in [
+          (many('missingOnDst'), task.srcLabel),
+          (many('missingOnSrc'), task.dstLabel),
+        ])
+          if (n > 0) '${files(n)} only on $side and will be copied across.',
+      ];
+      return said.isEmpty
+          ? 'Right now both sides hold the same files.'
+          : 'Right now: ${said.join(' ')}';
+    } catch (_) {
+      return unknown;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _said,
+    builder: (context, said) => Text(
+      said.data ?? 'Comparing the two sides…',
+      style: TextStyle(
+        color: AircloneTheme.of(context).textMuted,
+        fontSize: 12,
       ),
-      Expanded(
-        child: OverflowName(
-          value,
-          style: TextStyle(color: c.textMuted, fontSize: 12),
-        ),
-      ),
-    ],
-  ),
-);
+    ),
+  );
+}
 
 /// "due now" or "next today 18:00" for a scheduled task's status line.
 String _nextLabel(TransferTask task) {
@@ -1570,6 +1801,23 @@ class _ScheduleDialogState extends ConsumerState<_ScheduleDialog> {
                       if (_runWhileClosed) unawaited(_refreshBgPasswordGate());
                     },
                   ),
+                  if (_runWhileClosed &&
+                      widget.task.options.mode == TransferMode.bisync &&
+                      (!widget.task.options.baselineEstablished ||
+                          needsFirstSyncAgain(
+                            widget.task.options,
+                            widget.task.srcFs,
+                            widget.task.dstFs,
+                            ref.watch(fileTimesProvider),
+                          )))
+                    Padding(
+                      padding: const EdgeInsets.only(left: Space.x1),
+                      child: Text(
+                        'Needs first run — it will not run until you have run '
+                        'it once from this list.',
+                        style: TextStyle(color: c.warning, fontSize: 11),
+                      ),
+                    ),
                   if (_bgPasswordError != null)
                     Padding(
                       padding: const EdgeInsets.only(left: Space.x1),

@@ -160,7 +160,16 @@ void main() {
       expect(answer, {'jobId': 1, 'status': 'queued'});
       expect((await ended(answer)).status, JobStatus.success);
       expect((text('b/both.txt'), text('b/new.txt')), ('longer now', 'new'));
-      expect(text('b/both.replaced.txt'), 'old');
+      // Each replaced version is kept under the time it was replaced.
+      final kept = Directory('${disk.path}/b')
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => RegExp(
+              r'^both\.replaced-\d{8}-\d{9}\.txt$',
+            ).hasMatch(f.uri.pathSegments.last),
+          );
+      expect(kept.map((f) => f.readAsStringSync()), ['old']);
       expect(there('b/sub/only.txt'), true);
       expect(rig.core.startedByAssistants, {0});
       final row = (await rig.log.changes()).single;

@@ -13,6 +13,7 @@ import 'config_backups.dart';
 import 'config_encryption.dart';
 import 'config_io.dart';
 import 'build_flavor.dart';
+import '../rclone/beta_engine.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'jobs_controller.dart';
@@ -438,6 +439,13 @@ class ConfigTransferController {
     }
   }
 
+  /// Right before a start of the engine as its own process.
+  static Future<void> _stillIntact(String rclone) async {
+    if (!await BetaEngines.mayStart(rclone)) {
+      throw const ConfigTransferError(kEngineChanged);
+    }
+  }
+
   /// Decrypts a password-encrypted `rclone.conf` [bytes] by writing it to a
   /// short-lived temp file (in an owner-only per-run subdir) and running the
   /// engine rclone's `config dump --config [tempfile]` with `RCLONE_CONFIG_PASS`
@@ -462,6 +470,7 @@ class ConfigTransferController {
     try {
       await tmp.writeAsBytes(bytes, flush: true);
       final cmd = rcloneEncryptedDumpCommand(tmp.path, password);
+      await _stillIntact(rclone);
       final proc = await Process.start(rclone, cmd.args, environment: cmd.env);
       // Windows: no rclone child may outlive us holding rclone.exe open in the
       // install dir (clean-uninstall requirement) — see WindowsChildJob.
@@ -969,6 +978,7 @@ class ConfigTransferController {
     String rclone,
     ConfigEncryptionCommand cmd,
   ) async {
+    await _stillIntact(rclone);
     final proc = await Process.start(
       rclone,
       cmd.args,
@@ -1066,6 +1076,7 @@ class ConfigTransferController {
     final rclone = await _ref.read(engineControllerProvider.notifier).program();
     if (rclone == null) return null;
     try {
+      await _stillIntact(rclone);
       final res = await Process.run(rclone, const [
         'config',
         'file',

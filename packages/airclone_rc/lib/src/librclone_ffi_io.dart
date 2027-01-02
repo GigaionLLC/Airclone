@@ -59,19 +59,6 @@ String librcloneFileName(String operatingSystem) {
   }
 }
 
-/// Whether librclone is STATICALLY linked into the executable on
-/// [operatingSystem], instead of loaded from a file beside it.
-///
-/// Only iOS. Go's `c-shared` build mode is not supported there at all, so the
-/// iOS build emits a `c-archive` that the Xcode target `-force_load`s into the
-/// app binary: there is no `.dylib` to find and no path to resolve, and the
-/// symbols are already in the process. A missing library is therefore a LINK
-/// error at build time rather than anything a running app could detect.
-///
-/// Pure (takes the OS name) so it is testable without a device.
-bool librcloneIsStaticallyLinked(String operatingSystem) =>
-    operatingSystem == 'ios';
-
 /// Best-effort absolute path to the bundled librclone.
 ///
 /// - **Windows/Linux:** beside the executable (Windows would also find a bare
@@ -81,26 +68,47 @@ bool librcloneIsStaticallyLinked(String operatingSystem) =>
 ///   the exe lives). That is where signed dylibs belong — the release codesign
 ///   pass already walks Frameworks, so the bundled lib is signed with the app and
 ///   passes notarization; a loose dylib in `MacOS/` would be unsigned and rejected.
-String defaultLibrclonePath() {
-  // Statically linked: there is no file, and the empty string is the sentinel
-  // that makes the worker use DynamicLibrary.process() instead of open().
-  if (librcloneIsStaticallyLinked(Platform.operatingSystem)) return '';
-  final name = librcloneFileName(Platform.operatingSystem);
-  final exe = File(Platform.resolvedExecutable);
-  if (Platform.isMacOS) {
+/// - **iOS:** a framework of its own under `Frameworks/`, opened and never
+///   linked: the app holds one framework for each rclone version.
+String librclonePathFor(String operatingSystem, String executable) {
+  final exe = File(executable);
+  if (operatingSystem == 'ios') {
+    return '${exe.parent.path}/Frameworks/RcloneEngine.framework/RcloneEngine';
+  }
+  final name = librcloneFileName(operatingSystem);
+  if (operatingSystem == 'macos') {
     final contents = exe.parent.parent.path; // Airclone.app/Contents
     return '$contents/Frameworks/$name';
   }
   return '${exe.parent.path}${Platform.pathSeparator}$name';
 }
 
+/// [librclonePathFor] this process.
+String defaultLibrclonePath() =>
+    librclonePathFor(Platform.operatingSystem, Platform.resolvedExecutable);
+
 /// Whether the in-process engine can be loaded in this build.
+bool librcloneLibraryAvailable() => File(defaultLibrclonePath()).existsSync();
+
+/// The config file path to hand to librclone, matching what the separate
+/// `rclone` program would open.
 ///
-/// Replaces a bare `File(defaultLibrclonePath()).existsSync()`, which reports
-/// FALSE on iOS - where the engine is always present, just not as a file.
-bool librcloneLibraryAvailable() =>
-    librcloneIsStaticallyLinked(Platform.operatingSystem) ||
-    File(defaultLibrclonePath()).existsSync();
+/// An explicit [configPath] (store builds, Android, or Settings' config
+/// override) always wins. When it is null, the process environment decides:
+/// rclone's command-line flags read `RCLONE_CONFIG`, but `librclone` starts at
+/// its own `Initialize()` without that flag layer and so ignores it. Passing
+/// the value to `config/setpath` closes that gap on desktop. A present but
+/// empty `RCLONE_CONFIG` means the same memory-only config the program uses,
+/// so preserve it as `''` rather than treating it as unset.
+String? librcloneConfigPath({
+  String? configPath,
+  Map<String, String>? environment,
+}) {
+  if (configPath != null) return configPath;
+  final env = environment ?? Platform.environment;
+  if (!env.containsKey('RCLONE_CONFIG')) return null;
+  return env['RCLONE_CONFIG'] ?? '';
+}
 
 /// Thrown for a catastrophic FFI/worker failure (symbol missing, isolate died) —
 /// distinct from an rclone-reported non-2xx status, which surfaces via the normal
@@ -182,10 +190,11 @@ class LibrcloneEngine {
     );
     _commands = await ready.future;
     final unlocks = configPass != null && configPass.isNotEmpty;
+    final resolvedConfigPath = librcloneConfigPath(configPath: configPath);
     _commands!.send([
       'init',
       libPath,
-      configPath,
+      resolvedConfigPath,
       configPass,
       _keyHeld && !unlocks,
     ]);
@@ -309,11 +318,7 @@ class _Bindings {
     String? configPass, {
     required bool forgetKey,
   }) {
-    // An empty path means the archive is linked into this executable (iOS).
-    // `process()` searches the whole loaded image, `open('')` would fail.
-    final lib = libPath.isEmpty
-        ? DynamicLibrary.process()
-        : DynamicLibrary.open(libPath);
+    final lib = DynamicLibrary.open(libPath);
     final init = lib.lookupFunction<_VoidNative, _VoidDart>('RcloneInitialize');
     final finalize = lib.lookupFunction<_VoidNative, _VoidDart>(
       'RcloneFinalize',
@@ -334,7 +339,7 @@ class _Bindings {
 
     // Point rclone at a specific config file via the first-class RC method
     // (cleaner than an env var; runs after Initialize, before any config read).
-    if (configPath != null && configPath.isNotEmpty) {
+    if (configPath != null) {
       b._must('config/setpath', {'path': configPath});
     }
     // By RC and not by RCLONE_CONFIG_PASS: that one is looked up when the config

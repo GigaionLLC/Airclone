@@ -219,7 +219,7 @@ class ExplorerNavRow extends ConsumerWidget {
                   child: ExplorerSearchBox(
                     pane: index,
                     title: title,
-                    enabled: open,
+                    enabled: !at.isConsole,
                     collapsed: narrow && !searching,
                     onLeave: onFocusFiles,
                   ),

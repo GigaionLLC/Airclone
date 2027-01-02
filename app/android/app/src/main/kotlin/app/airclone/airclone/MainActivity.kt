@@ -22,6 +22,11 @@ class MainActivity : FlutterActivity() {
         /// bar, were dark. A kept engine told the old window and will not say
         /// it again, so the next window would have white icons on a light bar.
         private var keptDarkIcons: Pair<Boolean, Boolean>? = null
+
+        /// Whether the app took Back itself (a sheet or a folder was open). A
+        /// kept engine told the old Activity and says it again only when it
+        /// changes, so Back would leave the app from the next one.
+        private var keptHandlesBack = false
         private var alive = 0
 
         /// The transfers are over. Without an Activity nobody needs the engine.
@@ -38,6 +43,8 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        private val ENGINE = Regex("/librclone(_[0-9]+)?\\.so$")
+
         /// End rclone processes whose app engine is gone. Nothing can list or
         /// stop what they still do. A background run has one of its own, which
         /// is left alone.
@@ -49,7 +56,8 @@ class MainActivity : FlutterActivity() {
                 if (pid == own) continue
                 try {
                     val args = File(dir, "cmdline").readText().split('\u0000')
-                    if (args[0].endsWith("/librclone.so") && args.getOrNull(1) == "rcd") {
+                    // librclone.so, or an older one as librclone_175.so.
+                    if (ENGINE.containsMatchIn(args[0]) && args.getOrNull(1) == "rcd") {
                         android.os.Process.killProcess(pid)
                     }
                 } catch (_: Exception) {
@@ -61,6 +69,10 @@ class MainActivity : FlutterActivity() {
 
     private var native: NativeChannel? = null
     private var keeping = false
+
+    /// Whether the engine is one an earlier Activity configured.
+    private var reused = false
+    private var handlesBack = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (kept == null) endLeftoverEngines()
@@ -75,6 +87,12 @@ class MainActivity : FlutterActivity() {
             bars.isAppearanceLightNavigationBars = navigation
         }
         keptDarkIcons = null
+        if (reused && keptHandlesBack) setFrameworkHandlesBack(true)
+    }
+
+    override fun setFrameworkHandlesBack(frameworkHandlesBack: Boolean) {
+        handlesBack = frameworkHandlesBack
+        super.setFrameworkHandlesBack(frameworkHandlesBack)
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine? {
@@ -82,6 +100,7 @@ class MainActivity : FlutterActivity() {
         kept = null
         keptNative?.dispose()
         keptNative = null
+        reused = engine != null
         return engine
     }
 
@@ -95,6 +114,7 @@ class MainActivity : FlutterActivity() {
         native?.dispose()
         native = null
         if (keeping) {
+            keptHandlesBack = handlesBack
             val bars = WindowInsetsControllerCompat(window, window.decorView)
             keptDarkIcons =
                 bars.isAppearanceLightStatusBars to bars.isAppearanceLightNavigationBars
@@ -127,6 +147,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         native = NativeChannel.register(messenger, applicationContext) { this }
+        // Once for each engine: a second handler would not get the `listen`
+        // Dart has already sent, nor could its `cancel` reach the first.
+        if (!reused) DisplayRotation.register(flutterEngine, applicationContext)
         WorkChannel.register(messenger, applicationContext)
     }
 }

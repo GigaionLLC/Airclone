@@ -159,101 +159,122 @@ class _Header extends ConsumerWidget {
         Space.x3,
         Space.x2,
       ),
-      child: Row(
-        children: [
-          // Large text in a narrow window: the counts give way first, then the
-          // title, not the buttons.
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => Row(
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: max(0, box.maxWidth - Space.x3),
-                    ),
-                    child: Text(
-                      'Transfers',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+      child: LayoutBuilder(
+        builder: (context, head) {
+          // Large text on a phone: the counts and the buttons cannot share a
+          // line, and each keeps its own.
+          final two =
+              head.maxWidth < 300 * MediaQuery.textScalerOf(context).scale(1);
+          final title = LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: max(0, box.maxWidth - Space.x3),
                   ),
-                  const SizedBox(width: Space.x3),
-                  Expanded(
-                    child: Text(
-                      counts,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.textMuted, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: paused
-                ? 'Resume queue'
-                : 'Pause queue (queued transfers wait; running ones finish)',
-            onPressed: () => ref.read(queuePausedProvider.notifier).toggle(),
-            icon: Icon(paused ? Icons.play_arrow : Icons.pause, size: 18),
-            color: paused ? colors.warning : colors.textMuted,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 28),
-          ),
-          TextButton(
-            onPressed: hasFinished
-                ? () =>
-                      ref.read(jobsControllerProvider.notifier).clearFinished()
-                : null,
-            style: TextButton.styleFrom(
-              foregroundColor: colors.primary,
-              disabledForegroundColor: colors.textFaint,
-              minimumSize: const Size(0, 28),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.x3,
-                vertical: Space.x1,
-              ),
-            ),
-            child: const Text('Clear finished'),
-          ),
-          PopupMenuButton<ClearChoice>(
-            key: const ValueKey('jobs-clear-menu'),
-            tooltip: 'More clear options',
-            enabled: hasFinished,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 180),
-            onSelected: (choice) => ref
-                .read(jobsControllerProvider.notifier)
-                .clear(choice.statuses),
-            itemBuilder: (_) => [
-              for (final choice in ClearChoice.values)
-                PopupMenuItem<ClearChoice>(
-                  value: choice,
-                  enabled: choice.countIn(finished) > 0,
-                  height: 32,
                   child: Text(
-                    '${choice.label} (${choice.countIn(finished)})',
-                    style: const TextStyle(fontSize: 12),
+                    'Transfers',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-            ],
-            child: SizedBox(
-              width: 24,
-              height: 28,
-              child: Icon(
-                Icons.arrow_drop_down,
-                size: 18,
-                color: hasFinished ? colors.primary : colors.textFaint,
+                const SizedBox(width: Space.x3),
+                Expanded(
+                  child: Text(
+                    counts,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.textMuted, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          );
+          final buttons = <Widget>[
+            IconButton(
+              tooltip: paused
+                  ? 'Resume queue'
+                  : 'Pause queue (queued transfers wait; running ones finish)',
+              onPressed: () => ref.read(queuePausedProvider.notifier).toggle(),
+              icon: Icon(paused ? Icons.play_arrow : Icons.pause, size: 18),
+              color: paused ? colors.warning : colors.textMuted,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 28),
+            ),
+            TextButton(
+              onPressed: hasFinished
+                  ? () => ref
+                        .read(jobsControllerProvider.notifier)
+                        .clearFinished()
+                  : null,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.primary,
+                disabledForegroundColor: colors.textFaint,
+                minimumSize: const Size(0, 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.x3,
+                  vertical: Space.x1,
+                ),
+              ),
+              child: const Text('Clear finished'),
+            ),
+            PopupMenuButton<ClearChoice>(
+              key: const ValueKey('jobs-clear-menu'),
+              tooltip: 'More clear options',
+              enabled: hasFinished,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 180),
+              onSelected: (choice) => ref
+                  .read(jobsControllerProvider.notifier)
+                  .clear(choice.statuses),
+              itemBuilder: (_) => [
+                for (final choice in ClearChoice.values)
+                  PopupMenuItem<ClearChoice>(
+                    value: choice,
+                    enabled: choice.countIn(finished) > 0,
+                    height: 32,
+                    child: Text(
+                      '${choice.label} (${choice.countIn(finished)})',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+              child: SizedBox(
+                width: 24,
+                height: 28,
+                child: Icon(
+                  Icons.arrow_drop_down,
+                  size: 18,
+                  color: hasFinished ? colors.primary : colors.textFaint,
+                ),
               ),
             ),
-          ),
-        ],
+          ];
+          return two
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    title,
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: buttons,
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: title),
+                    ...buttons,
+                  ],
+                );
+        },
       ),
     );
   }
@@ -304,161 +325,147 @@ class _JobRowState extends ConsumerState<_JobRow> {
         horizontal: Space.x4,
         vertical: Space.x3,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _TypeLabel(type: job.type, colors: colors),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LayoutBuilder(
-                  builder: (context, box) => Row(
-                    children: [
-                      Expanded(
-                        child: OverflowName(
-                          job.dest.isEmpty
-                              ? job.source
-                              : '${displayName(job.source)}  →  ${displayName(job.dest)}',
-                          style: TextStyle(
-                            color: colors.text,
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                            fontFamilyFallback: const ['Consolas', 'Menlo'],
-                          ),
+      // Beside each other they leave a phone a column a few letters wide.
+      child: LayoutBuilder(
+        builder: (context, row) {
+          final narrow = row.maxWidth < 500;
+          final about = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    Expanded(
+                      child: OverflowName(
+                        job.dest.isEmpty
+                            ? job.source
+                            : '${displayName(job.source)}  →  ${displayName(job.dest)}',
+                        style: TextStyle(
+                          color: colors.text,
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          fontFamilyFallback: const ['Consolas', 'Menlo'],
                         ),
                       ),
-                      const SizedBox(width: Space.x3),
-                      // In a very narrow list some of the name stays.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: box.maxWidth * .6,
-                        ),
-                        child: Text(
-                          _sizes(job),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.textMuted,
-                            fontSize: 11,
-                          ),
-                        ),
+                    ),
+                    const SizedBox(width: Space.x3),
+                    // In a very narrow list some of the name stays.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth * .6),
+                      child: Text(
+                        _sizes(job),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: colors.textMuted, fontSize: 11),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: Space.x2),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(Radii.full),
-                  child: LinearProgressIndicator(
-                    value: job.isRunning && job.total <= 0
-                        ? null
-                        : job.progress,
-                    minHeight: 4,
-                    backgroundColor: colors.surfaceSunken,
-                    valueColor: AlwaysStoppedAnimation<Color>(barColor),
-                  ),
+              ),
+              const SizedBox(height: Space.x2),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.full),
+                child: LinearProgressIndicator(
+                  value: job.isRunning && job.total <= 0 ? null : job.progress,
+                  minHeight: 4,
+                  backgroundColor: colors.surfaceSunken,
+                  valueColor: AlwaysStoppedAnimation<Color>(barColor),
                 ),
-                // Per-file breakdown for a running multi-file job. Collapsed
-                // to [_collapsedFiles] with a TAPPABLE expander — the old
-                // "+N more" was plain text, so a job moving 16 files at once
-                // showed three of them and no way to see the rest.
-                if (job.isRunning && job.transferring.isNotEmpty) ...[
-                  for (final t
-                      in _expanded
-                          ? job.transferring
-                          : job.transferring.take(_collapsedFiles))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              displayName(t.name),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: colors.textFaint,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: Space.x2),
-                          Text(
-                            '${t.percentage}%',
+              ),
+              // Per-file breakdown for a running multi-file job. Collapsed
+              // to [_collapsedFiles] with a TAPPABLE expander — the old
+              // "+N more" was plain text, so a job moving 16 files at once
+              // showed three of them and no way to see the rest.
+              if (job.isRunning && job.transferring.isNotEmpty) ...[
+                for (final t
+                    in _expanded
+                        ? job.transferring
+                        : job.transferring.take(_collapsedFiles))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            displayName(t.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: colors.textFaint,
                               fontSize: 10,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  if (job.transferring.length > _collapsedFiles)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: InkWell(
-                        onTap: () => setState(() => _expanded = !_expanded),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 3, bottom: 1),
-                          child: Text(
-                            _expanded
-                                ? 'Show fewer files'
-                                : '+${job.transferring.length - _collapsedFiles}'
-                                      ' more — show all',
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontSize: 10,
-                            ),
+                        ),
+                        const SizedBox(width: Space.x2),
+                        Text(
+                          '${t.percentage}%',
+                          style: TextStyle(
+                            color: colors.textFaint,
+                            fontSize: 10,
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (job.transferring.length > _collapsedFiles)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 3, bottom: 1),
+                        child: Text(
+                          _expanded
+                              ? 'Show fewer files'
+                              : '+${job.transferring.length - _collapsedFiles}'
+                                    ' more — show all',
+                          style: TextStyle(color: colors.primary, fontSize: 10),
                         ),
                       ),
                     ),
-                ],
-                if (job.status == JobStatus.success)
-                  if (job.notice case final notice?) ...[
-                    const SizedBox(height: Space.x1),
-                    Tooltip(
-                      message: notice,
-                      excludeFromSemantics: true,
-                      child: Text(
-                        notice,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: colors.text, fontSize: 11),
-                      ),
-                    ),
-                  ],
-                if ((failed || job.status == JobStatus.canceled) &&
-                    job.error != null) ...[
-                  const SizedBox(height: Space.x1),
-                  Text(
-                    displayText(job.error!),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.error, fontSize: 11),
                   ),
-                  // The raw (truncated) bisync "lost baseline" error is a dead
-                  // end on its own — it names no fix. When we recognize it, add
-                  // a styled line pointing at the one-click recovery that ships
-                  // in Saved tasks (the "Re-establish baseline…" action).
-                  if (looksLikeBisyncNeedsResync(job.error!)) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'Two-way sync needs its baseline re-established — open '
-                      'Saved tasks and use "Re-establish baseline…".',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.warning, fontSize: 11),
+              ],
+              if (job.status == JobStatus.success)
+                if (job.notice case final notice?) ...[
+                  const SizedBox(height: Space.x1),
+                  Tooltip(
+                    message: notice,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      notice,
+                      maxLines: narrow ? null : 4,
+                      overflow: narrow ? null : TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.text, fontSize: 11),
                     ),
-                  ],
+                  ),
+                ],
+              if ((failed || job.status == JobStatus.canceled) &&
+                  job.error != null) ...[
+                const SizedBox(height: Space.x1),
+                Text(
+                  displayText(job.error!),
+                  maxLines: narrow ? 4 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.error, fontSize: 11),
+                ),
+                // The raw (truncated) bisync "lost baseline" error is a dead
+                // end on its own — it names no fix. When we recognize it, add
+                // a styled line pointing at the one-click recovery that ships
+                // in Saved tasks (the "Re-establish baseline…" action).
+                if (looksLikeBisyncNeedsResync(job.error!)) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'This two-way sync needs its first sync again: open '
+                    'Saved tasks and use "Do the first sync again…".',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.warning, fontSize: 11),
+                  ),
                 ],
               ],
-            ),
-          ),
-          const SizedBox(width: Space.x4),
-          SizedBox(
+            ],
+          );
+          final speed = SizedBox(
             width: 84,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -478,43 +485,76 @@ class _JobRowState extends ConsumerState<_JobRow> {
                   ),
               ],
             ),
-          ),
-          const SizedBox(width: Space.x3),
-          _StatusChip(job: job, colors: colors),
-          const SizedBox(width: Space.x1),
-          if (job.isActive)
-            SizedBox(
-              width: 32,
-              child: IconButton(
-                icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                color: colors.textMuted,
-                tooltip: job.isQueued ? 'Cancel' : 'Stop',
-                onPressed: () =>
-                    ref.read(jobsControllerProvider.notifier).stop(job.id),
-              ),
-            )
-          else
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (job.canRetry)
-                  IconButton(
-                    icon: const Icon(Icons.replay, size: 16),
-                    color: colors.textMuted,
-                    tooltip: 'Retry',
-                    onPressed: () =>
-                        ref.read(transferServiceProvider).retry(job.id),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16),
-                  color: colors.textFaint,
-                  tooltip: 'Dismiss',
+          );
+          final state = <Widget>[
+            _StatusChip(job: job, colors: colors),
+            const SizedBox(width: Space.x1),
+            if (job.isActive)
+              SizedBox(
+                width: 32,
+                child: IconButton(
+                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  color: colors.textMuted,
+                  tooltip: job.isQueued ? 'Cancel' : 'Stop',
                   onPressed: () =>
-                      ref.read(jobsControllerProvider.notifier).remove(job.id),
+                      ref.read(jobsControllerProvider.notifier).stop(job.id),
                 ),
-              ],
-            ),
-        ],
+              )
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (job.canRetry)
+                    IconButton(
+                      icon: const Icon(Icons.replay, size: 16),
+                      color: colors.textMuted,
+                      tooltip: 'Retry',
+                      onPressed: () =>
+                          ref.read(transferServiceProvider).retry(job.id),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 16),
+                    color: colors.textFaint,
+                    tooltip: 'Dismiss',
+                    onPressed: () => ref
+                        .read(jobsControllerProvider.notifier)
+                        .remove(job.id),
+                  ),
+                ],
+              ),
+          ];
+          final type = _TypeLabel(type: job.type, colors: colors);
+          return narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        type,
+                        const Spacer(),
+                        if (job.isRunning) ...[
+                          speed,
+                          const SizedBox(width: Space.x3),
+                        ],
+                        ...state,
+                      ],
+                    ),
+                    const SizedBox(height: Space.x2),
+                    about,
+                  ],
+                )
+              : Row(
+                  children: [
+                    type,
+                    const SizedBox(width: Space.x3),
+                    Expanded(child: about),
+                    const SizedBox(width: Space.x4),
+                    speed,
+                    const SizedBox(width: Space.x3),
+                    ...state,
+                  ],
+                );
+        },
       ),
     );
   }

@@ -127,6 +127,10 @@ extension PaneHistory on BrowserController {
   /// everything that offers to try again after one does here too.
   void stop() {
     if (_s.columns case final view?) return view.stop();
+    if (_s.paging != null) {
+      stopBigFolder();
+      return;
+    }
     final tree = _s.state.tree;
     if (!_s.state.isListing) return;
     _s
@@ -135,6 +139,7 @@ extension PaneHistory on BrowserController {
     _set(
       _s.state.copyWith(
         loading: false,
+        clearListingCount: true,
         error: _s.state.loading && _s.state.entries.isEmpty
             ? kListingStopped
             : null,

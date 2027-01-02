@@ -12,7 +12,6 @@ import '../scan_from_desktop_sheet.dart';
 import 'mac_icons.dart';
 import 'mac_menu.dart';
 import 'mac_menus.dart';
-import 'mac_style.dart';
 import 'mac_touch_form.dart';
 import 'mac_touch_select.dart';
 
@@ -21,15 +20,7 @@ final macSettingsPage = AppCommand(
   id: AppCommands.settings.id,
   label: AppCommands.settings.label,
   icon: AppCommands.settings.icon,
-  run: (s) {
-    final style = MacStyle.of(s.context);
-    showSettingsPage(
-      s.context,
-      background: style.content,
-      bar: style.toolbar,
-      text: style.name,
-    );
-  },
+  run: (s) => showSettingsPage(s.context),
 );
 
 /// Takes remotes over from a computer that shows them as a QR code.
@@ -55,7 +46,11 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.encryptRemote,
           AppCommands.addLocation,
         ],
-        [AppCommands.newTab, AppCommands.splitView],
+        [
+          AppCommands.newTab,
+          AppCommands.splitView,
+          AppCommands.splitOrientation,
+        ],
         [_everything],
         [macSettingsPage],
       ]
@@ -83,6 +78,7 @@ List<List<AppCommand>> macCompactMore(CommandScope s) => s.remote == null
           AppCommands.searchSubfolders,
           AppCommands.newTab,
           AppCommands.splitView,
+          AppCommands.splitOrientation,
         ],
         [_everything],
       ];

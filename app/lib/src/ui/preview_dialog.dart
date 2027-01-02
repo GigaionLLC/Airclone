@@ -25,6 +25,7 @@ import 'preview_bytes.dart';
 import 'preview_failure.dart';
 import 'theme/tokens.dart';
 import 'zoomable_network_image.dart';
+import '../state/mime_types.dart';
 
 /// Largest text/markdown payload we fetch + render inline. Anything beyond this
 /// is truncated (with a note) so a stray multi-megabyte log never freezes the UI.
@@ -783,7 +784,10 @@ class _UnsupportedBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    final mime = file.mimeType.isEmpty ? 'unknown type' : file.mimeType;
+    final known = mimeTypeOf(file);
+    final mime = known == 'application/octet-stream' && file.mimeType.isEmpty
+        ? 'unknown type'
+        : known;
     return _Message(
       icon: Icons.visibility_off_outlined,
       title: 'No preview available',

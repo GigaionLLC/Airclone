@@ -24,7 +24,6 @@ const _layouts = {
   AppLayout.explorer: Skin.windows,
   AppLayout.mac: Skin.macos,
   AppLayout.linux: Skin.gnome,
-  AppLayout.airclone: Skin.airclone,
 };
 
 Remote _r(String name, String type, [String folder = '']) =>

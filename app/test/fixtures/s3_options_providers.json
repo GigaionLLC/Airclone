@@ -1,0 +1,2286 @@
+{
+ "source": "rclone config providers for s3 + per-version --dump headers provider quirks, four pinned versions",
+ "versions": {
+  "1.73.5": {
+   "options": {
+    "access_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_acl": {
+     "default": "",
+     "type": "string"
+    },
+    "chunk_size": {
+     "default": "5Mi",
+     "type": "SizeSuffix"
+    },
+    "copy_cutoff": {
+     "default": "4.656Gi",
+     "type": "SizeSuffix"
+    },
+    "decompress": {
+     "default": "false",
+     "type": "bool"
+    },
+    "description": {
+     "default": "",
+     "type": "string"
+    },
+    "directory_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "directory_markers": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_checksum": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_http2": {
+     "default": "false",
+     "type": "bool"
+    },
+    "download_url": {
+     "default": "",
+     "type": "string"
+    },
+    "encoding": {
+     "default": "Slash,InvalidUtf8,Dot",
+     "type": "Encoding"
+    },
+    "endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "env_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "force_path_style": {
+     "default": "true",
+     "type": "bool"
+    },
+    "ibm_api_key": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_resource_instance_id": {
+     "default": "",
+     "type": "string"
+    },
+    "leave_parts_on_error": {
+     "default": "false",
+     "type": "bool"
+    },
+    "list_chunk": {
+     "default": "1000",
+     "type": "int"
+    },
+    "list_url_encode": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "list_version": {
+     "default": "0",
+     "type": "int"
+    },
+    "location_constraint": {
+     "default": "",
+     "type": "string"
+    },
+    "max_upload_parts": {
+     "default": "10000",
+     "type": "int"
+    },
+    "memory_pool_flush_time": {
+     "default": "1m0s",
+     "type": "Duration"
+    },
+    "memory_pool_use_mmap": {
+     "default": "false",
+     "type": "bool"
+    },
+    "might_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "no_check_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head_object": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_system_metadata": {
+     "default": "false",
+     "type": "bool"
+    },
+    "profile": {
+     "default": "",
+     "type": "string"
+    },
+    "provider": {
+     "default": "",
+     "type": "string"
+    },
+    "region": {
+     "default": "",
+     "type": "string"
+    },
+    "requester_pays": {
+     "default": "false",
+     "type": "bool"
+    },
+    "role_arn": {
+     "default": "",
+     "type": "string"
+    },
+    "role_external_id": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_duration": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_name": {
+     "default": "",
+     "type": "string"
+    },
+    "sdk_log_mode": {
+     "default": "Off",
+     "type": "Bits"
+    },
+    "secret_access_key": {
+     "default": "",
+     "type": "string"
+    },
+    "server_side_encryption": {
+     "default": "",
+     "type": "string"
+    },
+    "session_token": {
+     "default": "",
+     "type": "string"
+    },
+    "shared_credentials_file": {
+     "default": "",
+     "type": "string"
+    },
+    "sign_accept_encoding": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "sse_customer_algorithm": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_base64": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_md5": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_kms_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "storage_class": {
+     "default": "",
+     "type": "string"
+    },
+    "sts_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "upload_concurrency": {
+     "default": "4",
+     "type": "int"
+    },
+    "upload_cutoff": {
+     "default": "200Mi",
+     "type": "SizeSuffix"
+    },
+    "use_accelerate_endpoint": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_accept_encoding_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_already_exists": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_arn_region": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_data_integrity_protections": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_dual_stack": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_multipart_etag": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_multipart_uploads": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_presigned_request": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_unsigned_payload": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_x_id": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "v2_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "version_at": {
+     "default": "off",
+     "type": "Time"
+    },
+    "version_deleted": {
+     "default": "false",
+     "type": "bool"
+    },
+    "versions": {
+     "default": "false",
+     "type": "bool"
+    }
+   },
+   "providers": {
+    "AWS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Alibaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ArvanCloud": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "BizflyCloud": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Ceph": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "ChinaMobile": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Cloudflare": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Cubbit": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "DigitalOcean": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Dreamhost": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Exaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FileLu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FlashBlade": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "GCS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Hetzner": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HuaweiOBS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "IBMCOS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "IDrive": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "IONOS": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Intercolo": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Leviia": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Liara": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Linode": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "LyveCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Magalu": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Mega": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Minio": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Netease": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "OVHcloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Other": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Outscale": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Petabox": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Qiniu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Rabata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "RackCorp": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Rclone": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Scaleway": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SeaweedFS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Selectel": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Servercore": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SpectraLogic": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "StackPath": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Storj": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Synology": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "TencentCOS": {
+     "listUrlEncode": true,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "Wasabi": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Zata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    }
+   }
+  },
+  "1.74.4": {
+   "options": {
+    "access_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_object_lock_enabled": {
+     "default": "false",
+     "type": "bool"
+    },
+    "bypass_governance_retention": {
+     "default": "false",
+     "type": "bool"
+    },
+    "chunk_size": {
+     "default": "5Mi",
+     "type": "SizeSuffix"
+    },
+    "copy_cutoff": {
+     "default": "4.656Gi",
+     "type": "SizeSuffix"
+    },
+    "decompress": {
+     "default": "false",
+     "type": "bool"
+    },
+    "description": {
+     "default": "",
+     "type": "string"
+    },
+    "directory_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "directory_markers": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_checksum": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_http2": {
+     "default": "false",
+     "type": "bool"
+    },
+    "download_url": {
+     "default": "",
+     "type": "string"
+    },
+    "encoding": {
+     "default": "Slash,InvalidUtf8,Dot",
+     "type": "Encoding"
+    },
+    "endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "env_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "force_path_style": {
+     "default": "true",
+     "type": "bool"
+    },
+    "ibm_api_key": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_iam_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_resource_instance_id": {
+     "default": "",
+     "type": "string"
+    },
+    "leave_parts_on_error": {
+     "default": "false",
+     "type": "bool"
+    },
+    "list_chunk": {
+     "default": "1000",
+     "type": "int"
+    },
+    "list_url_encode": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "list_version": {
+     "default": "0",
+     "type": "int"
+    },
+    "list_versions_oldest_first": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "location_constraint": {
+     "default": "",
+     "type": "string"
+    },
+    "max_upload_parts": {
+     "default": "10000",
+     "type": "int"
+    },
+    "memory_pool_flush_time": {
+     "default": "1m0s",
+     "type": "Duration"
+    },
+    "memory_pool_use_mmap": {
+     "default": "false",
+     "type": "bool"
+    },
+    "might_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "no_check_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head_object": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_system_metadata": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_legal_hold_status": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_mode": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_retain_until_date": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_set_after_upload": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_supported": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "profile": {
+     "default": "",
+     "type": "string"
+    },
+    "provider": {
+     "default": "",
+     "type": "string"
+    },
+    "region": {
+     "default": "",
+     "type": "string"
+    },
+    "requester_pays": {
+     "default": "false",
+     "type": "bool"
+    },
+    "role_arn": {
+     "default": "",
+     "type": "string"
+    },
+    "role_external_id": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_duration": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_name": {
+     "default": "",
+     "type": "string"
+    },
+    "sdk_log_mode": {
+     "default": "Off",
+     "type": "Bits"
+    },
+    "secret_access_key": {
+     "default": "",
+     "type": "string"
+    },
+    "server_side_encryption": {
+     "default": "",
+     "type": "string"
+    },
+    "session_token": {
+     "default": "",
+     "type": "string"
+    },
+    "shared_credentials_file": {
+     "default": "",
+     "type": "string"
+    },
+    "sign_accept_encoding": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "sse_customer_algorithm": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_base64": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_md5": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_kms_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "storage_class": {
+     "default": "",
+     "type": "string"
+    },
+    "sts_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "upload_concurrency": {
+     "default": "4",
+     "type": "int"
+    },
+    "upload_cutoff": {
+     "default": "200Mi",
+     "type": "SizeSuffix"
+    },
+    "use_accelerate_endpoint": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_accept_encoding_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_already_exists": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_arn_region": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_data_integrity_protections": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_dual_stack": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_multipart_etag": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_multipart_uploads": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_presigned_request": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_unsigned_payload": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_x_id": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "v2_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "version_at": {
+     "default": "off",
+     "type": "Time"
+    },
+    "version_deleted": {
+     "default": "false",
+     "type": "bool"
+    },
+    "versions": {
+     "default": "false",
+     "type": "bool"
+    }
+   },
+   "providers": {
+    "AWS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Alibaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ArvanCloud": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "BizflyCloud": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Ceph": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "ChinaMobile": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Cloudflare": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Cubbit": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "DigitalOcean": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Dreamhost": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Exaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Fastly": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FileLu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FlashBlade": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "GCS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HCP": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Hetzner": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HuaweiOBS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "IBMCOS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "IDrive": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "IONOS": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "ImpossibleCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Intercolo": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Leviia": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Liara": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Linode": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "LyveCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Magalu": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Mega": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Minio": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Netease": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "OVHcloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Other": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Outscale": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Petabox": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Qiniu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Rabata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "RackCorp": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Rclone": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Scaleway": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SeaweedFS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Selectel": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Servercore": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SpectraLogic": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Storj": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Synology": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "TencentCOS": {
+     "listUrlEncode": true,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "US3": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Wasabi": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Zadara": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Zata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    }
+   }
+  },
+  "1.75.2": {
+   "options": {
+    "access_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_object_lock_enabled": {
+     "default": "false",
+     "type": "bool"
+    },
+    "bypass_governance_retention": {
+     "default": "false",
+     "type": "bool"
+    },
+    "chunk_size": {
+     "default": "5Mi",
+     "type": "SizeSuffix"
+    },
+    "copy_cutoff": {
+     "default": "4.656Gi",
+     "type": "SizeSuffix"
+    },
+    "decompress": {
+     "default": "false",
+     "type": "bool"
+    },
+    "description": {
+     "default": "",
+     "type": "string"
+    },
+    "directory_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "directory_markers": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_checksum": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_http2": {
+     "default": "false",
+     "type": "bool"
+    },
+    "download_url": {
+     "default": "",
+     "type": "string"
+    },
+    "encoding": {
+     "default": "Slash,InvalidUtf8,Dot",
+     "type": "Encoding"
+    },
+    "endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "env_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "force_path_style": {
+     "default": "true",
+     "type": "bool"
+    },
+    "ibm_api_key": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_iam_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_resource_instance_id": {
+     "default": "",
+     "type": "string"
+    },
+    "leave_parts_on_error": {
+     "default": "false",
+     "type": "bool"
+    },
+    "list_chunk": {
+     "default": "1000",
+     "type": "int"
+    },
+    "list_url_encode": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "list_version": {
+     "default": "0",
+     "type": "int"
+    },
+    "list_versions_oldest_first": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "location_constraint": {
+     "default": "",
+     "type": "string"
+    },
+    "max_upload_parts": {
+     "default": "10000",
+     "type": "int"
+    },
+    "memory_pool_flush_time": {
+     "default": "1m0s",
+     "type": "Duration"
+    },
+    "memory_pool_use_mmap": {
+     "default": "false",
+     "type": "bool"
+    },
+    "might_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "no_check_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head_object": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_system_metadata": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_legal_hold_status": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_mode": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_retain_until_date": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_set_after_upload": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_supported": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "profile": {
+     "default": "",
+     "type": "string"
+    },
+    "provider": {
+     "default": "",
+     "type": "string"
+    },
+    "region": {
+     "default": "",
+     "type": "string"
+    },
+    "requester_pays": {
+     "default": "false",
+     "type": "bool"
+    },
+    "role_arn": {
+     "default": "",
+     "type": "string"
+    },
+    "role_external_id": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_duration": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_name": {
+     "default": "",
+     "type": "string"
+    },
+    "sdk_log_mode": {
+     "default": "Off",
+     "type": "Bits"
+    },
+    "secret_access_key": {
+     "default": "",
+     "type": "string"
+    },
+    "server_side_encryption": {
+     "default": "",
+     "type": "string"
+    },
+    "session_token": {
+     "default": "",
+     "type": "string"
+    },
+    "shared_credentials_file": {
+     "default": "",
+     "type": "string"
+    },
+    "sign_accept_encoding": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "sse_customer_algorithm": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_base64": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_md5": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_kms_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "storage_class": {
+     "default": "",
+     "type": "string"
+    },
+    "sts_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "upload_concurrency": {
+     "default": "4",
+     "type": "int"
+    },
+    "upload_cutoff": {
+     "default": "200Mi",
+     "type": "SizeSuffix"
+    },
+    "use_accelerate_endpoint": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_accept_encoding_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_already_exists": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_arn_region": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_data_integrity_protections": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_dual_stack": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_multipart_etag": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_multipart_uploads": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_presigned_request": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_unsigned_payload": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_x_id": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "v2_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "version_at": {
+     "default": "off",
+     "type": "Time"
+    },
+    "version_deleted": {
+     "default": "false",
+     "type": "bool"
+    },
+    "versions": {
+     "default": "false",
+     "type": "bool"
+    }
+   },
+   "providers": {
+    "AWS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Alibaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ArvanCloud": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "BizflyCloud": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Ceph": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "ChinaMobile": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Cloudflare": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Cubbit": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "DigitalOcean": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Dreamhost": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Exaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Fastly": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FileLu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FlashBlade": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "GCS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HCP": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Hetzner": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HuaweiOBS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "IBMCOS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "IDrive": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "IONOS": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "ImpossibleCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Intercolo": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Leviia": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Liara": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Linode": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "LyveCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Magalu": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Mega": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Minio": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Netease": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "OVHcloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Other": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Outscale": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Petabox": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Qiniu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Rabata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "RackCorp": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Rclone": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Scaleway": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Scality": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "SeaweedFS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Selectel": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Servercore": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SpectraLogic": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Storj": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Synology": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "TencentCOS": {
+     "listUrlEncode": true,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "US3": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Wasabi": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Zadara": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Zata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ZeroServices": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    }
+   }
+  },
+  "1.76.1": {
+   "options": {
+    "access_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_acl": {
+     "default": "",
+     "type": "string"
+    },
+    "bucket_object_lock_enabled": {
+     "default": "false",
+     "type": "bool"
+    },
+    "bypass_governance_retention": {
+     "default": "false",
+     "type": "bool"
+    },
+    "chunk_size": {
+     "default": "5Mi",
+     "type": "SizeSuffix"
+    },
+    "copy_cutoff": {
+     "default": "4.656Gi",
+     "type": "SizeSuffix"
+    },
+    "decompress": {
+     "default": "false",
+     "type": "bool"
+    },
+    "description": {
+     "default": "",
+     "type": "string"
+    },
+    "directory_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "directory_markers": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_checksum": {
+     "default": "false",
+     "type": "bool"
+    },
+    "disable_http2": {
+     "default": "false",
+     "type": "bool"
+    },
+    "download_url": {
+     "default": "",
+     "type": "string"
+    },
+    "encoding": {
+     "default": "Slash,InvalidUtf8,Dot",
+     "type": "Encoding"
+    },
+    "endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "env_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "force_path_style": {
+     "default": "true",
+     "type": "bool"
+    },
+    "ibm_api_key": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_iam_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "ibm_resource_instance_id": {
+     "default": "",
+     "type": "string"
+    },
+    "leave_parts_on_error": {
+     "default": "false",
+     "type": "bool"
+    },
+    "list_chunk": {
+     "default": "1000",
+     "type": "int"
+    },
+    "list_url_encode": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "list_version": {
+     "default": "0",
+     "type": "int"
+    },
+    "list_versions_oldest_first": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "location_constraint": {
+     "default": "",
+     "type": "string"
+    },
+    "max_upload_parts": {
+     "default": "10000",
+     "type": "int"
+    },
+    "memory_pool_flush_time": {
+     "default": "1m0s",
+     "type": "Duration"
+    },
+    "memory_pool_use_mmap": {
+     "default": "false",
+     "type": "bool"
+    },
+    "might_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "no_check_bucket": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_head_object": {
+     "default": "false",
+     "type": "bool"
+    },
+    "no_system_metadata": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_legal_hold_status": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_mode": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_retain_until_date": {
+     "default": "",
+     "type": "string"
+    },
+    "object_lock_set_after_upload": {
+     "default": "false",
+     "type": "bool"
+    },
+    "object_lock_supported": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "profile": {
+     "default": "",
+     "type": "string"
+    },
+    "provider": {
+     "default": "",
+     "type": "string"
+    },
+    "region": {
+     "default": "",
+     "type": "string"
+    },
+    "requester_pays": {
+     "default": "false",
+     "type": "bool"
+    },
+    "role_arn": {
+     "default": "",
+     "type": "string"
+    },
+    "role_external_id": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_duration": {
+     "default": "",
+     "type": "string"
+    },
+    "role_session_name": {
+     "default": "",
+     "type": "string"
+    },
+    "sdk_log_mode": {
+     "default": "Off",
+     "type": "Bits"
+    },
+    "secret_access_key": {
+     "default": "",
+     "type": "string"
+    },
+    "server_side_encryption": {
+     "default": "",
+     "type": "string"
+    },
+    "session_token": {
+     "default": "",
+     "type": "string"
+    },
+    "shared_credentials_file": {
+     "default": "",
+     "type": "string"
+    },
+    "sign_accept_encoding": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "sse_customer_algorithm": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_base64": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_customer_key_md5": {
+     "default": "",
+     "type": "string"
+    },
+    "sse_kms_key_id": {
+     "default": "",
+     "type": "string"
+    },
+    "storage_class": {
+     "default": "",
+     "type": "string"
+    },
+    "sts_endpoint": {
+     "default": "",
+     "type": "string"
+    },
+    "upload_concurrency": {
+     "default": "4",
+     "type": "int"
+    },
+    "upload_cutoff": {
+     "default": "200Mi",
+     "type": "SizeSuffix"
+    },
+    "use_accelerate_endpoint": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_accept_encoding_gzip": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_already_exists": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_arn_region": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_data_integrity_protections": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_dual_stack": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_multipart_etag": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_multipart_uploads": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_presigned_request": {
+     "default": "false",
+     "type": "bool"
+    },
+    "use_unsigned_payload": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "use_x_id": {
+     "default": "unset",
+     "type": "Tristate"
+    },
+    "v2_auth": {
+     "default": "false",
+     "type": "bool"
+    },
+    "version_at": {
+     "default": "off",
+     "type": "Time"
+    },
+    "version_deleted": {
+     "default": "false",
+     "type": "bool"
+    },
+    "versions": {
+     "default": "false",
+     "type": "bool"
+    }
+   },
+   "providers": {
+    "AWS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Alibaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ArvanCloud": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Autonomys": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "BizflyCloud": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Cellar": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Ceph": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "ChinaMobile": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Cloudflare": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Cubbit": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "DigitalOcean": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Dreamhost": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Exaba": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Fastly": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FileLu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "FlashBlade": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "GCS": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HCP": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Hetzner": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "HuaweiOBS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "IBMCOS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "IDrive": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "IONOS": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "ImpossibleCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Infomaniak": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Intercolo": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Leviia": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Liara": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Linode": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "LyveCloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Magalu": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Mega": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Minio": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Neon": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Netease": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "OVHcloud": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Other": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Outscale": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Petabox": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Qiniu": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Rabata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "RackCorp": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Rclone": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "RelAix": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Scaleway": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Scality": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "SeaweedFS": {
+     "listUrlEncode": false,
+     "listVersion": 1,
+     "pathStyle": true
+    },
+    "Selectel": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Servercore": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "SpectraLogic": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Storj": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Synology": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "TencentCOS": {
+     "listUrlEncode": true,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "US3": {
+     "listUrlEncode": true,
+     "listVersion": 1,
+     "pathStyle": false
+    },
+    "Wasabi": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "Zadara": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": true
+    },
+    "Zata": {
+     "listUrlEncode": true,
+     "listVersion": 2,
+     "pathStyle": false
+    },
+    "ZeroServices": {
+     "listUrlEncode": false,
+     "listVersion": 2,
+     "pathStyle": true
+    }
+   }
+  }
+ }
+}

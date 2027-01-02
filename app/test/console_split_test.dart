@@ -25,7 +25,7 @@ void main() {
   double dock(WidgetTester t) => t.getSize(find.byType(JobsDock)).height;
   SidesFit fit(Shell shell) => shell.container.read(sidePanesProvider).sides;
 
-  for (final look in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final look in ['explorer', 'mac', 'linux']) {
     group(look, () {
       for (final size in const [
         Size(1280, 688),
@@ -93,8 +93,8 @@ void main() {
       'they are', (t) async {
     final shell = await pumpConsole(
       t,
-      'airclone',
-      size: const Size(760, 560),
+      'linux',
+      size: const Size(760, 480),
       textScale: 1,
     );
     await shell.keys(_K.keyS, ctrl: true, shift: true);

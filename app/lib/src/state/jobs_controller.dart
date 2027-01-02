@@ -83,6 +83,7 @@ class JobsController extends Notifier<List<Job>> {
     if (_holdsSlot(_jobs[at])) _slots--;
     if (_holdsSlot(job)) _slots++;
     _jobs[at] = job;
+    if (job.isFinished) _ends.remove(job.id)?.complete(job);
     _changed();
   }
 
@@ -154,6 +155,34 @@ class JobsController extends Notifier<List<Job>> {
   void whenTerminal(int id, void Function(Job) finished) =>
       _terminal[id] = finished;
 
+  /// Who waits for a job to be over, by its id. See [endOf].
+  final _ends = <int, Completer<Job?>>{};
+
+  /// The job [id] as it is when its present attempt is first over, or null when
+  /// it is removed before that. Ask while it runs: the row can be cleared, or
+  /// reset for a retry, as soon as it has ended. While it stays, it can still be
+  /// corrected ([wasDone]).
+  Future<Job?> endOf(int id) {
+    final job = jobOf(id);
+    if (job == null || job.isFinished) return Future.value(job);
+    return (_ends[id] ??= Completer<Job?>()).future;
+  }
+
+  final _looks = <int, Future<void>>{};
+
+  /// A stopped job's row can still be corrected ([wasDone]) until [look] is over.
+  void lookingInto(int id, Future<void> look) {
+    _looks[id] = look;
+    unawaited(
+      look.whenComplete(() {
+        if (identical(_looks[id], look)) _looks.remove(id);
+      }),
+    );
+  }
+
+  /// Over when a Stop has nothing more to correct in the row of job [id].
+  Future<void> lookedInto(int id) => _looks[id] ?? Future.value();
+
   /// Jobs whose cancel hook is running.
   final Set<int> _stopping = {};
 
@@ -208,7 +237,6 @@ class JobsController extends Notifier<List<Job>> {
   /// error, null after a success, and returns the one the job ends with.
   void onEnded(int jobId, Future<String?> Function(String? error) finish) {
     _finishing[jobId] = finish;
-    update(jobId, settles: true);
   }
 
   /// What to add when the engine goes away in the middle of job [jobId].
@@ -363,7 +391,6 @@ class JobsController extends Notifier<List<Job>> {
     List<TransferItem>? transferring,
     int? work,
     int? looked,
-    bool? settles,
   }) {
     final job = jobOf(id);
     if (job == null) return;
@@ -381,7 +408,6 @@ class JobsController extends Notifier<List<Job>> {
         transferring: transferring,
         work: work,
         looked: looked,
-        settles: settles,
       ),
     );
   }
@@ -418,6 +444,7 @@ class JobsController extends Notifier<List<Job>> {
 
   /// Drops a single job from the list (also un-queues it if pending).
   void remove(int id) {
+    _ends.remove(id)?.complete(null);
     _finishing.remove(id);
     _runs.remove(id);
     _sent.remove(id);

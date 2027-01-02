@@ -145,6 +145,19 @@ void main() {
       expect(message, isNot(contains('connection')));
     });
 
+    test('a too large file says so, not that it did not match', () {
+      final message = const UpdateFailed(UpdateRefusal.tooLarge).message;
+      expect(message, contains('far larger'));
+      expect(message, contains('stopped and deleted'));
+      expect(
+        message,
+        contains(
+          'Nothing was installed. Download it from the release page instead.',
+        ),
+      );
+      expect(message, isNot(contains("didn't match")));
+    });
+
     /// Every failure has to say something a person can act on; an enum value
     /// reaching a dialog is a bug.
     test('every refusal has a message', () {

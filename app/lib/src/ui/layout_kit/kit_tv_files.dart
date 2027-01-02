@@ -29,6 +29,8 @@ import '../folder_size_cell.dart';
 import '../pane_drag.dart' show joinPath;
 import 'folder_failed.dart' show folderFailureReason, kEditRemote;
 import 'service_name.dart';
+import '../big_folder_notice.dart';
+import '../big_folder_scroll.dart';
 import '../listing_notices.dart';
 import '../engine_gate.dart' show StorageAccessHint;
 import '../pane_search_box.dart';
@@ -475,8 +477,14 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
                   ),
                 ?quickConnectBar(context, ref, s.remote),
                 if (s.isStale) staleListingBar(context, ref, _pane, s),
+                if (!s.search.inSubfolders) BigFolderNotice(pane: _pane),
               ],
-              Expanded(child: _rows.isEmpty ? _nothing(s) : _list(s)),
+              Expanded(
+                child: BigFolderScroll(
+                  pane: _pane,
+                  child: _rows.isEmpty ? _nothing(s) : _list(s),
+                ),
+              ),
               if (s.filter.trim().isNotEmpty && !s.search.inSubfolders)
                 SearchSubfoldersRow(
                   query: s.filter,
@@ -578,7 +586,8 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
     final wait = results
         ? s.search.status == SearchScanStatus.scanning
         : s.loading;
-    final empty = !results && !filtered && !wait;
+    final partial = !results && s.isBigFolderIncomplete;
+    final empty = !results && !filtered && !wait && !partial;
     // "Empty" would be false over a crypt remote with the wrong key.
     final hidden = empty && s.hiddenUndecryptable > 0;
     final text = wait
@@ -586,7 +595,9 @@ class _KitTvFilesState extends ConsumerState<KitTvFiles> {
         : results && !filtered
         ? 'Type what to look for'
         : filtered
-        ? 'No matches'
+        ? (partial ? 'No loaded files match' : 'No matches')
+        : partial
+        ? 'No loaded files to show'
         : hidden
         ? 'Nothing here can be read'
         : '${emptyFolderText(s.leftOutIn(s.path))} OK shows what you can do.';

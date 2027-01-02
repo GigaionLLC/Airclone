@@ -110,7 +110,12 @@ Future<int> _run(List<String> args) async {
     return kWebUiExitCannotStart;
   }
 
-  _announce(options, creds, envPath);
+  _announce(
+    options,
+    creds,
+    envPath,
+    container.read(engineControllerProvider).version,
+  );
 
   // Stop cleanly on Ctrl-C and on the TERM a service manager sends, so the
   // engine child is not orphaned. (SIGTERM is not deliverable on Windows;
@@ -149,11 +154,13 @@ void _announce(
   WebUiOptions options,
   WebUiCredentialResult creds,
   String envPath,
+  String? engineVersion,
 ) {
   stdout
     ..writeln('')
     ..writeln('  Airclone Web UI')
-    ..writeln('  ${options.displayUrl}');
+    ..writeln('  ${options.displayUrl}')
+    ..writeln('  Engine: ${engineVersion ?? 'unknown'}');
   if (!options.isLoopback) {
     stdout.writeln(
       '  Listening on ${options.bindAddress} — reachable from the network.',

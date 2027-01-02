@@ -1,15 +1,22 @@
+import 'dart:io';
+
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
+import 'package:airclone/src/state/paste_flow.dart';
 import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+
+import 'support/fake_s3.dart';
+
+class _RealHttpOverrides extends HttpOverrides {}
 
 /// Returns a canned recursive-free listing for the destination folder and
 /// records any transfer RPCs (so we can assert none run on cancel).
@@ -19,12 +26,18 @@ import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 class _FakeClient implements RcloneClient {
   _FakeClient({this.listThrows = false, this.listAnswersNothing = false});
 
+  Map<String, dynamic>? s3Config;
+  String statPath = 'sub/dup.txt';
+
   final bool listThrows;
 
   /// A 200 with no `list` key in it — what an engine can answer instead of
   /// throwing, and what must NOT read as "the folder is empty" here.
   final bool listAnswersNothing;
   final transfers = <String>[];
+  int listCalls = 0;
+  int statCalls = 0;
+  final statPaths = <String>[];
 
   Map<String, dynamic>? target = {
     'Name': 'dup.txt',
@@ -40,10 +53,14 @@ class _FakeClient implements RcloneClient {
     String method, [
     Map<String, dynamic>? params,
   ]) async {
+    if (method == 'config/get') return s3Config ?? const {};
     if (method == 'operations/stat') {
-      return {'item': params?['remote'] == 'sub/dup.txt' ? target : null};
+      statCalls++;
+      statPaths.add('${params?['remote']}');
+      return {'item': params?['remote'] == statPath ? target : null};
     }
     if (method == 'operations/list') {
+      listCalls++;
       if (listThrows) throw StateError('destination unreadable');
       if (listAnswersNothing) return const {};
       return {
@@ -445,4 +462,200 @@ void main() {
     expect(find.textContaining("Couldn't check"), findsNothing);
     expect(client.transfers, hasLength(1));
   });
+
+  testWidgets('partial destination checks only the names involved', (
+    tester,
+  ) async {
+    final savedHttp = HttpOverrides.current;
+    HttpOverrides.global = _RealHttpOverrides();
+    addTearDown(() => HttpOverrides.global = savedHttp);
+    final fake = FakeS3();
+    await tester.runAsync(fake.start);
+    addTearDown(fake.close);
+    fake.put('b', 'sub/dup.txt', [1]);
+    final client = _FakeClient()
+      ..s3Config = {
+        'type': 's3',
+        'provider': 'Other',
+        'endpoint': fake.endpoint,
+        'access_key_id': 'AKIAIOSFODNN7EXAMPLE',
+        'secret_access_key': 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        'region': 'us-east-1',
+        'force_path_style': 'true',
+        'list_version': '2',
+      }
+      ..statPath = 'b/sub/dup.txt';
+    const s3Remote = Remote(name: 's3test', type: 's3', fs: 's3test:');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Consumer(
+            builder: (ctx, ref, _) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => transferNamesIntoFolder(
+                  ctx,
+                  ref,
+                  srcRemote: s3Remote,
+                  srcParentPath: 'b/from',
+                  names: const ['dup.txt', 'other.txt'],
+                  destRemote: s3Remote,
+                  destPath: 'b/sub',
+                  type: JobType.copy,
+                  destinationPartial: true,
+                ),
+                child: const Text('copy partial'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('copy partial'));
+    Future<void> waitUntil(bool Function() done) async {
+      final sw = Stopwatch()..start();
+      while (!done() && sw.elapsed < const Duration(seconds: 10)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    await waitUntil(
+      () => find
+          .text('1 of 2 already exists in the destination')
+          .evaluate()
+          .isNotEmpty,
+    );
+    expect(
+      find.text('1 of 2 already exists in the destination'),
+      findsOneWidget,
+    );
+    expect(client.listCalls, 0);
+    expect(fake.queries, isNotEmpty);
+    for (final q in fake.queries) {
+      final prefix = q.queryParameters['prefix'] ?? '';
+      expect(
+        prefix.startsWith('sub/') || prefix.startsWith('from/'),
+        isTrue,
+        reason: prefix,
+      );
+      expect(prefix, isNot(anyOf('sub/', 'from/')));
+      expect(q.queryParameters['max-keys'], '1');
+    }
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(client.transfers, isEmpty);
+  });
+
+  test('a failed partial destination name check fails closed', () async {
+    final saved = HttpOverrides.current;
+    HttpOverrides.global = _RealHttpOverrides();
+    addTearDown(() => HttpOverrides.global = saved);
+    final fake = FakeS3();
+    await fake.start();
+    addTearDown(fake.close);
+    fake.put('b', 'sub/x.txt', [1]);
+    fake.intercept = (r, bucket, key) async {
+      r.response
+        ..statusCode = 403
+        ..headers.contentType = ContentType('application', 'xml')
+        ..write('<Error><Code>AccessDenied</Code></Error>');
+      return true;
+    };
+    final client = _FakeClient()
+      ..s3Config = {
+        'type': 's3',
+        'provider': 'Other',
+        'endpoint': fake.endpoint,
+        'access_key_id': 'AKIAIOSFODNN7EXAMPLE',
+        'secret_access_key': 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        'region': 'us-east-1',
+        'force_path_style': 'true',
+        'list_version': '2',
+      };
+    final container = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+      ],
+    );
+    addTearDown(container.dispose);
+    const s3Remote = Remote(name: 's3test', type: 's3', fs: 's3test:');
+    final dest = await Destination.read(
+      container.read,
+      s3Remote,
+      'b/sub',
+      partial: true,
+      names: const ['x.txt'],
+    );
+    expect(dest, isNull);
+    expect(client.listCalls, 0);
+    expect(client.statCalls, 0);
+    expect(fake.requests, isNotEmpty);
+  });
+
+  testWidgets(
+    'partial missing pager and unsafe names fail closed with plain text',
+    (tester) async {
+      final client = _FakeClient();
+      const s3Remote = Remote(name: 's3test', type: 's3', fs: 's3test:');
+      Future<void> pumpAction(String label, String name) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey(label),
+            overrides: [
+              engineControllerProvider.overrideWith(() => _FakeEngine(client)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: Consumer(
+                builder: (ctx, ref, _) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => transferNamesIntoFolder(
+                      ctx,
+                      ref,
+                      srcRemote: s3Remote,
+                      srcParentPath: 'b/from',
+                      names: [name],
+                      destRemote: s3Remote,
+                      destPath: 'b/sub',
+                      type: JobType.copy,
+                      destinationPartial: true,
+                    ),
+                    child: Text(label),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      // No pager (config/get says nothing): the destination is refused.
+      await pumpAction('no pager', 'fresh.txt');
+      await tester.tap(find.text('no pager'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining("Couldn't check the destination"),
+        findsOneWidget,
+      );
+      expect(client.listCalls, 0);
+      expect(client.transfers, isEmpty);
+
+      // Unsafe name: plain message before any request.
+      await pumpAction('unsafe', 'bad\u201Bx');
+      await tester.tap(find.text('unsafe'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cannot be used as a name'), findsOneWidget);
+      expect(client.listCalls, 0);
+      expect(client.statCalls, 0);
+      expect(client.transfers, isEmpty);
+    },
+  );
 }

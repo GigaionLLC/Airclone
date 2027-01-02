@@ -1,0 +1,42 @@
+Airclone puts all your clouds in one file manager, next to the files on your device. Open Google Drive, OneDrive, Dropbox, Amazon S3, your own server and many others, more than 70 storage services in all, and copy files from one to another. It looks and works like the file manager you know from your computer, and it runs on your own phone, tablet or TV.
+
+PICK THE STYLE YOU KNOW
+You choose a style the first time you open Airclone. You can change it any time in Settings.
+• Windows Style, in the manner of Windows Explorer
+• macOS Style, in the manner of the Mac
+• Linux Style, in the manner of the GNOME desktop
+Each one has its own form for phones, tablets and Android TV, and a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
+
+BACK UP YOUR PHOTOS
+Choose a cloud, and Airclone copies your camera roll there by itself, in the background. It uses Wi-Fi only unless you change that, and you decide whether videos go along. It only copies: nothing on your phone is moved or deleted. Android decides the exact moment, so a backup can start a little late.
+
+WHAT YOU CAN DO
+• Copy and move files from one cloud to another. Transfers go on while you use other apps, and you see progress, speed and time left. The files go through your device, so use Wi-Fi for large ones.
+• Look before you download. Pictures, PDFs, videos and music open inside Airclone, and photos and videos show as small pictures in the list.
+• Back up a folder. Choose what, where and how often. When a file has changed, the version before it is kept too.
+• Keep two folders the same. This is called sync. It also deletes what the other folder doesn't have, so Airclone warns you first and offers a trial run that changes nothing.
+• Encrypt files and their names before they are uploaded, so that they can't be read without your password.
+• Pack and unpack archives such as .zip.
+• Open a file in another app, or share it.
+• Open two folders side by side on a tablet with a wide enough screen.
+
+CAREFUL WITH YOUR FILES
+When you paste a file and one with that name is already there, you choose: skip it, replace it, or keep both. Airclone asks before it deletes, because it cannot bring a file back.
+
+YOUR FILES STAY YOURS
+There is no Airclone account, no advertising and no tracking. Your files go directly between your device and the clouds you use, never through us, and your sign-ins stay on your device.
+
+ABOUT THE FILE ACCESS PERMISSION
+Airclone asks for access to all files so that it can show the storage of your device and back up your photos and the folders you choose. You can browse your clouds without it.
+
+GOOD TO KNOW ABOUT GOOGLE DRIVE
+From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
+
+BUILT ON RCLONE
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is included, so there is nothing else to install, and you don't need to know any commands. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+
+HELP
+The user guide is on our website: https://airclone.app/guide/
+
+Airclone is open-source software (AGPLv3). Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft, Apple, the GNOME project or the companies whose clouds it opens.

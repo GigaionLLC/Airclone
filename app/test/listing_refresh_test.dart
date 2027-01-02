@@ -6,10 +6,11 @@ import 'package:airclone/src/state/clipboard_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/listing_error.dart';
 import 'package:airclone/src/state/reconnect.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
-import 'package:airclone/src/ui/column_header.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
+import 'package:airclone/src/ui/commands/entry_target.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area_details.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // flutter_test's binding also defines `EnginePhase`; hide it so ours wins.
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/shell_harness.dart';
 
 /// Holds every folder listing until the test answers it.
 class _HeldClient implements RcloneClient {
@@ -66,6 +69,42 @@ class _FakeEngine extends EngineController {
   final RcloneClient _client;
   @override
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
+}
+
+/// Holds listings for the full shell used by the menu test.
+class _HeldShell extends ShellClient {
+  final asked = <({String path, Completer<Map<String, dynamic>> reply})>[];
+  Object? lastOpt;
+
+  Completer<Map<String, dynamic>> _open(String path) =>
+      asked.lastWhere((a) => a.path == path && !a.reply.isCompleted).reply;
+
+  void answer(String path, List<String> names) => _open(path).complete({
+    'list': [
+      for (final n in names)
+        {
+          'Name': n.replaceAll('/', ''),
+          'Path': n.replaceAll('/', ''),
+          'IsDir': n.endsWith('/'),
+          'Size': 1,
+        },
+    ],
+  });
+
+  void fail(String path, String message) =>
+      _open(path).completeError(RcloneException('operations/list', message));
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) {
+    if (method != 'operations/list') return super.rpc(method, params);
+    lastOpt = params?['opt'];
+    final reply = Completer<Map<String, dynamic>>();
+    asked.add((path: params?['remote'] as String? ?? '', reply: reply));
+    return reply.future;
+  }
 }
 
 const _remote = Remote(name: 'gd', type: 'drive', fs: 'gd:');
@@ -276,11 +315,8 @@ void main() {
     });
   });
 
-  group('pane', () {
-    Future<(BrowserController, _HeldClient, ProviderContainer)> show(
-      WidgetTester tester, {
-      double width = 800,
-    }) async {
+  group('pane (Windows Style)', () {
+    Future<(BrowserController, _HeldClient)> show(WidgetTester tester) async {
       final (container, ctrl, client) = _setUp();
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -288,12 +324,10 @@ void main() {
           child: MaterialApp(
             theme: AppTheme.light(),
             home: Scaffold(
-              body: Align(
-                alignment: Alignment.topLeft,
-                child: SizedBox(
-                  width: width,
-                  child: const BrowserPane(index: 0, showToolbar: false),
-                ),
+              body: ExplorerFileArea(
+                pane: 0,
+                onItemMenu: (EntryLoc _, Offset _) {},
+                onFolderMenu: (Offset _) {},
               ),
             ),
           ),
@@ -301,36 +335,48 @@ void main() {
       );
       unawaited(ctrl.open(_remote));
       await tester.pump();
-      return (ctrl, client, container);
+      return (ctrl, client);
     }
 
+    // A shell client for the menu at the end: it holds and answers listings
+    // just as the plain [RcloneClient] above does.
     final names = [for (var i = 100; i < 200; i++) 'f$i.txt'];
 
     testWidgets('the header and the rows stay put during a refresh', (
       tester,
     ) async {
-      final (ctrl, client, container) = await show(tester);
+      final (ctrl, client) = await show(tester);
       client.answer('', names);
       await tester.pump();
-      container.read(paneScrollProvider(0)).jumpTo(1000);
+      final scroll = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ExplorerFileArea),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      scroll.jumpTo(1000);
       await tester.pump();
       final row = find.textContaining('.txt').first;
       final before = tester.getTopLeft(row);
 
       unawaited(ctrl.refresh());
       await tester.pump();
-      expect(find.byType(ColumnHeader), findsOneWidget);
+      expect(find.byType(ExplorerDetailsHeader), findsOneWidget);
       expect(tester.getTopLeft(row), before);
 
       client.fail('', _offline);
       await tester.pump();
-      expect(find.byType(ColumnHeader), findsOneWidget);
-      expect(container.read(paneScrollProvider(0)).offset, 1000);
+      expect(find.byType(ExplorerDetailsHeader), findsOneWidget);
+      expect(scroll.pixels, 1000);
     });
 
     testWidgets('a failed refresh shows a bar over the rows; Try again '
         'clears it', (tester) async {
-      final (ctrl, client, _) = await show(tester);
+      final (ctrl, client) = await show(tester);
       client.answer('', ['a.txt']);
       await tester.pump();
       unawaited(ctrl.refresh());
@@ -354,7 +400,11 @@ void main() {
     testWidgets('the bar offers Sign in again, and fits a phone', (
       tester,
     ) async {
-      final (ctrl, client, _) = await show(tester, width: 360);
+      final (ctrl, client) = await show(tester);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
       client.answer('', ['a.txt']);
       await tester.pump();
       unawaited(ctrl.refresh());
@@ -369,10 +419,9 @@ void main() {
     testWidgets('a failed first load is the full error, with Try again', (
       tester,
     ) async {
-      final (_, client, _) = await show(tester);
+      final (_, client) = await show(tester);
       client.fail('', _signedOut);
       await tester.pump();
-      expect(find.byType(ColumnHeader), findsNothing);
       expect(find.textContaining('may be out of date'), findsNothing);
       expect(find.text('Sign in again'), findsOneWidget);
       await tester.tap(find.text('Try again'));
@@ -385,21 +434,21 @@ void main() {
     testWidgets('a folder that is gone shows the error, not old rows', (
       tester,
     ) async {
-      final (ctrl, client, _) = await show(tester);
+      final (ctrl, client) = await show(tester);
       client.answer('', ['a.txt']);
       await tester.pump();
       unawaited(ctrl.refresh());
       client.fail('', _gone);
       await tester.pump();
       expect(find.text('a.txt'), findsNothing);
-      expect(find.textContaining('directory not found'), findsOneWidget);
+      expect(find.textContaining('It is not there any more'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
     });
 
     testWidgets('Try again keeps the focus, so a remote can press it again', (
       tester,
     ) async {
-      final (ctrl, client, _) = await show(tester);
+      final (ctrl, client) = await show(tester);
       client.answer('', ['a.txt']);
       await tester.pump();
       unawaited(ctrl.refresh());
@@ -419,29 +468,44 @@ void main() {
 
     testWidgets('pasting from the menu over out-of-date rows lists the folder '
         'before it writes', (tester) async {
-      final (ctrl, client, container) = await show(tester);
+      final client = _HeldShell();
+      final shell = await pumpShell(
+        tester,
+        open: null,
+        client: client,
+        prefs: const {
+          'layout_desktop': 'explorer',
+          'show_experimental_layouts': true,
+        },
+      );
+      final ctrl = shell.pane(0);
+      unawaited(ctrl.open(_remote));
+      await tester.pump();
       client.answer('', ['a.txt']);
       await tester.pump();
       unawaited(ctrl.refresh());
       client.fail('', _offline);
       await tester.pump();
-      container.read(clipboardControllerProvider.notifier).copy(
+      shell.container.read(clipboardControllerProvider.notifier).copy(
         const Remote(name: 'x', type: 'drive', fs: 'x:'),
         '',
         const [RcloneFile(name: 'new.txt', path: 'new.txt', isDir: false)],
       );
       final before = client.asked.length;
-      await tester.tapAt(const Offset(400, 500), buttons: kSecondaryButton);
+      await tester.tapAt(
+        tester.getBottomLeft(find.byType(ExplorerFileArea)) +
+            const Offset(80, -20),
+        buttons: kSecondaryButton,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Paste'));
       await tester.pumpAndSettle();
       expect(client.asked.length, before + 1);
-      // Only names are needed, and times cost a request per file on some.
       expect(client.lastOpt, containsPair('noModTime', true));
-      // It turned up while the pane could not see the folder.
       client.answer('', ['a.txt', 'new.txt']);
       await tester.pumpAndSettle();
       expect(find.textContaining('already exist'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 }

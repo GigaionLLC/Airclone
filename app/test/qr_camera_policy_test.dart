@@ -1,11 +1,15 @@
 import 'package:airclone/src/state/build_flavor.dart';
+import 'package:airclone/src/ui/scan_from_desktop_sheet.dart';
+import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Which devices may offer a live QR scan, for importing a config by camera.
 ///
 /// This used to be "is it a desktop?", on the reasoning that a computer has no
-/// camera. A MacBook has one, and `mobile_scanner` ships a macOS implementation
-/// to drive it, so the rule is now about what can actually be reached rather
+/// camera. A MacBook has one, and the camera plugin has a macOS implementation
+/// to drive it (packages/camera_desktop_macos), so the rule is now about what can actually be reached rather
 /// than about form factor.
 ///
 /// The two exclusions are the interesting part, and both are easy to
@@ -56,5 +60,56 @@ void main() {
       isFalse,
       reason: 'a television has no camera whatever else is true of it',
     );
+  });
+
+  test('without a camera the hint names the file way, never a picture', () {
+    final computer = qrCameraUnavailableText(web: false, tv: false);
+    final tv = qrCameraUnavailableText(web: false, tv: true);
+    final web = qrCameraUnavailableText(web: true, tv: false);
+    for (final text in [computer, tv, web]) {
+      expect(text, isNot(matches(RegExp('picture|image|photo|screenshot'))));
+    }
+    for (final text in [computer, tv]) {
+      expect(text, contains('"Export File Config" on the other device'));
+      expect(text, contains('use "Import File Config"'));
+      expect(text, contains('"Export QR Config"'));
+    }
+    expect(computer, isNot(contains('TV')));
+    expect(tv, contains('A TV needs a file manager app'));
+    // A browser cannot import: the way there is the app on the computer.
+    expect(web, contains('can\'t scan a QR or import a config file'));
+    expect(
+      web,
+      contains('"Import File Config" in the Airclone app on the computer'),
+    );
+    expect(web, contains('"Export QR Config"'));
+  });
+
+  testWidgets('on a computer, importing by QR opens no scanner and says why', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => importConfigByQr(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('QR import needs a camera'), findsOneWidget);
+    expect(
+      find.text(qrCameraUnavailableText(web: false, tv: false)),
+      findsOneWidget,
+    );
+    expect(find.text('Scan the QR'), findsNothing);
   });
 }

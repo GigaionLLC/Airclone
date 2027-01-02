@@ -202,7 +202,7 @@ abstract class KitTvMenus {
   List<KitMenuEntry> sides(CommandScope s) => s.split
       ? [
           ...rows(s, [
-            [AppCommands.splitView],
+            [AppCommands.splitView, AppCommands.splitOrientation],
           ]),
           row(
             style.words.closeSide,

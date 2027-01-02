@@ -288,6 +288,8 @@ void main() {
 
   testWidgets('two sides have a path each, and share the rest', (t) async {
     final shell = await pumpMac(t, dual: true);
+    shell.set(activePaneProvider, 0);
+    await t.pumpAndSettle();
     expect(find.byType(MacPathBar), findsNWidgets(2));
     expect(inside(MacPathBar, 'work'), findsOneWidget);
     expect(inside(MacPathBar, 'box'), findsOneWidget);

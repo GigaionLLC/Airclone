@@ -25,7 +25,6 @@ const _folder = String.fromEnvironment('CONSOLE_SHOTS');
 const _wanted = _folder != '';
 
 const _looks = {
-  'airclone': 'airclone-style',
   'explorer': 'windows-style',
   'mac': 'macos-style',
   'linux': 'linux-style',

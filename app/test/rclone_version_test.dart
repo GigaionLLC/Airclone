@@ -39,7 +39,8 @@ void main() {
     expect(RcloneEngine.compareRcloneVersions('v1.76.1-DEV', '1.76.1'), 0);
     expect(RcloneVersion.parse('v1.76.1-DEV')!.isBeta, isFalse);
     expect(RcloneEngine.meetsMinRclone('v1.73.5-DEV'), isTrue);
-    expect(RcloneEngine.meetsSecureRclone('v1.75.1-DEV'), isTrue);
+    expect(RcloneEngine.meetsSecureRclone('v1.75.1-DEV'), isFalse);
+    expect(RcloneEngine.meetsSecureRclone('v1.76.1-DEV'), isTrue);
   });
 
   test('a beta of the oldest version that will do is too old', () {

@@ -19,6 +19,9 @@ Claims that must not come back:
 - **A history of versions.** A folder backup keeps one older version of a file (`.replaced`), not all.
 - **"Encrypted" thumbnails.** Without a config password the key comes from the name of
   the remote, which `cache_crypto.dart` itself calls obfuscation only.
+- **Four rclone versions inside the Play app.** The base app carries the current one; Google
+  Play delivers each older version as an on-demand module when the user chooses it. Say that
+  you can choose the version, not that all four are installed.
 
 Before sending a changed text, check Play Console → **Data safety** against the copy: the app reads
 the camera roll and copies it to storage the user chose. The form belongs to
@@ -55,6 +58,7 @@ You choose a style the first time you open Airclone. You can change it any time 
 • macOS Style, in the manner of the Mac
 • Linux Style, in the manner of the GNOME desktop
 Each one has its own form for phones, tablets and Android TV, and a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 BACK UP YOUR PHOTOS
 Choose a cloud, and Airclone copies your camera roll there by itself, in the background. It uses Wi-Fi only unless you change that, and you decide whether videos go along. It only copies: nothing on your phone is moved or deleted. Android decides the exact moment, so a backup can start a little late.
@@ -82,7 +86,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is included, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is included, so there is nothing else to install, and you don't need to know any commands. You can choose the version of rclone that Airclone uses in Settings; older ones are downloaded when you choose. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 HELP
 The user guide is on our website: https://airclone.app/guide/

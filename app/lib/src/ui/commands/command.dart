@@ -269,6 +269,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(previewPaneVisibleProvider)
     ..watch(pathBarVisibleProvider)
     ..watch(statusBarVisibleProvider)
+    ..watch(paneSplitOrientationProvider)
     ..watch(sidePanesProvider)
     ..watch(jobsDockExpandedProvider);
 }
@@ -397,7 +398,15 @@ class AppCommand {
     ...{'thumbnailsOff', 'thumbnailsNever'},
     // Parts of the window
     ...{'navPane', 'details', 'previewPane', 'pathBar', 'statusBar'},
-    ...{'splitView', 'transfersPanel', 'showTransfers'},
+    ...{
+      'splitView',
+      'splitOrientation',
+      'splitAdaptive',
+      'splitSideBySide',
+      'splitStacked',
+      'transfersPanel',
+      'showTransfers',
+    },
     // Tabs
     ...{'newTab', 'duplicateTab', 'closeTab', 'closeOtherTabs'},
     ...{'closeTabsRight', 'reopenTab', 'nextTab', 'previousTab'},

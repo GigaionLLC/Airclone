@@ -14,11 +14,81 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../../rclone/engine_versions.dart';
+import '../../rclone/rclone_version.dart';
 import '../../state/add_remote_controller.dart';
+import '../../state/engine_controller.dart';
 import '../../state/reconnect.dart';
+import '../settings_screen.dart';
 import '../theme/tokens.dart';
 import '../tv.dart' show TvFirst;
 import 'fields.dart';
+
+/// What to tell a browser sign-in on an in-process engine older than 1.75,
+/// before it starts.
+String browserSignInEngineTooOldText(String runningVersion) {
+  final current = shortRcloneVersion(runningVersion);
+  final newer = shortRcloneVersion(older1EngineVersion.version);
+  return 'rclone $current cannot open a sign-in page inside Airclone. Choose '
+      'rclone $newer or newer in Settings > Engine, add this cloud, then you '
+      'can go back.';
+}
+
+/// The warning shown before a browser sign-in that this running engine cannot
+/// finish, with a button to Settings > Engine.
+class SignInEngineTooOldNote extends ConsumerWidget {
+  const SignInEngineTooOldNote({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AircloneTheme.of(context);
+    final state = ref.watch(addRemoteControllerProvider);
+    final engine = ref.watch(engineControllerProvider);
+    if (!providerUsesBrowserSignIn(state.provider) ||
+        !inProcessCannotShowBrowserSignIn(
+          mode: engine.mode,
+          version: engine.version,
+        )) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      padding: const EdgeInsets.all(Space.x3),
+      decoration: BoxDecoration(
+        color: c.warningBg,
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 16, color: c.warning),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: Text(
+                  browserSignInEngineTooOldText(engine.version!),
+                  key: const ValueKey('signin-engine-too-old'),
+                  style: TextStyle(color: c.text, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.x2),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('signin-engine-settings'),
+              onPressed: () => openSettingsAtEngine(context),
+              icon: const Icon(Icons.settings_outlined, size: 15),
+              label: const Text('Settings > Engine'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The screen that starts a sign-in: a name, one button, and a way out.
 class SignInStart extends ConsumerWidget {
@@ -31,6 +101,13 @@ class SignInStart extends ConsumerWidget {
     final ctrl = ref.read(addRemoteControllerProvider.notifier);
     final label = state.providerLabel;
     final apple = providerUsesCodeSignIn(state.provider);
+    final engine = ref.watch(engineControllerProvider);
+    final engineTooOld =
+        providerUsesBrowserSignIn(state.provider) &&
+        inProcessCannotShowBrowserSignIn(
+          mode: engine.mode,
+          version: engine.version,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,6 +144,10 @@ class SignInStart extends ConsumerWidget {
                                 'browser.'),
                 style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
+              if (engineTooOld) ...[
+                const SizedBox(height: Space.x3),
+                const SignInEngineTooOldNote(),
+              ],
               if (apple) ...[
                 const SizedBox(height: Space.x4),
                 Container(
@@ -119,7 +200,9 @@ class SignInStart extends ConsumerWidget {
           child: TvFirst(
             child: FilledButton.icon(
               key: const ValueKey('sign-in-primary'),
-              onPressed: () => ctrl.signIn(SignInMethod.thisDevice),
+              onPressed: engineTooOld
+                  ? null
+                  : () => ctrl.signIn(SignInMethod.thisDevice),
               icon: const Icon(Icons.lock_open_outlined, size: 18),
               label: Text(apple ? 'Send a code' : 'Sign in with $label'),
             ),
@@ -368,6 +451,13 @@ Future<void> showOtherWays(BuildContext context, WidgetRef ref) async {
   final ctrl = ref.read(addRemoteControllerProvider.notifier);
   final state = ref.read(addRemoteControllerProvider);
   final url = state.authUrl;
+  final engine = ref.read(engineControllerProvider);
+  final cannotShowLink =
+      providerUsesBrowserSignIn(state.provider) &&
+      inProcessCannotShowBrowserSignIn(
+        mode: engine.mode,
+        version: engine.version,
+      );
 
   await showModalBottomSheet<void>(
     context: context,
@@ -392,19 +482,20 @@ Future<void> showOtherWays(BuildContext context, WidgetRef ref) async {
               ),
             ),
             const SizedBox(height: Space.x4),
-            _Way(
-              icon: Icons.link,
-              title: 'Show me the link',
-              body:
-                  'Sign in from another browser. The link only works where '
-                  'port $kOAuthPort on THIS device is reachable — another '
-                  'window here, or an SSH tunnel.',
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                if (url == null) ctrl.signIn(SignInMethod.showLink);
-              },
-            ),
-            if (url != null) ...[
+            if (!cannotShowLink)
+              _Way(
+                icon: Icons.link,
+                title: 'Show me the link',
+                body:
+                    'Sign in from another browser. The link only works where '
+                    'port $kOAuthPort on THIS device is reachable — another '
+                    'window here, or an SSH tunnel.',
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  if (url == null) ctrl.signIn(SignInMethod.showLink);
+                },
+              ),
+            if (url != null && !cannotShowLink) ...[
               const SizedBox(height: Space.x3),
               CopyRow(text: url.toString(), label: 'Copy link'),
               const SizedBox(height: Space.x2),

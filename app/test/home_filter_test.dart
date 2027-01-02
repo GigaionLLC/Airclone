@@ -1,83 +1,89 @@
-import 'package:airclone/src/rclone/models/remote.dart';
+/// The start page's filter: Ctrl+F focuses the search field of the start page,
+/// and typing narrows the places on it across its groups. The old Home filter
+/// test, moved to the remaining styles' start pages (Linux Style's All
+/// locations has no search field: see `linux_typing_test.dart`).
+library;
+
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/browser_controller.dart';
-import 'package:airclone/src/state/local_locations.dart';
-import 'package:airclone/src/state/remotes_provider.dart';
-import 'package:airclone/src/ui/home_view.dart';
-import 'package:airclone/src/ui/theme/app_theme.dart';
+import 'package:airclone/src/ui/explorer/explorer_this_pc.dart';
+import 'package:airclone/src/ui/mac/mac_start_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The Home start page grew a filter field so Ctrl+F works there too (before, the
-/// filter box only existed once a remote was open, so Ctrl+F was a no-op on Home).
-/// The crux is that the field binds the SAME FocusNode the Ctrl+F shortcut targets
-/// (paneFilterFocusProvider(activePane)), and that typing narrows the tiles.
+import 'support/shell_harness.dart';
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    final container = ProviderContainer(
-      overrides: [
-        remotesProvider.overrideWith(
-          (ref) => [
-            const Remote(name: 'gdrive', type: 'drive', fs: 'gdrive:'),
-            const Remote(name: 's3backup', type: 's3', fs: 's3backup:'),
-          ],
-        ),
-        drivesProvider.overrideWithValue(const <LocalLocation>[]),
-      ],
+  for (final (layout, page) in [
+    (AppLayout.explorer, ExplorerThisPc),
+    if (AppLayout.mac.isInBuild) (AppLayout.mac, MacStartPage),
+  ]) {
+    Future<Shell> pump(WidgetTester t) => pumpShell(
+      t,
+      open: null,
+      size: const Size(1100, 800),
+      prefs: {'layout_desktop': layout.name, 'show_experimental_layouts': true},
     );
-    addTearDown(container.dispose);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: Scaffold(body: HomeView(index: 0, onOpen: (_, _) {})),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    return container;
+
+    testWidgets('${layout.name}: Ctrl+F focus lands on the start-page filter', (
+      t,
+    ) async {
+      final shell = await pump(t);
+      final c = shell.container;
+      final node = c.read(paneFilterFocusProvider(0));
+      node.requestFocus();
+      await t.pumpAndSettle();
+      final field = find.byWidgetPredicate(
+        (w) => w is EditableText && w.focusNode == node,
+      );
+      expect(field, findsOneWidget);
+      expect(node.hasFocus, isTrue);
+    }, variant: shellPlatform);
+
+    testWidgets('${layout.name}: typing filters the places across sections', (
+      t,
+    ) async {
+      final shell = await pump(t);
+      final c = shell.container;
+      final onPage = find.descendant(
+        of: find.byType(page),
+        matching: find.text('work'),
+      );
+      expect(onPage, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(page), matching: find.text('box')),
+        findsOneWidget,
+      );
+      final node = c.read(paneFilterFocusProvider(0));
+      node.requestFocus();
+      await t.pumpAndSettle();
+      final field = find.byWidgetPredicate(
+        (w) => w is EditableText && w.focusNode == node,
+      );
+      await t.enterText(field, 'wor');
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(page), matching: find.text('work')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(page), matching: find.text('box')),
+        findsNothing,
+      );
+
+      await t.enterText(field, 'zzz-nope');
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(page), matching: find.text('work')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: find.byType(page), matching: find.text('box')),
+        findsNothing,
+      );
+    }, variant: shellPlatform);
   }
-
-  testWidgets('Ctrl+F focus node lands on the Home filter field', (
-    tester,
-  ) async {
-    final container = await pump(tester);
-    final node = container.read(paneFilterFocusProvider(0));
-
-    // The single filter field binds the shared Ctrl+F node.
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.focusNode, same(node));
-
-    // Requesting focus on that node (what the Ctrl+F shortcut does) focuses it.
-    node.requestFocus();
-    await tester.pump();
-    expect(node.hasFocus, isTrue);
-  });
-
-  testWidgets('typing in the Home filter narrows tiles across sections', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.text('gdrive'), findsOneWidget);
-    expect(find.text('s3backup'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'gdr');
-    await tester.pumpAndSettle();
-    expect(find.text('gdrive'), findsOneWidget);
-    expect(find.text('s3backup'), findsNothing);
-
-    // A no-match query shows the empty hint and hides "Add a remote".
-    await tester.enterText(find.byType(TextField), 'zzz-nope');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('No matches'), findsOneWidget);
-    expect(find.text('Add a remote'), findsNothing);
-  });
 }

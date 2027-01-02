@@ -1,0 +1,11 @@
+Airclone 1.5.0
+
+• Choose your rclone version in Settings; all four are included.
+• Very large S3 folders load in parts.
+• Backups keep every replaced version.
+• Clean up old versions, 500 at a time.
+• Edit keeps a saved task's folders.
+• Copy, Move and Sync take single files.
+• New: "Keep file details".
+• The Web UI can export your config.
+• Three looks: Windows, macOS and Linux Style. The old Airclone look is gone; if you used it, you get Windows Style. Other settings stay.

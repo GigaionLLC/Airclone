@@ -50,6 +50,7 @@ abstract final class CommandMenus {
       AppCommands.serve,
     ],
     [
+      AppCommands.splitOrientation,
       AppCommands.savedTasks,
       AppCommands.backupWizard,
       AppCommands.bandwidth,
@@ -148,7 +149,12 @@ abstract final class CommandMenus {
 
   /// Right-click on a tab.
   static final tab = [
-    [AppCommands.newTab, AppCommands.splitView, AppCommands.duplicateTab],
+    [
+      AppCommands.newTab,
+      AppCommands.splitView,
+      AppCommands.splitOrientation,
+      AppCommands.duplicateTab,
+    ],
     [
       AppCommands.closeTab,
       AppCommands.closeOtherTabs,

@@ -23,6 +23,8 @@ const _color = Color(0xFF123456);
 
 final _spec = LayoutSpec(
   keys: linuxKeys,
+  pageColors: (_) =>
+      (background: Colors.white, bar: Colors.white, text: Colors.black),
   shell: () => LayoutPage(
     child: Align(
       alignment: Alignment.topCenter,
@@ -80,17 +82,18 @@ void main() {
     final app = ProviderScope.containerOf(home);
     expect(app.read(titleBarLookProvider).color(home), _color);
 
-    // Another layout has the ordinary bar back.
+    // Another layout keeps the bar, drawn the way that layout says.
     await app
         .read(savedLayoutsProvider.notifier)
-        .set(DeviceForm.desktop, AppLayout.airclone);
+        .set(DeviceForm.desktop, AppLayout.explorer);
     await settle();
+    expect(app.read(titleBarLookProvider).color(home), isNot(_color));
     expect(
       [
         for (final c in calls)
           if (c.method == 'setTitleBar') c.arguments,
       ],
-      [true, false],
+      [true],
     );
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());

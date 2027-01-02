@@ -145,7 +145,10 @@ jobs:
 
       - name: Build librclone (the only legal engine in a sandboxed build)
         working-directory: .
-        run: bash dev/desktop/build-librclone.sh
+        run: |
+          set -euo pipefail
+          bash dev/desktop/build-librclone.sh
+          bash dev/desktop/build-librclone-older.sh
 
       - run: flutter config --enable-macos-desktop
       - run: flutter pub get
@@ -307,8 +310,20 @@ jobs:
           test -d "$APP"
           test -f macos/librclone/librclone.dylib
           mkdir -p "$APP/Contents/Frameworks"
-          cp macos/librclone/librclone.dylib "$APP/Contents/Frameworks/librclone.dylib"
-          lipo -info "$APP/Contents/Frameworks/librclone.dylib"
+          cp macos/librclone/librclone*.dylib "$APP/Contents/Frameworks/"
+          for f in "$APP/Contents/Frameworks"/librclone*.dylib; do
+            lipo -info "$f"
+          done
+          bash ../dev/macos/check-engines.sh "$APP"
+          # dSYMs for every engine library, kept in the archive's dSYMs folder
+          # beside the app's own. Older ones come from build-librclone-older.sh;
+          # the current one is made here.
+          DSYMS="$RUNNER_TEMP/Airclone.xcarchive/dSYMs"
+          mkdir -p "$DSYMS"
+          cp -R macos/librclone/dSYMs/. "$DSYMS/"
+          dsymutil "$APP/Contents/Frameworks/librclone.dylib" \
+            -o "$DSYMS/librclone.dylib.dSYM"
+          ls -d "$DSYMS"/librclone*.dSYM
           # Prefer "3rd Party Mac Developer Application" - the identity a Mac
           # App Store build is actually signed with, and the one inside the
           # provisioning profile. This grep previously matched only
@@ -386,6 +401,7 @@ jobs:
           <dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>export</string>
+            <key>uploadSymbols</key><true/>
             <key>signingStyle</key><string>manual</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingCertificate</key><string>3rd Party Mac Developer Application</string>
@@ -413,6 +429,13 @@ jobs:
         with:
           name: mas-package
           path: ${{ runner.temp }}/export/*.pkg
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mas-dsyms
+          path: ${{ runner.temp }}/Airclone.xcarchive/dSYMs
           if-no-files-found: warn
 
       - name: Ask Apple whether it would accept the package

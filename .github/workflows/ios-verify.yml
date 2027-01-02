@@ -1,24 +1,13 @@
 name: iOS (simulator verify)
 
-# Builds Airclone for the iOS SIMULATOR with librclone statically linked, then
-# RUNS it and reads the engine banner off the screen.
+# Builds Airclone for the iOS SIMULATOR with its engine frameworks
+# (dev/ios/build-librclone-ios.sh), then RUNS it and reads the engine banner off
+# the screen.
 #
-# Why this exists: librclone-ios.yml proved the ARCHIVE builds. It did not prove
-# the app LINKS against it or that dart:ffi can find the symbols at runtime -
-# and rclone's own author's warning ("until it tries to link it with the wrong
-# linker") was about exactly this step, not the archive. Three separate things
-# can fail here and only one of them shows up as a build error:
-#
-#   1. the link  - Go does NOT apply its //go:cgo_ldflag directives for
-#      c-archive, so CoreFoundation, Security and libresolv have to be named by
-#      the Xcode target or the link ends in undefined symbols;
-#   2. the strip - Release strips all symbols by default, which would delete the
-#      Go exports and leave dlsym with nothing (hence STRIP_STYLE=non-global);
-#   3. the runtime - DynamicLibrary.process() has to actually resolve
-#      RcloneInitialize/RcloneRPC/RcloneFinalize/RcloneFreeString.
-#
-# Only running the thing distinguishes those, so this job runs it. It submits
-# nothing and needs no Apple secret. See dev/plans/apple-appstore-plan.md C2.
+# A framework that builds is not yet one the app can open: it has to be in the
+# bundle, signed, and export the four symbols dart:ffi looks up. Only running the
+# thing shows all of that. It submits nothing and needs no Apple secret.
+# See dev/plans/apple-appstore-plan.md C2.
 
 on:
   workflow_dispatch:
@@ -41,9 +30,15 @@ on:
     paths:
       - 'packages/airclone_rc/lib/src/librclone_ffi.dart'
       - 'packages/airclone_rc/lib/src/librclone_ffi_io.dart'
+      - 'app/lib/src/rclone/bundled_engine_source.dart'
+      - 'app/lib/src/rclone/engine_version_source.dart'
       - 'app/ios/**'
       - 'dev/ios/**'
       - 'app/integration_test/sign_in_mechanism_test.dart'
+      - 'app/integration_test/qr_scanner_test.dart'
+      - 'app/lib/src/ui/scan_from_desktop_sheet.dart'
+      - 'packages/camera_avfoundation/**'
+      - 'dev/macos/check-camera-app.sh'
       - 'packages/airclone_rc/lib/src/oauth_flow.dart'
       - '.github/workflows/ios-verify.yml'
 
@@ -53,7 +48,7 @@ permissions:
 jobs:
   simulator-verify:
     runs-on: ${{ github.event_name != 'pull_request' && vars.IOS_RUNNER || 'macos-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
@@ -63,27 +58,8 @@ jobs:
         # $HOME, so there is no committed go.sum for the default lookup to key on.
         with: { go-version: 'stable', cache: false }
 
-      - name: Build librclone for iOS
+      - name: Build the engines for iOS
         run: bash dev/ios/build-librclone-ios.sh
-
-      - name: The archive must carry the symbols Dart will look up
-        # Cheap, and it localises a later failure: if these are missing here the
-        # problem is the Go build and nothing about Xcode is worth debugging.
-        # Checked PER ARCHITECTURE, because a fat archive missing one slice is
-        # exactly the failure that produced a green link and an empty binary.
-        run: |
-          set -euo pipefail
-          A=app/ios/librclone/simulator/librclone.a
-          test -f "$A"
-          lipo -info "$A"
-          for arch in arm64 x86_64; do
-            echo "-- $arch --"
-            for sym in RcloneInitialize RcloneFinalize RcloneRPC RcloneFreeString; do
-              [ "$(nm -arch "$arch" -g "$A" 2>/dev/null | grep -c " T _${sym}$")" -gt 0 ] \
-                || { echo "::error::_${sym} missing from the $arch simulator slice"; exit 1; }
-              echo "  _${sym} exported"
-            done
-          done
 
       - name: Boot a simulator
         id: sim
@@ -99,18 +75,6 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl list devices | grep "$UDID"
 
-      - name: What the Runner target will actually link with
-        # Answers "were the flags applied at all?" independently of anything the
-        # build does. A conditional OTHER_LDFLAGS that never matched, or a
-        # STRIP_STYLE that did not take, is invisible in a successful build.
-        working-directory: app
-        run: |
-          set -uo pipefail
-          flutter pub get > /dev/null
-          xcodebuild -showBuildSettings -workspace ios/Runner.xcworkspace \
-            -scheme Runner -configuration Debug -sdk iphonesimulator 2>/dev/null \
-            | grep -E ' (OTHER_LDFLAGS|STRIP_STYLE|ARCHS|SRCROOT) =' | sed 's/^ */  /'
-
       - name: Build the app for the simulator
         working-directory: app
         env:
@@ -122,87 +86,21 @@ jobs:
           # configuration whose STRIP_STYLE we care about. release exercises the
           # strip path, debug is faster and is the default for a first look.
           mkdir -p ../artifacts
-          # The full log is kept: "ld: warning: ignoring file ..., missing
-          # required architecture" is the ONLY trace a partially-linked archive
-          # leaves, and it scrolls past in a successful build.
           set +e
           flutter build ios --simulator "--${CONFIG}" -v > ../artifacts/ios-build.log 2>&1
           RC=$?
           set -e
-          echo "--- linker complaints about the engine archive ---"
-          grep -Ei 'librclone|force_load|ignoring file|missing required architecture' \
-            ../artifacts/ios-build.log | head -30 || echo "  (none)"
           tail -40 ../artifacts/ios-build.log
           exit "$RC"
 
-      - name: The linked binary must still export the Go symbols
-        # Two rules learned the hard way here:
-        #
-        #  - Scan the BUNDLE, not `Runner`. Xcode 16+ builds Debug with
-        #    ENABLE_DEBUG_DYLIB=YES, so the code lives in Runner.debug.dylib and
-        #    Runner is a launcher stub.
-        #  - Match the symbol with awk on the LAST field, not `grep " T _sym$"`.
-        #    nm's type letter is not something to hard-code: what matters is that
-        #    the name is there and its type is not U (undefined). Insisting on
-        #    exactly " T " reported four symbols missing from a binary that
-        #    demonstrably contained all four.
-        #
-        # And whatever the verdict, print the matching lines. Every wrong theory
-        # in this lane survived because a check reported a boolean instead of
-        # what it actually saw.
+      - name: The app holds one engine framework per version, and none itself
         working-directory: app
         run: |
-          # `set +e` explicitly. GitHub runs every `run:` block as `bash -e {0}`,
-          # so errexit is ALREADY ON and `set -uo pipefail` does not undo it.
-          # That has now aborted three separate diagnostics in this lane, each
-          # time on a `grep` that legitimately found nothing - which is exactly
-          # the case worth reporting.
-          set +e
           set -uo pipefail
-          CONFIG="${{ inputs.configuration || 'debug' }}"
           DIR="build/ios/iphonesimulator/Runner.app"
           test -d "$DIR" || DIR="$(find build/ios -name 'Runner.app' -maxdepth 4 | head -1)"
-          echo "app bundle: $DIR"
-
-          defined() {  # file, arch, symbol -> 0 when defined (type is not U)
-            nm -arch "$2" -g "$1" 2>/dev/null \
-              | awk -v s="_$3" '$NF==s && $(NF-1)!="U" {f=1} END{exit !f}'
-          }
-
-          HOST=""
-          for f in "$DIR"/Runner "$DIR"/*.dylib; do
-            [ -f "$f" ] || continue
-            echo "-- $f  ($(stat -f%z "$f") bytes, archs: $(lipo -archs "$f" 2>/dev/null)) --"
-            nm -g "$f" 2>/dev/null | grep -i rclone | sed 's/^/   /'
-            for a in $(lipo -archs "$f" 2>/dev/null); do
-              defined "$f" "$a" RcloneRPC && HOST="$f"
-            done
-          done
-
-          if [ -z "$HOST" ]; then
-            echo "::error::no Mach-O in the bundle defines _RcloneRPC ($CONFIG)"
-            echo "-- how the executable was linked --"
-            grep -oE '\-dead_strip|\-force_load [^ ]*librclone[^ ]*|\-u,_Rclone[A-Za-z]*' \
-              ../artifacts/ios-build.log | sort -u | sed 's/^/   /'
-            exit 1
-          fi
-          echo "the engine is linked into: $HOST"
-
-          MISSING=0
-          for arch in $(lipo -archs "$HOST"); do
-            echo "-- $arch --"
-            for sym in RcloneInitialize RcloneFinalize RcloneRPC RcloneFreeString; do
-              if defined "$HOST" "$arch" "$sym"; then
-                echo "  _${sym} defined"
-              else
-                echo "::error::_${sym} missing from the $arch slice of $HOST"
-                MISSING=1
-              fi
-            done
-          done
           echo "APP_DIR=$DIR" >> "$GITHUB_ENV"
-          exit "$MISSING"
-
+          bash ../dev/ios/check-engines.sh "$DIR"
 
       - name: Install and run it
         env:
@@ -258,6 +156,31 @@ jobs:
           else
             echo "::error::the sign-in mechanism FAILED on the iOS simulator (exit $CODE) - adding a cloud would not work on iOS"
             exit 1
+          fi
+
+      - name: The built app asks for the camera only
+        run: bash dev/macos/check-camera-app.sh "app/$APP_DIR"
+
+      - name: The QR scanner on the simulator
+        # The decoder that is linked in, fed by a stand-in camera; the real
+        # plugin where there is no camera, which is what a simulator is.
+        # simctl may not know "camera": then the runs that need it are left out.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        working-directory: app
+        run: |
+          set -uo pipefail
+          qr() { flutter test integration_test/qr_scanner_test.dart -d "$UDID" "$@"; }
+          if ! xcrun simctl privacy "$UDID" grant camera com.gigaionllc.airclone; then
+            echo "::notice::simctl cannot grant the camera here"
+          fi
+          qr || exit 1
+          if xcrun simctl privacy "$UDID" revoke camera com.gigaionllc.airclone; then
+            qr --dart-define=CAMERA_PERMISSION=revoked || exit 1
+          else
+            echo "::notice::simctl cannot refuse the camera here: not shown on a real plugin"
           fi
 
       - name: Report

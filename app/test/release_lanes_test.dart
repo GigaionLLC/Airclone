@@ -14,9 +14,13 @@ const _mac = 'AIRCLONE_MAS';
 const _macWeb = 'AIRCLONE_MAS_WEB';
 const _ios = 'AIRCLONE_IOS_STORE';
 
+/// The Android files of a release and the F-Droid recipe come with the older
+/// engines and offer the choice. A plain build from source does not.
+const _older = 'AIRCLONE_OLDER_ENGINES';
+
 /// The mark that the build in [command] has to have, or null for none.
 String? _markOf(String lane, String command) {
-  final forMac = lane.startsWith('mas-');
+  final forMac = lane.startsWith('mas-') || lane == 'engine-versions-proof.yml';
   return switch (command) {
     _ when command.contains('flutter build appbundle') => _play,
     _ when command.contains('flutter build ios --release') => _ios,
@@ -57,21 +61,35 @@ void main() {
         continue;
       }
       final mark = _markOf(lane, text);
+      final older =
+          lane == 'release.yml' &&
+          (text.contains('flutter build apk') ||
+              text.contains('flutter build appbundle'));
+      final wanted = [?mark, if (older) _older];
       expect(
         [for (final m in flag.allMatches(text)) (m[1], m[2])],
-        [if (mark != null) (mark, 'true')],
+        [for (final name in wanted) (name, 'true')],
         reason: '$lane: $text',
       );
-      if (mark != null) (found[mark] ??= []).add(lane);
+      for (final name in wanted) {
+        (found[name] ??= []).add(lane);
+      }
     }
     for (final lanes in found.values) {
       lanes.sort();
     }
     expect(found, {
       _play: ['release.yml'],
-      _ios: ['ios-release.yml', 'release.yml'],
-      _mac: ['mas-release.yml', 'mas-screenshots.yml', 'mas-verify.yml'],
+      _ios: ['engine-versions-proof.yml', 'ios-release.yml', 'release.yml'],
+      _mac: [
+        'engine-versions-proof.yml',
+        'mas-release.yml',
+        'mas-screenshots.yml',
+        'mas-verify.yml',
+      ],
       _macWeb: ['mas-release.yml'],
+      // Both APK builds and the bundle.
+      _older: ['release.yml', 'release.yml', 'release.yml'],
     });
   });
 
@@ -84,6 +102,6 @@ void main() {
           ).allMatches(f.readAsStringSync()))
             m[1],
     };
-    expect(known, {_play, _mac, _macWeb, _ios});
+    expect(known, {_play, _mac, _macWeb, _ios, _older});
   });
 }

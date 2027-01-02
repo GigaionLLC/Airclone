@@ -27,7 +27,7 @@ import '../../state/reconnect.dart';
 import '../../state/remote_features.dart';
 import '../../state/same_disk.dart';
 import '../../state/window_tabs.dart';
-import '../browser_pane.dart' show BrowserPane;
+import '../media_view.dart' show MediaView;
 import '../browser_transfer_actions.dart';
 import '../change_failure.dart';
 import '../commands/app_commands.dart';
@@ -41,6 +41,7 @@ import '../layout_kit/places.dart';
 import '../layout_kit/press_gate.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
+import '../big_folder_notice.dart';
 import '../listing_notices.dart';
 import '../native_drag.dart';
 import '../op_failure.dart';
@@ -66,6 +67,7 @@ import 'linux_search_results.dart';
 import 'linux_spec.dart' show linuxIconSteps;
 import 'linux_style.dart';
 import 'linux_touch.dart';
+import '../big_folder_scroll.dart';
 
 part 'linux_file_area_drag.dart';
 part 'linux_file_area_follow.dart';
@@ -448,8 +450,14 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
             final KitDropTarget(:remote, :path) = drop;
             final w = _window;
             return (
-              paths: (paths) =>
-                  uploadLocal(w.context, w.ref, paths, remote, path),
+              paths: (paths) => uploadLocal(
+                w.context,
+                w.ref,
+                paths,
+                remote,
+                path,
+                destinationPartial: s.isBigFolderIncomplete && path == s.path,
+              ),
               data: (file) =>
                   uploadDroppedBytes(w.context, w.ref, file, remote, path),
             );
@@ -469,7 +477,10 @@ class _LinuxFileAreaState extends ConsumerState<LinuxFileArea> {
                   onKeyEvent: _key,
                   // The item the keyboard is on says that it is.
                   includeSemantics: false,
-                  child: _isMedia(s) ? _media(s) : _files(s),
+                  child: BigFolderScroll(
+                    pane: _pane,
+                    child: _isMedia(s) ? _media(s) : _files(s),
+                  ),
                 ),
                 if ((_drop, _dropAt) case (final drop?, final at?))
                   Positioned.fill(child: _dropLabel(s, drop, at)),

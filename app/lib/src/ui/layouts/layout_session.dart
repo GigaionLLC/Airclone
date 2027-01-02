@@ -22,10 +22,15 @@ import 'layout_spec.dart';
 /// during a build, because it changes providers.
 void arrangeWindow(WidgetRef ref, AppLayout to) {
   final from = ref.read(arrangedLayoutProvider);
-  if (from == to) return;
-  final keepTabs = layoutSpec(from).windowTabs && layoutSpec(to).windowTabs;
-  layoutSpec(from).leave?.call(ref, keepTabs: keepTabs);
+  final alreadyArranged = ref.read(arrangedLayoutReadyProvider);
+  if (alreadyArranged && from == to) return;
+  final keepTabs =
+      alreadyArranged &&
+      layoutSpec(from).windowTabs &&
+      layoutSpec(to).windowTabs;
+  if (alreadyArranged) layoutSpec(from).leave?.call(ref, keepTabs: keepTabs);
   ref.read(arrangedLayoutProvider.notifier).state = to;
+  ref.read(arrangedLayoutReadyProvider.notifier).state = true;
   for (final pane in const [0, 1]) {
     ref
         .read(paneProvider(pane).notifier)

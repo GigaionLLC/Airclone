@@ -320,66 +320,68 @@ void main() {
       expect(a.order.last, 'Photo 10.txt');
     }, variant: _windows);
 
-    testWidgets('every view draws, and the classic view stays as it was', (
-      t,
-    ) async {
-      final a = await _pump(
-        t,
-        prefs: {
-          'view_memory_v1': jsonEncode({
-            'work': const ViewPref(
-              viewMode: 'grid',
-              sortKey: 'size',
-              ascending: false,
-              gridSize: 112,
-            ).toJson(),
-          }),
-        },
-        open: null,
-      );
-      a.container.read(viewMemoryProvider);
-      await t.pumpAndSettle();
-      await a.pane.open(_drive);
-      await t.pumpAndSettle();
-      for (final v in ExplorerView.values) {
-        await a.show(v);
-        expect(t.takeException(), isNull, reason: v.name);
-        expect(a.views.viewOf(a.state), v);
-        expect(a.state.viewMode, v.mode);
-        if (v.isFlat) expect(a.order, hasLength(6), reason: v.name);
-        expect(
-          find.text('Date modified').evaluate().isNotEmpty,
-          v == ExplorerView.details || v == ExplorerView.tree,
+    testWidgets(
+      'every view draws, and the pane\'s saved view stays as it was',
+      (t) async {
+        final a = await _pump(
+          t,
+          prefs: {
+            'view_memory_v1': jsonEncode({
+              'work': const ViewPref(
+                viewMode: 'grid',
+                sortKey: 'size',
+                ascending: false,
+                gridSize: 112,
+              ).toJson(),
+            }),
+          },
+          open: null,
         );
-      }
-      expect(find.byType(ExplorerTreeView), findsOneWidget);
-      await a.show(ExplorerView.gallery);
-      expect(find.byType(MediaGallery), findsOneWidget);
-      await a.show(ExplorerView.tiles);
+        a.container.read(viewMemoryProvider);
+        await t.pumpAndSettle();
+        await a.pane.open(_drive);
+        await t.pumpAndSettle();
+        for (final v in ExplorerView.values) {
+          await a.show(v);
+          expect(t.takeException(), isNull, reason: v.name);
+          expect(a.views.viewOf(a.state), v);
+          expect(a.state.viewMode, v.mode);
+          if (v.isFlat) expect(a.order, hasLength(6), reason: v.name);
+          expect(
+            find.text('Date modified').evaluate().isNotEmpty,
+            v == ExplorerView.details || v == ExplorerView.tree,
+          );
+        }
+        expect(find.byType(ExplorerTreeView), findsOneWidget);
+        await a.show(ExplorerView.gallery);
+        expect(find.byType(MediaGallery), findsOneWidget);
+        await a.show(ExplorerView.tiles);
 
-      final classic = a.container.read(viewMemoryProvider)['work']!;
-      expect(
-        (classic.viewMode, classic.gridSize, classic.sortKey),
-        ('grid', 112.0, 'size'),
-      );
-      final p = await SharedPreferences.getInstance();
-      expect(p.getString('view_memory_v1'), contains('"viewMode":"grid"'));
-      expect(p.getString('explorer_view_v1'), contains('tiles'));
+        final saved = a.container.read(viewMemoryProvider)['work']!;
+        expect(
+          (saved.viewMode, saved.gridSize, saved.sortKey),
+          ('grid', 112.0, 'size'),
+        );
+        final p = await SharedPreferences.getInstance();
+        expect(p.getString('view_memory_v1'), contains('"viewMode":"grid"'));
+        expect(p.getString('explorer_view_v1'), contains('tiles'));
 
-      // Another remote has its own, and coming back brings this one back.
-      await a.pane.open(_box);
-      await t.pumpAndSettle();
-      await a.show(ExplorerView.small);
-      await a.pane.open(_drive);
-      await t.pumpAndSettle();
-      expect(a.views.viewOf(a.state), ExplorerView.tiles);
+        // Another remote has its own, and coming back brings this one back.
+        await a.pane.open(_box);
+        await t.pumpAndSettle();
+        await a.show(ExplorerView.small);
+        await a.pane.open(_drive);
+        await t.pumpAndSettle();
+        expect(a.views.viewOf(a.state), ExplorerView.tiles);
 
-      a.views.restoreClassic(0);
-      expect(
-        (a.state.viewMode, a.state.gridSize, a.state.sortKey),
-        (ViewMode.grid, 112.0, SortKey.size),
-      );
-    }, variant: _windows);
+        a.views.restoreClassic(0);
+        expect(
+          (a.state.viewMode, a.state.gridSize, a.state.sortKey),
+          (ViewMode.grid, 112.0, SortKey.size),
+        );
+      },
+      variant: _windows,
+    );
 
     testWidgets('pictures and folder covers follow the switch per remote', (
       t,

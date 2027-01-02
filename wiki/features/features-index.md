@@ -42,9 +42,9 @@ look identical here. **Shipped** = in the app today · **partial** = usable but 
 | Preview / viewer | `feat-preview.md` | all | shipped | Inline image/video/audio/PDF/text preview, plus the pop-out gallery. `ui/media_preview.dart`, `ui/preview_dialog.dart`, `ui/media_gallery.dart`. |
 | Public links | `feat-public-link.md` | all | shipped | Generate shareable links where the backend supports it (capability-gated). `ui/public_link_dialog.dart`. |
 | Encryption (crypt) | `feat-encryption.md` · config-password half in [`feat-config-management.md` §6](feat-config-management.md#6-config-encryption-is-rclones-own-and-it-is-cli-only) | all | shipped | Encrypted remotes (`ui/encrypt_remote_dialog.dart`) and the config password. |
-| Settings & themes | `feat-settings.md` | all | shipped | Preferences, light/dark themes, skins. `ui/settings_screen.dart`, `state/skin.dart`. i18n is the part that does not exist yet. |
+| Settings & themes | `feat-settings.md` | all | shipped | Preferences, the three styles with their skins, light/dark themes. `ui/settings_screen.dart`, `state/skin.dart`, `state/app_layout.dart`. i18n is the part that does not exist yet. |
 | Tray & windows | `feat-tray-windows.md` | desktop | shipped | System tray with a status line, Pause/Resume all, bandwidth limit and Quit; close-to-tray (off by default); start in the tray at sign-in. `state/tray_controller.dart`, `state/close_to_tray.dart`, `state/autostart.dart`, `ui/tray_settings_section.dart`; user guide [`docs/guide/tray.md`](../../docs/guide/tray.md). |
-| Onboarding | `feat-onboarding.md` | all | partial | What ships is the pane's first-run empty state when zero remotes are configured (`ui/browser_pane.dart`). The onboarding *experience* expressing the product vision is not built. |
+| Onboarding | `feat-onboarding.md` | all | partial | What ships is the per-style start page when no folder is open, with its Add a remote entry points (`ui/explorer/explorer_this_pc.dart`, `ui/mac/mac_start_page.dart`, `ui/linux/linux_places_page.dart`). The onboarding *experience* expressing the product vision is not built. |
 
 > **A seed row is not a missing feature.** Most of the back-ticked docs above describe things that
 > ship today and simply have no page yet; only **Mobile file-provider** is

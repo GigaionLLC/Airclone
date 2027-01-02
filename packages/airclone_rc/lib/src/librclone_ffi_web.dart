@@ -21,10 +21,8 @@ String librcloneFileName(String operatingSystem) {
   }
 }
 
-/// Whether librclone is statically linked into the executable on
-/// [operatingSystem]. Only iOS does that; see the native implementation for why.
-bool librcloneIsStaticallyLinked(String operatingSystem) =>
-    operatingSystem == 'ios';
+/// Empty, like [defaultLibrclonePath]: a browser holds no library.
+String librclonePathFor(String operatingSystem, String executable) => '';
 
 /// Empty: there is no filesystem path to a native library from a browser.
 String defaultLibrclonePath() => '';
@@ -33,6 +31,13 @@ String defaultLibrclonePath() => '';
 /// before considering the in-process engine at all, so returning false keeps
 /// the web build on its own branch without a `kIsWeb` test at the call site.
 bool librcloneLibraryAvailable() => false;
+
+/// The browser has no native engine or environment to resolve a config from;
+/// only an explicit path could apply, and there is no library to hand it to.
+String? librcloneConfigPath({
+  String? configPath,
+  Map<String, String>? environment,
+}) => configPath;
 
 /// Thrown for a catastrophic FFI/worker failure. Retained on web so the shared
 /// `catch (e) on LibrcloneFfiException` clauses still compile.

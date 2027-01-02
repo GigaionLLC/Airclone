@@ -1,26 +1,42 @@
 import 'dart:async';
+import 'dart:io'
+    show
+        Directory,
+        File,
+        FileSystemEntity,
+        FileSystemEntityType,
+        FileSystemException;
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/job.dart';
 import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'bucket_folders.dart';
+import 'diagnostics.dart';
 import 'disk_identity.dart';
+import 'engine_flags.dart';
 import 'disk_links.dart';
 import 'engine_controller.dart';
 import 'file_undo.dart';
 import 'follows_links.dart';
 import 'file_ops.dart';
+import 'file_times.dart';
 import 'host_platform.dart';
+import 'in_browser.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'leftovers.dart';
 import 'name_conflict.dart';
+import 'old_copies.dart';
 import 'replacement_check.dart';
+import 's3_pager.dart';
 import 'same_place.dart';
 import 'server_links.dart';
 import 'set_aside.dart';
+import 'task_runner.dart' show kNeedsFirstSyncAgain;
 import 'transfer_options.dart';
 
 /// Thrown by a `mayStart` check when a transfer must not start, with what the
@@ -39,9 +55,21 @@ class MayNotStart implements Exception {
 /// to exactly this transfer. The rclone `{jobid}` from the kick-off response is
 /// stored back on the job.
 class TransferService {
+  /// A move that replaces sets the old file aside until the new one is there. A
+  /// closed tab or a lost engine would leave it there with no list of it in a
+  /// browser, so a browser does not do such a move.
+  static const _browserKeepsNothing =
+      'Nothing was moved: the Web UI cannot replace files in a move. Copy them, '
+      'then delete the originals, or use Airclone on the computer.';
+
   TransferService(this._ref);
 
   final Ref _ref;
+
+  static String _folderOf(String path) {
+    final at = path.lastIndexOf('/');
+    return at < 0 ? '' : path.substring(0, at);
+  }
 
   Future<String?> undoMove(
     UndoItem item, {
@@ -57,6 +85,8 @@ class TransferService {
       dstRemote: item.old.remote,
       dstPath: item.old.path,
       type: JobType.move,
+      sourcePartial: item.arrivedPartial,
+      destinationPartial: item.oldPartial,
       restore: item,
       validRestore: valid,
       undoChecks: checks,
@@ -66,7 +96,20 @@ class TransferService {
     if (job.status == JobStatus.success) return null;
     if (!valid()) return 'The location or engine changed.';
     if (job.status == JobStatus.canceled) {
-      final where = await FileUndoChecks(client).result(item, rename: false);
+      final folders = <(String, String)>{
+        if (item.arrivedPartial)
+          (item.arrived.remote.fs, _folderOf(item.arrived.path)),
+        if (item.oldPartial) (item.old.remote.fs, _folderOf(item.old.path)),
+      };
+      final fresh =
+          checks?.fresh() ??
+          FileUndoChecks(
+            client,
+            engineFlags: _ref.read(engineFlagsProvider),
+            partial: (place) =>
+                folders.contains((place.remote.fs, _folderOf(place.path))),
+          );
+      final where = await fresh.result(item, rename: false);
       return where == null ? null : 'Stopped. $where';
     }
     return job.error ?? 'The item could not be put back.';
@@ -110,6 +153,8 @@ class TransferService {
     required String dstPath,
     required JobType type,
     bool replaces = false,
+    bool sourcePartial = false,
+    bool destinationPartial = false,
     void Function(UndoItem?)? onArrival,
     UndoItem? restore,
     bool Function()? validRestore,
@@ -163,15 +208,47 @@ class TransferService {
       }
       final attempt = _attemptOf(job.id);
       final write = _begins(job.id, attempt, [(from: from, to: to)]);
-      // Learn whether the source is a directory.
-      var isDir = false;
+      // Learn whether the source is a directory. A partial S3 source only
+      // stats as a file (filesOnly), never listing its big parent.
+      var isDir = restore?.record.isDir ?? false;
       RcloneFile? item;
-      try {
-        item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
-        if (item?.isDir ?? false) isDir = true;
-      } catch (_) {
-        // If stat fails, fall back to the directory-safe sync path.
-        isDir = true;
+      if (restore != null) {
+        if (!isDir) {
+          try {
+            final res = await RcApi(client).operations.send('operations/stat', {
+              'fs': srcRemote.fs,
+              'remote': srcPath,
+              'opt': {'filesOnly': true},
+            });
+            final raw = res['item'];
+            if (raw is Map) {
+              item = RcloneFile.fromJson(raw.cast<String, dynamic>());
+            }
+          } catch (_) {}
+        }
+      } else if (sourcePartial) {
+        try {
+          final res = await RcApi(client).operations.send('operations/stat', {
+            'fs': srcRemote.fs,
+            'remote': srcPath,
+            'opt': {'filesOnly': true},
+          });
+          final raw = res['item'];
+          if (raw is Map) {
+            item = RcloneFile.fromJson(raw.cast<String, dynamic>());
+          }
+          isDir = item == null;
+        } catch (_) {
+          isDir = true;
+        }
+      } else {
+        try {
+          item = await RcApi(client).operations.stat(srcRemote.fs, srcPath);
+          if (item?.isDir ?? false) isDir = true;
+        } catch (_) {
+          // If stat fails, fall back to the directory-safe sync path.
+          isDir = true;
+        }
       }
       final link = isMove || isDir
           ? null
@@ -187,8 +264,21 @@ class TransferService {
       write.isFolder = isDir;
       if (!await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
+      final hugeFolders = <(String, String)>{
+        if (sourcePartial) (srcRemote.fs, _folderOf(srcPath)),
+        if (destinationPartial) (dstRemote.fs, _folderOf(dstPath)),
+      };
+      bool isHuge(String fs, String folder) =>
+          hugeFolders.contains((fs, folder));
       final one = link == null
-          ? await _isItself(client, from, to, isDir: isDir, replaces: replaces)
+          ? await _isItself(
+              client,
+              from,
+              to,
+              isDir: isDir,
+              replaces: replaces,
+              isHuge: hugeFolders.isEmpty ? null : isHuge,
+            )
           : await _leadsTo(client, from, to, isDir: isDir, replaces: replaces);
       if (one != null) {
         jobs.markDone(job.id, JobStatus.failed, error: one);
@@ -214,6 +304,16 @@ class TransferService {
         }
       }
       final folders = BucketFolders(client);
+      Future<S3NameTaken> Function(String folder, String name)?
+      destinationNameTaken() => destinationPartial
+          ? (folder, name) => s3NameTaken(
+              client: client,
+              remote: dstRemote,
+              folder: folder,
+              name: name,
+              engineFlags: _ref.read(engineFlagsProvider),
+            )
+          : null;
       final keepsEmpty =
           isDir && (isMove || await folders.holdsEmpty(dstRemote.fs));
       // Object storage gets the files alone. Read before: a move removes the empty
@@ -250,6 +350,11 @@ class TransferService {
           isMove &&
           (linked != null ||
               await _movesByItself(client, srcRemote, dstRemote));
+      // Before anything is touched: see [_browserKeepsNothing].
+      if (keepsOld && _ref.read(inBrowserProvider)) {
+        jobs.markDone(job.id, JobStatus.failed, error: _browserKeepsNothing);
+        return;
+      }
       // The engine sets only a file aside, and only for another file.
       if (approval != null && !await approval.stillApproved(client)) {
         jobs.markDone(job.id, JobStatus.failed, error: replacementChanged);
@@ -307,7 +412,21 @@ class TransferService {
 
       final UndoPlace source = (remote: srcRemote, path: srcPath);
       final UndoPlace target = (remote: dstRemote, path: dstPath);
-      final checks = undoChecks ?? FileUndoChecks(client, links: links);
+      final partialFolders = <(String, String)>{
+        if (sourcePartial) (srcRemote.fs, _folderOf(srcPath)),
+        if (destinationPartial) (dstRemote.fs, _folderOf(dstPath)),
+      };
+      final checks =
+          undoChecks ??
+          FileUndoChecks(
+            client,
+            links: links,
+            engineFlags: _ref.read(engineFlagsProvider),
+            partial: (place) => partialFolders.contains((
+              place.remote.fs,
+              _folderOf(place.path),
+            )),
+          );
       // A move that replaces nothing has proof of its arrival in its success, so
       // nothing is listed here. Only a folder that is already there has to be
       // known: the move would go into it.
@@ -338,6 +457,8 @@ class TransferService {
               isDir: isDir,
               size: item?.size,
               link: wasLink,
+              oldPartial: sourcePartial,
+              arrivedPartial: destinationPartial,
             );
           }
           return why;
@@ -381,6 +502,8 @@ class TransferService {
               mayBeMissing: keepsEmpty && (jobs.filesSent(job.id) ?? 0) == 0
                   ? (dstRemote, dstPath)
                   : null,
+              destinationPartial: destinationPartial,
+              nameTaken: destinationNameTaken(),
             );
             if (error != null) {
               return mayLose
@@ -432,7 +555,12 @@ class TransferService {
             }
             // Without a number the files have to say it.
             return !forgotten && files != null ||
-                    await _notThere(client, linked ?? where, isMove: isMove)
+                    await _notThere(
+                      client,
+                      linked ?? where,
+                      isMove: isMove,
+                      sourcePartial: sourcePartial,
+                    )
                 ? _thereByNow(isMove)
                 : null;
           });
@@ -552,7 +680,17 @@ class TransferService {
   }
 
   SamePlace? _known;
-  SamePlace _places(RcloneClient client) {
+  SamePlace _places(
+    RcloneClient client, {
+    bool Function(String fs, String folder)? isHuge,
+  }) {
+    if (isHuge != null) {
+      return SamePlace(
+        client,
+        identity: _ref.read(diskIdentityProvider),
+        isHuge: isHuge,
+      );
+    }
     final known = _known;
     return known != null && identical(known.client, client)
         ? known
@@ -694,18 +832,30 @@ class TransferService {
     required bool replaces,
     bool filtered = false,
     bool byName = true,
+    bool Function(String fs, String folder)? isHuge,
   }) async {
-    final places = _places(client);
-    if (isDir
-        ? await places.isOneFolder(from, to, trusts: false)
-        : await places.isOneFile(from, to, compare: replaces, trusts: false)) {
-      return 'The source and the destination are the same '
-          '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
+    final places = _places(client, isHuge: isHuge);
+    try {
+      if (isDir
+          ? await places.isOneFolder(from, to, trusts: false)
+          : await places.isOneFile(
+              from,
+              to,
+              compare: replaces,
+              trusts: false,
+            )) {
+        return 'The source and the destination are the same '
+            '${isDir ? 'folder' : 'file'} under two names. Nothing was changed.';
+      }
+      return isDir &&
+              !filtered &&
+              await places.isInside(to, from, byName: byName)
+          ? 'The destination is inside the folder itself, under another name. '
+                'Nothing was changed.'
+          : null;
+    } on SamePlaceUnknown catch (e) {
+      return e.message;
     }
-    return isDir && !filtered && await places.isInside(to, from, byName: byName)
-        ? 'The destination is inside the folder itself, under another name. '
-              'Nothing was changed.'
-        : null;
   }
 
   /// Why a transfer that deletes cannot go on, or null when it can: a link to a
@@ -1484,7 +1634,10 @@ class TransferService {
     bool Function()? stops,
   }) async {
     if (stops?.call() ?? false) throw _CutShort();
-    final started = await client.rpc(method, {...params, '_async': true});
+    final started = await runZoned(
+      () => client.rpc(method, {...params, '_async': true}),
+      zoneValues: {kLookStopped: stops},
+    );
     final jobid = started['jobid'];
     if (jobid is! num) return started;
     var wait = const Duration(milliseconds: 50);
@@ -1615,7 +1768,7 @@ class TransferService {
   ) async {
     final _Write(:jobId, :attempt) = write;
     write.tidies = true;
-    unawaited(() async {
+    Future<void> tidy() async {
       try {
         final halt = await _halt(client, sending);
         if (halt == _Halt.done || halt == _Halt.saysDone && !write.isFolder) {
@@ -1631,7 +1784,10 @@ class TransferService {
       } finally {
         write.tidies = false;
       }
-    }());
+    }
+
+    // Before the row says canceled: who reads that asks what is still to come.
+    jobs.lookingInto(jobId, tidy());
     jobs.markDone(jobId, JobStatus.canceled);
   }
 
@@ -1650,10 +1806,24 @@ class TransferService {
     RcloneClient client,
     Map<String, String> where, {
     required bool isMove,
+    bool sourcePartial = false,
   }) async {
     final ops = RcApi(client).operations;
     try {
-      final from = await ops.stat(where['srcFs']!, where['srcRemote']!);
+      RcloneFile? from;
+      if (sourcePartial) {
+        final res = await ops.send('operations/stat', {
+          'fs': where['srcFs']!,
+          'remote': where['srcRemote']!,
+          'opt': {'filesOnly': true},
+        });
+        final raw = res['item'];
+        if (raw is Map) {
+          from = RcloneFile.fromJson(raw.cast<String, dynamic>());
+        }
+      } else {
+        from = await ops.stat(where['srcFs']!, where['srcRemote']!);
+      }
       if (from == null || isMove) return from != null;
       final to = await ops.stat(where['dstFs']!, where['dstRemote']!);
       return to != null &&
@@ -1670,8 +1840,23 @@ class TransferService {
   Future<bool> _folderIsThere(
     RcloneClient client,
     Remote remote,
-    String path,
-  ) async {
+    String path, {
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
+  }) async {
+    if (nameTaken != null) {
+      try {
+        final slash = path.lastIndexOf('/');
+        final folder = slash < 0 ? '' : path.substring(0, slash);
+        final name = path.substring(slash + 1);
+        if (await nameTaken(folder, name) != S3NameTaken.none) return true;
+        await BucketFolders(
+          client,
+        ).make((fs: remote.fs, path: path), nameTaken: nameTaken);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     final ops = RcApi(client).operations;
     try {
       if (await ops.stat(remote.fs, path) != null) return true;
@@ -1700,6 +1885,8 @@ class TransferService {
     required bool replaces,
     (Remote, String)? mayBeMissing,
     (Place, List<String>)? arrives,
+    bool destinationPartial = false,
+    Future<S3NameTaken> Function(String folder, String name)? nameTaken,
   }) async {
     if (error != null) {
       return error.contains('immutable file modified')
@@ -1709,9 +1896,18 @@ class TransferService {
     }
     final folders = BucketFolders(client);
     final lost = switch ((arrives, mayBeMissing)) {
-      ((final to, final all), _) => await folders.keep(to, all),
+      ((final to, final all), _) => await folders.keep(
+        to,
+        all,
+        nameTaken: nameTaken,
+      ),
       (_, (final remote, final path))
-          when !await _folderIsThere(client, remote, path) =>
+          when !await _folderIsThere(
+            client,
+            remote,
+            path,
+            nameTaken: nameTaken,
+          ) =>
         const [''],
       _ => const <String>[],
     };
@@ -1788,11 +1984,19 @@ class TransferService {
     bool stops = false,
   }) async {
     final attempt = _attemptOf(jobId);
-    final call = {...params, '_group': _groupOf(jobId)};
+    // Stamped here, where every attempt and every Retry passes.
+    final call = {
+      ...stampedNow(params, DateTime.now()),
+      '_group': _groupOf(jobId),
+    };
     _sent++;
     jobs.update(jobId, rcMethod: method, rcParams: call);
     try {
-      final res = await client.rpc(method, call);
+      // A look for links before the call ends when this row is stopped.
+      final res = await runZoned(
+        () => client.rpc(method, call),
+        zoneValues: {kLookStopped: () => !jobs.isUnderWay(jobId, attempt)},
+      );
       final jobid = (res['jobid'] as num?)?.toInt();
       if (!jobs.isUnderWay(jobId, attempt)) {
         if (stops && jobid != null) await RcApi(client).job.stop(jobid);
@@ -1851,13 +2055,90 @@ class TransferService {
     required Remote dstRemote,
     required String dstPath,
     required TransferOptions options,
-  }) => transferAdvancedRaw(
-    srcFs: '${srcRemote.fs}$srcPath',
-    dstFs: '${dstRemote.fs}$dstPath',
-    srcLabel: '${srcRemote.name}:$srcPath',
-    dstLabel: '${dstRemote.name}:$dstPath',
-    options: options,
-  );
+    bool isFile = false,
+  }) => isFile
+      ? _advancedFile(
+          srcRemote: srcRemote,
+          srcPath: srcPath,
+          dstRemote: dstRemote,
+          dstPath: dstPath,
+          options: options,
+        )
+      : transferAdvancedRaw(
+          srcFs: '${srcRemote.fs}$srcPath',
+          dstFs: '${dstRemote.fs}$dstPath',
+          srcLabel: '${srcRemote.name}:$srcPath',
+          dstLabel: '${dstRemote.name}:$dstPath',
+          options: options,
+        );
+
+  /// [transferAdvanced] for one file, to the name it has already (see
+  /// [oneFileOnly]). A file that is not there, or that the filters leave out,
+  /// is said: the engine would end with success and nothing done.
+  Future<int> _advancedFile({
+    required Remote srcRemote,
+    required String srcPath,
+    required Remote dstRemote,
+    required String dstPath,
+    required TransferOptions options,
+  }) async {
+    String folderOf(String path) =>
+        path.substring(0, path.contains('/') ? path.lastIndexOf('/') : 0);
+    final name = srcPath.substring(srcPath.lastIndexOf('/') + 1);
+    final folder = folderOf(srcPath);
+    var srcFs = '${srcRemote.fs}$folder';
+    final client = _ref.read(engineControllerProvider).client;
+    String? why;
+    if (client != null) {
+      try {
+        final api = RcApi(client);
+        final item = await api.operations.stat(srcRemote.fs, srcPath);
+        final link = await _linkedAt(client, srcRemote, srcPath, item);
+        if (link != null && !link.isDir) {
+          if (options.mode == TransferMode.move) {
+            why = await _orLink(client, srcRemote, srcPath, 'object not found');
+          } else {
+            srcFs = '${srcRemote.listFs}$folder';
+          }
+        } else if (item == null || item.isDir) {
+          why = 'object not found';
+        }
+        final filter = filterBlock(options);
+        if (why == null && filter != null) {
+          final listed = await client.rpc('operations/list', {
+            'fs': srcFs,
+            'remote': '',
+            'opt': Remote.namesOpt,
+            '_filter': filter,
+          });
+          final names = RcOperations.parseList(listed) ?? const [];
+          if (!names.any((f) => f.name == name)) {
+            why = 'Nothing was done: your filters leave "$name" out.';
+          }
+        }
+      } on RcloneException catch (e) {
+        why = e.message;
+      }
+    }
+    if (why != null) {
+      final jobs = _ref.read(jobsControllerProvider.notifier);
+      final job = jobs.add(
+        type: options.mode == TransferMode.move ? JobType.move : JobType.copy,
+        source: '${srcRemote.name}:$srcPath',
+        dest: '${dstRemote.name}:$dstPath',
+        status: JobStatus.queued,
+      );
+      jobs.markDone(job.id, JobStatus.failed, error: why);
+      return job.id;
+    }
+    return transferAdvancedRaw(
+      srcFs: srcFs,
+      dstFs: '${dstRemote.fs}${folderOf(dstPath)}',
+      srcLabel: '${srcRemote.name}:$srcPath',
+      dstLabel: '${dstRemote.name}:$dstPath',
+      options: oneFileOnly(options, name),
+    );
+  }
 
   /// Advanced transfer from full `fs<path>` strings (used by saved tasks).
   /// [srcLabel]/[dstLabel] are human-readable for the job row.
@@ -1879,6 +2160,9 @@ class TransferService {
     bool forceResync = false,
     bool inBackground = false,
     Future<bool> Function()? mayStart,
+    // Told the folder in which an attempt keeps what it replaces, before it
+    // starts; see [TransferOptions.keepsReplaced].
+    Future<void> Function(String folder)? keeping,
   }) async {
     final client = _ref.read(engineControllerProvider).client;
     final jobs = _ref.read(jobsControllerProvider.notifier);
@@ -1904,7 +2188,27 @@ class TransferService {
     final resync =
         forceResync ||
         (options.mode == TransferMode.bisync && !options.baselineEstablished);
+    final times = _ref.read(fileTimesProvider);
+    // Two-way writes to both sides.
+    final noDetails =
+        options.keepFileDetails &&
+        (refusesDetails(dstFs, times) ||
+            options.mode == TransferMode.bisync &&
+                refusesDetails(srcFs, times));
+    if (noDetails) options = options.copyWith(keepFileDetails: false);
     final call = buildRcCall(options, srcFs, dstFs, resync: resync);
+    // Whoever asks: the listings of before would be read as if nothing were
+    // there, or with times that are not the files' own.
+    if (!forceResync &&
+        needsFirstSyncAgain(
+          options,
+          srcFs,
+          dstFs,
+          _ref.read(fileTimesProvider),
+        )) {
+      jobs.markDone(job.id, JobStatus.failed, error: kNeedsFirstSyncAgain);
+      return job.id;
+    }
     final from = (fs: srcFs, path: '');
     final to = (fs: dstFs, path: '');
     final tag = SetAside.tagFor(job.id);
@@ -1929,6 +2233,135 @@ class TransferService {
       ]);
       if (!options.dryRun && !await _turnComes(client, write)) return;
       if (!await _mayStart(mayStart, job.id, attempt)) return;
+      final byTimes =
+          options.compare == null || options.compare == CompareMode.sizeModTime;
+      final sayBefore = [
+        if (noDetails) 'Copied without file details. $kNoFileDetails',
+      ];
+      // Where this attempt keeps what it replaces, said wherever it ends.
+      String? kept;
+      if (byTimes && sizeMayBeAll(srcFs, dstFs, times)) {
+        final twoWay = options.mode == TransferMode.bisync;
+        // A move sends everything, whatever it looks like.
+        final note = twoWay
+            ? (options.comparesContents ? null : kSizeOnlyTask)
+            : options.mode != TransferMode.move &&
+                  !await haveCommonHash(client, srcFs, dstFs)
+            ? kSizeOnlyHere
+            : null;
+        if (note != null) sayBefore.add(note);
+      }
+      if (sayBefore.isNotEmpty) {
+        jobs.update(job.id, notice: sayBefore.join(' '));
+      }
+      if (options.mode != TransferMode.bisync) {
+        final more = timesConfig(srcFs, dstFs, times, byTimes: byTimes);
+        if (more.isNotEmpty) {
+          params = {
+            ...params,
+            '_config': {...?params['_config'] as Map?, ...more},
+          };
+          jobs.update(job.id, rcParams: params);
+        }
+      }
+      if (options.keepsReplaced) {
+        for (final (fs, label) in [(srcFs, srcLabel), (dstFs, dstLabel)]) {
+          if (await _canKeepReplaced(client, fs)) continue;
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error:
+                'Nothing was done: "$label" cannot keep the files that this '
+                'first sync would replace.',
+          );
+          return;
+        }
+        // One of its own for every attempt: what an earlier one has kept is
+        // never written over.
+        final String name;
+        try {
+          name = await _newKeptFolder(
+            client,
+            srcFs,
+            dstFs,
+            options.keptFolders,
+          );
+        } catch (e) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error: 'Nothing was done: $e',
+          );
+          return;
+        }
+        options = options.copyWith(keptFolders: [...options.keptFolders, name]);
+        params = buildRcCall(options, srcFs, dstFs, resync: resync).params;
+        jobs.update(job.id, rcParams: params);
+        if (!options.dryRun) {
+          // Written before anything is put in it: a run after a restart has
+          // to know the folder to leave it alone.
+          try {
+            await keeping?.call(name);
+          } catch (e) {
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error:
+                  'Nothing was done: the name of the folder for replaced files '
+                  'could not be saved. $e',
+            );
+            return;
+          }
+          kept =
+              'What this first sync replaced is kept in '
+              '"${insideFs(srcLabel, name)}" and "${insideFs(dstLabel, name)}". '
+              'A folder is there only where something was replaced.';
+          jobs.update(job.id, notice: [...sayBefore, kept].join(' '));
+          jobs.sayWhenCut(job.id, kept);
+          logDiagnostic(DiagLevel.notice, 'task', kept);
+          jobs.onEnded(job.id, (error) async {
+            if (error == null) return null;
+            logDiagnostic(DiagLevel.warning, 'task', kept!);
+            return '$error${Job.note}$kept';
+          });
+          // Stopped before there was anything to wait for.
+          if (!jobs.isUnderWay(job.id, attempt)) return;
+          if (times == FileTimes.kept) {
+            // Stop ends what the engine is doing for this and waits for it;
+            // the job stays under way, and its task taken, until then.
+            final stop = _Stop(client);
+            jobs.registerCancel(job.id, stop.ask);
+            Object? failed;
+            try {
+              await _takeTrueTimes(
+                client,
+                srcFs,
+                dstFs,
+                filter: params['_filter'],
+                stop: stop,
+              );
+            } catch (e) {
+              failed = e;
+            }
+            jobs.unregisterCancel(job.id);
+            if (!jobs.isUnderWay(job.id, attempt)) return;
+            if (stop.asked) {
+              jobs.markDone(job.id, JobStatus.canceled);
+              return;
+            }
+            if (failed != null) {
+              jobs.markDone(
+                job.id,
+                JobStatus.failed,
+                error:
+                    'The first sync did not run: $failed. No file contents were '
+                    'changed; some files on this device may carry a new time.',
+              );
+              return;
+            }
+          }
+        }
+      }
       // Always asked: what looks apart may have become one meanwhile.
       if (!options.dryRun) {
         final one = await _isItself(
@@ -1952,6 +2385,28 @@ class TransferService {
           ...params,
           '_config': {...oneByOne(srcFs, dstFs), ...?params['_config'] as Map?},
         };
+      }
+      if (options.mode == TransferMode.sync && options.keepReplaced) {
+        try {
+          final spared = await sparingOldCopies(
+            client,
+            options,
+            srcFs,
+            dstFs,
+            params['_filter'] as Map<String, dynamic>?,
+          );
+          params = {...params, '_filter': ?spared};
+        } catch (e) {
+          jobs.markDone(
+            job.id,
+            JobStatus.failed,
+            error:
+                'Nothing was done: the copies kept earlier could not be '
+                'looked for. $e',
+          );
+          return;
+        }
+        if (!jobs.isUnderWay(job.id, attempt)) return;
       }
       if (!options.dryRun) {
         ServerLinks? unlinked;
@@ -1983,6 +2438,14 @@ class TransferService {
             !options.keepReplaced &&
             await _movesByItself(client, _whole(srcFs), _whole(dstFs)) &&
             await _holdsFiles(client, dstFs)) {
+          if (_ref.read(inBrowserProvider)) {
+            jobs.markDone(
+              job.id,
+              JobStatus.failed,
+              error: _browserKeepsNothing,
+            );
+            return;
+          }
           final aside = SetAside.folderFor('', tag);
           old = _ReplacingFolder(
             _ref.read(fileOpsProvider),
@@ -2039,7 +2502,7 @@ class TransferService {
                 write,
                 sending,
                 () async => !settles
-                    ? null
+                    ? kept
                     : replaces
                     ? await _orAllGone(client, job.id, from, to, '')
                     : await _withoutPart(client, job.id, from, to, isDir: true),
@@ -2053,6 +2516,226 @@ class TransferService {
   static Remote _whole(String fs) => Remote(name: '', type: '', fs: fs);
 
   /// Whether there is something at the top of [fs] that could be replaced.
+  /// Whether the engine can keep what a sync replaces in another folder of the
+  /// same place. Unknown counts as not.
+  Future<bool> _canKeepReplaced(RcloneClient client, String fs) async {
+    try {
+      final info = await client.rpc('operations/fsinfo', {'fs': fs});
+      final can = info['Features'];
+      return can is Map && (can['Move'] == true || can['Copy'] == true);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Before the first sync again: a file of this device whose contents the
+  /// other side has too takes that side's time, so that the sync finds it
+  /// unchanged. Only the time is set, never anything in a file, so there is
+  /// nothing to keep. A file given the other side's time must not look
+  /// unchanged when it is not, so:
+  ///
+  ///  * one written in the last [_justWritten] is left alone (the time of a copy
+  ///    made before the update is older). The sync then gives its time to the
+  ///    other side where the contents are the same, and else replaces the loser
+  ///    and keeps it;
+  ///  * the checksums of the files that were set are asked for once more, and
+  ///    any that is not confirmed, also because of a failure or a Stop, gets
+  ///    the present time: it counts as changed;
+  ///  * links are never followed (see [_plainFile]).
+  ///
+  /// Where the two have no checksum in common the sync sends such a file anyway.
+  Future<void> _takeTrueTimes(
+    RcloneClient client,
+    String a,
+    String b, {
+    required Object? filter,
+    required _Stop stop,
+  }) async {
+    final (phone, other) = a.startsWith('/') ? (a, b) : (b, a);
+    if (!phone.startsWith('/')) return;
+    Future<Set<Object?>> hashes(String fs) async => {
+      ...?(await client.rpc('operations/fsinfo', {'fs': fs}))['Hashes']
+          as List<Object?>?,
+    };
+    final common = (await hashes(phone)).intersection(await hashes(other));
+    if (common.isEmpty) return;
+    final type = common.first;
+
+    Future<Map<String, Map<dynamic, dynamic>>> files(
+      String fs,
+      Object? only,
+    ) async {
+      final out = await _asJob(client, 'operations/list', {
+        'fs': fs,
+        'remote': '',
+        'opt': {
+          'recurse': true,
+          'filesOnly': true,
+          'showHash': true,
+          'hashTypes': [type],
+        },
+        '_filter': ?only,
+      }, stop);
+      return {
+        for (final e in (out['list'] as List<Object?>).whereType<Map>())
+          e['Path'] as String: e,
+      };
+    }
+
+    // A file's time is set, and compared here, to the second.
+    int? second(Object? time) {
+      final at = DateTime.tryParse('$time');
+      return at == null ? null : at.millisecondsSinceEpoch ~/ 1000;
+    }
+
+    final theirs = await files(other, filter);
+    final mine = await files(phone, filter);
+    await trueTimesListed?.call();
+    String below(String path) =>
+        '${phone.endsWith('/') ? phone : '$phone/'}$path';
+    // Set, and not yet seen to hold the contents it was listed with.
+    final unconfirmed = <String, String>{};
+    try {
+      for (final MapEntry(key: path, value: here) in mine.entries) {
+        if (stop.asked) return;
+        final its = theirs[path];
+        final hash = (here['Hashes'] as Map?)?[type];
+        final listed = second(here['ModTime']);
+        final wanted = second(its?['ModTime']);
+        if (its == null ||
+            here['Size'] != its['Size'] ||
+            hash is! String ||
+            hash.isEmpty ||
+            hash != (its['Hashes'] as Map?)?[type] ||
+            listed == null ||
+            wanted == null ||
+            listed == wanted ||
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 - listed <
+                _justWritten.inSeconds ||
+            // A list of names is read line by line.
+            path.contains('\n') ||
+            path.contains('\r')) {
+          continue;
+        }
+        try {
+          if (!await _plainFile(phone, path)) continue;
+          final file = File(below(path));
+          final now = await file.stat();
+          if (now.size != here['Size'] ||
+              now.modified.millisecondsSinceEpoch ~/ 1000 != listed) {
+            continue;
+          }
+          unconfirmed[path] = hash;
+          await file.setLastModified(
+            DateTime.fromMillisecondsSinceEpoch(wanted * 1000),
+          );
+        } on FileSystemException {
+          // The sync then sends it, and keeps what it replaces.
+        }
+      }
+      await trueTimesUnchecked?.call();
+      if (unconfirmed.isNotEmpty) {
+        final dir = await Directory.systemTemp.createTemp('airclone-times');
+        try {
+          final list = File('${dir.path}/set');
+          await list.writeAsString(unconfirmed.keys.map((p) => '$p\n').join());
+          final seen = await files(phone, {
+            'FilesFromRaw': [list.path],
+          });
+          unconfirmed.removeWhere(
+            (path, hash) => (seen[path]?['Hashes'] as Map?)?[type] == hash,
+          );
+        } finally {
+          await dir.delete(recursive: true);
+        }
+      }
+    } finally {
+      for (final path in unconfirmed.keys) {
+        try {
+          if (await _plainFile(phone, path)) {
+            await File(below(path)).setLastModified(DateTime.now());
+          }
+        } on FileSystemException {
+          // Gone meanwhile, or nothing this app may touch.
+        }
+      }
+    }
+    await trueTimesSet?.call();
+  }
+
+  static const _justWritten = Duration(minutes: 10);
+
+  /// Whether [path] below [root] is a file in folders, with no link on the way:
+  /// what a link leads to can be anywhere.
+  Future<bool> _plainFile(String root, String path) async {
+    final parts = path.split('/');
+    var at = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+    for (var i = 0; i < parts.length; i++) {
+      at = '$at/${parts[i]}';
+      final type = await FileSystemEntity.type(at, followLinks: false);
+      final wanted = i == parts.length - 1
+          ? FileSystemEntityType.file
+          : FileSystemEntityType.directory;
+      if (type != wanted) return false;
+    }
+    return true;
+  }
+
+  /// For a test: called when both sides have been listed, when the times have
+  /// been set, and when they have been checked.
+  @visibleForTesting
+  Future<void> Function()? trueTimesListed, trueTimesUnchecked, trueTimesSet;
+
+  /// Runs [method] as a job of the engine, which takes as long as it takes, and
+  /// gives what it answered. Over only when the engine says the job is.
+  Future<Map<String, dynamic>> _asJob(
+    RcloneClient client,
+    String method,
+    Map<String, dynamic> params,
+    _Stop stop,
+  ) async {
+    if (stop.asked) throw _CutShort();
+    final started = await client.rpc(method, {...params, '_async': true});
+    final jobid = (started['jobid'] as num?)?.toInt();
+    if (jobid == null) return started;
+    stop.engineJob = jobid;
+    // Asked for while the engine was still giving the job its number.
+    if (stop.asked) await stop.ask();
+    try {
+      while (true) {
+        final st = await RcApi(client).job.status(jobid);
+        if (st['finished'] == true) {
+          if (st['success'] != true) {
+            throw RcloneException(method, '${st['error'] ?? 'failed'}');
+          }
+          final out = st['output'];
+          return out is Map ? out.cast<String, dynamic>() : {};
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    } finally {
+      stop.engineJob = null;
+    }
+  }
+
+  /// A name for a kept folder that neither side has and that is not in [taken].
+  Future<String> _newKeptFolder(
+    RcloneClient client,
+    String a,
+    String b,
+    List<String> taken,
+  ) async {
+    final base = keptFolderName(DateTime.now());
+    for (var n = 1; ; n++) {
+      final name = n == 1 ? base : '$base $n';
+      if (taken.contains(name)) continue;
+      final api = RcApi(client).operations;
+      if (await api.stat(a, name) == null && await api.stat(b, name) == null) {
+        return name;
+      }
+    }
+  }
+
   Future<bool> _holdsFiles(RcloneClient client, String fs) async {
     try {
       final there = await RcApi(
@@ -2189,6 +2872,27 @@ class TransferService {
 
 /// The user has pressed Stop while something was looked at for a job.
 class _CutShort implements Exception {}
+
+/// The user's Stop, for work that runs as jobs of the engine before the job in
+/// the list has one of its own.
+class _Stop {
+  _Stop(this._client);
+
+  final RcloneClient _client;
+  bool asked = false;
+  int? engineJob;
+
+  Future<void> ask() async {
+    asked = true;
+    final id = engineJob;
+    if (id == null) return;
+    try {
+      await RcApi(_client).job.stop(id);
+    } catch (_) {
+      // It may have ended already.
+    }
+  }
+}
 
 /// How the engine ended a job that it was told to stop.
 enum _Halt {

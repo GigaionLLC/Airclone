@@ -268,8 +268,20 @@ These bind the **in-process** engine — iOS and the Mac App Store — not Andro
   `operations/uploadfile` is in fact never called from *either* client.
 - **No crash isolation in-process:** a fatal in rclone takes the app down. Validate inputs, structure
   RPC errors, pin a known-good rclone tag.
-- **Cannot hot-swap** the embedded library — the rclone version is baked into the app release. Pin it;
-  bake the upgrade path into release engineering.
+- **Cannot hot-swap** the embedded library. iOS keeps one framework for each pinned rclone version
+  and the Mac App Store build one dylib for each in `Contents/Frameworks`; only the chosen one is
+  opened at start (two Go runtimes never share a process). A different choice takes effect after
+  restarting the app, and the current version remains the fallback when the chosen one is missing
+  or does not start. The list comes from the pinned versions compiled into the signed app; Apple
+  re-signs the frameworks on upload, so the system signature is the integrity check, not a stored
+  byte hash.
+- **Measured in the 2026-12-30 proof (run 52840983838):** opening the chosen engine took 5.06-6.18 s
+  on the sandboxed Mac App Store build and added 42-46 MB RSS at start (43.2 MB mean; the
+  current-version-only copy took 5.58 s and added 49 MB); on the iPhone simulator it took
+  0.23-0.34 s. Simulator memory is not comparable with a phone (it read 500-587 MB and moved both
+  ways), so real-device memory is still unmeasured. The Mac App Store app is 159.0 MB larger zipped
+  (259.6 vs 100.6 MB), the unsigned iPhone/iPad IPA 66.3 MB larger (115.0 vs 48.6 MB). Per-version
+  tables and what was not measured: [`dev/apple-engines/README.md`](../../dev/apple-engines/README.md).
 
 ### 3.2 RC limitations that force a first-class engine **restart**
 

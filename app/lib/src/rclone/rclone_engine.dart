@@ -606,17 +606,18 @@ class RcloneEngine {
     }
   }
 
-  /// The first rclone release whose `archive extract` cannot write outside the
-  /// destination (GHSA-66hp-wgxq-6f5q), and which also fixed the listing and
-  /// symlink escapes noted in `.github/workflows/release.yml`.
+  /// The first release with the fix for archive entries that leave the
+  /// destination, the later link fixes, and right byte counting in `archive
+  /// extract`: before it the bytes are counted twice, so the hard size limit of
+  /// an extraction stops a good archive.
   ///
   /// NOT the hard floor: [minRcloneVersion] is still what the engine refuses
   /// to start below. Raising that would strand anyone whose engine comes from
   /// PATH or an older managed download - on a Store or Flatpak build there is
-  /// no in-app download to get them out. Instead the one feature the advisory
-  /// makes dangerous, extracting an archive, is refused below this version,
-  /// and Settings says why.
-  static const secureRcloneVersion = '1.75.1';
+  /// no in-app download to get them out. Instead the one feature that cannot
+  /// safely be done, extracting an archive, is refused below this version, and
+  /// Settings says why.
+  static const secureRcloneVersion = '1.76.1';
 
   /// True when [reported] is at least [secureRcloneVersion]. Unparseable or
   /// unknown counts as NOT secure, the same fail-closed stance as

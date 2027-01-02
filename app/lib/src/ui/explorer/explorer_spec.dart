@@ -20,6 +20,10 @@ import 'explorer_theme.dart';
 
 final explorerSpec = LayoutSpec(
   keys: explorerKeys,
+  pageColors: (context) {
+    final style = ExplorerStyle.of(context);
+    return (background: style.content, bar: style.chrome, text: style.c.text);
+  },
   shell: () =>
       const ExplorerMessages(child: LayoutPage(child: ExplorerShell())),
   forms: DeviceForm.values.toSet(),

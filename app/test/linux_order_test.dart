@@ -462,7 +462,7 @@ void main() {
       folds(true);
       await _settle();
       expect(c.read(browserAProvider).viewMode, ViewMode.grid);
-      await _use(c, AppLayout.airclone);
+      await _use(c, AppLayout.explorer);
       pane.setViewMode(ViewMode.list);
       folds(false);
       folds(true);
@@ -499,7 +499,7 @@ void main() {
     });
 
     test('going round all of them keeps folder, order and selection', () async {
-      final c = _container(layout: AppLayout.airclone);
+      final c = _container(layout: AppLayout.explorer);
       final pane = c.read(browserAProvider.notifier);
       await pane.open(_drive);
       final before = names(c.read(browserAProvider).entries);
@@ -509,8 +509,6 @@ void main() {
         AppLayout.mac,
         AppLayout.linux,
         AppLayout.explorer,
-        AppLayout.linux,
-        AppLayout.airclone,
       ]) {
         await _use(c, to);
         final s = c.read(browserAProvider);
@@ -533,7 +531,7 @@ void main() {
         ..setSort(SortKey.type)
         ..setViewMode(ViewMode.grid)
         ..setGridSize(256);
-      await _use(c, AppLayout.airclone);
+      await _use(c, AppLayout.explorer);
       expect(c.read(browserAProvider).sortKey, SortKey.name);
       expect(c.read(browserAProvider).gridSize, 180);
       await _use(c, AppLayout.linux);
@@ -560,7 +558,7 @@ void main() {
       pane.setListSize(16);
       await pane.open(_drive);
       expect(c.read(browserAProvider).listSize, 64);
-      c.read(arrangedLayoutProvider.notifier).state = AppLayout.airclone;
+      c.read(arrangedLayoutProvider.notifier).state = AppLayout.explorer;
       pane.setGridSize(999);
       expect(c.read(browserAProvider).gridSize, 180);
     });

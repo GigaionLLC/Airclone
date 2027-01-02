@@ -1,5 +1,9 @@
-Airclone 1.4.2
+Airclone 1.5.0
 
-• iCloud: Airclone removes spaces around the Apple ID and writes an e-mail Apple ID in lower case.
-• The keyboard no longer changes a password while it is shown.
-• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
+• Choose your rclone version in Settings.
+• Changed files of the same size now copy, on most phones.
+• Two-way tasks with a phone folder need their first sync again, once.
+• Very large S3 folders load in parts.
+• Backups keep every replaced version.
+• New QR scanner; "Keep file details".
+• Three looks: Windows, macOS and Linux Style. The old Airclone look is gone; if you used it, you get Windows Style. Your other settings stay.

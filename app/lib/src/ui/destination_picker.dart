@@ -13,7 +13,7 @@ import '../state/name_order.dart';
 import '../state/remotes_provider.dart';
 import '../state/windows_disks.dart';
 import 'layout_kit/service_logo.dart';
-import 'home_view.dart' show localKindIcon;
+import 'local_kind_icon.dart' show localKindIcon;
 import 'dialog_body.dart';
 import 'layout_kit/folder_failed.dart' show folderFailureReason;
 import 'layout_kit/service_name.dart';
@@ -21,6 +21,7 @@ import 'overflow_name.dart';
 import 'shell/sidebar_actions.dart' show addFolderViaPicker;
 import 'theme/tokens.dart';
 import 'tv.dart' show TvFirst, TvStep;
+import '../state/browse_listing.dart';
 
 /// Opens a modal dialog that lets the user pick a destination folder for a
 /// "Copy to…" / "Move to…" operation.
@@ -172,13 +173,7 @@ class _DestinationPickerDialogState
     try {
       final entries = await ref
           .read(closedFolderCheckProvider)
-          .listing(
-            remote,
-            path,
-            RcApi(
-              client,
-            ).operations.list(remote.listFs, path, opt: Remote.listOpt),
-          );
+          .listing(remote, path, listFolderFast(client, remote, path));
       final dirs = sortedByName(entries.where((f) => f.isDir), (f) => f.name);
       if (gone()) return;
       setState(() {

@@ -15,30 +15,15 @@ A saved cloud folder shows a loading indicator until its connection can be
 read. If your config is locked, the unlock card appears and cloud names stay
 hidden until it is unlocked. Your device folders can be used beside the card.
 
-## Which design this page is about
+## Which style this page is about
 
 Airclone has three styles, and you pick one the first time you open it: [Windows Style](#windows-style),
 [macOS Style](#macos-style) and [Linux Style](#linux-style). They do the same things with the same files, but
 buttons, menus and keys are where you know them from. What is special in each is in its own section below.
 
-The rest of this page also describes the **Airclone design** from before, which you still have if you
-updated and kept it. Where it names a button without naming a style, it means that design. The names of most
-commands are the same everywhere, and `Ctrl+K` finds any command in every style.
-
-### The two arrangements of the Airclone design
-
-Which one you see depends on the **width of the window in logical pixels**, not on the operating system:
-
-- **700 pixels wide or more** — the desktop shell: sidebar, the files on one side or two, a details panel, a
-  transfers dock along the bottom.
-- **Narrower than 700** — the phone shell: a bottom `Files` / `Transfers` / `Settings` bar, bottom
-  sheets instead of menus.
-
-So an Android tablet or an iPad gets the desktop layout, and a desktop window dragged narrow
-switches to the phone layout while you watch. An Android TV always gets the phone shell, with the
-bottom tabs moved to a left-hand side rail.
-
-Everything below says which of the two it applies to when they differ.
+Each style has a form for every size of window and every kind of device: a computer, a phone, a tablet and a
+television. Where this page names a button or key that differs between them, it names the style; the names of
+most commands are the same everywhere, and `Ctrl+K` finds any command in every style.
 
 ## Two folders at once: Split
 
@@ -52,7 +37,6 @@ in sight, with its word where there is room for it:
 | Windows Style | in the row of tabs, beside `+` for a new tab | in the bar at the bottom |
 | macOS Style | in the toolbar, beside the views | in the bar at the top |
 | Linux Style | in the header | in the bar at the bottom |
-| Airclone design | in the address row, beside `+` for a new tab | at the top of the folder |
 | Any style on a television | above the files, before `More` | - |
 
 `Ctrl+Shift+S` (`Cmd+Shift+S` on a Mac) does the same, also while you are typing. In a browser it has no
@@ -63,8 +47,7 @@ key, because some browsers use that one themselves.
 - **To close the split**, press the same button. The side in use stays. The small `x` beside the name of a side,
   `Close this side`, closes that side and keeps the other one.
 - **To get a closed side back**, press `Split` again: beside the line at the top is, for example,
-  `Open "Reports" again`. Its folder, its history and what was selected are kept until you close the tab or Airclone. In
-  the Airclone design it is simply there again.
+  `Open "Reports" again`. Its folder, its history and what was selected are kept until you close the tab or Airclone.
 - **`Open on the other side`** is in the menu of a folder and of a place: right-click it, or hold it on a touch
   screen. It splits the window if it is not split yet.
 - **Drag the line between the sides** to give one of them more room. Airclone remembers it.
@@ -75,15 +58,14 @@ key, because some browsers use that one themselves.
 phone held upright; turn it on its side and they stand next to each other. When a window gets too small even
 for that, you see one side at a time, with both names above it to change. Where a split could not be used at
 all, the button is dimmed and says why when you press it, such as `Make the window wider to show two sides`.
-In a small window of the Airclone design the open list of transfers closes to make room, and comes back when you close the split.
 
 On a television one side fills the screen. Above the files are then `Other side`, with the name of the folder that is
 open there, and `Close this side`.
 
 In the Windows, macOS and Linux Style the split belongs to its tab: another tab is split or not, as you left it.
 
-In the Airclone design on a phone, the `⋯` (`More actions`) sheet of a folder also has a choice for how the
-sides stand under `Layout`:
+In every style, hold the `Split` button or right-click it to choose how the sides stand: `Adaptive`,
+`Side by side` or `Stacked`. The same choices are in the menus and `Ctrl+K` (under `Split orientation`):
 
 | Choice | What it does |
 |---|---|
@@ -175,9 +157,7 @@ list on a phone.
 
 On the desktop the `View` menu in the command row carries the modes plus four icon sizes:
 `Extra large icons`, `Large icons`, `Medium icons` and `Small icons`. Picking a size also switches
-the pane to Icons. If you kept the Airclone design in the colors of a system (`Airclone with Windows colors` and the like), the pane
-additionally gets a small segmented switcher next to the `Sort` menu, and the Windows colors put
-`Details view` and `Large thumbnails` toggles in the bottom-right of the status bar.
+the pane to Icons.
 
 On the phone, `⋯` → `View` lists `List`, `Grid` and `Gallery`, and the view button in the header
 cycles through those three in that order. Its tooltip tells you where you are: `View: List`,
@@ -437,8 +417,6 @@ computer has one for all its disks and folders: `Pictures and videos`, `Pictures
 `Off, show icons`. It is under `View` → `Thumbnails` (in the View sheet on a phone), and in the
 right-click menu of every drive, remote and location. The first line of that menu says which place
 the choice is for, or what overrules it: `Off everywhere (Settings)` or `Saving mobile data`.
-The Airclone design has one switch for the open place, `View` → `Thumbnails` or `Thumbnails` in the
-phone's `⋯` sheet, which turns all of them on or off.
 
 Settings → `Thumbnails and previews` holds what counts everywhere:
 
@@ -466,17 +444,13 @@ A folder's picture is remembered too. On a cloud remote Airclone looks for chang
 and the last look was more than 15 minutes ago, when the remote reports that the folder changed, or
 when you opened the folder and its first picture was different.
 
-Three actions appear once thumbnails are on for the place you are looking at. The Airclone design has
-the older names, in brackets:
+Three actions appear once thumbnails are on for the place you are looking at:
 
 | Action | What it does |
 |---|---|
-| `Load missing thumbnails` (`Reload thumbnails`) | asks tiles that never loaded to try again; tiles that already have a picture are untouched. This is the cheap fix for "some of them didn't appear". |
+| `Load missing thumbnails` | asks tiles that never loaded to try again; tiles that already have a picture are untouched. This is the cheap fix for "some of them didn't appear". |
 | `Load all in this folder` | loads a thumbnail for every image and video in the folder, not only the ones on screen, so scrolling is instant afterwards. It first asks, and says how many there are and how much that downloads; the ones already stored are left out. The status bar counts along with a `Stop`; leaving the folder stops it too. |
-| `Make thumbnails again` (`Rebuild (clear cache)`) | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
-
-In the Airclone design these sit at the foot of the `View` menu. On its phone version they are inside the collapsed
-`ADVANCED` group at the bottom of the `⋯` sheet.
+| `Make thumbnails again` | makes the thumbnails on screen again from the files; in Windows Style only those of the place whose menu it is. Use it when a cached picture is stale or plainly wrong. |
 
 Two things Airclone will refuse to do:
 
@@ -542,7 +516,7 @@ and on the platform, which is why the list is not identical everywhere:
 | `Open on the other side` | folders |
 | `Set as sync source`, `Sync … into this folder…` | folders; the second once a source is set |
 | `Compress…` | builds allowed to start another program |
-| `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.75.1 or newer, since older versions can write outside the destination folder; Settings says so when yours is older |
+| `Extract here`, `Extract to…`, `List contents…` | the same builds, and only on a recognised archive. Extracting also needs rclone 1.76.1 or newer, since older versions have flaws in extracting; Settings says so when yours is older |
 | `Rename`, `Delete` | always |
 | `Get public link` | only when the backend supports it |
 
@@ -610,11 +584,35 @@ deleting them all together is safe.
 `Find duplicates` also leaves out links: shortcuts in Google Drive, and links on an SFTP server, whatever that is
 behind. A link is no second copy.
 
+## Very large S3 folders
+
+On an S3 connection, a folder whose normal listing has not answered after about 8 seconds
+starts loading in parts: the first 5,000 items appear and a notice in the file area says
+`Very large folder. Showing the first 5,000 files; more load as you scroll.` Scrolling near
+the end or pressing `Load more` adds 5,000 more, up to 100,000. `Stop` stops loading and
+keeps the rows already shown. `Name starts with` asks S3 for names with that prefix, so it
+can find items in a huge folder without loading all of it.
+
+It works for S3 connections of any provider with the access key and secret saved in Airclone,
+and with no setting or engine flag that changes what S3 lists; connections using custom
+settings such as versions, a directory bucket, requester pays, dual-stack, an accelerated
+endpoint or another encoding keep the normal whole-folder listing. Other clouds keep the
+normal listing too.
+
+While the listing is only part of the folder (the notice says so):
+
+- Sorting by size, date or type (or by name descending) sorts only the loaded files; the
+  notice says so. The default order is by name as S3 returns it.
+- Search checks only the loaded files, and the notice says so.
+- `Select all` selects the loaded files only, not the whole folder, and the notice says so.
+- If a later chunk fails, the rows already loaded stay, and `Try again` continues from the
+  failed page.
+
 ## Undo a rename or move
 
 Press **Ctrl+Z** (**Cmd+Z** on a Mac), or choose **Undo rename** or **Undo move**
-from the folder menu. On a TV it is in the menu **More**, and in the earlier Airclone look in **Tools** or
-**More**. On a phone or tablet, you can also use **Undo** in the notice after the action. When a text
+from the folder menu. On a TV it is in the menu **More**. On a phone or tablet, you can also use **Undo** in
+the notice after the action. When a text
 field has focus, the shortcut edits its text.
 
 Airclone remembers up to 20 actions while it is open. When you undo, it first checks that the item is
@@ -782,8 +780,7 @@ In the three styles `F1` lists the keys of that style instead.
 
 Every style has a list of places on the left. You decide which folders are in it, and what comes first.
 It is called the navigation pane in Windows Style and the side bar elsewhere. Pinned folders are
-`Quick access` in Windows Style, `Favorites` in macOS Style, `Bookmarks` in Linux Style, and they are in
-`Locations` in the Airclone design.
+`Quick access` in Windows Style, `Favorites` in macOS Style, `Bookmarks` in Linux Style.
 
 A cloud has the logo of its service there, such as Google Drive or Dropbox. Your own servers, iCloud Drive and
 services without a usable logo have a plain icon. The logos belong to their owners, and none of these companies
@@ -845,7 +842,6 @@ dropping it, because macOS gives it no lasting permission that way. Add it with 
 | Windows | `New`, then `Add a folder to the navigation pane…` |
 | macOS | `Add a folder…` in the side bar, under `Favorites` |
 | Linux | the main menu, then `Add a folder to the sidebar…` |
-| Airclone | the `+` beside `LOCATIONS` |
 
 ## Windows Style
 
@@ -899,7 +895,7 @@ Arranged like Windows Explorer. It is the one a new installation starts with, on
   is under the `⋮` button of each file and place. With a mouse attached the tablet becomes a desktop
   window, and the mouse can drag files inside Airclone. The first touch brings the larger sizes back.
 
-What works differently from the Airclone design:
+What is special in Windows Style:
 
 - A click selects only that item. `Ctrl` adds or removes one, `Shift` selects a range, and dragging from
   an empty spot draws a box.
@@ -933,7 +929,7 @@ What works differently from the Airclone design:
 - When Quick Look closes, the file you went on to in it is the selected one.
 - `F2` edits the name in place.
 - There are four more ways to look at files: `List`, `Tiles`, `Content` and sorting by `Type`. The view is
-  remembered per remote, separately from the Airclone design's.
+  remembered per remote.
 - Dragging files to another folder **on the same remote moves them** when the remote can do that itself.
   A label beside the pointer says `Move to` or `Copy to` before you let go; hold `Ctrl` to copy or
   `Shift` to move. Between two folders of this computer it moves when both are surely on one disk, also

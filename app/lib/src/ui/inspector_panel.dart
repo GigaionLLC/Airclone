@@ -13,7 +13,7 @@ import '../state/os_integration.dart';
 import '../state/remote_features.dart';
 import '../state/thumbnail_prefs.dart';
 import '../state/thumbnail_service.dart';
-import 'browser_pane.dart' show buildThumbRequest;
+import 'thumb_request.dart' show buildThumbRequest;
 import 'commands/file_actions.dart' show openInDefaultApp, revealInFiles;
 import 'explorer/explorer_file_area_details.dart' show explorerDate;
 import 'commands/side_panes.dart';
@@ -27,6 +27,7 @@ import 'theme/tokens.dart';
 import 'thumbnail_image.dart';
 import 'paste_action.dart';
 import 'overflow_name.dart';
+import '../state/mime_types.dart';
 
 /// Whether the right-rail inspector is shown (off by default).
 final inspectorVisibleProvider = StateProvider<bool>((ref) => false);
@@ -193,7 +194,13 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
           ),
           const SizedBox(height: Space.x2),
           _row(c, 'Path', state.path.isEmpty ? '/' : state.path),
-          _row(c, 'Items', '${state.entries.length} items'),
+          _row(
+            c,
+            'Items',
+            state.isBigFolderIncomplete
+                ? '${state.entries.length} loaded items'
+                : '${state.entries.length} items',
+          ),
         ]),
       ],
     );
@@ -407,11 +414,19 @@ class _InspectorPanelState extends ConsumerState<InspectorPanel> {
       orElse: () => '—',
     );
 
+    final mime = mimeTypeOf(f);
     return ListView(
       padding: const EdgeInsets.all(Space.x4),
       children: [
         _card(c, [
-          _row(c, 'MIME', f.mimeType.isEmpty ? '—' : f.mimeType),
+          _row(
+            c,
+            'MIME',
+            mime.isEmpty ||
+                    (mime == 'application/octet-stream' && f.mimeType.isEmpty)
+                ? '—'
+                : mime,
+          ),
           _row(c, 'Full path', joinPath(state.path, f.name)),
           _row(c, 'Remote fs', remote.fs),
           _row(c, 'Backend type', remote.type),

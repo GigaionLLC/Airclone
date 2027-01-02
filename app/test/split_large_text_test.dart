@@ -42,7 +42,7 @@ void main() {
     await loadMacFonts();
   });
 
-  for (final look in const ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final look in const ['explorer', 'mac', 'linux']) {
     for (final scale in const [1.5, 2.0]) {
       for (final (device, size) in const [
         (DeviceForm.phone, Size(360, 800)),

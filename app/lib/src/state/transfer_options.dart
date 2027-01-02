@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import 'file_times.dart';
+import 'task_kind.dart';
+
 /// How a transfer reconciles source and destination. [bisync] is two-way
 /// (keeps both locations mirrored); the rest are one-way.
 enum TransferMode { copy, move, sync, bisync }
@@ -64,6 +67,7 @@ class TransferOptions {
     this.compare,
     this.dryRun = false,
     this.keepReplaced = false,
+    this.keepFileDetails = false,
     this.transfers = 0,
     this.checkers = 0,
     this.orderBy = '',
@@ -78,6 +82,10 @@ class TransferOptions {
     this.checkAccess = false,
     this.createEmptySrcDirs = false,
     this.baselineEstablished = false,
+    this.baselineHasTimes = false,
+    this.keptFolders = const [],
+    this.comparesContents = false,
+    this.keepsReplaced = false,
     this.includes = const [],
     this.excludes = const [],
     this.filters = const [],
@@ -102,6 +110,13 @@ class TransferOptions {
   /// rclone renames them in place with a `.replaced` suffix (`--suffix` +
   /// `--suffix-keep-extension`). Makes a sync/move recoverable.
   final bool keepReplaced;
+
+  /// Keep file details from the source with the copied file (`--metadata`):
+  /// permissions, owner, extra attributes and cloud details. One-time: later
+  /// changes to details alone are not copied. Off by default; a saved task
+  /// without this field reads as false and never picks up the remembered
+  /// dialog default.
+  final bool keepFileDetails;
 
   // ── Performance & safety (one-way copy/move/sync) ─────────────────────────
 
@@ -164,6 +179,24 @@ class TransferOptions {
   /// resync. Until then bisync runs must resync; the scheduler must not fire.
   final bool baselineEstablished;
 
+  /// Whether the baseline was made on Android with file times ([FileTimes]).
+  /// The engine names its listings after that, and the times in older ones are
+  /// when a file was copied; see [needsFirstSyncAgain].
+  final bool baselineHasTimes;
+
+  /// The folders that repeated first syncs of this two-way task have kept
+  /// replaced files in, by their names at the top of both sides. Exactly these
+  /// are left alone: a folder of the user with a name like them is synced.
+  final List<String> keptFolders;
+
+  /// Whether the baseline was made comparing checksums, where times cannot be
+  /// set. A two-way task keeps the comparison of its first run.
+  final bool comparesContents;
+
+  /// Whether this one first sync keeps what it replaces, on each side, in the
+  /// last of [keptFolders]. Never saved.
+  final bool keepsReplaced;
+
   /// `--include` patterns.
   final List<String> includes;
 
@@ -180,6 +213,7 @@ class TransferOptions {
     CompareMode? compare,
     bool? dryRun,
     bool? keepReplaced,
+    bool? keepFileDetails,
     int? transfers,
     int? checkers,
     String? orderBy,
@@ -196,6 +230,10 @@ class TransferOptions {
     bool? checkAccess,
     bool? createEmptySrcDirs,
     bool? baselineEstablished,
+    bool? baselineHasTimes,
+    List<String>? keptFolders,
+    bool? comparesContents,
+    bool? keepsReplaced,
     List<String>? includes,
     List<String>? excludes,
     List<String>? filters,
@@ -206,6 +244,7 @@ class TransferOptions {
     compare: compare ?? this.compare,
     dryRun: dryRun ?? this.dryRun,
     keepReplaced: keepReplaced ?? this.keepReplaced,
+    keepFileDetails: keepFileDetails ?? this.keepFileDetails,
     transfers: transfers ?? this.transfers,
     checkers: checkers ?? this.checkers,
     orderBy: orderBy ?? this.orderBy,
@@ -222,6 +261,10 @@ class TransferOptions {
     checkAccess: checkAccess ?? this.checkAccess,
     createEmptySrcDirs: createEmptySrcDirs ?? this.createEmptySrcDirs,
     baselineEstablished: baselineEstablished ?? this.baselineEstablished,
+    baselineHasTimes: baselineHasTimes ?? this.baselineHasTimes,
+    keptFolders: keptFolders ?? this.keptFolders,
+    comparesContents: comparesContents ?? this.comparesContents,
+    keepsReplaced: keepsReplaced ?? this.keepsReplaced,
     includes: includes ?? this.includes,
     excludes: excludes ?? this.excludes,
     filters: filters ?? this.filters,
@@ -234,6 +277,7 @@ class TransferOptions {
     'compare': compare?.name,
     'dryRun': dryRun,
     'keepReplaced': keepReplaced,
+    'keepFileDetails': keepFileDetails,
     // Performance: omit at default so legacy/simple task JSON is unchanged.
     if (transfers != 0) 'transfers': transfers,
     if (checkers != 0) 'checkers': checkers,
@@ -253,6 +297,9 @@ class TransferOptions {
     if (checkAccess) 'checkAccess': checkAccess,
     if (createEmptySrcDirs) 'createEmptySrcDirs': createEmptySrcDirs,
     if (baselineEstablished) 'baselineEstablished': baselineEstablished,
+    if (baselineHasTimes) 'baselineHasTimes': baselineHasTimes,
+    if (keptFolders.isNotEmpty) 'keptFolders': keptFolders,
+    if (comparesContents) 'comparesContents': comparesContents,
     'includes': includes,
     'excludes': excludes,
     'filters': filters,
@@ -276,6 +323,7 @@ class TransferOptions {
             ),
       dryRun: j['dryRun'] == true,
       keepReplaced: j['keepReplaced'] == true,
+      keepFileDetails: j['keepFileDetails'] == true,
       transfers: (j['transfers'] as num?)?.toInt() ?? 0,
       checkers: (j['checkers'] as num?)?.toInt() ?? 0,
       orderBy: (j['orderBy'] as String?) ?? '',
@@ -290,6 +338,9 @@ class TransferOptions {
       checkAccess: j['checkAccess'] == true,
       createEmptySrcDirs: j['createEmptySrcDirs'] == true,
       baselineEstablished: j['baselineEstablished'] == true,
+      baselineHasTimes: j['baselineHasTimes'] == true,
+      keptFolders: list(j['keptFolders']),
+      comparesContents: j['comparesContents'] == true,
       includes: list(j['includes']),
       excludes: list(j['excludes']),
       filters: list(j['filters']),
@@ -314,13 +365,30 @@ String _modeVerb(TransferMode m) => switch (m) {
 bool leavesExisting(TransferOptions o) =>
     o.skipExisting || o.skipNewer && o.mode == TransferMode.move;
 
+/// [o] for the one file [name] of a folder. The engine takes folders alone, so a
+/// selected file goes as its folder with everything else left out. Sync is a
+/// copy then: beside one file there is nothing to delete.
+TransferOptions oneFileOnly(TransferOptions o, String name) => o.copyWith(
+  mode: o.mode == TransferMode.sync ? TransferMode.copy : o.mode,
+  includes: const [],
+  excludes: const [],
+  filters: [
+    // Said outright: the engine copies into a folder inside this one only when
+    // the rules show that it never goes there.
+    '- /*/**',
+    // A regexp: a name may hold anything a pattern reads, and end in a space.
+    '+ /{{${RegExp.escape(name)}}}',
+    '- **',
+  ],
+);
+
 /// Builds the read-only command shown on the preview tab.
 ///
 /// Mirrors what [buildRcCall] sends, in CLI form — purely for display.
 String rcloneCmdPreview(TransferOptions o, String src, String dst) {
   if (o.mode == TransferMode.bisync) return _bisyncCmdPreview(o, src, dst);
 
-  final parts = <String>['rclone', _modeVerb(o.mode), '"$src"', '"$dst"'];
+  final parts = <String>['rclone', _modeVerb(o.mode), _word(src), _word(dst)];
 
   final moves = o.mode == TransferMode.move;
   if (o.skipNewer && !moves) parts.add('--update');
@@ -336,7 +404,14 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
       break;
   }
   if (o.dryRun) parts.add('--dry-run');
-  if (o.keepReplaced) parts.add('--suffix .replaced --suffix-keep-extension');
+  if (o.keepReplaced) {
+    // The app adds the date and time of each run.
+    parts.add('--suffix .replaced-DATE-TIME --suffix-keep-extension');
+    if (o.mode == TransferMode.sync) {
+      parts.add("--exclude '$kStampedPattern'");
+    }
+  }
+  if (o.keepFileDetails) parts.add('--metadata');
   if (o.transfers > 0) parts.add('--transfers ${o.transfers}');
   if (o.checkers > 0) parts.add('--checkers ${o.checkers}');
   if (o.orderBy.isNotEmpty) parts.add('--order-by ${o.orderBy}');
@@ -352,15 +427,15 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
 
   for (final p in o.includes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--include "${p.trim()}"');
+    parts.add('--include ${_word(p.trim())}');
   }
   for (final p in o.excludes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--exclude "${p.trim()}"');
+    parts.add('--exclude ${_word(p.trim())}');
   }
   for (final p in o.filters) {
     if (p.trim().isEmpty) continue;
-    parts.add('--filter "${p.trim()}"');
+    parts.add('--filter ${_word(p.trim())}');
   }
   return parts.join(' ');
 }
@@ -368,7 +443,7 @@ String rcloneCmdPreview(TransferOptions o, String src, String dst) {
 /// CLI preview for a two-way (bisync) run. Shows `--resync` while the baseline
 /// hasn't been established yet.
 String _bisyncCmdPreview(TransferOptions o, String p1, String p2) {
-  final parts = <String>['rclone', 'bisync', '"$p1"', '"$p2"'];
+  final parts = <String>['rclone', 'bisync', _word(p1), _word(p2)];
   if (!o.baselineEstablished) {
     parts.add('--resync');
     if (o.resyncMode != 'path1') parts.add('--resync-mode ${o.resyncMode}');
@@ -386,20 +461,27 @@ String _bisyncCmdPreview(TransferOptions o, String p1, String p2) {
   if (o.checkAccess) parts.add('--check-access');
   if (o.createEmptySrcDirs) parts.add('--create-empty-src-dirs');
   if (o.dryRun) parts.add('--dry-run');
+  if (o.keepFileDetails) parts.add('--metadata');
   for (final p in o.includes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--include "${p.trim()}"');
+    parts.add('--include ${_word(p.trim())}');
   }
   for (final p in o.excludes) {
     if (p.trim().isEmpty) continue;
-    parts.add('--exclude "${p.trim()}"');
+    parts.add('--exclude ${_word(p.trim())}');
   }
   for (final p in o.filters) {
     if (p.trim().isEmpty) continue;
-    parts.add('--filter "${p.trim()}"');
+    parts.add('--filter ${_word(p.trim())}');
   }
   return parts.join(' ');
 }
+
+/// [s] as one word of a command line. In double quotes, which a Windows command
+/// line reads too, unless a shell would still change something inside them.
+String _word(String s) => RegExp(r'["$`]|\\\\').hasMatch(s)
+    ? "'${s.replaceAll("'", r"'\''")}'"
+    : '"$s"';
 
 /// Drops blank lines and trims each entry.
 List<String> _clean(List<String> patterns) => [
@@ -418,8 +500,9 @@ List<String> _clean(List<String> patterns) => [
   String dstFs, {
   bool resync = false,
 }) {
-  // Two-way sync takes a different RC method + a top-level param shape (no
-  // _config), so branch out before assembling the one-way call.
+  // Two-way sync takes a different RC method + a top-level param shape (only
+  // an optional _config for global options such as Metadata), so branch out
+  // before assembling the one-way call.
   if (o.mode == TransferMode.bisync) {
     return _buildBisyncCall(o, srcFs, dstFs, resync: resync);
   }
@@ -436,9 +519,11 @@ List<String> _clean(List<String> patterns) => [
   if (moves) config['IgnoreTimes'] = true;
   // Recoverable transfer: rename (don't delete/overwrite) replaced files.
   if (o.keepReplaced) {
-    config['Suffix'] = '.replaced';
+    // The time of the attempt is added when it starts, see [stampedNow].
+    config['Suffix'] = kReplacedSuffix;
     config['SuffixKeepExtension'] = true;
   }
+  if (o.keepFileDetails) config['Metadata'] = true;
   if (o.transfers > 0) config['Transfers'] = o.transfers;
   if (o.checkers > 0) config['Checkers'] = o.checkers;
   if (o.orderBy.isNotEmpty) config['OrderBy'] = o.orderBy;
@@ -471,10 +556,22 @@ List<String> _clean(List<String> patterns) => [
     '_async': true,
   };
   if (config.isNotEmpty) params['_config'] = config;
-  final filter = filterBlock(o);
+  final filter = runFilter(o);
   if (filter != null) params['_filter'] = filter;
 
   return (method: method, params: params);
+}
+
+/// [params] with the time [at] in the names of what it replaces.
+Map<String, dynamic> stampedNow(Map<String, dynamic> params, DateTime at) {
+  final config = params['_config'];
+  if (config is! Map || !'${config['Suffix']}'.startsWith(kReplacedSuffix)) {
+    return params;
+  }
+  return {
+    ...params,
+    '_config': {...config, 'Suffix': replacedSuffix(at)},
+  };
 }
 
 /// The `_filter` block (include/exclude/filter rule lists), or null when empty.
@@ -494,10 +591,33 @@ Map<String, dynamic>? filterBlock(TransferOptions o) {
   return filter.isEmpty ? null : filter;
 }
 
+/// What a run of [o] leaves out: [filterBlock], and for a Sync that keeps what
+/// it replaces the files kept before. They are in the destination only, so the
+/// engine would take each of them for one to delete and rename it again.
+Map<String, dynamic>? runFilter(TransferOptions o) {
+  final filter = filterBlock(o);
+  return o.mode == TransferMode.sync && o.keepReplaced
+      ? _rulesFirst(filter, ['- $kStampedPattern'])
+      : filter;
+}
+
 /// [filter] (see [filterBlock]) with a rule in front of all others that leaves
 /// the folder [name] at the top of both sides alone. The rules are written in
 /// the order in which the engine reads the lists: first one that fits, wins.
-Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
+Map<String, dynamic> filterLeavingOut(Object? filter, String name) =>
+    _rulesFirst(filter, ['- /$name/**']);
+
+/// [filter] with the files at [paths] left alone, whatever their names hold.
+Map<String, dynamic>? filterLeavingOutFiles(
+  Map<String, dynamic>? filter,
+  List<String> paths,
+) => paths.isEmpty
+    ? filter
+    : _rulesFirst(filter, [
+        for (final path in paths) '- /{{${RegExp.escape(path)}}}',
+      ]);
+
+Map<String, dynamic> _rulesFirst(Object? filter, List<String> first) {
   List<String> rules(String key) => [
     if (filter is Map)
       if (filter[key] case final List<Object?> l) ...l.whereType<String>(),
@@ -510,7 +630,7 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   ];
   return {
     'FilterRule': [
-      '- /$name/**',
+      ...first,
       // A `!` forgets the rules before it.
       ...all.skip(all.lastIndexOf('!') + 1),
       if (includes.isNotEmpty) '- /**',
@@ -518,9 +638,42 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   };
 }
 
-/// Builds the `sync/bisync` call. bisync params are TOP-LEVEL (not `_config`);
-/// only non-default values are sent. [resync] (the one-time baseline run) also
-/// sends [TransferOptions.resyncMode]. Verified against rclone `cmd/bisync/rc.go`.
+/// What the folders of a repeated first sync are called, before the time.
+const String kKeptFolder = 'Airclone kept';
+
+/// The folder for the run that starts [at].
+String keptFolderName(DateTime at) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '$kKeptFolder ${at.year}-${two(at.month)}-${two(at.day)} '
+      '${two(at.hour)}${two(at.minute)}${two(at.second)}';
+}
+
+/// The folder [name] in [fs].
+String insideFs(String fs, String name) =>
+    fs.endsWith(':') || fs.endsWith('/') ? '$fs$name' : '$fs/$name';
+
+/// Whether the two-way task with [o] has to make its first sync again before it
+/// may run: it has a side on this device, and the engine now treats the times
+/// there differently from when its listings were made. [times] is null off
+/// Android and while no engine has started.
+bool needsFirstSyncAgain(
+  TransferOptions o,
+  String path1,
+  String path2,
+  FileTimes? times,
+) =>
+    times != null &&
+    o.mode == TransferMode.bisync &&
+    o.baselineEstablished &&
+    // A folder of this device is a path; a remote has a name in front.
+    (path1.startsWith('/') || path2.startsWith('/')) &&
+    o.baselineHasTimes != (times == FileTimes.kept);
+
+/// Builds the `sync/bisync` call. bisync params are TOP-LEVEL, not `_config`,
+/// except global rclone options like `Metadata` which ride in `_config` (proven
+/// against rclone 1.76.1 over RC). Only non-default values are sent. [resync]
+/// (the one-time baseline run) also sends [TransferOptions.resyncMode].
+/// Verified against rclone `cmd/bisync/rc.go`.
 ({String method, Map<String, dynamic> params}) _buildBisyncCall(
   TransferOptions o,
   String path1,
@@ -549,7 +702,23 @@ Map<String, dynamic> filterLeavingOut(Object? filter, String name) {
   if (o.createEmptySrcDirs) params['createEmptySrcDirs'] = true;
   if (o.dryRun) params['dryRun'] = true;
 
-  final filter = filterBlock(o);
+  // Global rclone options travel in `_config`, which sync/bisync honours over
+  // RC; omit it entirely when off so an engine-wide flag still applies.
+  if (o.keepFileDetails) {
+    params['_config'] = <String, dynamic>{'Metadata': true};
+  }
+
+  if (o.comparesContents) params['compare'] = 'size,checksum';
+  // Only the repeated first sync: a newer time can be that of an old copy.
+  if (resync && o.keepsReplaced && o.keptFolders.isNotEmpty) {
+    params['backupDir1'] = insideFs(path1, o.keptFolders.last);
+    params['backupDir2'] = insideFs(path2, o.keptFolders.last);
+  }
+
+  var filter = filterBlock(o);
+  for (final name in o.keptFolders) {
+    filter = filterLeavingOut(filter, name);
+  }
   if (filter != null) params['_filter'] = filter;
 
   return (method: 'sync/bisync', params: params);

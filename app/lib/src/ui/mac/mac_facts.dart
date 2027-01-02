@@ -23,6 +23,7 @@ import '../layout_kit/places.dart';
 import '../size_total.dart';
 import 'mac_item.dart';
 import 'mac_style.dart';
+import '../../state/mime_types.dart';
 
 /// What [s] is about, each entry with the folder it lives in, in the order they
 /// are listed there.
@@ -163,7 +164,7 @@ class MacFacts {
       where: parents.length > 1
           ? null
           : macWhere(remote, parents.firstOrNull ?? parentOf(s.openFolder)),
-      type: picked.length == 1 ? picked.single.file.mimeType : '',
+      type: picked.length == 1 ? mimeTypeOf(picked.single.file) : '',
     );
   }
 

@@ -104,7 +104,7 @@ void main() {
             }),
           ],
           child: MaterialApp(
-            theme: AppTheme.build(Skin.airclone, Brightness.light),
+            theme: AppTheme.build(Skin.windows, Brightness.light),
             home: const Scaffold(body: AboutSection()),
           ),
         ),

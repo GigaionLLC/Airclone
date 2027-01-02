@@ -699,6 +699,7 @@ void main() {
             '_async': true,
             '_config': {
               'IgnoreExisting': true,
+              'Metadata': true,
               'Transfers': 4,
               'MaxDelete': 10,
               'Checksum': true,

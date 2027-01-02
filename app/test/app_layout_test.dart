@@ -20,9 +20,7 @@ ResolvedLayout _resolve(
 
 /// As if no style were finished yet.
 LayoutStatus _unfinished(AppLayout layout, DeviceForm _) =>
-    layout == AppLayout.airclone
-    ? LayoutStatus.confirmed
-    : LayoutStatus.experimental;
+    LayoutStatus.experimental;
 
 /// Lets the providers' asynchronous loads finish.
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -74,13 +72,6 @@ void main() {
       }
     });
 
-    test('Airclone can always be the fallback', () {
-      const a = AppLayout.airclone;
-      expect(a.status.values.toSet(), {LayoutStatus.confirmed});
-      expect(a.skins, Skin.values);
-      expect(a.defaultSkin, Skin.forHost());
-    });
-
     test('people read the name of the look, and the saved id stays', () {
       expect(AppLayout.explorer.label, 'Windows Style');
       expect(AppLayout.explorer.name, 'explorer');
@@ -113,12 +104,7 @@ void main() {
     });
 
     test('stored names are fixed', () {
-      expect(AppLayout.values.map((l) => l.name), [
-        'airclone',
-        'explorer',
-        'mac',
-        'linux',
-      ]);
+      expect(AppLayout.values.map((l) => l.name), ['explorer', 'mac', 'linux']);
       expect(DeviceForm.values.map((f) => f.name), [
         'desktop',
         'tablet',
@@ -130,8 +116,8 @@ void main() {
   });
 
   group('resolveLayout', () {
-    const a = AppLayout.airclone;
     const e = AppLayout.explorer;
+    const m = AppLayout.mac;
 
     void check(
       String what,
@@ -146,14 +132,14 @@ void main() {
       check(
         'nothing saved on ${form.name}',
         () => _resolve(null, form: form),
-        a,
+        e,
         LayoutReason.nothingSaved,
       );
       check(
-        'airclone saved on ${form.name}, nothing experimental',
+        'the old Airclone look saved on ${form.name}, nothing experimental',
         () => _resolve('airclone', form: form, experimental: false),
-        a,
-        LayoutReason.chosen,
+        e,
+        LayoutReason.unknownName,
       );
     }
 
@@ -161,7 +147,7 @@ void main() {
       check(
         'unknown name "$name"',
         () => _resolve(name),
-        a,
+        e,
         LayoutReason.unknownName,
       );
     }
@@ -169,42 +155,42 @@ void main() {
     for (final form in DeviceForm.values) {
       check(
         'unfinished on ${form.name}, experimental shown',
-        () => _resolve('explorer', form: form, statusOn: _unfinished),
-        e,
+        () => _resolve('mac', form: form, statusOn: _unfinished),
+        m,
         LayoutReason.chosen,
       );
       check(
         'unfinished on ${form.name}, experimental hidden',
         () => _resolve(
-          'explorer',
+          'mac',
           form: form,
           experimental: false,
           statusOn: _unfinished,
         ),
-        a,
+        e,
         LayoutReason.experimentalHidden,
       );
       for (final experimental in [false, true]) {
         check(
           'finished on ${form.name}, experimental $experimental',
           () => _resolve(
-            'explorer',
+            'mac',
             form: form,
             experimental: experimental,
             statusOn: (_, _) => LayoutStatus.confirmed,
           ),
-          e,
+          m,
           LayoutReason.chosen,
         );
         check(
           'not in the build, on ${form.name}, experimental $experimental',
           () => _resolve(
-            'explorer',
+            'mac',
             form: form,
             experimental: experimental,
             statusOn: (_, _) => LayoutStatus.unsupported,
           ),
-          a,
+          e,
           LayoutReason.unsupportedOnForm,
         );
       }
@@ -225,25 +211,15 @@ void main() {
       'values of the wrong type': {'layout_desktop': 3, 'skin_explorer': true},
     };
     installs.forEach((what, prefs) {
-      test('$what: same skin, Airclone, and starting writes nothing', () async {
+      test('$what: Explorer, and starting writes nothing', () async {
         SharedPreferences.setMockInitialValues(prefs);
-        // What the app shows without any of this.
-        final before = ProviderContainer();
-        addTearDown(before.dispose);
-        before.read(skinProvider);
-        await _settle();
 
         final c = await _start();
         expect(
           _resolve(c.read(savedLayoutsProvider)[DeviceForm.desktop]).layout,
-          AppLayout.airclone,
+          AppLayout.explorer,
         );
-        expect(_skinShown(c), before.read(skinProvider));
-        expect(c.read(skinProvider), before.read(skinProvider));
-        expect(
-          c.read(layoutSkinProvider(AppLayout.explorer)),
-          AppLayout.explorer.defaultSkin,
-        );
+        expect(_skinShown(c), AppLayout.explorer.defaultSkin);
         expect(await _stored(), prefs);
       });
     });
@@ -257,16 +233,16 @@ void main() {
           .set(DeviceForm.desktop, AppLayout.explorer);
       await c
           .read(savedLayoutsProvider.notifier)
-          .set(DeviceForm.tablet, AppLayout.airclone);
+          .set(DeviceForm.tablet, AppLayout.linux);
       expect(await _stored(), {
         'layout_desktop': 'explorer',
-        'layout_tablet': 'airclone',
+        'layout_tablet': 'linux',
       });
 
       final again = await _start();
       expect(again.read(savedLayoutsProvider), {
         DeviceForm.desktop: 'explorer',
-        DeviceForm.tablet: 'airclone',
+        DeviceForm.tablet: 'linux',
       });
     });
 
@@ -291,7 +267,7 @@ void main() {
 
     test('a choice made while loading beats the stored one', () async {
       SharedPreferences.setMockInitialValues({
-        'layout_desktop': 'airclone',
+        'layout_desktop': 'linux',
         'layout_web': 'explorer',
       });
       // Already loaded, as it is after main(): only then does the load finish
@@ -315,54 +291,31 @@ void main() {
   });
 
   group('skin per layout', () {
-    for (final skin in [null, ...Skin.values]) {
-      test(
-        'Explorer and back restores ${skin?.name ?? 'an unset'} skin',
-        () async {
+    test(
+      'each layout wears its own skin, whatever an older skin key says',
+      () async {
+        for (final skin in [null, ...Skin.values]) {
           final prefs = {if (skin != null) 'skin': skin.name};
           SharedPreferences.setMockInitialValues(prefs);
           final c = await _start();
-          final before = _skinShown(c);
-          final layouts = c.read(savedLayoutsProvider.notifier);
-
-          await layouts.set(DeviceForm.desktop, AppLayout.explorer);
-          expect(_skinShown(c), Skin.windows);
-          await layouts.set(DeviceForm.desktop, AppLayout.airclone);
-          expect(_skinShown(c), before);
-          // The skin key is as it was, absent included.
-          expect((await _stored())..remove('layout_desktop'), prefs);
-        },
-      );
-    }
-
-    test('each layout stores its own choice', () async {
-      final c = await _start();
-      final skins = c.read(layoutSkinsProvider.notifier);
-      await skins.set(AppLayout.airclone, Skin.gnome);
-      await skins.set(AppLayout.explorer, Skin.windows);
-      expect(c.read(skinProvider), Skin.gnome);
-      expect(await _stored(), {'skin': 'gnome', 'skin_explorer': 'windows'});
-
-      final again = await _start();
-      expect(again.read(layoutSkinProvider(AppLayout.airclone)), Skin.gnome);
-      expect(again.read(layoutSkinsProvider), {
-        AppLayout.explorer: Skin.windows,
-      });
-    });
-
-    test('the skin key is Airclone\'s only', () async {
-      final c = await _start();
-      await c.read(savedSkinProvider.notifier).set(Skin.macos);
-      expect(c.read(layoutSkinProvider(AppLayout.airclone)), Skin.macos);
-      expect(c.read(layoutSkinProvider(AppLayout.explorer)), Skin.windows);
-    });
+          for (final layout in AppLayout.values) {
+            expect(
+              c.read(layoutSkinProvider(layout)),
+              layout.defaultSkin,
+              reason: '$layout with ${skin?.name}',
+            );
+          }
+        }
+      },
+    );
 
     test('a skin the layout does not offer is ignored', () async {
       final c = await _start();
-      await c
-          .read(layoutSkinsProvider.notifier)
-          .set(AppLayout.explorer, Skin.macos);
-      expect(c.read(layoutSkinProvider(AppLayout.explorer)), Skin.windows);
+      for (final layout in AppLayout.values) {
+        final wrong = Skin.values.firstWhere((s) => !layout.skins.contains(s));
+        await c.read(layoutSkinsProvider.notifier).set(layout, wrong);
+        expect(c.read(layoutSkinProvider(layout)), layout.defaultSkin);
+      }
       expect(await _stored(), isEmpty);
     });
   });

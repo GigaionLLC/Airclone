@@ -11,16 +11,20 @@ import 'theme/tokens.dart';
 /// (new folder / rename / delete). Each returns a Future the caller awaits to
 /// learn the user's choice; none of them touch rclone directly.
 
+/// Whether this dialog is used by a finger, with no mouse.
+bool _touchDialog(BuildContext context) => switch (Theme.of(context).platform) {
+  TargetPlatform.android || TargetPlatform.iOS => true,
+  _ => false,
+};
+
 /// Buttons high enough for a finger where there is no mouse. Elsewhere they are
 /// as the theme has them.
-ButtonStyle? dialogButtonStyle(BuildContext context) =>
-    switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS => const ButtonStyle(
+ButtonStyle? dialogButtonStyle(BuildContext context) => _touchDialog(context)
+    ? const ButtonStyle(
         minimumSize: WidgetStatePropertyAll(Size(64, 48)),
         visualDensity: VisualDensity.standard,
-      ),
-      _ => null,
-    };
+      )
+    : null;
 
 /// Prompts for a new folder name. Resolves to the trimmed name, or `null` when
 /// the user cancels or submits an empty value. [note] is shown below the name.
@@ -370,6 +374,9 @@ class _NameDialogState extends State<_NameDialog> {
       style: TextStyle(color: c.text, fontSize: 14),
       decoration: InputDecoration(
         isDense: true,
+        constraints: _touchDialog(context)
+            ? const BoxConstraints(minHeight: 48)
+            : null,
         hintText: widget.hint,
         labelText: low ? widget.title : null,
         errorText: _error,

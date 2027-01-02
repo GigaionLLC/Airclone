@@ -24,17 +24,25 @@ class LinuxSplitButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final look = SplitButtonLook.watch(context, ref);
-    return LinuxButton(
-      key: const ValueKey('split-button'),
-      glyph: Glyph.splitView,
-      label: SplitButtonLook.label,
-      tooltip: look.tooltip,
-      word: word ? SplitButtonLook.label : null,
-      width: LinuxSizes.searchWidth,
-      on: look.on,
-      toggled: look.on,
-      dim: look.dim,
-      onPressed: () => toggleSplit(CommandScope(context, ref)),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      onSecondaryTapDown: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      onLongPressStart: (d) =>
+          showSplitOrientationMenu(context, ref, d.globalPosition),
+      child: LinuxButton(
+        key: const ValueKey('split-button'),
+        glyph: Glyph.splitView,
+        label: SplitButtonLook.label,
+        tooltip: look.tooltip,
+        word: word ? SplitButtonLook.label : null,
+        width: LinuxSizes.searchWidth,
+        on: look.on,
+        toggled: look.on,
+        dim: look.dim,
+        onPressed: () => toggleSplit(CommandScope(context, ref)),
+      ),
     );
   }
 }

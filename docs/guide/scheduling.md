@@ -45,8 +45,14 @@ turn:
 2. **Options** — the transfer mode (`Copy`, `Move`, `Sync` or `Two-way sync`)
    and anything else the transfer dialog offers. These are
    the same options described in [Copying, moving and syncing](transferring.md).
+   Here the window only saves: **Save**, or **Save as dry run** for a task that
+   shows what would change and changes nothing.
 3. **A name**, in a `Save task as` box. It is pre-filled with
    `source → destination`.
+
+The pencil on a row, **Edit…**, goes through the same three steps with what the
+task has now. **Save** runs nothing, and an ordinary task cannot become a dry run
+there; one that already is stays one, and the window says so.
 
 Each row in the list then shows the name, the mode, the From → To pair, and a
 `Run` button that starts it immediately.
@@ -333,6 +339,18 @@ scheduler, every time, and its row says **Needs first run — baseline not
 established**. The first two-way run matches both sides and cannot be undone, so
 it has to be started by hand, from a confirmation that shows which side wins.
 Once that has happened, the schedule behaves normally.
+
+The same goes for `airclone --run-task <id>`, which Windows uses for a daily or weekly
+schedule with "Also run while Airclone is closed". It runs nothing, touches no file on
+either side, ends with exit code 1, and writes this into the task's history:
+
+> Not run: this two-way task has not had its first run. Open Airclone and run it once,
+> where you choose which side wins.
+
+Earlier versions did run such a task from the command line, as a first run at every run,
+with the winner saved in the task as **First-run baseline winner** (the left side unless
+you changed it). That could bring back deleted files and replace newer files on the other
+side. If you relied on that, open Airclone and run the task once from the list.
 
 ## Changing, pausing or removing a schedule
 

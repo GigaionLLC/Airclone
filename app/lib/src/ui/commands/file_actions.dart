@@ -10,14 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rclone/models/job.dart';
 import '../../rclone/models/remote.dart';
-import '../../state/app_layout.dart';
-import '../../state/arranged_layout.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
 import '../../state/clipboard_controller.dart';
 import '../../state/download_settings.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_ops.dart';
+import '../../state/file_times.dart';
 import '../../state/folder_outcome.dart';
 import '../../state/host_platform.dart';
 import '../../state/name_conflict.dart';
@@ -28,6 +27,7 @@ import '../../state/transfer_options.dart';
 import '../../state/transfer_service.dart';
 import '../../state/window_tabs.dart';
 import '../bisync_confirm.dart';
+import '../two_way_off_dialog.dart';
 import '../browser_transfer_actions.dart';
 import '../change_failure.dart';
 import '../checksum_dialog.dart';
@@ -53,8 +53,7 @@ import 'window_scope.dart';
 /// the pane behind it. Without that the file stays on screen until something
 /// else happens to refresh, which reads as the delete having failed.
 ///
-/// A file that was selected when it opened hands that on to the one it closes
-/// on. Not in Airclone's own layout, where a selection is a list one collects.
+/// A file that was selected when it opened hands that on to the one it closes on.
 Future<void> previewEntry(
   BuildContext context,
   BrowserState state,
@@ -69,9 +68,9 @@ Future<void> previewEntry(
   // are gone, or with another tab in front.
   final ctrl = ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
-  final follows =
-      ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
-      setEquals(_selectedPaths(ref.read(paneProvider(index))), {loc.path});
+  final follows = setEquals(_selectedPaths(ref.read(paneProvider(index))), {
+    loc.path,
+  });
   RcloneFile? last;
   await showQuickLook(
     context,
@@ -81,6 +80,8 @@ Future<void> previewEntry(
     loc.visibleSiblings.indexOf(loc.file),
     // The unfiltered listing, for the subtitle files beside a video.
     allSiblings: loc.siblings,
+    parentIncomplete:
+        state.isBigFolderIncomplete && loc.parentPath == state.path,
     onChanged: () => ctrl.reloadFolders([loc.parentPath], tab: tab),
     onShows: (f) => last = f,
   );
@@ -165,6 +166,7 @@ Future<bool> transferGroups(
   required String destPath,
   required JobType type,
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) => transferSourcesInto(
   context,
   ref,
@@ -176,6 +178,7 @@ Future<bool> transferGroups(
   destPath: destPath,
   type: type,
   knownNames: knownNames,
+  destinationPartial: destinationPartial,
 );
 
 /// Stage [groups] on the clipboard for a later paste, each with the folder it is
@@ -288,25 +291,30 @@ Future<void> renameEntry(
     end: endOf?.call(f) ?? '',
   );
   if (name == null || name == f.name || !context.mounted) return;
-  final plain = ref.read(arrangedLayoutProvider) != AppLayout.airclone;
   final usesSignIn = ref.read(remoteUsesSignInProvider(remote.type));
   await runOrReport(
     context,
     "Couldn't rename ${displayName(f.name)}",
     () => ref
         .read(fileOpsProvider)
-        .rename(remote, loc.path, name, isDir: f.isDir, recordUndo: true),
-    reason: !plain
-        ? null
-        : (e) => name.contains('/')
-              ? 'A name cannot contain "/".'
-              : changeFailureReason(
-                  '$e',
-                  remote: remote.name,
-                  isLocal: remote.isLocal,
-                  usesSignIn: usesSignIn,
-                  names: [f.name, name, ...loc.parentPath.split('/')],
-                ),
+        .rename(
+          remote,
+          loc.path,
+          name,
+          isDir: f.isDir,
+          recordUndo: true,
+          folderPartial:
+              state.isBigFolderIncomplete && loc.parentPath == state.path,
+        ),
+    reason: (e) => name.contains('/')
+        ? 'A name cannot contain "/".'
+        : changeFailureReason(
+            '$e',
+            remote: remote.name,
+            isLocal: remote.isLocal,
+            usesSignIn: usesSignIn,
+            names: [f.name, name, ...loc.parentPath.split('/')],
+          ),
   );
   // Also after a failure: what was in the way may not be on screen yet.
   await ctrl.reloadFolders([loc.parentPath], tab: tab);
@@ -395,6 +403,7 @@ Future<void> transferSelectionToOther(
     destPath: to.openFolder,
     type: type,
     knownNames: to.knownNamesIn(to.openFolder),
+    destinationPartial: to.isBigFolderIncomplete && to.openFolder == to.path,
   );
   // Only on a real dispatch: a cancelled conflict prompt should leave the
   // selection alone so the user can retry without re-selecting. The panes
@@ -523,6 +532,8 @@ Future<void> duplicateGroups(
   // Taken now: another tab may be in front before the remote has answered.
   final ctrl = w.ref.read(paneProvider(index).notifier);
   final tab = ctrl.currentTab;
+  final pane = w.ref.read(paneProvider(index));
+  final partial = pane.isBigFolderIncomplete && pane.remote == remote;
   for (final g in outermostGroups(groups)) {
     if (!w.context.mounted) return;
     final ran = await transferNamesIntoFolder(
@@ -534,6 +545,7 @@ Future<void> duplicateGroups(
       destRemote: remote,
       destPath: g.parentPath,
       type: JobType.copy,
+      destinationPartial: partial && g.parentPath == pane.path,
     );
     if (ran) await ctrl.reloadFolders([g.parentPath], tab: tab);
   }
@@ -566,6 +578,7 @@ Future<void> pasteInto(
     destPath: dstPath,
     type: moves ? JobType.move : JobType.copy,
     knownNames: state.knownNamesIn(dstPath),
+    destinationPartial: state.isBigFolderIncomplete && dstPath == state.path,
   );
   if (!ran || !w.context.mounted) return;
   final touched = [dstPath];
@@ -735,6 +748,7 @@ Future<void> dropOnto(
   Remote dstRemote,
   String dstPath, {
   Iterable<String>? knownNames,
+  bool destinationPartial = false,
 }) async {
   if (!ref.read(engineControllerProvider).isReady) return;
   final sameRemote = data.remote == dstRemote;
@@ -766,6 +780,7 @@ Future<void> dropOnto(
     type: JobType.copy,
     refreshPaneIndex: index,
     knownNames: knownNames,
+    destinationPartial: destinationPartial,
   );
 }
 
@@ -775,8 +790,9 @@ Future<void> uploadLocal(
   WidgetRef ref,
   List<String> paths,
   Remote dst,
-  String dstPath,
-) async {
+  String dstPath, {
+  bool destinationPartial = false,
+}) async {
   if (!ref.read(engineControllerProvider).isReady) return;
   // One drop can carry paths from several folders, and each gets its own
   // question. The ordinary case, a drag out of a single Explorer window, is one
@@ -825,6 +841,7 @@ Future<void> uploadLocal(
     destRemote: dst,
     destPath: dstPath,
     type: JobType.copy,
+    destinationPartial: destinationPartial,
   );
 }
 
@@ -902,6 +919,51 @@ Future<void> runAdvancedTransfer(
     // Run dispatches immediately here, so the destructive-Sync confirm
     // applies (task definition passes false and confirms nothing).
     isRunNow: true,
+    filesOnly: !whole && selected.every((s) => !s.file.isDir),
+    note: sizeOnlyNote(
+      ref.read(engineControllerProvider).client,
+      '${from.remote!.fs}${from.openFolder}',
+      '${dstRemote.fs}$dstPath',
+      ref.read(fileTimesProvider),
+    ),
+    noDetails: (
+      from: refusesDetails(
+        '${from.remote!.fs}${from.openFolder}',
+        ref.read(fileTimesProvider),
+      ),
+      to: refusesDetails(
+        '${dstRemote.fs}$dstPath',
+        ref.read(fileTimesProvider),
+      ),
+    ),
+    fromPhone:
+        ref.read(fileTimesProvider) != null &&
+        '${from.remote!.fs}${from.openFolder}'.startsWith('/'),
+    // One command for each thing that Run sends.
+    command: (o) {
+      String at(Remote r, String path) => '${r.fs}$path';
+      if (whole || o.mode == TransferMode.bisync) {
+        return rcloneCmdPreview(
+          o,
+          at(from.remote!, from.openFolder),
+          at(dstRemote, dstPath),
+        );
+      }
+      return [
+        for (final s in selected)
+          s.file.isDir
+              ? rcloneCmdPreview(
+                  o,
+                  at(from.remote!, joinPath(s.parent, s.file.name)),
+                  at(dstRemote, joinPath(dstPath, s.file.name)),
+                )
+              : rcloneCmdPreview(
+                  oneFileOnly(o, s.file.name),
+                  at(from.remote!, s.parent),
+                  at(dstRemote, dstPath),
+                ),
+      ].join('\n');
+    },
   );
   if (options == null) return;
   final svc = ref.read(transferServiceProvider);
@@ -912,12 +974,21 @@ Future<void> runAdvancedTransfer(
   // destination-folder pair, behind a baseline confirm.
   if (options.mode == TransferMode.bisync) {
     if (!context.mounted) return;
-    final choice = await showBisyncBaselineConfirm(
+    final dry = await askTwoWayOff(
       context,
-      path1Label:
-          '${displayName(from.remote!.name)}:${displayName(from.openFolder)}',
-      path2Label: '${displayName(dstRemote.name)}:${displayName(dstPath)}',
+      ref.read(engineControllerProvider).client,
+      options,
     );
+    if (!context.mounted || dry == false) return;
+    final choice = dry == true
+        ? (dryRun: true)
+        : await showBisyncBaselineConfirm(
+            context,
+            path1Label:
+                '${displayName(from.remote!.name)}:${displayName(from.openFolder)}',
+            path2Label:
+                '${displayName(dstRemote.name)}:${displayName(dstPath)}',
+          );
     if (choice == null) return;
     await svc.transferAdvanced(
       srcRemote: from.remote!,
@@ -946,6 +1017,7 @@ Future<void> runAdvancedTransfer(
         dstRemote: dstRemote,
         dstPath: joinPath(dstPath, s.file.name),
         options: options,
+        isFile: !s.file.isDir,
       );
     }
     done();

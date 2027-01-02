@@ -14,7 +14,7 @@ import 'linux_style.dart';
 
 /// Whether [s] is being searched: the field stands in the place of the path.
 bool linuxIsSearching(BrowserState s) =>
-    s.remote != null &&
+    !s.activeIsConsole &&
     (s.search.open || s.filter.isNotEmpty || s.search.inSubfolders);
 
 /// What the rest of the window wants of the search field of a pane: more letters,
@@ -88,7 +88,7 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
     _had = _focus.hasFocus;
     final s = _state;
     if (_had) {
-      if (s.remote != null && !s.search.open) _pane.openSearchBox();
+      if (!s.activeIsConsole && !s.search.open) _pane.openSearchBox();
       if (_keepLetters) scheduleMicrotask(_toEnd);
       _keepLetters = false;
     } else if (s.search.open &&
@@ -108,7 +108,7 @@ class _LinuxSearchFieldState extends ConsumerState<LinuxSearchField> {
 
   void _asked(String? letters) {
     if (letters == null) return _end();
-    if (_state.remote == null) return;
+    if (_state.activeIsConsole) return;
     final all = '${_text.text}$letters';
     _pane
       ..openSearchBox()

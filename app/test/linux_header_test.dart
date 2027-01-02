@@ -131,7 +131,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(KitMenuPanel), findsNothing);
       expect(_button('Open a folder to change its view'), findsOneWidget);
-      expect(_button('Open a folder to search it'), findsOneWidget);
+      expect(_button('Search this folder (Ctrl+F)'), findsOneWidget);
     },
     variant: shellPlatform,
   );

@@ -4,14 +4,13 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/file_ops.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/commands/file_actions.dart';
 import 'package:airclone/src/ui/delete_action.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/quick_look.dart';
 import 'package:airclone/src/ui/selection_actions.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -154,14 +153,24 @@ Future<void> _pump(
   await t.pumpAndSettle();
 }
 
-Future<(ProviderContainer, BrowserController)> _pane(
+/// A button for [deleteSelection] over pane 0.
+Future<(ProviderContainer, BrowserController)> _deleteButton(
   WidgetTester t,
   _Client client,
 ) async {
   final container = _container(client);
   final ctrl = container.read(browserAProvider.notifier);
   await ctrl.open(_one);
-  await _pump(t, container, const BrowserPane(index: 0));
+  await _pump(
+    t,
+    container,
+    Consumer(
+      builder: (context, ref, _) => TextButton(
+        onPressed: () => deleteSelection(context, ref, 0),
+        child: const Text('delete'),
+      ),
+    ),
+  );
   return (container, ctrl);
 }
 
@@ -368,10 +377,10 @@ void main() {
     t,
   ) async {
     final client = _Client(['A/', 'A/a.txt', 'a.txt', 'b.txt']);
-    final (_, ctrl) = await _pane(t, client);
+    final (_, ctrl) = await _deleteButton(t, client);
     ctrl.toggleSelect('a.txt');
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Delete'));
+    await t.tap(find.text('delete'));
     await t.pumpAndSettle();
     // The pane moves on underneath the question.
     await ctrl.navigateTo('A');
@@ -387,11 +396,15 @@ void main() {
       'the tab that was deleted from is the one re-listed (tree: $tree)',
       (t) async {
         final client = _Client(['a.txt', 'b.txt'])..hold = Completer<void>();
-        final (_, ctrl) = await _pane(t, client);
-        if (tree) ctrl.setViewMode(ViewMode.tree);
-        ctrl.toggleSelect('a.txt');
+        final (_, ctrl) = await _deleteButton(t, client);
+        if (tree) {
+          ctrl.setViewMode(ViewMode.tree);
+          ctrl.toggleTreeSelect('a.txt');
+        } else {
+          ctrl.toggleSelect('a.txt');
+        }
         await t.pumpAndSettle();
-        await t.tap(find.byTooltip('Delete'));
+        await t.tap(find.text('delete'));
         await t.pumpAndSettle();
         await _confirm(t);
         ctrl.newTab();
@@ -437,10 +450,10 @@ void main() {
     t,
   ) async {
     final client = _Client(['a.txt']);
-    final (container, ctrl) = await _pane(t, client);
+    final (container, ctrl) = await _deleteButton(t, client);
     ctrl.toggleSelect('a.txt');
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Delete'));
+    await t.tap(find.text('delete'));
     await t.pumpAndSettle();
     (container.read(engineControllerProvider.notifier) as _FakeEngine).stop();
     await _confirm(t);
@@ -469,44 +482,6 @@ void main() {
     expect(client.deleted, ['one:a.bin']);
     expect([for (final f in ctrl.state.entries) f.name], ['b.bin']);
     expect(find.byType(Dialog), findsNothing);
-  });
-
-  Future<void> menu(WidgetTester t, Finder row, String item) async {
-    await t.tapAt(t.getCenter(row), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.text(item));
-    await t.pumpAndSettle();
-  }
-
-  testWidgets('deleting from a menu preview re-lists the pane', (t) async {
-    final client = _Client(['a.bin', 'b.bin']);
-    final (_, ctrl) = await _pane(t, client);
-    await menu(t, find.text('a.bin'), 'Preview');
-    await t.tap(find.byTooltip('Delete').last);
-    await t.pumpAndSettle();
-    await _confirm(t);
-    expect(client.deleted, ['one:a.bin']);
-    expect([for (final f in ctrl.state.entries) f.name], ['b.bin']);
-  });
-
-  testWidgets('a found folder is deleted as that folder, not as a file of the '
-      'same name', (t) async {
-    final client = _Client(['A/', 'A/same', 'A/same/']);
-    final (container, ctrl) = await _pane(t, client);
-    ctrl
-      ..setFilter('same')
-      ..setSearchScope(SearchScope.subfolders);
-    await t.pumpAndSettle();
-    final hits = ctrl.state.search.hits;
-    expect(hits, hasLength(2));
-
-    await menu(t, find.byIcon(Icons.folder_rounded), 'Delete');
-    expect(find.textContaining('the folder and everything'), findsOneWidget);
-    await _confirm(t);
-    expect(client.deleted, ['one:A/same/']);
-    // The delete of a folder is a job, and those are polled.
-    await t.pumpWidget(const SizedBox());
-    container.dispose();
   });
 
   group('Quick Look', () {

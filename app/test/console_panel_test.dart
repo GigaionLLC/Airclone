@@ -32,7 +32,7 @@ ScrollPosition _previewPosition(WidgetTester t) => t
 Finder get _list => find.byKey(const ValueKey('console-popover'));
 
 void main() {
-  for (final look in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final look in ['explorer', 'mac', 'linux']) {
     group(look, () {
       testWidgets('the button opens it below the files and puts it away', (
         t,
@@ -397,7 +397,7 @@ void main() {
         final name = '${size.width.round()} x ${size.height.round()}';
         testWidgets('a low window, $name', (t) async {
           final shell = await pumpConsole(t, look, size: size, textScale: 1);
-          // As large as it is by default in Airclone Style.
+          // As large as it is by default in Windows Style.
           shell.set(jobsDockExpandedProvider, true);
           await t.pumpAndSettle();
           final before = t.takeException();
@@ -642,24 +642,31 @@ void main() {
     expect(find.textContaining('runs only a part'), findsOneWidget);
   }, variant: shellPlatform);
 
-  testWidgets('the transfers make room for it in a low window', (t) async {
-    final shell = await pumpConsole(
+  for (final look in ['explorer', 'mac', 'linux']) {
+    testWidgets('the transfers make room for it in a low window, $look', (
       t,
-      'airclone',
-      size: const Size(1280, 560),
-      textScale: 1,
-    );
-    double dock() => t.getSize(find.byType(JobsDock)).height;
-    final before = dock();
-    expect(before, kDefaultJobsDockHeight);
-    await t.tap(consoleButton);
-    await t.pumpAndSettle();
-    expect(dock(), kFoldedJobsDockHeight);
-    expect(find.text('Close the console to see the list'), findsOneWidget);
-    await shell.keys(_K.keyJ, ctrl: true);
-    expect(dock(), before);
-    expect(t.takeException(), isNull);
-  }, variant: shellPlatform);
+    ) async {
+      final shell = await pumpConsole(
+        t,
+        look,
+        size: const Size(1280, 560),
+        textScale: 1,
+      );
+      // Explorer starts with the transfers closed; the user opens them.
+      shell.set(jobsDockExpandedProvider, true);
+      await t.pumpAndSettle();
+      double dock() => t.getSize(find.byType(JobsDock)).height;
+      final before = dock();
+      expect(before, kDefaultJobsDockHeight);
+      await t.tap(consoleButton);
+      await t.pumpAndSettle();
+      expect(dock(), kFoldedJobsDockHeight);
+      expect(find.text('Close the console to see the list'), findsOneWidget);
+      await shell.keys(_K.keyJ, ctrl: true);
+      expect(dock(), before);
+      expect(t.takeException(), isNull);
+    }, variant: shellPlatform);
+  }
 
   testWidgets('the console takes no button from the command bar in a split '
       'window', (t) async {
@@ -677,7 +684,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('on a Mac, Option with an arrow is about the text', (t) async {
-    final shell = await pumpConsole(t, 'airclone');
+    final shell = await pumpConsole(t, 'explorer');
     Future<void> option(_K key) async {
       await t.sendKeyDownEvent(_K.altLeft);
       await t.sendKeyEvent(key);

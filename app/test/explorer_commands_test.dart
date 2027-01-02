@@ -2,6 +2,7 @@
 /// real window, and the words of its keys on every keyboard.
 library;
 
+import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/explorer_view.dart';
 import 'package:airclone/src/state/layout_options.dart';
@@ -108,24 +109,28 @@ void main() {
     );
   }, variant: _windows);
 
-  testWidgets('no other layout gets any of that', (t) async {
-    await pumpShell(t);
-    final s = _scope(t);
-    final all = [
-      ..._rows(s, AppCommands.view.children!(s)),
-      ..._rows(s, AppCommands.show.children!(s)),
-      ..._rows(s, AppCommands.sort.children!(s)),
-      ..._rows(s, CommandMenus.folder),
-    ];
-    for (final word in [
-      ...['Group by', 'Content', 'Compact view', 'Item check boxes'],
-      ...['File name extensions', 'Hidden items'],
+  testWidgets('the other styles do not get the Explorer-only view rows', (
+    t,
+  ) async {
+    for (final layout in [
+      if (AppLayout.mac.isInBuild) AppLayout.mac,
+      if (AppLayout.linux.isInBuild) AppLayout.linux,
     ]) {
-      expect(all, isNot(contains(word)));
+      await pumpShell(t, open: null, prefs: {'layout_desktop': layout.name});
+      final s = _scope(t);
+      final all = [
+        ..._rows(s, AppCommands.view.children!(s)),
+        ..._rows(s, AppCommands.show.children!(s)),
+        ..._rows(s, AppCommands.sort.children!(s)),
+        ..._rows(s, CommandMenus.folder),
+      ];
+      for (final word in [
+        ...['Group by', 'Content', 'Compact view', 'Item check boxes'],
+        ...['File name extensions', 'Hidden items'],
+      ]) {
+        expect(all, isNot(contains(word)), reason: '${layout.name}: $word');
+      }
     }
-    expect(_rows(s, AppCommands.show.children!(s)).take(3), [
-      ...['Navigation pane', 'Details pane', 'Transfers'],
-    ]);
   }, variant: _windows);
 
   testWidgets('the four switches turn, and are remembered', (t) async {

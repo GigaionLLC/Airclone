@@ -7,9 +7,10 @@ import 'dart:async';
 import 'package:airclone_rc/airclone_rc.dart';
 
 import '../rclone/models/job.dart';
+import '../state/old_copies.dart';
 import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
-import '../state/jobs_controller.dart';
+import '../state/file_times.dart';
 import '../state/name_conflict.dart';
 import '../state/paste_flow.dart' show Reader;
 import '../state/places.dart';
@@ -147,6 +148,17 @@ Future<Found> runTask(
       'start it in Airclone.',
     );
   }
+  if (needsFirstSyncAgain(
+    options,
+    task.srcFs,
+    task.dstFs,
+    read(fileTimesProvider),
+  )) {
+    throw _refused(
+      'Since an update of Airclone this task needs its first sync again. The '
+      'user has to start it in Airclone.',
+    );
+  }
   // Read anew each time: from an empty folder a Sync deletes everything.
   final empty = await read(fileOpsProvider).isRootEmpty(task.srcFs);
   if (empty == null) throw const AssistantError(AssistantCode.notFound);
@@ -223,12 +235,7 @@ Future<Found> runTask(
       task,
       options,
       mayStart: () => orNot(still),
-      ended: (id) {
-        final job = read(
-          jobsControllerProvider,
-        ).where((j) => j.id == id).firstOrNull;
-        if (job != null) ended(call, job);
-      },
+      ended: (job) => ended(call, job),
     );
     started(call.caller, job);
     if (forcedDry) dryStarted?.call(job);
@@ -278,11 +285,20 @@ Future<_Effect> _tryOut(
 ) async {
   final job = CompareJob();
   unawaited(stop.whenStopped.then((_) => job.cancel()));
+  final client = read(engineControllerProvider).client;
+  if (client == null) throw const AssistantError(AssistantCode.engineDown);
+  final filter = await sparingOldCopies(
+    client,
+    options,
+    task.srcFs,
+    task.dstFs,
+    runFilter(options),
+  );
   final found = await read(fileOpsProvider).compare(
     task.srcFs,
     task.dstFs,
     config: previewConfig(options),
-    filter: filterBlock(options),
+    filter: filter,
     job: job,
   );
   if (stop.stopped) throw AssistantError(stop.why!);

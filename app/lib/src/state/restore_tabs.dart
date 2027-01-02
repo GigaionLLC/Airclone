@@ -11,12 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../rclone/models/remote.dart';
 import 'app_layout.dart';
-import 'arranged_layout.dart';
 import 'device_form.dart';
 import 'device_words.dart';
 import 'engine_controller.dart';
 import 'host_platform.dart';
 import 'local_locations.dart';
+import 'look_intro.dart';
 import 'look_preview.dart';
 import 'remotes_provider.dart';
 import 'window_tabs.dart';
@@ -96,6 +96,7 @@ class TabKeeper extends Notifier<void> {
       ..listen(windowTabsProvider, (_, _) => _changed())
       ..listen(lookPreviewProvider, (_, _) => _changed())
       ..listen(restoreTabsProvider, (_, _) => _changed())
+      ..listen(lookAcceptedProvider, (_, _) => _changed())
       ..listen(engineControllerProvider, (_, _) => _changed())
       ..listen(remotesProvider, (_, _) => _changed());
     final prefs = ref.read(layoutPreferencesProvider);
@@ -116,10 +117,7 @@ class TabKeeper extends Notifier<void> {
 
   /// The window has its tabs from a look that nobody has chosen, or until the next
   /// frame still has them. That is not to leave a trace.
-  bool get _onlyTried =>
-      ref.read(lookPreviewProvider) != null ||
-      (ref.read(arrangedLayoutProvider) != AppLayout.airclone &&
-          ref.read(chosenLayoutProvider) == AppLayout.airclone);
+  bool get _onlyTried => ref.read(lookPreviewProvider) != null;
 
   bool get _canList {
     final remotes = ref.read(remotesProvider);
@@ -171,6 +169,9 @@ class TabKeeper extends Notifier<void> {
   }
 
   Future<void> _write() async {
+    // While the look page is open the saved session stays as it was. Closing
+    // it, with or without a chosen look, lets writes happen again.
+    if (ref.read(lookIntroProvider)) return;
     final on = ref.read(restoreTabsProvider);
     // Another layout has them now. They are still those of last time.
     if (on && !ref.read(windowTabsProvider).enabled) return;

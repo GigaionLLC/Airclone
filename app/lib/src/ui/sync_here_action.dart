@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../rclone/models/remote.dart';
 import '../state/browser_controller.dart';
+import '../state/engine_controller.dart';
 import '../state/file_ops.dart';
+import '../state/file_times.dart';
 import '../state/sync_preview.dart';
 import '../state/sync_source.dart';
 import '../state/transfer_options.dart';
@@ -17,6 +19,7 @@ import 'op_failure.dart';
 import 'sync_preview_dialog.dart';
 import 'theme/tokens.dart';
 import 'transfer_options_dialog.dart';
+import 'two_way_off_dialog.dart';
 
 /// True while a [runMarkedSyncInto] call is in flight, so a double right-click
 /// cannot stack two option dialogs or dispatch the same sync twice. Mirrors the
@@ -101,6 +104,18 @@ Future<void> runMarkedSyncInto(
       // its destructive-Sync confirm fires from isRunNow.
       initial: const TransferOptions(mode: TransferMode.sync),
       isRunNow: true,
+      command: (o) => rcloneCmdPreview(o, src.fs, dstFs),
+      note: sizeOnlyNote(
+        ref.read(engineControllerProvider).client,
+        src.fs,
+        dstFs,
+        ref.read(fileTimesProvider),
+      ),
+      noDetails: (
+        from: refusesDetails(src.fs, ref.read(fileTimesProvider)),
+        to: refusesDetails(dstFs, ref.read(fileTimesProvider)),
+      ),
+      fromPhone: ref.read(fileTimesProvider) != null && src.fs.startsWith('/'),
     );
     if (options == null || !context.mounted) return;
 
@@ -188,11 +203,19 @@ Future<void> runMarkedSyncInto(
       // An ad-hoc pair has no baseline, so TransferService would silently fire
       // --resync — the run that lets one side overwrite the other on conflict.
       // Same trap the two-pane flow documents; same confirm.
-      final choice = await showBisyncBaselineConfirm(
+      final dry = await askTwoWayOff(
         context,
-        path1Label: src.label,
-        path2Label: dstLabel,
+        ref.read(engineControllerProvider).client,
+        effective,
       );
+      if (!context.mounted || dry == false) return;
+      final choice = dry == true
+          ? (dryRun: true)
+          : await showBisyncBaselineConfirm(
+              context,
+              path1Label: src.label,
+              path2Label: dstLabel,
+            );
       if (choice == null) return;
       if (choice.dryRun) effective = effective.copyWith(dryRun: true);
     }

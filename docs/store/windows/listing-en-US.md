@@ -65,7 +65,7 @@ such as rclone or S3 (policy 10.1.3).
 
 ```
 Airclone puts all your clouds in one file manager, next to the files on your PC.
-The full rclone engine and the Microsoft Visual C++ runtime files are included in the app. Only the extra feature of using a cloud as a drive needs WinFsp, which you install yourself.
+Four versions of the rclone engine and the Microsoft Visual C++ runtime files are included in the app. Only the extra feature of using a cloud as a drive needs WinFsp, which you install yourself.
 
 Open Google Drive, OneDrive, Dropbox, Amazon S3, your own server and many others, more than 70 storage services in all, and copy files from one to another. Airclone looks and works like the file manager you already know, and it runs on your own PC.
 
@@ -75,6 +75,7 @@ You choose a style the first time you open Airclone. You can change it any time 
 • macOS Style, in the manner of the Mac: a side bar, round buttons, and folders side by side in columns.
 • Linux Style, in the manner of the GNOME desktop: one slim bar with the path in the middle, and little else in the way.
 Each one has a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 WHAT YOU CAN DO
 • See two folders at once. Press Split, and they stand side by side in one window.
@@ -99,7 +100,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and our guide shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. With Airclone you don't need to know any of them. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. With Airclone you don't need to know any of them. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 HELP
 The user guide is on our website: https://airclone.app/guide/

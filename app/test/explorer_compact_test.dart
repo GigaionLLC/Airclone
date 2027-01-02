@@ -787,7 +787,7 @@ void main() {
     expect(shell.state(0).search.open, isTrue);
   });
 
-  _test('everything the phone shell of the Airclone layout can do', (t) async {
+  _test('everything the phone shell can do', (t) async {
     final shell = await _pump(t);
     // Each of its controls, and where that is now.
     Future<void> inSheet(String bar, List<String> rows) async {

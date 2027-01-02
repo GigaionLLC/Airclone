@@ -14,7 +14,7 @@ import '../../state/file_ops.dart';
 import '../../state/layout_options.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/thumbnail_service.dart' show kLargeThumbPx;
-import '../browser_pane.dart' show buildThumbRequest;
+import '../thumb_request.dart' show buildThumbRequest;
 import '../commands/app_commands.dart';
 import '../commands/entry_target.dart';
 import '../commands/side_panes.dart';

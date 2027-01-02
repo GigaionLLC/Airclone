@@ -248,6 +248,8 @@ void main() {
       (t) async {
         final handle = t.ensureSemantics();
         final shell = await pumpMac(t, client: FilesClient(), dual: true);
+        shell.set(activePaneProvider, 0);
+        await t.pumpAndSettle();
         shell.pane(0).setViewMode(view);
         shell.pane(1).setViewMode(view);
         shell.pane(0).selectOnly('alpha.pdf');

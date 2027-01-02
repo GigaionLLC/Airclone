@@ -28,6 +28,8 @@ String macStatus(BrowserState s) {
   }
   final filtered = s.filter.trim().isNotEmpty;
   final all = s.shownIn(s.openFolder, s.openEntries).length + _foldedOut(s);
+  final partial =
+      s.isBigFolderIncomplete && s.openFolder == s.path && s.columns == null;
   // In columns only the one it was typed in is filtered.
   final n = switch (s.columns) {
     final now? => now.rowsIn(s.openFolder)?.length ?? all,
@@ -40,6 +42,9 @@ String macStatus(BrowserState s) {
     MacFolderState.notAsked || MacFolderState.loading => 'Loading\u2026',
     MacFolderState.failed => 'Not loaded',
     _ when picked > 0 => '${groupDigits(picked)} of ${groupDigits(n)} selected',
+    _ when partial && n != all =>
+      '${groupDigits(n)} of ${countOf(all, 'loaded item')}',
+    _ when partial => countOf(all, 'loaded item'),
     _ when n != all => '${groupDigits(n)} of ${countOf(all, 'item')}',
     _ => countOf(all, 'item'),
   };

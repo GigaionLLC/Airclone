@@ -6,7 +6,6 @@ import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
-import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:airclone/src/ui/storage_breakdown.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
@@ -90,19 +89,6 @@ void main() {
     container.dispose();
     await tester.pump(const Duration(seconds: 10));
   }
-
-  testWidgets('status bar', (tester) async {
-    await show(tester, const HomeScreen());
-    await select(tester, ['a.bin', 'b.bin']);
-    expect(find.textContaining('2 selected · 3.0 KB'), findsOneWidget);
-
-    await select(tester, ['a.bin', 'album']);
-    expect(find.textContaining('2 selected · at least 2.0 KB'), findsOneWidget);
-
-    await select(tester, ['album', 'films']);
-    expect(find.text('5 items   ·   2 selected'), findsOneWidget);
-    await stop(tester);
-  });
 
   testWidgets('details panel', (tester) async {
     await show(tester, const Scaffold(body: InspectorPanel()));

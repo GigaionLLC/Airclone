@@ -1,4 +1,4 @@
-/// "Open in Terminal" in the menus of the four looks: where it is, for which
+/// "Open in Terminal" in the menus of every style: where it is, for which
 /// folders, and what happens when it is chosen. With `--dart-define=shots=true`
 /// it leaves pictures in `build/explorer_shots/terminal_*.png`.
 library;
@@ -18,7 +18,6 @@ import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/commands/palette_commands.dart';
 import 'package:airclone/src/ui/linux/linux_menus.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
-import 'package:airclone/src/ui/shell/sidebar_remote_tile.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
@@ -133,7 +132,7 @@ _Menus _menusOf(AppLayout layout) => switch (layout) {
 
 const _withMenus = [AppLayout.explorer, AppLayout.mac, AppLayout.linux];
 
-/// Below the four files, and above the transfers of the Airclone look.
+/// Below the four files, and above the transfers of the Windows Style layout.
 const _emptySpace = Offset(800, 420);
 
 void main() {
@@ -175,11 +174,8 @@ void main() {
       await rightClick(t, _emptySpace);
       expect(
         find.text(layout == AppLayout.mac ? 'New Folder' : 'New'),
-        layout == AppLayout.airclone ? findsNothing : findsWidgets,
+        findsWidgets,
       );
-      if (layout == AppLayout.airclone) {
-        expect(find.text('New folder'), findsOneWidget);
-      }
       if (layout == AppLayout.mac) {
         await t.tap(find.text('More').last);
         await t.pumpAndSettle();
@@ -188,36 +184,6 @@ void main() {
       expect(find.text(_label), findsNothing);
     }, variant: shellPlatform);
   }
-
-  testWidgets('airclone: a folder in the list, and the toolbar', (t) async {
-    final system = FakeTerminalSystem(programs: {_powerShell});
-    final shell = await _pump(t, AppLayout.airclone, system: system);
-    await rightClick(t, t.getCenter(find.text('alpha.txt')));
-    expect(find.text('Copy path'), findsOneWidget);
-    expect(find.text(_label), findsNothing);
-    await t.tapAt(const Offset(2, 2));
-    await t.pumpAndSettle();
-
-    await rightClick(t, t.getCenter(find.text('Photos')));
-    if (_shots) await explorerShot(t, 'terminal_airclone_item', whole: true);
-    await t.tap(find.text(_label));
-    await t.pumpAndSettle();
-    expect(system.started.single.folder, r'X:\Photos');
-
-    // Its tools are one menu when there is room for the bar, and "More" if not.
-    await shell.pane(0).navigateTo('Photos');
-    await t.pumpAndSettle();
-    final tools = find.text('Tools');
-    await t.tap(
-      tools.evaluate().isEmpty ? find.byIcon(Icons.more_horiz).first : tools,
-    );
-    await t.pumpAndSettle();
-    if (_shots) await explorerShot(t, 'terminal_airclone_tools', whole: true);
-    await t.tap(find.text(_label));
-    await t.pumpAndSettle();
-    expect(system.started, hasLength(2));
-    expect(system.started.last.folder, r'X:\Photos');
-  }, variant: shellPlatform);
 
   // Each side has a folder of its own.
   for (final layout in AppLayout.values) {
@@ -254,59 +220,8 @@ void main() {
         expect(system.started.last.folder, folder);
       }
       expect(system.started, hasLength(4));
-
-      // In the menu of a side of the Airclone look too.
-      if (layout != AppLayout.airclone) return;
-      for (final (side, folder) in [(0, r'X:\Photos'), (1, 'X:\\')]) {
-        await t.tap(find.byTooltip('More actions').at(side));
-        await t.pumpAndSettle();
-        await t.ensureVisible(find.text(_label));
-        await t.tap(find.text(_label));
-        await t.pumpAndSettle();
-        expect(system.started.last.folder, folder);
-      }
     }, variant: shellPlatform);
   }
-
-  testWidgets('airclone: the menu of a disk in the side bar', (t) async {
-    final system = FakeTerminalSystem(programs: {_powerShell});
-    await _pump(t, AppLayout.airclone, open: kDrive, system: system);
-    Future<void> menuOf(String name) async {
-      await rightClick(
-        t,
-        t.getCenter(
-          find.descendant(
-            of: find.byType(SidebarRemoteTile),
-            matching: find.text(name),
-          ),
-        ),
-      );
-    }
-
-    await menuOf(kDrive.name);
-    expect(find.text('Test connection'), findsOneWidget);
-    expect(find.text(_label), findsNothing);
-    await t.tapAt(const Offset(2, 2));
-    await t.pumpAndSettle();
-    await menuOf(_disk.name);
-    await t.tap(find.text(_label));
-    await t.pumpAndSettle();
-    expect(system.started.single.folder, 'X:\\');
-  }, variant: shellPlatform);
-
-  testWidgets('airclone: in the sheet of a narrow window', (t) async {
-    final system = FakeTerminalSystem(programs: {_powerShell});
-    final shell = await _pump(t, AppLayout.airclone, system: system);
-    await shell.pane(0).navigateTo('Photos');
-    await shell.resize(const Size(600, 800));
-    await t.tap(find.byTooltip('More actions'));
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.text(_label));
-    await t.pumpAndSettle();
-    await t.tap(find.text(_label));
-    await t.pumpAndSettle();
-    expect(system.started.single.folder, r'X:\Photos');
-  }, variant: shellPlatform);
 
   testWidgets('linux: with it the main menu still shows the settings', (
     t,
@@ -439,12 +354,12 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    // Its menus have no rows that are off, so this one says it when chosen.
-    await shell.use(AppLayout.airclone);
-    await rightClick(t, _emptySpace);
-    await t.tap(find.text(_label));
+    // The menus carry the same answer, and choosing it starts nothing.
+    final menu = _menusOf(AppLayout.linux);
+    final row = _reached(s, menu.empty).firstWhere((c) => c.label(s) == _label);
+    expect(row.blocked(s), why);
+    row.call(s);
     await t.pumpAndSettle();
-    expect(find.text('$why.'), findsOneWidget);
     expect(system.started, isEmpty);
   }, variant: shellPlatform);
 

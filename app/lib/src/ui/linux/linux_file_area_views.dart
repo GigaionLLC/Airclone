@@ -6,11 +6,7 @@ extension _Drawing on _LinuxFileAreaState {
   Widget _media(BrowserState s) {
     _layout = null;
     return switch (linuxFolderState(s)) {
-      LinuxFolderState.shown => BrowserPane(
-        index: _pane,
-        showToolbar: false,
-        showTabs: false,
-      ),
+      LinuxFolderState.shown => MediaView(index: _pane),
       _ => LinuxFolderMessage(pane: _pane),
     };
   }
@@ -55,6 +51,7 @@ extension _Drawing on _LinuxFileAreaState {
               if (!results) ?quickConnectBar(context, ref, s.remote),
               if (!results && s.isStale)
                 staleListingBar(context, ref, _pane, s),
+              if (!results) BigFolderNotice(pane: _pane),
               LinuxResultsNote(search: s.search),
               // There are titles only over something. One alone is no help to a
               // finger: the order is in the view menu.

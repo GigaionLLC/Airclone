@@ -2,8 +2,6 @@ import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
-import '../../state/host_platform.dart';
-
 /// Design tokens — the single source of truth for spacing, radius, and color.
 /// Mirrors `wiki/core/06-design-system.md`. UI must reference these, never raw hex.
 
@@ -31,7 +29,8 @@ abstract final class Radii {
   static const double full = 999;
 }
 
-/// Semantic color palette. Two instances: [AircloneColors.light] / `.dark`.
+/// Semantic color palette for one skin in one brightness
+/// ([AircloneColors.forSkin]).
 @immutable
 class AircloneColors {
   const AircloneColors({
@@ -75,50 +74,6 @@ class AircloneColors {
   final Color error;
   final Color errorBg;
   final Color info;
-
-  static const light = AircloneColors(
-    surface: Color(0xFFF7F8FA),
-    surfaceRaised: Color(0xFFFFFFFF),
-    surfaceSunken: Color(0xFFEDEFF3),
-    border: Color(0xFFE2E5EB),
-    borderStrong: Color(0xFFC4C9D4),
-    text: Color(0xFF1A1D23),
-    textMuted: Color(0xFF5C6470),
-    textFaint: Color(0xFF8A929E),
-    primary: Color(0xFF2F7DF6),
-    primaryHover: Color(0xFF1F6AE0),
-    onPrimary: Color(0xFFFFFFFF),
-    secondary: Color(0xFF7C5CFC),
-    success: Color(0xFF1FA672),
-    successBg: Color(0xFFE4F7EF),
-    warning: Color(0xFFD9882B),
-    warningBg: Color(0xFFFBF0E1),
-    error: Color(0xFFE14B4B),
-    errorBg: Color(0xFFFBE6E6),
-    info: Color(0xFF3B82C4),
-  );
-
-  static const dark = AircloneColors(
-    surface: Color(0xFF16181D),
-    surfaceRaised: Color(0xFF1F2229),
-    surfaceSunken: Color(0xFF101216),
-    border: Color(0xFF2C313B),
-    borderStrong: Color(0xFF3C434F),
-    text: Color(0xFFECEEF2),
-    textMuted: Color(0xFF9AA2AF),
-    textFaint: Color(0xFF6B7280),
-    primary: Color(0xFF5C9CFF),
-    primaryHover: Color(0xFF7AB0FF),
-    onPrimary: Color(0xFF0B1220),
-    secondary: Color(0xFFA48BFF),
-    success: Color(0xFF3FD49A),
-    successBg: Color(0xFF10322A),
-    warning: Color(0xFFF0B45E),
-    warningBg: Color(0xFF3A2C14),
-    error: Color(0xFFFF6B6B),
-    errorBg: Color(0xFF3A1A1A),
-    info: Color(0xFF6BA6E0),
-  );
 
   /// Windows 11 File Explorer palette — neutral grays + the Windows blue accent.
   static const windowsLight = AircloneColors(
@@ -255,15 +210,13 @@ class AircloneColors {
     info: Color(0xFF78AEED),
   );
 
-  /// The palette for a given [skin] + [brightness]. Skins without a dedicated
-  /// palette fall back to the default Airclone look.
+  /// The palette for a given [skin] + [brightness].
   static AircloneColors forSkin(Skin skin, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     return switch (skin) {
       Skin.windows => dark ? windowsDark : windowsLight,
       Skin.macos => dark ? macosDark : macosLight,
       Skin.gnome => dark ? gnomeDark : gnomeLight,
-      Skin.airclone => dark ? AircloneColors.dark : AircloneColors.light,
     };
   }
 
@@ -294,28 +247,19 @@ class AircloneColors {
 }
 
 /// How a layout is painted. Users choose it together with the layout, as one
-/// look (`kLookRows`). Until they have, it is the one of the host OS
-/// ([Skin.forHost]).
+/// look (`kLookRows`). Each style wears its own skin; Windows is the default.
 enum Skin {
-  airclone,
   windows,
   macos,
   gnome;
 
-  /// The skin that matches the host OS's native file manager. Android/iOS get
-  /// the brand look (the phone shell has its own Material grammar anyway).
-  static Skin forHost() {
-    if (HostPlatform.isWindows) return Skin.windows;
-    if (HostPlatform.isMacOS) return Skin.macos;
-    if (HostPlatform.isLinux) return Skin.gnome;
-    return Skin.airclone;
-  }
+  /// The default skin: Windows Style, on every system. Each style brings its
+  /// own skin when it is chosen.
+  static Skin forHost() => Skin.windows;
 }
 
 /// Per-skin visual axes that the file managers actually differ on (typography,
-/// density). Folded into [AircloneTheme]; the default [SkinTokens.airclone]
-/// reproduces today's exact look. The OS variants are starting points, refined
-/// when each skin is built out.
+/// density). Folded into [AircloneTheme].
 @immutable
 class SkinTokens {
   const SkinTokens({
@@ -349,7 +293,6 @@ class SkinTokens {
   final bool rowDividers;
 
   static SkinTokens of(Skin skin) => switch (skin) {
-    Skin.airclone => airclone,
     Skin.windows => windows,
     Skin.macos => macos,
     Skin.gnome => gnome,
@@ -358,16 +301,6 @@ class SkinTokens {
   /// Discrete axes (font family) can't interpolate, so snap at the midpoint.
   static SkinTokens lerp(SkinTokens a, SkinTokens b, double t) =>
       t < 0.5 ? a : b;
-
-  static const airclone = SkinTokens(
-    fontFamily: 'Segoe UI',
-    fontFamilyFallback: ['Segoe UI', 'Inter', 'Roboto'],
-    bodySize: 13,
-    rowHeight: 36,
-    density: VisualDensity.standard,
-    selectionRadius: 0,
-    rowDividers: true,
-  );
 
   static const windows = SkinTokens(
     fontFamily: 'Segoe UI Variable Text',
@@ -410,9 +343,6 @@ const double kTouchRowHeight = 36;
 
 /// How a skin draws the sidebar selection.
 enum SidebarSelection {
-  /// Airclone: a left accent bar + faint fill.
-  leftAccentBar,
-
   /// Explorer/GNOME: a rounded pill of faint accent fill (inset from the edge),
   /// plus a short left accent indicator (Explorer).
   roundedPill,
@@ -423,9 +353,6 @@ enum SidebarSelection {
 
 /// How a skin styles sidebar section headers.
 enum SectionHeaderStyle {
-  /// Airclone: ALL-CAPS, letter-spaced.
-  caps,
-
   /// Explorer/Finder/GNOME: Title Case, muted, no letter-spacing.
   titleCase,
 }
@@ -463,13 +390,13 @@ class SkinChrome {
   /// Tint known-folder sidebar icons (Explorer/Finder) vs monochrome.
   final bool colouredFolderIcons;
 
-  /// Show the second `remote.type` line on sidebar tiles (an Airclone tell).
+  /// Show the second `remote.type` line on sidebar tiles.
   final bool tileShowsSubtitle;
 
   /// Horizontal inset so selection pills don't run edge-to-edge.
   final double sidebarItemInset;
 
-  /// Show the small active-pane indicator dot in the address row (Airclone).
+  /// Show the small active-pane indicator dot in the address row.
   final bool showActivePaneDot;
 
   /// Label for the "New" command (Explorer's "New ▾"); null = icon-only.
@@ -484,8 +411,7 @@ class SkinChrome {
 
   /// Hoist the pane toolbar to a full-width band across the top, above the
   /// sidebar — Explorer/Finder put their toolbar there, so the sidebar starts
-  /// *below* it rather than running the whole left edge. Airclone keeps the
-  /// toolbar beside the sidebar (each pane owns its own). Single-pane only.
+  /// *below* it rather than running the whole left edge. Single-pane only.
   final bool toolbarAboveSidebar;
 
   /// Quiet the app top bar for OS skins: drop the cloud glyph + "Airclone"
@@ -510,7 +436,6 @@ class SkinChrome {
   final bool statusBarViewToggles;
 
   static SkinChrome of(Skin skin) => switch (skin) {
-    Skin.airclone => airclone,
     Skin.windows => windows,
     Skin.macos => macos,
     Skin.gnome => gnome,
@@ -519,22 +444,6 @@ class SkinChrome {
   /// Chrome layout can't interpolate — snap at the midpoint.
   static SkinChrome lerp(SkinChrome a, SkinChrome b, double t) =>
       t < 0.5 ? a : b;
-
-  static const airclone = SkinChrome(
-    sidebarSelection: SidebarSelection.leftAccentBar,
-    sectionHeaderStyle: SectionHeaderStyle.caps,
-    colouredFolderIcons: false,
-    tileShowsSubtitle: true,
-    sidebarItemInset: 0,
-    showActivePaneDot: true,
-    newButtonLabel: null,
-    searchAlwaysVisible: false,
-    showDetailsToggle: false,
-    toolbarAboveSidebar: false,
-    compactBranding: false,
-    segmentedViewSwitcher: false,
-    unifiedToolbar: false,
-  );
 
   static const windows = SkinChrome(
     sidebarSelection: SidebarSelection.roundedPill,
@@ -592,8 +501,8 @@ class SkinChrome {
 class AircloneTheme extends ThemeExtension<AircloneTheme> {
   const AircloneTheme({
     required this.colors,
-    this.tokens = SkinTokens.airclone,
-    this.chrome = SkinChrome.airclone,
+    this.tokens = SkinTokens.windows,
+    this.chrome = SkinChrome.windows,
   });
   final AircloneColors colors;
   final SkinTokens tokens;

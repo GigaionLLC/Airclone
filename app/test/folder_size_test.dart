@@ -181,7 +181,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  Future<(Shell, _Client)> classic(WidgetTester t) async {
+  Future<(Shell, _Client)> windows(WidgetTester t) async {
     final client = _Client();
     final shell = await pumpShell(
       t,
@@ -194,7 +194,7 @@ void main() {
   }
 
   testWidgets('the window with the size', (t) async {
-    final (shell, client) = await classic(t);
+    final (shell, client) = await windows(t);
     final s = shell.scope();
     for (final waits in [true, false]) {
       showFolderSizeDialog(s.context, s.ref, 0);
@@ -216,7 +216,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('the storage breakdown', (t) async {
-    final (shell, client) = await classic(t);
+    final (shell, client) = await windows(t);
     final s = shell.scope();
     showStorageBreakdown(s.context, s.ref, 0);
     await t.pump();
@@ -251,7 +251,7 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets('a sync from a big folder counts it first', (t) async {
-    final (shell, client) = await classic(t);
+    final (shell, client) = await windows(t);
     final s = shell.scope();
     shell.container.read(syncSourceProvider.notifier).mark(kDrive, 'Photos');
     client.folders!['Photos'] = [

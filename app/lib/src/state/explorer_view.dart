@@ -1,10 +1,10 @@
 /// How the Explorer layout shows a folder: which of its views, in what order,
 /// and how wide the columns are.
 ///
-/// A pane has one view mode and one sort, and the classic layout remembers those
-/// per remote (`view_memory.dart`). This layout has more views and remembers its
-/// own choice, so what the classic layout saved is put back whenever this one
-/// changes the pane.
+/// A pane has one view mode and one sort, which it remembers per remote
+/// (`view_memory.dart`). Windows Style has more views and remembers its own
+/// choice, so the pane's saved view is put back when this layout hands the pane
+/// over.
 library;
 
 import 'dart:async';
@@ -167,7 +167,7 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
   /// This class is changing a pane, so [follow] has nothing to learn from it.
   bool _fitting = false;
 
-  /// What the classic layout had saved, until it is put back.
+  /// What the pane's own view had saved, until it is put back.
   final _classic = <String, ViewPref>{};
 
   @override
@@ -293,8 +293,8 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
     );
   }
 
-  /// Sets [pane] back to what the classic layout remembers for its remote, for
-  /// when that layout takes over.
+  /// Sets [pane] back to the view it remembers for its remote, for
+  /// when another style takes over.
   void restoreClassic(int pane) {
     final s = ref.read(paneProvider(pane));
     final saved = s.remote == null
@@ -377,8 +377,7 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
     );
   }
 
-  /// Whether the remote was opened again, which sets the pane to what the
-  /// classic layout remembers.
+  /// Whether the remote was opened again, which sets the pane to what it remembers.
   bool _reopened(BrowserState was, BrowserState now) {
     if (!now.loading || now.entries.isNotEmpty) return false;
     if (!was.loading) return true;
@@ -390,8 +389,8 @@ class ExplorerViews extends Notifier<Map<String, ExplorerPref>> {
         saved.ascending == now.ascending;
   }
 
-  /// The pane is about to save its view as the classic layout's; put back what
-  /// that was. [before] is the pane while it still showed it.
+  /// The pane is about to save its Windows Style view; put back what its own
+  /// view was. [before] is the pane while it still showed it.
   void _keepClassic(BrowserState before) {
     final name = before.remote!.name;
     if (_classic.containsKey(name)) return;

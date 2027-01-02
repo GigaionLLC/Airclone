@@ -41,6 +41,7 @@ class _StorageBreakdownDialogState
     extends ConsumerState<_StorageBreakdownDialog> {
   List<_Row>? _rows;
   String? _error;
+  bool _partial = false;
   final _job = CompareJob();
 
   /// How many folders are gone through at once. Each is a whole tree.
@@ -60,6 +61,7 @@ class _StorageBreakdownDialogState
 
   Future<void> _run() async {
     final state = ref.read(paneProvider(widget.index));
+    final partial = state.isBigFolderIncomplete;
     final remote = state.remote;
     if (remote == null) {
       setState(() => _error = 'No remote open.');
@@ -91,7 +93,12 @@ class _StorageBreakdownDialogState
         for (var i = 0; i < _atOnce; i++) next(),
       ], eagerError: true);
       rows.sort((a, b) => b.bytes.compareTo(a.bytes));
-      if (mounted) setState(() => _rows = rows);
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _partial = partial;
+        });
+      }
     } catch (e) {
       // There is no answer without this one, so the others are not needed.
       unawaited(_job.cancel());
@@ -139,7 +146,8 @@ class _StorageBreakdownDialogState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${rows.length} folders · $totalLabel',
+                    '${rows.length} folders · $totalLabel'
+                    '${_partial ? ' · loaded folders only' : ''}',
                     style: TextStyle(color: c.textMuted, fontSize: 12),
                   ),
                   const SizedBox(height: Space.x2),

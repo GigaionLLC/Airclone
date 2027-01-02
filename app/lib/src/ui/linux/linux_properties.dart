@@ -114,6 +114,10 @@ class _LinuxPropertiesState extends ConsumerState<LinuxProperties> {
       _remote,
       one,
       date: (at) => linuxDate(context, at, full: true),
+      partialFolder:
+          one.file.isDir &&
+          widget.scope.state.isBigFolderIncomplete &&
+          one.parentPath == widget.scope.state.path,
     );
     if (mounted && facts.isNotEmpty) setState(() => _reported = facts);
   }

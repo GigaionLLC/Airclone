@@ -325,7 +325,7 @@ class _ReadyEngine extends EngineController {
 Future<void> pumpAssistant(
   WidgetTester tester,
   AssistantPageRig rig, {
-  Skin skin = Skin.airclone,
+  Skin skin = Skin.windows,
   Brightness brightness = Brightness.light,
   Size size = const Size(560, 900),
   double textScale = 1.0,

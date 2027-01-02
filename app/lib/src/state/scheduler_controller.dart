@@ -6,13 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../rclone/models/job.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'engine_controller.dart';
+import 'file_times.dart';
 import 'file_ops.dart';
 import 'poll_cadence.dart';
 import 'jobs_controller.dart';
+import 'old_engine_guard.dart';
 import 'scheduler_pause.dart';
 import 'scheduler_registration.dart';
 import 'task_kind.dart';
 import 'task_run_gate.dart';
+import 'task_runner.dart' show kNeedsFirstSyncAgain;
 import 'task_schedule.dart';
 import 'tasks_controller.dart';
 import 'transfer_options.dart';
@@ -78,11 +81,13 @@ List<TransferTask> dueTasks(
   List<TransferTask> tasks,
   DateTime now, {
   Set<String> running = const {},
+  FileTimes? times,
 }) => [
   for (final t in tasks)
     if (t.schedule != null &&
         !(t.options.mode == TransferMode.bisync &&
             !t.options.baselineEstablished) &&
+        !needsFirstSyncAgain(t.options, t.srcFs, t.dstFs, times) &&
         !running.contains(t.id) &&
         isDue(t.schedule!, now: now, lastRun: t.lastRun))
       t,
@@ -136,7 +141,28 @@ class SchedulerController extends Notifier<SchedulerStatus> {
     // Before tasks hydrate from disk the list is empty, so a cold boot fires
     // nothing here regardless of engine state.
     final all = ref.read(tasksProvider);
-    final due = dueTasks(all, now);
+    final times = ref.read(fileTimesProvider);
+    for (final t in dueTasks(all, now)) {
+      // Not run, and said in its history once: it stays due at every tick.
+      if (needsFirstSyncAgain(t.options, t.srcFs, t.dstFs, times) &&
+          t.history.firstOrNull?.error != kNeedsFirstSyncAgain) {
+        unawaited(
+          ref
+              .read(tasksProvider.notifier)
+              .recordRun(
+                t.id,
+                TaskRunRecord(
+                  at: now,
+                  ok: false,
+                  error: kNeedsFirstSyncAgain,
+                  duration: Duration.zero,
+                ),
+                onlyOnce: true,
+              ),
+        );
+      }
+    }
+    final due = dueTasks(all, now, times: times);
 
     // Engine not ready (still starting, config locked, or crashed): we can't run
     // anything now. Rather than silently dropping a due slot — which used to fail
@@ -161,6 +187,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
       all,
       now,
       running: ref.read(taskRunGateProvider).keys.toSet(),
+      times: times,
     );
     final busy = {
       for (final t in due)
@@ -204,6 +231,27 @@ class SchedulerController extends Notifier<SchedulerStatus> {
         );
       }
       return;
+    }
+    if (t.options.mode == TransferMode.bisync) {
+      final off = await twoWayOff(
+        ref.read(engineControllerProvider).client,
+        t.kind == TaskKind.transfer ? t.options : backupOptions(t.options),
+      );
+      if (off != null) {
+        // Not stamped as run, so it is still due when the engine is new again.
+        gate.release(t.id);
+        await tasks.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: off,
+            duration: Duration.zero,
+          ),
+          onlyOnce: true,
+        );
+        return;
+      }
     }
     // Stamp lastRun only once the run is really ours, BEFORE the async
     // dispatch, so a slot is never consumed by a run that did not happen.
@@ -252,6 +300,7 @@ class SchedulerController extends Notifier<SchedulerStatus> {
       readJobs: () => ref.read(jobsControllerProvider),
       taskId: t.id,
       jobId: jobId,
+      over: ref.read(jobsControllerProvider.notifier).endOf(jobId),
       stopJob: (id) => ref.read(jobsControllerProvider.notifier).stop(id),
       onOutcome: ({required bool ok, String? error}) {
         if (ok || !isDeleteCapError(error)) return;
@@ -350,13 +399,15 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// outcome to the task's capped per-run history. Shared by the scheduler tick
 /// ([SchedulerController._runAndRecord]) and manual runs (`_TaskRow._run`).
 ///
-/// [jobId] is the LOCAL id returned by [TransferService.transferAdvancedRaw]. We
-/// resolve its rclone async jobid off [readJobs] once dispatch assigns it, then
-/// poll the engine's `job/status` — the same finished/success/error read
-/// [JobsController] performs — until the run terminates. If the local job settles
-/// into a terminal [JobStatus] before it ever received an rclone jobid (a
-/// dispatch failure, e.g. "Engine not ready"), the outcome is recorded from that
-/// instead.
+/// [jobId] is the LOCAL id returned by [TransferService.transferAdvancedRaw]. The
+/// run is over when its job is in a terminal [JobStatus], and only then. The
+/// engine is not asked from here: it has ended a job before the job row has.
+///
+/// [over] is [JobsController.endOf] for this job: how the attempt first ended.
+/// It counts when the row has been cleared or retried since. A finished row of
+/// that same attempt is newer and wins: a Stop that came too late ends it as
+/// canceled, and it is then corrected to what was done. Returns the job the
+/// record was made from, or null when there is none to make.
 ///
 /// Kick off with `unawaited(...)`: the loop owns its error handling, always
 /// records exactly one [TaskRunRecord], and never leaks an unhandled rejection.
@@ -371,12 +422,13 @@ String _span(Duration d) => d.inMinutes >= 120 && d.inMinutes % 60 == 0
 /// through [stopJob] and a failure naming the stall is recorded. [maxSupervise]
 /// is the outer cap over both phases and stops the job the same way. [now] is
 /// the clock both read, injectable so a test can drive hours in milliseconds.
-Future<void> recordRunOutcome({
+Future<Job?> recordRunOutcome({
   required RcloneClient? Function() readClient,
   required TasksController tasks,
   required List<Job> Function() readJobs,
   required String taskId,
   required int jobId,
+  required Future<Job?> over,
   Duration pollInterval = kOutcomePollInterval,
   Duration maxSupervise = kMaxSuperviseDuration,
   Duration stallWindow = kStallWindow,
@@ -395,14 +447,21 @@ Future<void> recordRunOutcome({
     }
   }
 
+  Job? ended;
+  unawaited(over.then((job) => ended = job));
+
   Job? localJob() {
+    Job? row;
     for (final j in readJobs()) {
-      if (j.id == jobId) return j;
+      if (j.id == jobId) row = j;
     }
-    return null;
+    final first = ended;
+    if (first == null) return row;
+    final same = row != null && row.attempts == first.attempts;
+    return same && row.isFinished ? row : first;
   }
 
-  void record({required bool ok, String? error, int? bytes}) {
+  void record({required bool ok, String? error, int? bytes, String? notice}) {
     // Every terminal path in this function goes through here, which is why the
     // circuit breaker hooks it rather than the call sites: a future platform
     // cannot add a path that skips the check without also skipping history.
@@ -415,30 +474,24 @@ Future<void> recordRunOutcome({
         error: (error != null && error.isNotEmpty) ? error : null,
         duration: now().difference(start),
         bytes: (bytes != null && bytes > 0) ? bytes : null,
+        notice: notice ?? localJob()?.notice,
       ),
     );
   }
 
   // Phase 1: wait for dispatch to assign the rclone jobid — or for the local job
-  // to settle (a pre-dispatch failure) before it ever got one. `late final`: the
-  // loop below assigns exactly once (assign → break), which the compiler can't
-  // prove for a plain final local.
-  late final int rcJobid;
+  // to settle (a pre-dispatch failure) before it ever got one.
   while (true) {
     final job = localJob();
-    if (job == null) return; // cleared out from under us — nothing to record.
-    final id = job.jobid;
-    if (id != null) {
-      rcJobid = id;
-      break;
-    }
+    if (job == null) return null;
+    if (job.jobid != null) break;
     if (job.isFinished) {
       record(
         ok: job.status == JobStatus.success,
         error: job.error,
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // A paused queue can leave a job `queued` with no jobid indefinitely; the
     // wall-clock cap stops this phase from spinning for the app's lifetime.
@@ -449,21 +502,19 @@ Future<void> recordRunOutcome({
         ok: false,
         error: 'run did not start within ${_span(maxSupervise)}',
       );
-      return;
+      return localJob();
     }
     await Future<void>.delayed(pollInterval);
   }
 
-  // Phase 2: poll to completion. Prefer the jobs poller's own terminal signal
-  // when it beats us to it (it also carries bytes/error); otherwise ask the
-  // engine directly. The watchdog starts here, at the moment the job is really
+  // Phase 2: wait for the jobs poller to end the job. The watchdog starts here, at the moment the job is really
   // running: time spent queued is not a stall.
   var lastBytes = -1;
   var lastWork = -1;
   var lastProgress = now();
   while (true) {
     final job = localJob();
-    if (job == null) return;
+    if (job == null) return null;
     if (job.bytes != lastBytes || job.work != lastWork) {
       lastBytes = job.bytes;
       lastWork = job.work;
@@ -475,16 +526,15 @@ Future<void> recordRunOutcome({
         error: job.error,
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // Engine vanished after dispatch (crash/quit): re-read the LIVE client so we
     // catch onDied promptly. The jobs poller can't advance the job past a dead
     // engine either, so record a failure (rather than returning silently, which
     // would let a caller fall back to a prior run's stale [OK]) and stop.
-    final client = readClient();
-    if (client == null) {
+    if (readClient() == null) {
       record(ok: false, error: 'the engine stopped before the run finished');
-      return;
+      return localJob();
     }
     // A job that has moved nothing for the whole window is stuck: stop it, so
     // the slot is free for the next run, and say why in its history.
@@ -497,7 +547,7 @@ Future<void> recordRunOutcome({
             'and no files checked)',
         bytes: job.bytes,
       );
-      return;
+      return localJob();
     }
     // The outer cap, for a run that creeps but never finishes.
     if (now().isAfter(deadline)) {
@@ -507,23 +557,7 @@ Future<void> recordRunOutcome({
         error: 'stopped: run did not finish within ${_span(maxSupervise)}',
         bytes: job.bytes,
       );
-      return;
-    }
-    try {
-      final status = await RcApi(client).job.status(rcJobid);
-      // Where something is left to do, the job itself says when it is over: what
-      // a move has set aside is put back only now.
-      if (status['finished'] == true && !(localJob()?.settles ?? false)) {
-        final err = status['error'];
-        record(
-          ok: status['success'] == true,
-          error: err is String ? err : null,
-          bytes: localJob()?.bytes,
-        );
-        return;
-      }
-    } catch (_) {
-      // Transient engine hiccup — retry next tick (mirrors JobsController._poll).
+      return localJob();
     }
     await Future<void>.delayed(pollInterval);
   }

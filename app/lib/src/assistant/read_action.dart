@@ -16,6 +16,7 @@ import 'errors.dart';
 import 'gate.dart';
 import 'look_actions.dart';
 import 'place_path.dart';
+import '../state/mime_types.dart';
 
 const kMaxReadBytes = 256 * 1024;
 
@@ -97,7 +98,7 @@ Future<Answer> readFile(
       'place': at.place.id,
       'path': at.rel,
       'bytes': bytes.length,
-      'mime': file.mimeType,
+      'mime': mimeTypeOf(file),
       'text': text,
     },
     truncated: truncated,

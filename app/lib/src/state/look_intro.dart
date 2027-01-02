@@ -67,7 +67,6 @@ class LookRow {
     required this.drawing,
     this.suggestedOn = const {},
     this.news = const [],
-    this.isRetired = false,
   });
 
   final AppLayout layout;
@@ -102,11 +101,6 @@ class LookRow {
   /// When to ask people about it who have answered before. It counts only where
   /// the layout is confirmed.
   final List<LookNews> news;
-
-  /// Deprecated: once [defaultLook] is another one, only on offer to whoever has
-  /// it, who keeps it until they choose another. Its code stays for now, and other
-  /// layouts still stand on it where they are not finished.
-  final bool isRetired;
 }
 
 /// The looks, in the order they are always shown, and the only list of them.
@@ -127,6 +121,9 @@ const List<LookRow> kLookRows = [
     // Selected first on every system. The page asks everybody, so somebody on a
     // Mac who wants what they know picks it there.
     suggestedOn: {...LookSystem.values},
+    // New users are asked once; the old-look removal is revision 2, decided by
+    // [lookIntroAsk].
+    news: [LookNews(1)],
   ),
   // Not offered in a build without the layout ([kMacLayoutInBuild]). In the Mac
   // App Store nothing compares it with a program of Apple.
@@ -152,72 +149,46 @@ const List<LookRow> kLookRows = [
     tvSentence: 'The colors and shapes of GNOME, made for a remote control.',
     drawing: drawLinuxLayout,
   ),
-  kAircloneLook,
 ];
-
-/// Airclone's own design, which came before the others. Only the default while no
-/// other look with a layout of its own is finished on the device.
-const kAircloneLook = LookRow(
-  layout: AppLayout.airclone,
-  skin: Skin.airclone,
-  name: 'Airclone',
-  sentence: "Airclone's own arrangement, colors and shapes.",
-  tvSentence: "Airclone's own colors and shapes, made for a remote control.",
-  drawing: drawAircloneLayout,
-  // The page itself: everybody, once.
-  news: [LookNews(1)],
-  isRetired: true,
-);
 
 /// Replaced only by tests, to stand in for looks that do not exist yet.
 final lookRowsProvider = Provider<List<LookRow>>((_) => kLookRows);
 
-/// The look for everybody no other one is meant for: Windows Style, or Airclone's
-/// where that is not finished. Pure - unit-tested.
+/// The look for everybody no other one is meant for: Windows Style. Pure -
+/// unit-tested. It is the fallback on every form, at every size.
 LookRow defaultLook(
   DeviceForm form, {
   List<LookRow> rows = kLookRows,
   LayoutStatusOn statusOn = layoutStatusOn,
 }) => rows.firstWhere(
-  (row) =>
-      row.layout == AppLayout.explorer &&
-      statusOn(row.layout, form) == LayoutStatus.confirmed,
-  orElse: () => kAircloneLook,
+  (row) => row.layout == AppLayout.explorer,
+  orElse: () => rows.first,
 );
 
 /// The looks to choose from on this device: those whose layout is confirmed, and
-/// unfinished ones for someone who asked to see those. A retired one only while
-/// it is the default here, or for who has it: they would not find it again, and
-/// the page would open on another look, and show it, before they touched it.
+/// unfinished ones for someone who asked to see those.
 final offeredLooksProvider = Provider<List<LookRow>>((ref) {
   final form = ref.watch(deviceFormProvider);
   final statusOn = ref.watch(layoutStatusProvider);
   final experimental = ref.watch(showExperimentalLayoutsProvider);
   final rows = ref.watch(lookRowsProvider);
-  final retires = !defaultLook(form, rows: rows, statusOn: statusOn).isRetired;
-  // A new user wears it only until they have answered.
-  final has = ref.watch(lookStartProvider)?.isNew ?? false
-      ? null
-      : ref.watch(currentLookProvider);
   return [
     for (final row in rows)
-      if ((!row.isRetired || !retires || row.look == has) &&
-          switch (statusOn(row.layout, form)) {
-            LayoutStatus.confirmed => true,
-            LayoutStatus.experimental => experimental,
-            LayoutStatus.unsupported => false,
-          })
+      if (switch (statusOn(row.layout, form)) {
+        LayoutStatus.confirmed => true,
+        LayoutStatus.experimental => experimental,
+        LayoutStatus.unsupported => false,
+      })
         row,
   ];
 });
 
-/// What a new user has who closes the page without choosing, or null for what the
-/// app wears without a choice, which is the Airclone design.
+/// What a new user has who closes the page without choosing, or null when the app
+/// wears its default look, Windows Style.
 final newUserLookProvider = Provider<Look?>((ref) {
   final form = ref.watch(deviceFormProvider);
   final rows = ref.watch(lookRowsProvider);
   final statusOn = ref.watch(layoutStatusProvider);
-  if (defaultLook(form, rows: rows, statusOn: statusOn).isRetired) return null;
   return suggestLook(
     ref.watch(lookSystemProvider),
     form,
@@ -286,8 +257,8 @@ LookRow? pickedLook(
     )
     .firstOrNull;
 
-/// A name for any look, also one that is no row, such as the Airclone layout
-/// with the Windows skin that Airclone had on Windows before.
+/// A name for any look, also one that is no row, such as a style worn with
+/// another style's colors.
 String lookName(Look look, {List<LookRow> rows = kLookRows}) {
   for (final row in rows) {
     if (row.look == look) return row.fullName;
@@ -340,12 +311,27 @@ const kLookNewKey = 'look_intro_new';
 /// What was known when the app started.
 @immutable
 class LookStart {
-  const LookStart({required this.isNew, required this.seen});
+  const LookStart({
+    required this.isNew,
+    required this.seen,
+    this.layouts = const {},
+    this.oldGoneForms = const {},
+  });
 
   /// A first install. When in doubt it is not: an existing user is never shown
   /// anything other than what they have.
   final bool isNew;
   final int seen;
+
+  /// What was stored under `layout_<form>` before the start migration rewrote
+  /// old Airclone values. The question who is asked needs the old value.
+  final Map<DeviceForm, String> layouts;
+
+  /// Forms whose `airclone` was rewritten but whose old-look page has not been
+  /// answered or closed yet.
+  final Set<DeviceForm> oldGoneForms;
+
+  String? layoutFor(DeviceForm form) => savedLayoutFor(form, layouts);
 }
 
 /// Whether [key] holds a layout, a skin or the theme. Those are only ever stored
@@ -354,7 +340,8 @@ bool _isLookKey(String key) =>
     key == 'skin' ||
     key == 'themeMode' ||
     key.startsWith('skin_') ||
-    key.startsWith('layout_');
+    key.startsWith('layout_') ||
+    key.startsWith('look_intro_old_gone_');
 
 /// Reads [LookStart]. Call it before anything stores a preference.
 ///
@@ -377,7 +364,20 @@ LookStart? readLookStart(
         seen == null &&
         !others.any(_isLookKey) &&
         (prefs.get(kLookNewKey) == true || (others.isEmpty && !remoteExists()));
-    return LookStart(isNew: isNew, seen: seen is int ? seen : 0);
+    final layouts = <DeviceForm, String>{
+      for (final form in DeviceForm.values)
+        if (prefs.get('layout_${form.name}') case final String name) form: name,
+    };
+    final oldGoneForms = <DeviceForm>{
+      for (final form in DeviceForm.values)
+        if (prefs.getBool(kLookOldGoneKey(form)) == true) form,
+    };
+    return LookStart(
+      isNew: isNew,
+      seen: seen is int ? seen : 0,
+      layouts: layouts,
+      oldGoneForms: oldGoneForms,
+    );
   } catch (_) {
     return null;
   }
@@ -392,8 +392,84 @@ Future<LookStart?> startLookIntro(SharedPreferences? prefs) async {
   if (start != null && start.isNew) {
     prefs!.setBool(kLookNewKey, true).ignore();
   }
+  // The snapshot in [start] still says airclone. Rewriting the stored choice
+  // here sets a marker that keeps the question open until the page is answered
+  // or closed (a crash or a hidden start before that asks again on the next
+  // start); answering removes it. Called from main() only after the headless,
+  // CLI and Web UI-host branches have returned, so they neither rewrite nor
+  // use up the question.
+  if (prefs != null) await migrateOldLookPreferences(prefs);
   return start;
 }
+
+/// The revision stored when the normal page is answered (a new install, or the
+/// chosen look in Settings).
+const int kLookSeenRevision = 1;
+
+/// The revision stored for the old look's removal page. 1.4.x already used 1,
+/// so old-look users need 2 to be asked once more.
+const int kOldLookGoneRevision = 2;
+
+/// Who the "Choose how Airclone looks" page is due for in this start. Pure -
+/// unit-tested. [savedLayout] is the layout stored for this form before the
+/// start migration rewrote `airclone`.
+enum LookIntroAsk { none, newInstall, oldLookGone }
+
+LookIntroAsk lookIntroAsk({
+  required String? savedLayout,
+  required bool isNew,
+  required int seen,
+  bool oldLookGone = false,
+}) {
+  // A rewritten `airclone` (`layout_<form>` is already explorer) keeps a marker
+  // until the page is answered or closed, so a crash or a hidden start before
+  // that still asks on the next start.
+  if (oldLookGone || savedLayout == 'airclone') {
+    return seen < kOldLookGoneRevision
+        ? LookIntroAsk.oldLookGone
+        : LookIntroAsk.none;
+  }
+  if (savedLayout != null) return LookIntroAsk.none;
+  if (isNew) {
+    return seen < kLookSeenRevision
+        ? LookIntroAsk.newInstall
+        : LookIntroAsk.none;
+  }
+  return seen < kOldLookGoneRevision
+      ? LookIntroAsk.oldLookGone
+      : LookIntroAsk.none;
+}
+
+/// The marker saying the stored `airclone` layout of [form] was rewritten to
+/// explorer, but the old-look page has not been answered or closed yet.
+String kLookOldGoneKey(DeviceForm form) => 'look_intro_old_gone_${form.name}';
+
+/// Whether [form] has the marker, with phone and tablet following each other
+/// as the stored layout choice does.
+bool oldLookGoneFor(DeviceForm form, Set<DeviceForm> marked) =>
+    marked.contains(form) ||
+    switch (form) {
+      DeviceForm.phone => marked.contains(DeviceForm.tablet),
+      DeviceForm.tablet => marked.contains(DeviceForm.phone),
+      _ => false,
+    };
+
+/// What the question is for in this start. Pure decision above, with the
+/// stored layout taken from [LookStart] before migration.
+final lookIntroAskProvider = Provider<LookIntroAsk>((ref) {
+  final start = ref.watch(lookStartProvider);
+  if (start == null) return LookIntroAsk.none;
+  final form = ref.watch(deviceFormProvider);
+  final saved = start.layouts.isNotEmpty
+      ? start.layoutFor(form)
+      : savedLayoutFor(form, ref.watch(savedLayoutsProvider));
+  return lookIntroAsk(
+    savedLayout: saved,
+    isNew: start.isNew,
+    seen: start.seen,
+    oldLookGone: oldLookGoneFor(form, start.oldGoneForms),
+  );
+});
 
 /// As [rcloneConfigExists] where Airclone keeps the config among its own files
 /// (phones, the App Store). Older versions could have remotes there and not one
@@ -448,19 +524,22 @@ final lookStartProvider = Provider<LookStart?>((_) => null);
 /// when this run has to show it.
 class LookIntro extends Notifier<bool> {
   final _answered = Completer<void>();
+  LookIntroAsk _dueAsk = LookIntroAsk.none;
 
   @override
   bool build() {
     final start = ref.watch(lookStartProvider);
+    final ask = ref.watch(lookIntroAskProvider);
     final due =
         start != null &&
-        lookHasNews(
-          start.seen,
+        ask != LookIntroAsk.none &&
+        lookIsReady(
           ref.read(lookSystemProvider),
           ref.read(deviceFormProvider),
           rows: ref.read(lookRowsProvider),
           statusOn: ref.read(layoutStatusProvider),
         );
+    if (due) _dueAsk = ask;
     if (!due && !_answered.isCompleted) _answered.complete();
     if (!due && (start?.isNew ?? false)) {
       // When there is something to ask, they will have had Airclone for a while.
@@ -482,7 +561,7 @@ class LookIntro extends Notifier<bool> {
       if (p == null) return true;
       await p.reload();
       final seen = p.get(kLookSeenKey);
-      if (seen is int && seen >= _newestHere()) _close();
+      if (seen is int && seen >= _neededRevision()) _close();
     } catch (_) {
       // Then what was read at the start stands.
     }
@@ -496,6 +575,14 @@ class LookIntro extends Notifier<bool> {
     statusOn: ref.read(layoutStatusProvider),
   );
 
+  int _askRevision() => switch (_dueAsk) {
+    LookIntroAsk.oldLookGone => kOldLookGoneRevision,
+    LookIntroAsk.newInstall => kLookSeenRevision,
+    LookIntroAsk.none => 0,
+  };
+
+  int _neededRevision() => max(_newestHere(), _askRevision());
+
   void _close() {
     state = false;
     if (!_answered.isCompleted) _answered.complete();
@@ -507,11 +594,14 @@ class LookIntro extends Notifier<bool> {
     try {
       final p = await SharedPreferences.getInstance();
       final before = p.get(kLookSeenKey);
-      final newest = _newestHere();
+      final newest = max(_newestHere(), _askRevision());
       // A newer version may have asked about more already, and before the look
       // for this device is ready nothing was asked.
       if (newest > (before is int ? before : 0)) {
         await p.setInt(kLookSeenKey, newest);
+      }
+      for (final form in DeviceForm.values) {
+        await p.remove(kLookOldGoneKey(form));
       }
       await p.remove(kLookNewKey);
     } catch (_) {

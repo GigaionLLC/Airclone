@@ -18,7 +18,6 @@ import 'package:airclone/src/state/window_tabs.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
 import 'package:airclone/src/ui/engine_gate.dart';
 import 'package:airclone/src/ui/home_screen.dart';
-import 'package:airclone/src/ui/home_view.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OffsetLayer;
@@ -109,7 +108,6 @@ void main() {
       t.widget<EditableText>(field).controller;
 
   for (final (layout, form, size) in [
-    ('airclone', DeviceForm.desktop, _desk),
     ('explorer', DeviceForm.desktop, _desk),
     ('mac', DeviceForm.desktop, _desk),
     ('linux', DeviceForm.desktop, _desk),
@@ -167,8 +165,6 @@ void main() {
   }
 
   for (final (layout, size) in [
-    ('airclone', const Size(390, 800)),
-    ('airclone', const Size(690, 390)),
     ('explorer', const Size(390, 800)),
     ('mac', const Size(390, 800)),
     ('linux', const Size(390, 800)),
@@ -208,12 +204,10 @@ void main() {
   }
 
   for (final (layout, form, size) in [
-    ('airclone', DeviceForm.desktop, _desk),
     ('explorer', DeviceForm.desktop, _desk),
     ('mac', DeviceForm.desktop, _desk),
     ('linux', DeviceForm.desktop, _desk),
-    ('airclone', DeviceForm.tablet, const Size(1024, 800)),
-    ('airclone', DeviceForm.phone, const Size(390, 800)),
+    ('explorer', DeviceForm.tablet, const Size(1024, 800)),
     ('explorer', DeviceForm.phone, const Size(390, 800)),
     ('mac', DeviceForm.phone, const Size(390, 800)),
     ('linux', DeviceForm.phone, const Size(390, 800)),
@@ -253,7 +247,7 @@ void main() {
   testWidgets('a wrong password is gone, also from a card that stayed', (
     t,
   ) async {
-    await open(t, 'airclone', DeviceForm.phone, const Size(390, 800));
+    await open(t, 'explorer', DeviceForm.phone, const Size(390, 800));
     engine.phase(EnginePhase.needsPassword);
     await t.pumpAndSettle();
     t.testTextInput.enterText('wrong');
@@ -290,7 +284,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  for (final layout in ['airclone', 'explorer', 'mac', 'linux']) {
+  for (final layout in ['explorer', 'mac', 'linux']) {
     testWidgets('at a desk the status bar stays free, $layout', (t) async {
       await open(t, layout, DeviceForm.desktop, _desk);
       engine.phase(EnginePhase.error);
@@ -353,6 +347,15 @@ void main() {
         ...{'savedTasks', 'backupWizard', 'bandwidth', 'unmount'},
       },
     );
+    // Choosing how two sides stand touches only the window.
+    for (final c in [
+      AppCommands.splitOrientation,
+      AppCommands.splitAdaptive,
+      AppCommands.splitSideBySide,
+      AppCommands.splitStacked,
+    ]) {
+      expect(c.blockedBeforeEngine(scope), isNull, reason: c.id);
+    }
     // In a folder of this device, some of those work.
     const disk = Remote(name: 'Disk', type: 'local', fs: '/tmp', isLocal: true);
     final place = CommandScope(
@@ -390,7 +393,7 @@ void main() {
   testWidgets('Settings does not count the clouds of a locked config', (
     t,
   ) async {
-    await open(t, 'airclone', DeviceForm.desktop, _desk);
+    await open(t, 'explorer', DeviceForm.desktop, _desk);
     engine.phase(EnginePhase.needsPassword);
     unawaited(showSettingsDialog(t.element(find.byType(HomeScreen))));
     await t.pump();
@@ -413,9 +416,9 @@ void main() {
     expect(says('0 remotes'), findsOneWidget);
   });
 
-  // On a television every layout but the classic one has one page.
+  // On a television every layout has one page.
   for (final (layout, form, size) in [
-    for (final layout in ['airclone', 'explorer', 'mac', 'linux']) ...[
+    for (final layout in ['explorer', 'mac', 'linux']) ...[
       (layout, DeviceForm.desktop, _desk),
       (layout, DeviceForm.phone, const Size(390, 800)),
       (layout, DeviceForm.tablet, const Size(1024, 768)),
@@ -458,16 +461,6 @@ void main() {
               text == note ? findsWidgets : findsNothing,
               reason: '$phase',
             );
-            if (layout == 'airclone' && form == DeviceForm.desktop) {
-              expect(
-                find.descendant(
-                  of: find.byType(HomeView),
-                  matching: find.text(text),
-                ),
-                text == note ? findsOneWidget : findsNothing,
-                reason: 'on Home as well as in the side bar',
-              );
-            }
           }
           expect(none, findsNothing, reason: '$phase');
         }
@@ -482,7 +475,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 500));
         expect(find.text(locked), findsNothing);
         expect(find.text(later), findsNothing);
-        if (layout == 'airclone' || layout == 'linux' && form.name != 'tv') {
+        if (layout == 'linux' && form.name != 'tv') {
           expect(none, findsWidgets, reason: 'now it is known');
         }
       },
@@ -490,17 +483,14 @@ void main() {
   }
 
   for (final (layout, form, size) in [
-    ('airclone', DeviceForm.phone, const Size(390, 800)),
     ('explorer', DeviceForm.phone, const Size(390, 800)),
     ('mac', DeviceForm.phone, const Size(390, 800)),
     ('linux', DeviceForm.phone, const Size(390, 800)),
     ('explorer', DeviceForm.tablet, const Size(1024, 768)),
-    ('airclone', DeviceForm.desktop, _desk),
     ('explorer', DeviceForm.desktop, _desk),
     ('mac', DeviceForm.desktop, _desk),
     ('linux', DeviceForm.desktop, _desk),
     ('explorer', DeviceForm.tv, const Size(960, 540)),
-    ('airclone', DeviceForm.tv, const Size(960, 540)),
   ]) {
     testWidgets(
       'nothing is cut off, $layout on ${form.name}',

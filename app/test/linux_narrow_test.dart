@@ -455,7 +455,12 @@ void main() {
     await shell.resize(const Size(400, 320));
     expect(t.takeException(), isNull);
     expect(find.byType(LinuxFileArea), findsOneWidget);
-    await t.tap(find.text('box'));
+    await t.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('names')),
+        matching: find.text('box'),
+      ),
+    );
     await t.pumpAndSettle();
     expect(shell.container.read(activePaneProvider), 1);
   }, variant: shellPlatform);

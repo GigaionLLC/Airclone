@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_layout.dart';
 import '../../state/build_flavor.dart';
 import '../../state/device_form.dart';
-import '../commands/app_commands.dart';
+import '../commands/app_commands.dart' show CommandScope;
 import '../commands/layout_keys.dart';
 import '../explorer/explorer_spec.dart';
 import '../linux/linux_spec.dart';
@@ -74,6 +74,7 @@ typedef LayoutChange = void Function(WidgetRef ref, {required bool keepTabs});
 class LayoutSpec {
   const LayoutSpec({
     required this.keys,
+    required this.pageColors,
     this.shell,
     this.forms = const {},
     this.windowTabs = false,
@@ -114,6 +115,13 @@ class LayoutSpec {
   });
 
   final LayoutKeys keys;
+
+  /// The colours of a page that all layouts share, such as Settings on a
+  /// window too narrow for the dialog: its background, its bar and its text.
+  final ({Color background, Color bar, Color text}) Function(
+    BuildContext context,
+  )
+  pageColors;
 
   /// The whole home screen. Null is Airclone's own, in `HomeScreen`.
   final Widget Function()? shell;
@@ -223,7 +231,6 @@ class LayoutSpec {
 
 /// Each beside its shell. Leaves out what this build does not contain.
 final Map<AppLayout, LayoutSpec> layoutSpecs = {
-  AppLayout.airclone: LayoutSpec(keys: aircloneKeys),
   AppLayout.explorer: explorerSpec,
   // The condition is a constant, so a build without it has none of its code.
   if (kMacLayoutInBuild) AppLayout.mac: macSpec,
@@ -231,8 +238,8 @@ final Map<AppLayout, LayoutSpec> layoutSpecs = {
 };
 
 LayoutSpec layoutSpec(AppLayout layout) =>
-    layoutSpecs[layout] ?? layoutSpecs[AppLayout.airclone]!;
+    layoutSpecs[layout] ?? layoutSpecs[AppLayout.explorer]!;
 
 /// How the window is arranged on [form] when [layout] is chosen.
 AppLayout arrangementOf(AppLayout layout, DeviceForm form) =>
-    layoutSpec(layout).forms.contains(form) ? layout : AppLayout.airclone;
+    layoutSpec(layout).forms.contains(form) ? layout : AppLayout.explorer;

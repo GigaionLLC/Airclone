@@ -1,15 +1,11 @@
-Airclone 1.4.2
+Airclone 1.5.0
 
-• A command line program, airclone-cli.exe, is in the app package: it uses your clouds and saved tasks, also while Airclone is closed. It is not added to your command line; run it by its full path in the package folder.
-• Works with your own AI program: Airclone has no AI in it. Assistant access in Settings lets a program such as Claude Desktop or VS Code use it only in the places and with the rights you tick. Deleting, replacing and syncing always ask in an Airclone window. Off until you turn it on. Settings shows the full path to copy.
-• iCloud: "Sign in again" renews an ended sign-in. Spaces around the Apple ID are removed and an e-mail Apple ID is in lower case.
-• The keyboard no longer changes a password while it is shown.
-• A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
-• Undo a rename or a move, with Ctrl+Z or from the menu of the folder.
-• Folder sizes: "Calculate size" in a folder's menu. Smaller folders on your own disks count by themselves.
-• Airclone opens faster and needs less memory after very big folders.
-• Hidden characters in file names are shown as marks.
-• Before a file is replaced, Airclone checks again that it has not changed.
-• The side bar stays as you left it. "From Explorer" and This PC start closed.
-• "Continue where I left off" (was "Restore tabs when Airclone starts") opens your last folders and tabs.
-• New in Settings under Appearance: "Show the open folder in the side bar".
+• Choose your rclone version in Settings; all four are included.
+• Very large S3 folders load in parts.
+• Backups keep every replaced version.
+• Clean up old versions, 500 at a time.
+• Edit keeps a saved task's folders.
+• Copy, Move and Sync take single files.
+• New: "Keep file details".
+• The Web UI can export your config.
+• Three looks: Windows, macOS and Linux Style. The old Airclone look is gone; if you used it, you get Windows Style. Other settings stay.

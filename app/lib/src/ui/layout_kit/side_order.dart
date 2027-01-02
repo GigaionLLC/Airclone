@@ -441,15 +441,12 @@ Bookmark _pin(Remote remote, String path) => Bookmark(
   isLocal: remote.isLocal,
 );
 
-/// Without a [side], as the layout the window has. In the first arrangement of
-/// Airclone and in Linux Style the local folders come first.
+/// Without a [side], as the layout the window has. In Linux Style the local
+/// folders come first.
 List<String> _pinned(WidgetRef ref, KitSide? side) {
   final locationsFirst =
       side?.locationsFirst ??
-      const {
-        AppLayout.airclone,
-        AppLayout.linux,
-      }.contains(ref.read(arrangedLayoutProvider));
+      const {AppLayout.linux}.contains(ref.read(arrangedLayoutProvider));
   return _addresses(
     ref.read(locationsFirst ? locationsThenPinsProvider : pinnedPlacesProvider),
   );

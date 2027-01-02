@@ -10,7 +10,6 @@ import 'app_layout.dart';
 import 'browser_controller.dart';
 import 'device_form.dart';
 import 'pane_layout.dart';
-import 'skin.dart';
 import 'window_tabs.dart';
 
 /// The look being tried on, or null. `HomeScreen` and the app's theme put it
@@ -53,13 +52,11 @@ class LookPreview extends Notifier<Look?> {
     final writes = [
       if (look.layout != now.layout ||
           // In use only because it was chosen on the other side of a foldable.
-          (saved == null && look.layout != AppLayout.airclone) ||
-          (look != now && saved != null && saved != look.layout.name))
+          saved == null ||
+          (look != now && saved != look.layout.name))
         layouts.set(form, look.layout),
       if (look.skin != ref.read(layoutSkinProvider(look.layout)))
-        ref.read(layoutSkinsProvider.notifier).set(look.layout, look.skin)
-      else if (look.layout == AppLayout.airclone)
-        ref.read(savedSkinProvider.notifier).keep(look.skin),
+        ref.read(layoutSkinsProvider.notifier).set(look.layout, look.skin),
     ];
     // All of it is in use already; only the disk is still being written.
     state = null;
@@ -114,6 +111,11 @@ class LookPreview extends Notifier<Look?> {
 final lookPreviewProvider = NotifierProvider<LookPreview, Look?>(
   LookPreview.new,
 );
+
+/// Counts the looks accepted with the page's "Use this look" button. Merely
+/// trying one on or closing the page leaves it alone; the window-tab session
+/// waits for an accepted look before it is written or brought back.
+final lookAcceptedProvider = StateProvider<int>((_) => 0);
 
 /// The layout that is chosen for this device now: one being tried on goes
 /// before the stored one.

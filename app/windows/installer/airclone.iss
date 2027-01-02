@@ -74,6 +74,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; engines\ holds the rclone versions of THIS release. When a later release
+; moves dev/rclone-versions.json, files of a former version would otherwise
+; stay behind (Inno replaces and adds files but does not delete extras). The
+; engines.json the app reads is replaced just after this; sweeping the whole
+; folder keeps the installed set exactly what the new release ships. It also
+; removes any beta note of a test release replaced by a normal one.
+Type: filesandordirs; Name: "{app}\engines"
+
 [Files]
 ; The whole Release tree: airclone.exe + Flutter/plugin DLLs + data\ (and
 ; librclone.dll when the in-process engine was bundled).

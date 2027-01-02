@@ -1,17 +1,19 @@
-/// The details panel of the old look has the date and time of a file in full.
+/// The details panel has the date and time of a file in full.
 /// Its list says only "3w".
 library;
 
+import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/ui/inspector_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
 import 'support/linux_look_client.dart' show LookClient;
+import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
 
 void main() {
   testWidgets('the date is written out, also one in the future', (t) async {
-    final shell = await pumpShell(
+    final shell = await pumpMac(
       t,
       client: LookClient({
         '': [
@@ -22,6 +24,8 @@ void main() {
       }),
     );
     shell.set(inspectorVisibleProvider, true);
+    shell.pane(0).setViewMode(ViewMode.grid);
+    await t.pumpAndSettle();
     Future<String> modified(String name) async {
       shell.pane(0).selectOnly(name);
       await t.pumpAndSettle();

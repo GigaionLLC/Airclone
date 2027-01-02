@@ -298,7 +298,10 @@ extension PaneColumns on BrowserController {
       at: at,
       selected: selected,
       known: [
-        if (was.entries.isNotEmpty || !was.loading)
+        // A partial listing is not a column's whole folder: let the columns
+        // ask for the complete listing themselves.
+        if ((was.entries.isNotEmpty || !was.loading) &&
+            !was.isBigFolderIncomplete)
           ColumnListing(
             folder: was.path,
             files: was.entries.isEmpty && was.error != null

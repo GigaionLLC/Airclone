@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import '../rclone/models/remote.dart';
 import '../state/android_native.dart' show androidIsTelevision;
+import '../state/app_layout.dart';
 import '../state/engine_controller.dart';
+import '../state/look_preview.dart';
 import '../state/open_external.dart';
 import 'op_failure.dart';
 import 'open_external_action.dart';
@@ -22,6 +24,7 @@ import 'theme/motion.dart';
 import 'theme/tokens.dart';
 import 'touch.dart' show textEditingHasFocus;
 import 'tv.dart' show tvOverscan;
+import '../state/mime_types.dart';
 
 /// Changes each time Quick Look opens, so that what plays beside the files can
 /// stop: the same film would sound twice.
@@ -64,6 +67,7 @@ Future<void> showQuickLook(
   /// video finds its subtitle files here, and a filter for `mkv` must not hide
   /// the `.srt` beside it. Defaults to [entries].
   List<RcloneFile>? allSiblings,
+  bool parentIncomplete = false,
 }) {
   final files = entries.where((e) => !e.isDir).toList();
   if (files.isEmpty) return Future<void>.value();
@@ -120,6 +124,7 @@ Future<void> showQuickLook(
         onChanged: onChanged,
         onShows: onShows,
         allSiblings: allSiblings ?? entries,
+        parentIncomplete: parentIncomplete,
       ),
     ),
     transitionBuilder: (ctx, anim, _, child) => FadeTransition(
@@ -183,6 +188,7 @@ class _QuickLook extends ConsumerStatefulWidget {
     this.onChanged,
     this.onShows,
     required this.allSiblings,
+    this.parentIncomplete = false,
   });
 
   final Remote remote;
@@ -201,6 +207,9 @@ class _QuickLook extends ConsumerStatefulWidget {
 
   /// See showQuickLook. Only read for sidecar subtitles.
   final List<RcloneFile> allSiblings;
+
+  /// The parent folder was only partly listed; the counter says loaded.
+  final bool parentIncomplete;
 
   @override
   ConsumerState<_QuickLook> createState() => _QuickLookState();
@@ -289,6 +298,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
             name,
             isDir: file.isDir,
             recordUndo: true,
+            folderPartial: widget.parentIncomplete,
           );
     } catch (e) {
       if (!mounted) return;
@@ -311,7 +321,7 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
         path: widget.parentPath.isEmpty ? name : '${widget.parentPath}/$name',
         isDir: file.isDir,
         size: file.size,
-        mimeType: file.mimeType,
+        mimeType: mimeTypeOf(file),
         modTime: file.modTime,
       );
     });
@@ -611,7 +621,13 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
     if (images.isEmpty) return;
     // Fire-and-forget: window creation is async but the UI need not await it.
     openPopoutImageWindow(
-      PopoutImageArgs(authorization: auth, images: images, index: initial),
+      PopoutImageArgs(
+        authorization: auth,
+        images: images,
+        index: initial,
+        skin:
+            ref.read(lookPreviewProvider)?.skin ?? ref.read(shownSkinProvider),
+      ),
     );
   }
 
@@ -843,7 +859,9 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
 
   Widget _topBar(RcloneFile f, {required bool solid}) => _TopBar(
     name: f.name,
-    counter: _files.length > 1 ? '${_i + 1} / ${_files.length}' : null,
+    counter: _files.length > 1
+        ? '${_i + 1} / ${_files.length}${widget.parentIncomplete ? ' loaded' : ''}'
+        : null,
     solid: solid,
     onClose: () => Navigator.of(context).pop(),
     onActions: _showActions,
@@ -964,7 +982,8 @@ class _QuickLookState extends ConsumerState<_QuickLook> {
                   ),
                   const SizedBox(width: Space.x3),
                   Text(
-                    '${_i + 1} / ${_files.length}',
+                    '${_i + 1} / ${_files.length}'
+                    '${widget.parentIncomplete ? ' loaded' : ''}',
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   if (canOpenExternally)

@@ -166,6 +166,10 @@ void main() {
     // Opening them leaves the selection alone.
     expect(shell.state(0).selected, {'a.txt'});
 
+    expect(
+      _rows(shell.scope(), LinuxMenu.view),
+      contains('Split orientation >'),
+    );
     expect(_rows(shell.scope(), LinuxMenu.view).take(10), [
       'A-Z',
       'Z-A',
@@ -202,6 +206,7 @@ void main() {
     expect(_rows(shell.scope(), LinuxMenu.tab), [
       'New tab',
       'Split',
+      'Split orientation >',
       'Duplicate tab',
       'Reopen closed tab',
       '-',

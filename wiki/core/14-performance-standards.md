@@ -80,7 +80,7 @@ there:
 
 | # | Call site | What it does on a hit |
 | :--- | :--- | :--- |
-| 1 | `buildThumbRequest` — [browser_pane.dart:77](../../app/lib/src/ui/browser_pane.dart) | Returns null; the tile shows the kind icon. |
+| 1 | `buildThumbRequest` — [thumb_request.dart](../../app/lib/src/ui/thumb_request.dart) | Returns null; the tile shows the kind icon. |
 | 2 | Folder cover composition — [folder_preview.dart:311](../../app/lib/src/state/folder_preview.dart) | Filters the file out (a cover would hydrate up to 4 files *per folder*). |
 | 3 | Inspector preview box — [inspector_panel.dart:256](../../app/lib/src/ui/inspector_panel.dart) | Falls back to the kind icon. |
 | 4 | Checksum dialog — [checksum_dialog.dart:103](../../app/lib/src/ui/checksum_dialog.dart) | Sets `_needsConsent` in `initState` instead of fetching on open. |
@@ -115,7 +115,7 @@ there:
 
 - **Why:** it carries the `ThumbSource` the rule judges, and derives the identical URL and cache keys
   for the tiles, the details pane and "Load all" — divergence there silently doubles the cache.
-- **Enforced in:** [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart).
+- **Enforced in:** [thumb_request.dart](../../app/lib/src/ui/thumb_request.dart) and [media_view.dart](../../app/lib/src/ui/media_view.dart).
 
 ---
 
@@ -363,7 +363,7 @@ many folders at once and meets the same hazard a different way (§3.5).
 
 - **Why:** gating on `loading` blanks the listing during a pull-to-refresh, which unmounts the
   `RefreshIndicator`'s own inline spinner mid-gesture.
-- **Enforced in:** [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart) — the same flag also
+- **Enforced in:** [media_view.dart](../../app/lib/src/ui/media_view.dart) — the same flag also
   decides the wrap: `isTouchPrimary && !initialLoad ? RefreshIndicator(...) : content`.
 
 ### 3.4 An empty list is not proof of an empty folder
@@ -380,8 +380,11 @@ many folders at once and meets the same hazard a different way (§3.5).
   session to find because the notice never left the engine log.
 - **Enforced in:** `_load` in
   [browser_controller.dart](../../app/lib/src/state/browser_controller.dart) sets
-  `BrowserState.hiddenUndecryptable`; [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart)
-  renders the count instead of "Empty folder", and as a strip above a listing that came back only
+  `BrowserState.hiddenUndecryptable`; [media_view.dart](../../app/lib/src/ui/media_view.dart),
+  [explorer_file_area_views.dart](../../app/lib/src/ui/explorer/explorer_file_area_views.dart),
+  [mac_file_area_views.dart](../../app/lib/src/ui/mac/mac_file_area_views.dart) and
+  [linux_file_area_views.dart](../../app/lib/src/ui/linux/linux_file_area_views.dart)
+  render the count instead of "Empty folder", and as a strip above a listing that came back only
   partly short.
 - **Check:** the notice is a **NOTICE**, and release builds retain only ERROR/CRITICAL — count it in
   `_onEngineLine` *before* either filter, and record it in the diagnostics ring **once per session**,
@@ -407,17 +410,17 @@ many folders at once and meets the same hazard a different way (§3.5).
   `ses.treeGen[folder]` from one session-wide counter and bails on
   `ses.state.remote != remote || ses.treeGen[folder] != gen`; the UI threads an `_EntryLoc`
   (parent path + file + siblings) through every per-entry handler in
-  [browser_pane.dart](../../app/lib/src/ui/browser_pane.dart), so the flat view and the tree supply
-  the same handlers a different parent.
+  [explorer_file_area_tree.dart](../../app/lib/src/ui/explorer/explorer_file_area_tree.dart) and
+  [explorer_file_area_views.dart](../../app/lib/src/ui/explorer/explorer_file_area_views.dart), so the
+  flat view and the tree supply the same handlers a different parent.
 - **`selectedEntries` is EMPTY by construction in tree mode**, so every consumer that only knows
   that getter — Delete, F2, Ctrl+C, the inspector, Quick Look — sees no selection rather than acting
   on the wrong path. A tree selection lives in `tree.selected` as full paths and is reached through
   `selectedTreeRows`. See [07-state-context.md](07-state-context.md) for the state shape.
 - **Check:** any new await inside the tree loader needs its own generation re-check, and any new
   consumer of a tree row must take the parent from the row. Covered by
-  [tree_state_test.dart](../../app/test/tree_state_test.dart),
-  [tree_controller_test.dart](../../app/test/tree_controller_test.dart) and
-  [tree_node_paths_test.dart](../../app/test/tree_node_paths_test.dart).
+  [tree_state_test.dart](../../app/test/tree_state_test.dart) and
+  [tree_controller_test.dart](../../app/test/tree_controller_test.dart).
 
 ---
 

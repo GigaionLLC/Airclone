@@ -19,7 +19,14 @@ extension _Drawing on _MacFileAreaState {
           final (to, path) = _uploadTo;
           final w = _window;
           return (
-            paths: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+            paths: (paths) => uploadLocal(
+              w.context,
+              w.ref,
+              paths,
+              to,
+              path,
+              destinationPartial: s.isBigFolderIncomplete && path == s.path,
+            ),
             data: (file) =>
                 uploadDroppedBytes(w.context, w.ref, file, to, path),
           );
@@ -115,6 +122,7 @@ extension _Drawing on _MacFileAreaState {
       hiddenNamesBanner(MacStyle.of(context).app, s.hiddenUndecryptable),
     if (!results) ?quickConnectBar(context, ref, s.remote),
     if (!results && s.isStale) staleListingBar(context, ref, _pane, s),
+    if (!results) BigFolderNotice(pane: _pane),
     if (results &&
         s.search.status == SearchScanStatus.done &&
         s.search.hits.isNotEmpty)

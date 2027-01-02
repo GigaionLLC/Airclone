@@ -74,7 +74,9 @@ does not fire a second copy behind it.
 than beside it. bisync's first pass is a `--resync`, which is destructive and has to be done once by
 hand; so `dueTasks` (`state/scheduler_controller.dart`, shared verbatim with the headless path)
 filters those tasks out before the schedule is even consulted. Nothing is recorded when it happens —
-the task simply never runs and its history stays empty. Saved tasks marks the row *"Needs first run
+the task simply never runs and its history stays empty. `--run-task` names its task, so it cannot
+filter it out: it refuses it instead (`runSelected`), records `kNeedsFirstRunRefusal` in the history
+and exits 1. Saved tasks marks the row *"Needs first run
 — baseline not established"*; Settings → Automation does not.
 
 Each task keeps its **last 10 run outcomes** (`TaskRunRecord`, capped in `state/tasks_controller.dart`)
@@ -112,7 +114,8 @@ airclone --run-due
 
 `headless/headless_runner.dart` runs the same task through the same code path with no UI and
 exits with a code the OS scheduler can read: **0** ran and succeeded, **1** ran and something
-failed, **2** could not start at all (bad or missing task id, engine unavailable). A task skipped
+failed (a two-way task without its first run is refused and counts here), **2** could not start at
+all (bad or missing task id, engine unavailable). A task skipped
 because it is already running elsewhere (§5.6) is a `[SKIP]` summary line and counts as **0**.
 
 Both XML shapes carry `ExecutionTimeLimit=PT72H`. That is the outer backstop only; the

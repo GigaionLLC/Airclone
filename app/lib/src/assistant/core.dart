@@ -43,6 +43,7 @@ class AssistantCore {
     ConsoleJobs? consoleJobs,
     ConsoleRuns? consoleRuns,
     this.engineIsUp = _yes,
+    this.engineKind,
     this.callTime = const Duration(seconds: 120),
     DateTime Function()? now,
   }) : consoleJobs = consoleJobs ?? const NoConsoleJobs(),
@@ -71,6 +72,9 @@ class AssistantCore {
 
   /// Whether [engine] answers at once.
   final bool Function() engineIsUp;
+
+  /// The kind of engine really running, for the status answer.
+  final String? Function()? engineKind;
 
   /// The most that a call may take. Counting has a time of its own.
   final Duration callTime;
@@ -605,14 +609,19 @@ class AssistantCore {
 
   Future<Map<String, Object?>> _status(AssistantSettings now) async {
     PlaceCatalog? catalog;
-    if (now.places.isNotEmpty && engineIsUp()) {
+    String? version;
+    if (engineIsUp()) {
       try {
-        catalog = await places(await engine());
+        final client = await engine();
+        version = await RcApi(client).core.version();
+        if (now.places.isNotEmpty) catalog = await places(client);
       } catch (_) {
         // Then it is not known which of them are paused.
       }
     }
     return {
+      'engine': ?version,
+      'engineKind': ?engineKind?.call(),
       'enabled': now.enabled,
       'cliEnabled': now.cliEnabled,
       'consoleEnabled': now.consoleEnabled,

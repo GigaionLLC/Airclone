@@ -32,7 +32,10 @@ void main() {
     test('preview shows the suffix flags when keepReplaced', () {
       const o = TransferOptions(mode: TransferMode.move, keepReplaced: true);
       final cmd = rcloneCmdPreview(o, 'a:', 'b:');
-      expect(cmd, contains('--suffix .replaced --suffix-keep-extension'));
+      expect(
+        cmd,
+        contains('--suffix .replaced-DATE-TIME --suffix-keep-extension'),
+      );
     });
   });
 
@@ -126,6 +129,87 @@ void main() {
       expect(config['MaxDelete'], 5);
       expect(cmd, contains('--checksum'));
       expect(config['Checksum'], true);
+    });
+  });
+
+  group('keep file details', () {
+    test('JSON round-trips and defaults to false', () {
+      expect(const TransferOptions().keepFileDetails, isFalse);
+      expect(const TransferOptions().toJson()['keepFileDetails'], isFalse);
+      const on = TransferOptions(keepFileDetails: true);
+      expect(on.toJson()['keepFileDetails'], isTrue);
+      expect(TransferOptions.fromJson(on.toJson()).keepFileDetails, isTrue);
+    });
+
+    test('an old saved task without the field reads as false', () {
+      final old = {
+        'mode': 'copy',
+        'skipNewer': false,
+        'skipExisting': false,
+        'dryRun': false,
+        'keepReplaced': false,
+        'includes': <String>[],
+        'excludes': <String>[],
+        'filters': <String>[],
+      };
+      final o = TransferOptions.fromJson(old);
+      expect(o.keepFileDetails, isFalse);
+      // And a later save writes the default rather than inventing true.
+      expect(o.toJson()['keepFileDetails'], isFalse);
+    });
+
+    test('one-way modes send Metadata only when on', () {
+      for (final mode in [
+        TransferMode.copy,
+        TransferMode.move,
+        TransferMode.sync,
+      ]) {
+        final off = buildRcCall(TransferOptions(mode: mode), 'a:', 'b:');
+        final offConfig = off.params['_config'];
+        expect(
+          offConfig == null || !(offConfig as Map).containsKey('Metadata'),
+          isTrue,
+          reason: '$mode off',
+        );
+
+        final on = buildRcCall(
+          TransferOptions(mode: mode, keepFileDetails: true),
+          'a:',
+          'b:',
+        );
+        final cfg = on.params['_config'] as Map<String, dynamic>;
+        expect(cfg['Metadata'], true, reason: '$mode on');
+      }
+    });
+
+    test('bisync sends Metadata in _config only when on', () {
+      final off = buildRcCall(
+        const TransferOptions(mode: TransferMode.bisync),
+        'a:',
+        'b:',
+      );
+      expect(off.params.containsKey('_config'), isFalse);
+
+      final on = buildRcCall(
+        const TransferOptions(mode: TransferMode.bisync, keepFileDetails: true),
+        'a:',
+        'b:',
+        resync: true,
+      );
+      expect(on.params['_config'], {'Metadata': true});
+    });
+
+    test('preview shows --metadata only when on, for every mode', () {
+      for (final mode in TransferMode.values) {
+        final off = rcloneCmdPreview(TransferOptions(mode: mode), 'a:', 'b:');
+        expect(off, isNot(contains('--metadata')), reason: '$mode off');
+        final on = rcloneCmdPreview(
+          TransferOptions(mode: mode, keepFileDetails: true),
+          'a:',
+          'b:',
+        );
+        expect(on, contains('--metadata'), reason: '$mode on');
+      }
     });
   });
 }

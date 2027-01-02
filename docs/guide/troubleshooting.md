@@ -454,8 +454,7 @@ inside one, and they still do.
 
 Two things this is **not**, if a folder is still missing after updating:
 
-- **A hidden file setting**, if you use the Airclone design from before: it has none and shows what the
-  engine reports. The three styles do have one, and say how many files are not shown. In Windows Style it is
+- **A hidden file setting.** The three styles have one, and say how many files are not shown. In Windows Style it is
   **View → Show → Hidden items**, in macOS Style **View → Show Hidden Files** or `Cmd+Shift+.`
   (`Ctrl+Shift+.` on Windows and Linux), and in Linux Style **Show hidden files** in the menu of the view
   button, or `Ctrl+H`.

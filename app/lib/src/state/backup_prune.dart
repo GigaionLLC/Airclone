@@ -5,19 +5,24 @@ import 'backup_retention.dart';
 import 'engine_controller.dart';
 import 'server_links.dart';
 
-/// The most deletions one prune pass will perform before refusing.
+/// The most deletions one go of a cleanup performs.
 ///
-/// The same reasoning as the scheduled delete cap, for the same reason: a prune
-/// is a delete loop over a remote, and the case worth guarding is not a slightly
-/// large backup but a bug or a misconfiguration that makes *everything* look
-/// prunable. Aborting at 500 and saying so is recoverable; deleting 40,000
-/// files is not.
+/// Every version is kept, so more than this is ordinary. A go takes the oldest
+/// of those that may go and says how many are left; the next one takes the
+/// next. Which may go is judged over all of them, never over one go's share.
 const int kMaxPrunePerPass = 500;
 
 /// What a prune did, or would do.
 typedef PruneResult = ({
-  /// The versions identified as prunable.
+  /// The versions this go deletes, oldest first: at most [kMaxPrunePerPass].
   List<RcloneFile> candidates,
+
+  /// How many versions may go in all, this go's included.
+  int total,
+
+  /// Everything old enough to go, oldest first, with the files whose names
+  /// carry no time too, whether or not this pass takes them.
+  List<RcloneFile> all,
 
   /// How many were actually deleted. Zero for a dry run.
   int deleted,
@@ -25,13 +30,41 @@ typedef PruneResult = ({
   /// Bytes the deleted versions were holding.
   int bytesFreed,
 
-  /// Set when the pass refused because [kMaxPrunePerPass] was exceeded. The
-  /// candidates are still reported so a human can look at them.
-  bool abortedOverCap,
+  /// It was asked to stop before the last of [candidates].
+  bool stopped,
 
   /// The first engine error, if deleting stopped early.
   String? error,
 });
+
+PruneResult _nothing(String error) => (
+  candidates: const <RcloneFile>[],
+  total: 0,
+  all: const <RcloneFile>[],
+  deleted: 0,
+  bytesFreed: 0,
+  stopped: false,
+  error: error,
+);
+
+/// What one go takes of [all], and of how many.
+///
+/// A name with no time in it may be a copy an older Airclone kept, or a file of
+/// the user's own called `x.replaced.txt` beside `x.txt`. Nothing tells them
+/// apart, so they are taken only where someone who saw their names says so.
+({List<RcloneFile> candidates, int total}) pickVersions(
+  List<RcloneFile> all, {
+  bool includeUnstamped = false,
+  int max = kMaxPrunePerPass,
+}) {
+  final may = includeUnstamped
+      ? all
+      : [
+          for (final f in all)
+            if (replacedAt(f.name) != null) f,
+        ];
+  return (candidates: may.take(max).toList(), total: may.length);
+}
 
 /// Deletes old versions from a backup folder, or reports what it would delete.
 ///
@@ -52,24 +85,20 @@ class BackupPruner {
   ///
   /// [now] is injected so a caller (and a test) controls the cutoff rather than
   /// inheriting whatever the clock says mid-run.
+  ///
+  /// [stopped] is asked before each file, and [onDeleted] told after it.
   Future<PruneResult> prune({
     required String fs,
     required int retentionDays,
     bool dryRun = true,
+    bool includeUnstamped = false,
     int maxPerPass = kMaxPrunePerPass,
     DateTime? now,
+    bool Function()? stopped,
+    void Function(int deleted)? onDeleted,
   }) async {
-    const empty = <RcloneFile>[];
     final client = _ref.read(engineControllerProvider).client;
-    if (client == null) {
-      return (
-        candidates: empty,
-        deleted: 0,
-        bytesFreed: 0,
-        abortedOverCap: false,
-        error: 'The rclone engine is not running.',
-      );
-    }
+    if (client == null) return _nothing('The rclone engine is not running.');
 
     final List<RcloneFile> entries;
     try {
@@ -84,83 +113,59 @@ class BackupPruner {
         opt: const {'recurse': true, 'filesOnly': true, 'showHash': false},
       );
       if (listed == null) {
-        return (
-          candidates: empty,
-          deleted: 0,
-          bytesFreed: 0,
-          abortedOverCap: false,
-          error: 'The backup folder could not be listed.',
-        );
+        return _nothing('The backup folder could not be listed.');
       }
       entries = listed;
     } catch (e) {
       // A listing that failed means we do not know what is there, and deleting
       // on a guess is exactly what must not happen.
-      return (
-        candidates: empty,
-        deleted: 0,
-        bytesFreed: 0,
-        abortedOverCap: false,
-        error: '$e',
-      );
+      return _nothing('$e');
     }
 
-    final candidates = prunableVersionsRecursive(
+    final all = prunableVersionsRecursive(
       entries: entries,
       retentionDays: retentionDays,
       now: now ?? DateTime.now(),
     );
-
-    if (candidates.length > maxPerPass) {
-      // Deliberately not "delete the first 500". A pass this large is more
-      // likely a bug than a real backlog, and truncating would destroy data
-      // while hiding the reason.
-      return (
-        candidates: candidates,
-        deleted: 0,
-        bytesFreed: 0,
-        abortedOverCap: true,
-        error: null,
-      );
-    }
-
-    if (dryRun) {
-      return (
-        candidates: candidates,
-        deleted: 0,
-        bytesFreed: 0,
-        abortedOverCap: false,
-        error: null,
-      );
-    }
+    DateTime when(RcloneFile f) => replacedAt(f.name) ?? f.modTime!;
+    all.sort((a, b) {
+      final byTime = when(a).compareTo(when(b));
+      return byTime != 0 ? byTime : a.path.compareTo(b.path);
+    });
+    final (:candidates, :total) = pickVersions(
+      all,
+      includeUnstamped: includeUnstamped,
+      max: maxPerPass,
+    );
 
     var deleted = 0;
     var freed = 0;
+    PruneResult done({bool stopped = false, String? error}) => (
+      candidates: candidates,
+      total: total,
+      all: all,
+      deleted: deleted,
+      bytesFreed: freed,
+      stopped: stopped,
+      error: error,
+    );
+    if (dryRun) return done();
+
     for (final v in candidates) {
+      if (stopped?.call() ?? false) return done(stopped: true);
       try {
         await RcApi(client).operations.deleteFile(fs, v.path);
         deleted++;
         freed += v.size < 0 ? 0 : v.size;
+        onDeleted?.call(deleted);
       } catch (e) {
         // Stop at the first failure rather than pressing on: whatever broke may
         // break the next one differently, and a partial prune the user can see
         // beats a long one they cannot explain.
-        return (
-          candidates: candidates,
-          deleted: deleted,
-          bytesFreed: freed,
-          abortedOverCap: false,
-          error: '$e',
-        );
+        return done(error: '$e');
       }
     }
-    return (
-      candidates: candidates,
-      deleted: deleted,
-      bytesFreed: freed,
-      abortedOverCap: false,
-      error: null,
-    );
+    return done();
   }
 }
 

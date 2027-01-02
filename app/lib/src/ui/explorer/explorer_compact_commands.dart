@@ -11,7 +11,6 @@ import '../commands/touch_commands.dart';
 import '../layout_kit/settings_page.dart';
 import '../scan_from_desktop_sheet.dart';
 import 'explorer_menu_commands.dart' show explorerOpening;
-import 'explorer_style.dart';
 
 typedef ExplorerCommandGroups = List<List<AppCommand>>;
 
@@ -33,15 +32,7 @@ abstract final class ExplorerCompactCommands {
     id: AppCommands.settings.id,
     label: AppCommands.settings.label,
     icon: AppCommands.settings.icon,
-    run: (s) {
-      final style = ExplorerStyle.of(s.context);
-      return showSettingsPage(
-        s.context,
-        background: style.content,
-        bar: style.chrome,
-        text: style.c.text,
-      );
-    },
+    run: (s) => showSettingsPage(s.context),
   );
 
   /// Also says how many are left out here: a phone has no status bar for that.
@@ -160,6 +151,7 @@ abstract final class ExplorerCompactCommands {
     [
       // Among the buttons too, but not while something is selected.
       AppCommands.splitView,
+      AppCommands.splitOrientation,
       AppCommands.showTransfers,
       AppCommands.savedTasks,
       AppCommands.backupWizard,

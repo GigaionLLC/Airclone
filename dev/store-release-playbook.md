@@ -201,6 +201,33 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
 - **STOP if:** a file is missing. Name it in the report. Do not continue past phase 4 without it.
 - **Store-side object:** none.
 
+### 3b. Our own source Flatpak recipe (not a store submission)
+
+The offline source recipe lives in [`app/linux/flathub/`](../app/linux/flathub/README.md), separate from
+the direct-download `.flatpak` built by phase 2. It builds Airclone for x86_64 and aarch64 with all four
+pinned rclone versions as program and in-process engine. **It is not submitted while Flathub does not accept AI-assisted packaging.**
+Never contact Flathub, its forks or its reviewers about it.
+
+After `{TAG}` exists, renew its pins and offline source lists and check it:
+
+```sh
+python3 tool/flathub_recipe.py renew --app-tag {TAG}
+python3 tool/flathub_recipe.py check
+```
+
+- Needs git, Go, `flatpak-go-mod` and `flatpak-flutter` 0.15.0 on the machine running `renew`. If
+  `pdfium_dart` changed in `app/pubspec.lock`, update `foreign.json` first (the check refuses a version
+  it does not know).
+- **Success:** `renew` ends with `flathub recipe renewed`, `check` prints
+  `flathub recipe: pins, offline sources and manifest agree`, and the `flathub` CI job (same check plus
+  `flatpak-builder-lint manifest`) is green.
+- **Full build (by hand, once when needed; not every release):** follow the commands in
+  `app/linux/flathub/README.md` on a Linux machine with flatpak-builder, then verify the installed
+  deployment with `tool/desktop_engines.py verify --platform linux --root <files/airclone> --store --run`.
+- **STOP if:** the check fails or the full build's verify fails. Never weaken the pins or copy the
+  recipe into a Flathub submission under a policy that does not accept AI-assisted packaging.
+- **Store-side object:** none.
+
 ### 4. Promote-release check
 
 `gh workflow run promote-release.yml -f tag={TAG} -f mode=check`

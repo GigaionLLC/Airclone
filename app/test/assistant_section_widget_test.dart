@@ -1,6 +1,6 @@
 /// Settings → Assistant access after the first review: short when off, one
 /// line per unticked place, chips for Own choice, one program chooser, a lazy
-/// full list, the paused place starts over, displayName, four styles.
+/// full list, the paused place starts over, displayName, three styles.
 library;
 
 import 'dart:io';

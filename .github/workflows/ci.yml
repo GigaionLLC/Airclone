@@ -138,16 +138,21 @@ jobs:
     # tested only on Linux says nothing about any of that, and Airclone ships
     # on all three.
     #
-    # The Mac is ours when MAC_RUNNER names it, also for a pull request from this
-    # repository: GitHub often has none, and cancels the job after 15 minutes. For
-    # a pull request from a fork this line asks for GitHub's, and for one of
-    # Dependabot, whose branch is here but whose code nobody has read yet.
-    # AGENT.md rule 19: code from outside does not run on our machines.
+    # The Mac is ours when MAC_RUNNER names it: for a push, a run started by hand
+    # and a pull request from this repository (GitHub often has none, and cancels
+    # the job after 15 minutes). For a pull request from a fork this line asks for
+    # GitHub's, and for one of Dependabot, whose branch is here but whose code
+    # nobody has read yet. AGENT.md rule 19: code from outside does not run on our
+    # machines.
+    #
+    # Every other event gets GitHub's too, the weekly run among them. Our runner
+    # takes only those three, and while a job of another event waits for it, it
+    # takes no job at all.
     #
     # This line alone does not keep it away: a fork can change it in its own pull
     # request. What does is our "yes" before such a run starts, and the runner,
     # which refuses jobs from forks (dev/coordinator-playbook.md, section 5).
-    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') && vars.MAC_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -221,12 +226,69 @@ jobs:
             7z x -y -bd -o"$work/extract" "$work/$zip" >/dev/null
           fi
           dir="$work/extract/rclone-${ver}-${{ matrix.triple }}"
+          # Git Bash says yes to `-f rclone` when only rclone.exe is there, so the
+          # tests got a name that Dart cannot find and skipped themselves.
           bin="$dir/rclone"
-          [ -f "$bin" ] || bin="$dir/rclone.exe"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath -m "$dir/rclone.exe")"; fi
           chmod +x "$bin"
           echo "testing against $("$bin" version | head -1)"
           AIRCLONE_RCLONE="$bin" dart test test/rcd_integration_test.dart
           echo "AIRCLONE_RCLONE=$bin" >> "$GITHUB_ENV"
+      - name: The guard for an older engine, with the links of Windows
+        # An rclone before 1.76.1 is kept away from links by the app, and only
+        # Windows has junctions. The newest older version of the app's own list,
+        # checked against the SHA256 that the list has, not one fetched with it.
+        # The test fails, and does not skip, when its Windows cases did not run.
+        if: runner.os == 'Windows'
+        working-directory: app
+        run: |
+          set -euo pipefail
+          read -r ver expected < <(python -c '
+          import json
+          data = json.load(open("../dev/rclone-versions.json"))
+          old = max(data["older"], key=lambda v: [int(n) for n in v["version"][1:].split(".")])
+          print(old["version"], old["sha256"]["windows-amd64"])' | tr -d '\r')
+          work="$(mktemp -d)"
+          zip="rclone-${ver}-windows-amd64.zip"
+          curl -fsSL --retry 3 -o "$work/$zip" "https://downloads.rclone.org/${ver}/$zip"
+          actual="$(sha256sum "$work/$zip" | awk '{print $1}')"
+          [ "$actual" = "$expected" ] || { echo "::error::rclone checksum mismatch (expected $expected, got $actual)"; exit 1; }
+          7z x -y -bd -o"$work/extract" "$work/$zip" >/dev/null
+          flutter pub get
+          AIRCLONE_WINDOWS_GUARD="$ver" \
+            AIRCLONE_RCLONE="$(cygpath -m "$work/extract/rclone-${ver}-windows-amd64/rclone.exe")" \
+            flutter test test/old_engine_guard_windows_test.dart
+      - name: The four pinned Windows engines fetch, verify and say their versions
+        # The packaging path on Windows, beside the guard test above: all four
+        # programs are downloaded with both pinned SHA-256 checks, and each one
+        # is started to confirm it says its own version.
+        if: runner.os == 'Windows'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          msys="$(mktemp -d)"
+          win="$(cygpath -m "$msys")"
+          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win"
+          python - "$win" <<'PY'
+          import json, os, subprocess, sys
+          dest = sys.argv[1]
+          data = json.load(open('dev/rclone-versions.json'))
+          versions = [data['current']['version']] + [v['version'] for v in data['older']]
+          for version in versions:
+              path = os.path.join(dest, 'rclone.exe' if version == versions[0]
+                                  else os.path.join('engines', f'rclone-{version}.exe'))
+              env = {k: v for k, v in os.environ.items() if k != 'RCLONE_VERSION'}
+              # rclone knows this word as "no config file"; the empty device is
+              # 'nul' here, which it does not accept.
+              env['RCLONE_CONFIG'] = 'notfound'
+              out = subprocess.run([path, 'version'], capture_output=True,
+                                   text=True, env=env, timeout=120).stdout
+              first = out.splitlines()[0].strip() if out else ''
+              assert first == f'rclone {version}', (path, first)
+              print(first, path)
+          PY
+          rm -rf "$msys"
       - name: The app changes its engine, with a real rclone
         # Here because this job has one. Without it these tests skip themselves,
         # and nothing else shows what a running archive job does when the engine
@@ -343,6 +405,26 @@ jobs:
         # test also reads the workflows: no release job may go on without its
         # library, and none may ask for our own Mac for a fork or Dependabot.
         run: python tool/test_release_engine.py
+      - name: Test the desktop engine files, hashes and checks
+        working-directory: .
+        # tool/desktop_engines.py fills engines/ and writes engines.json;
+        # tool/build_desktop_libraries.py builds the four librclone versions.
+        run: python tool/test_desktop_engines.py
+      - name: Test the packaging layout of Windows, Linux and macOS
+        working-directory: .
+        run: python tool/test_packaging.py
+      - name: Test the F-Droid recipe against the pins
+        working-directory: .
+        # The recipe builds all four rclone versions from dev/rclone-versions.json
+        # only; the hooks strip the Play library but must keep the older engines
+        # and the Settings switch (AIRCLONE_OLDER_ENGINES=true).
+        run: |
+          pip install --quiet pyyaml
+          python tool/test_fdroid_hooks.py
+          python tool/test_fdroid_recipe.py
+      - name: Test the engine version check of a release
+        working-directory: .
+        run: python tool/test_check_engine_version.py
       - name: Test the console-program check of a release
         working-directory: .
         # tool/release_cli.py looks for airclone-cli in the desktop packages,
@@ -364,6 +446,30 @@ jobs:
           pip install --quiet pyyaml
           python tool/check-workflows.py
 
+  flathub:
+    # A cheap guard for the source Flatpak recipe in app/linux/flathub/: no
+    # build, only the manifest linter and the pins/offline source lists checked
+    # against dev/rclone-versions.json and the pubspec locks. A full build is a
+    # manual release step (dev/store-release-playbook.md).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - name: Check the recipe against the pins and the locks
+        working-directory: .
+        run: |
+          pip install --quiet pyyaml
+          python tool/flathub_recipe.py check
+          python tool/test_flathub_recipe.py
+      - name: Lint the Flatpak manifest
+        working-directory: .
+        run: |
+          # Pinned: a new version of the linter must not stop a release day.
+          docker run --rm -v "$PWD/app/linux/flathub:/mnt:ro" \
+            ghcr.io/flathub/flatpak-builder-lint@sha256:cdcbeadb16bd4d062298fdbfc739c478e504d3d213c08eec262ed366cab41b2e \
+            manifest /mnt/com.gigaionllc.airclone.yaml
+
   rclone-pin:
     # Warns (never fails) when the Android rclone pin drifts between its two
     # definition sites, or falls behind the latest upstream release — rclone
@@ -376,6 +482,7 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
+          python3 tool/engine_versions.py check
           yml=$(grep -oP 'RCLONE_VERSION: \Kv[0-9.]+' .github/workflows/release.yml | head -1)
           ps1=$(grep -oP "RcloneVersion = '\Kv[0-9.]+" dev/android/build-rclone.ps1 | head -1)
           # Desktop in-process engine pins (dual-engine): must match the Android pin.

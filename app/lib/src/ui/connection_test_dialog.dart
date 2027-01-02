@@ -10,6 +10,7 @@ import '../rclone/models/remote.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'format.dart';
 import 'theme/tokens.dart';
+import '../state/browse_listing.dart';
 
 /// Outcome of a reachability check: [ok] plus a human message.
 class ConnectionResult {
@@ -41,7 +42,7 @@ Future<ConnectionResult> testRemoteConnection(
   } on RcloneException {
     // About is unsupported on some backends → prove reachability by listing.
     try {
-      await RcApi(client).operations.list(r.listFs, '', opt: Remote.listOpt);
+      await listFolderFast(client, r, '');
       return const ConnectionResult(
         true,
         'Reachable (this backend reports no usage info).',

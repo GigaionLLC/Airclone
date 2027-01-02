@@ -184,14 +184,21 @@ class _MacStartPageState extends ConsumerState<MacStartPage> {
       }
     });
     final s = MacStyle.of(context);
+    final filter = ref.watch(paneProvider(widget.pane).select((p) => p.filter));
+    List<KitPlace> shown(List<KitPlace> places) => filter.trim().isEmpty
+        ? places
+        : [
+            for (final p in places)
+              if (matchesName(p.label, filter)) p,
+          ];
     final remotes = ref.watch(remotePlacesProvider);
     final picked = ref.watch(homePickedProvider(widget.pane));
     final needsGrant = ref.watch(foldersNeedGrantProvider);
     final groups = [
-      ('Cloud', remotes.valueOrNull ?? const <KitPlace>[]),
-      ('Locations', ref.watch(drivePlacesProvider)),
+      ('Cloud', shown(remotes.valueOrNull ?? const <KitPlace>[])),
+      ('Locations', shown(ref.watch(drivePlacesProvider))),
       // The own folders of this computer, and what was pinned.
-      ('Favorites', ref.watch(pinnedPlacesProvider)),
+      ('Favorites', shown(ref.watch(pinnedPlacesProvider))),
     ];
     return LayoutBuilder(
       builder: (context, box) {

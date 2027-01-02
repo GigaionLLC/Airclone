@@ -27,6 +27,7 @@ import 'linux_button.dart';
 import 'linux_dialog.dart';
 import 'linux_item.dart';
 import 'linux_style.dart';
+import '../../state/mime_types.dart';
 
 /// The entries [s] is about, each with the folder it is in.
 List<EntryLoc> linuxPicked(CommandScope s) {
@@ -86,7 +87,7 @@ class LinuxFacts {
       place: place,
     );
     if (picked.length < 2) {
-      final type = picked.isEmpty ? '' : picked.single.file.mimeType;
+      final type = picked.isEmpty ? '' : mimeTypeOf(picked.single.file);
       return LinuxFacts._from(details, [
         if (type.isNotEmpty && type != 'inode/directory')
           KitFact('Content type', type),
@@ -327,12 +328,20 @@ Future<List<KitFact>> linuxReported(
   Remote remote,
   EntryLoc of, {
   required String Function(DateTime) date,
+  bool partialFolder = false,
 }) async {
   try {
     final answer = await client.rpc('operations/stat', {
       'fs': remote.fs,
       'remote': joinPath(of.parentPath, of.file.name),
-      'opt': {'metadata': true, 'noMimeType': true},
+      'opt': {
+        'metadata': true,
+        'noMimeType': true,
+        // A folder in a partly loaded S3 folder has no metadata for this to
+        // bring: asking as a folder makes a stat on some engines list its
+        // parent. filesOnly is a plain miss there and lists nothing.
+        if (partialFolder) 'filesOnly': true,
+      },
     });
     final item = answer['item'];
     final kept = item is Map ? item['Metadata'] : null;

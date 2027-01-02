@@ -24,8 +24,8 @@
       them, copy files between them, and keep folders backed up.
     </p>
     <p>
-      It is a graphical front end for rclone. The rclone engine is built in, so
-      there is nothing else to install and no command to learn.
+      It is a graphical front end for rclone. Four versions of the rclone engine
+      are built in, so there is nothing else to install and no command to learn.
     </p>
     <p>Features:</p>
     <ul>
@@ -120,6 +120,38 @@
        app/pubspec.yaml (test/linux_metainfo_test.dart), and its date must be the
        day of the release: a date in the future fails validation. -->
   <releases>
+    <release version="1.5.0" date="2027-01-01">
+      <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.5.0</url>
+      <description>
+        <p>
+          A new box in the transfer window, Keep file details (metadata), copies
+          permissions, owner, extra attributes and cloud details with each file,
+          where both sides support them. It is off unless you tick it, and the
+          choice can be remembered for new tasks.
+        </p>
+        <p>
+          Backups and "Keep replaced files" now keep every replaced version of a
+          file, with its date and time in the name, until you clean up. Clean up
+          old versions works above 500, has a Stop button and leaves files
+          without a date alone unless you say so.
+        </p>
+        <p>
+          The older Airclone look is gone. Airclone now looks like Windows,
+          macOS or Linux: choose Windows Style, macOS Style or Linux Style,
+          and nothing else in your settings changes. If you used the older
+          look, Airclone opens in Windows Style.
+        </p>
+        <p>
+          Settings offers a choice of four included rclone versions, and very
+          large S3 folders load in parts.
+        </p>
+        <p>
+          Also fixed: editing a saved task keeps its folders, and single files
+          can be picked for Copy, Move and Sync. The Web UI can export your
+          config.
+        </p>
+      </description>
+    </release>
     <release version="1.4.2" date="2026-12-28">
       <url type="details">https://github.com/GigaionLLC/Airclone/releases/tag/v1.4.2</url>
       <description>

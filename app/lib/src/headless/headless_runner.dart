@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/config_password_vault.dart';
 import '../state/engine_controller.dart';
+import '../state/file_times.dart';
 import '../state/engine_flags.dart';
 import '../state/file_ops.dart';
 import '../state/jobs_controller.dart';
+import '../state/old_engine_guard.dart';
 import '../state/poll_cadence.dart';
 import '../state/registration_policy.dart';
 import '../state/scheduler_controller.dart';
@@ -19,10 +21,12 @@ import '../state/settings_controller.dart';
 import '../state/settings_file.dart';
 import '../state/task_kind.dart';
 import '../state/task_run_gate.dart';
+import '../state/task_runner.dart';
 import '../state/tasks_controller.dart';
 import '../state/transfer_options.dart';
 import '../state/transfer_service.dart';
 import '../state/windows_task_scheduler.dart';
+import '../ui/beta_engine_section.dart' show betaGivenUpMessage;
 
 /// The headless background entrypoint: `airclone --run-task <id>` runs one saved
 /// [TransferTask] by its stable id; `airclone --run-due` runs every task whose
@@ -237,6 +241,7 @@ Future<void> runHeadless(List<String> args) async {
 Future<HeadlessOutcome> runHeadlessInProcess(
   List<String> args, {
   @visibleForTesting ProviderContainer? testContainer,
+  bool background = false,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final request = parseHeadlessArgs(args);
@@ -244,6 +249,8 @@ Future<HeadlessOutcome> runHeadlessInProcess(
   final summary = <String>[];
   final diagnostics = <String>[];
   var code = kExitCannotStart;
+  final wasBackground = EngineController.backgroundTask;
+  EngineController.backgroundTask = background;
   try {
     // Wrap the WHOLE run — engine boot included — under one outer deadline. The
     // inner `runSelected` already caps the task-execution stage at
@@ -277,6 +284,7 @@ Future<HeadlessOutcome> runHeadlessInProcess(
     } catch (_) {
       /* best-effort shutdown */
     }
+    EngineController.backgroundTask = wasBackground;
     container.dispose();
   }
   return HeadlessOutcome(
@@ -404,6 +412,16 @@ Future<int> _runHeadless(
     return kExitCannotStart;
   }
 
+  diagnostics.add(
+    'airclone: engine ${container.read(engineControllerProvider).version ?? 'unknown'}',
+  );
+  // A chosen one that did not work was replaced by the current one, and nobody
+  // watches this run. The window still tells it at its next start.
+  final choice = await container.read(betaChoiceProvider.future);
+  if (choice.left != null && !choice.told) {
+    diagnostics.add('airclone: ${betaGivenUpMessage(choice)}');
+  }
+
   return runSelected(container, request, selected, summary);
 }
 
@@ -502,6 +520,63 @@ Future<int> runSelected(
       return;
     }
     try {
+      // A two-way task without its first run is not run from here: that run is
+      // a resync, which brings deleted files back and lets one side overwrite
+      // the other, and only the user chooses which. The in-app scheduler,
+      // `--run-due` and the Assistant leave such a task alone too. Not stamped
+      // as run; said in its history, where someone with a schedule looks.
+      final again = needsFirstSyncAgain(
+        optionsToRun(t),
+        t.srcFs,
+        t.dstFs,
+        container.read(fileTimesProvider),
+      );
+      if (_needsFirstRun(t) || again) {
+        final why = again ? kNeedsFirstSyncAgain : kNeedsFirstRunRefusal;
+        // Awaited: with nothing to run, the process ends right after this.
+        await tasksCtrl.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: why,
+            duration: Duration.zero,
+          ),
+          // A schedule comes back to it every time.
+          onlyOnce: true,
+        );
+        results[t.id] = HeadlessTaskResult(
+          taskId: t.id,
+          name: t.name,
+          ok: false,
+          error: why,
+        );
+        return;
+      }
+      final off = await twoWayOff(
+        container.read(engineControllerProvider).client,
+        optionsToRun(t),
+      );
+      if (off != null) {
+        // As in the app: not stamped as run, and said in its history once.
+        await tasksCtrl.recordRun(
+          t.id,
+          TaskRunRecord(
+            at: DateTime.now(),
+            ok: false,
+            error: off,
+            duration: Duration.zero,
+          ),
+          onlyOnce: true,
+        );
+        results[t.id] = HeadlessTaskResult(
+          taskId: t.id,
+          name: t.name,
+          ok: false,
+          error: off,
+        );
+        return;
+      }
       // Stamp lastRun before dispatch (mirrors SchedulerController.tick) so a
       // later --run-due can't treat this slot as still pending.
       tasksCtrl.update(t.copyWith(lastRun: now));
@@ -555,6 +630,7 @@ Future<int> runSelected(
         readJobs: () => container.read(jobsControllerProvider),
         taskId: t.id,
         jobId: jobId,
+        over: container.read(jobsControllerProvider.notifier).endOf(jobId),
         maxSupervise: request.timeout,
         stopJob: (id) =>
             container.read(jobsControllerProvider.notifier).stop(id),
@@ -618,6 +694,18 @@ Future<int> runSelected(
     summary.add(r.summaryLine);
   }
   return exitCodeForRun([for (final r in ordered) r.ok], timedOut: timedOut);
+}
+
+/// Recorded instead of running a two-way task that has no baseline yet.
+const String kNeedsFirstRunRefusal =
+    'Not run: this two-way task has not had its first run. Open Airclone and '
+    'run it once, where you choose which side wins.';
+
+/// Whether [t] would run two-way without a baseline, as it is run here: a
+/// backup only copies, whatever is saved in it.
+bool _needsFirstRun(TransferTask t) {
+  final options = optionsToRun(t);
+  return options.mode == TransferMode.bisync && !options.baselineEstablished;
 }
 
 /// Whether a headless run of [t] must be refused because its source has

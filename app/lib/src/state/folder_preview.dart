@@ -18,6 +18,7 @@ import 'thumbnail_prefs.dart';
 import 'thumbnail_queue.dart';
 import 'thumbnail_rule.dart';
 import 'thumbnail_service.dart' show kThumbPx, scaleThumb;
+import 'browse_listing.dart';
 
 /// The folder a cover is for.
 @immutable
@@ -273,9 +274,11 @@ class FolderPreviewService {
 
     final List<RcloneFile> list;
     try {
-      list = await RcApi(client).operations
-          .list(remote.listFs, req.path, opt: Remote.listOpt)
-          .timeout(_listTimeout);
+      list = await listFolderFast(
+        client,
+        remote,
+        req.path,
+      ).timeout(_listTimeout);
     } on TimeoutException {
       _gaveUp.add(req.key);
       return null;

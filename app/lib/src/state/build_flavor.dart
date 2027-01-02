@@ -42,6 +42,12 @@ const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 /// for a download. The APKs on the Releases page must not carry this mark.
 const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
 
+/// An Android build that comes with the older rclone engines, inside the APK or
+/// as Google Play modules: the release builds and the F-Droid recipe, both after
+/// tool/build_android_engines.py. A plain build from source without that script
+/// has the current engine only and offers no choice.
+const bool kOlderEnginesBuild = bool.fromEnvironment('AIRCLONE_OLDER_ENGINES');
+
 /// True only in the Web UI files that the Mac App Store app has inside it
 /// (`flutter build web --dart-define=AIRCLONE_MAS_WEB=true`).
 ///
@@ -166,19 +172,23 @@ bool mountPossibleFor({
 /// Whether serving to the network can work here. Not on a phone, a tablet or a
 /// television, which stop an app nobody is looking at, and the Mac App Store
 /// build has no permission for it. Pure - unit-tested.
-bool servePossibleFor({required bool macAppStore, required bool mobile}) =>
-    !macAppStore && !mobile;
+bool servePossibleFor({
+  required bool macAppStore,
+  required bool mobile,
+  bool subprocessAllowed = true,
+}) => !macAppStore && !mobile && subprocessAllowed;
 
 /// Whether a live QR scan is possible here, for importing a config by camera.
 ///
 /// Pure and parameterised so the rule is unit-testable off-device, like every
 /// other policy in this file.
 ///
-/// The scanner is `mobile_scanner`, which ships Android, iOS **and macOS**
-/// implementations but none for Windows or Linux. Those two therefore have no
-/// camera path at all and keep the file-based flows (including decoding a QR
-/// from a picture) — not because a PC never has a webcam, but because nothing
-/// in the dependency tree can drive one.
+/// The scanner is `flutter_zxing`, which reaches a camera through the `camera`
+/// plugin: Android and iOS by itself, **macOS** through the copy of
+/// `camera_desktop` in `packages/camera_desktop_macos`. That copy leaves out
+/// Windows and Linux on purpose (GStreamer), so those two have no camera path
+/// at all and keep the file-based flows — not because a PC never has a webcam,
+/// but because nothing in the dependency tree can drive one.
 ///
 /// Two deliberate exclusions:
 ///  - **Android TV**: a television has no camera, and offering a scanner that

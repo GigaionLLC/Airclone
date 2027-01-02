@@ -73,6 +73,14 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
 
   @override
   Widget build(BuildContext context) {
+    final filter = ref.watch(paneProvider(pane).select((s) => s.filter));
+    final filtering = filter.trim().isNotEmpty;
+    List<KitPlace> shown(List<KitPlace> places) => filtering
+        ? [
+            for (final p in places)
+              if (matchesName(p.label, filter)) p,
+          ]
+        : places;
     final remotes = ref.watch(remotePlacesProvider);
     final scale = max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
     final s = ExplorerStyle.of(context);
@@ -164,7 +172,9 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
             ).sliver(tile),
           ],
         ];
-        final rows = ref.watch(cloudRowsProvider).valueOrNull ?? const [];
+        final rows = filtering
+            ? const <CloudRow>[]
+            : ref.watch(cloudRowsProvider).valueOrNull ?? const [];
         final folders = <Widget>[];
         if (rows.any((r) => r.isFolder)) {
           for (var i = 0; i < rows.length; i++) {
@@ -212,16 +222,18 @@ class _ExplorerCompactHomeState extends ConsumerState<ExplorerCompactHome> {
             ...switch (g) {
               SideBarGroup.pins => group(
                 ExplorerPcGroup.folders,
-                _side.watchPins(ref),
+                shown(_side.watchPins(ref)),
               ),
               SideBarGroup.explorer => const <Widget>[],
               SideBarGroup.computer => group(
                 ExplorerPcGroup.drives,
-                ref.watch(drivePlacesProvider),
+                shown(ref.watch(drivePlacesProvider)),
               ),
               SideBarGroup.clouds => group(
                 ExplorerPcGroup.cloud,
-                folders.isEmpty ? remotes.valueOrNull ?? const [] : const [],
+                folders.isEmpty
+                    ? shown(remotes.valueOrNull ?? const [])
+                    : const [],
                 [
                   if (remotes.hasError && !remotes.isLoading)
                     ExplorerActionTile(

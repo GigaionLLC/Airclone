@@ -23,17 +23,34 @@ const replacementCheckWait = Duration(seconds: 10);
 /// It refuses only for what it saw. What could not be looked at in time is
 /// replaced as the person asked.
 class ReplacementCheck {
-  ReplacementCheck._(this._client, this._at, this._local, this._before);
+  ReplacementCheck._(
+    this._client,
+    this._at,
+    this._local,
+    this._before, {
+    this._partial = false,
+    this._isDir,
+    this._folderExists,
+  });
 
   final RcloneClient _client;
   final Place _at;
   final String? _local;
+  final bool _partial;
+  final bool? _isDir;
+  final Future<bool> Function()? _folderExists;
 
   /// Null where nothing could be looked at.
   final String? _before;
   String? get seen => _before;
 
-  static Future<ReplacementCheck> capture(RcloneClient client, Place at) async {
+  static Future<ReplacementCheck> capture(
+    RcloneClient client,
+    Place at, {
+    bool partial = false,
+    bool? isDir,
+    Future<bool> Function()? folderExists,
+  }) async {
     String? local;
     try {
       if (!HostPlatform.isWeb) {
@@ -46,7 +63,17 @@ class ReplacementCheck {
       client,
       at,
       local,
-      await _stamp(client, at, local),
+      await _stamp(
+        client,
+        at,
+        local,
+        partial: partial,
+        isDir: isDir,
+        folderExists: folderExists,
+      ),
+      partial: partial,
+      isDir: isDir,
+      folderExists: folderExists,
     );
   }
 
@@ -58,6 +85,9 @@ class ReplacementCheck {
       _at,
       _local,
       ignoring: ignoring,
+      partial: _partial,
+      isDir: _isDir,
+      folderExists: _folderExists,
     ).timeout(replacementCheckWait, onTimeout: () => null);
     return now == null || now == _before;
   }
@@ -68,17 +98,39 @@ class ReplacementCheck {
     Place at,
     String? local, {
     String? ignoring,
+    bool partial = false,
+    bool? isDir,
+    Future<bool> Function()? folderExists,
   }) async {
     try {
-      // No checksum: some storage reads the whole file for one.
-      final answer = await client.rpc('operations/stat', {
-        'fs': at.fs,
-        'remote': at.path,
-      });
-      final item = answer['item'];
-      if (item == null) return 'gone';
-      if (item is! Map || item['IsDir'] is! bool) return null;
-      final folder = item['IsDir'] == true;
+      Map<String, dynamic>? item;
+      bool folder;
+      if (partial && isDir == true) {
+        final there = folderExists == null ? true : await folderExists();
+        if (!there) return 'gone';
+        folder = true;
+        item = {
+          'Path': at.path,
+          'Name': at.path.split('/').last,
+          'IsDir': true,
+          'Size': 0,
+        };
+      } else {
+        // No checksum: some storage reads the whole file for one.
+        // On a partial folder the name is looked up as a file only:
+        // filesOnly makes a missing name a plain NewObject miss instead of a
+        // parent listing.
+        final answer = await client.rpc('operations/stat', {
+          'fs': at.fs,
+          'remote': at.path,
+          if (partial && isDir == false) 'opt': {'filesOnly': true},
+        });
+        final raw = answer['item'];
+        if (raw == null) return 'gone';
+        if (raw is! Map || raw['IsDir'] is! bool) return null;
+        item = raw.cast<String, dynamic>();
+        folder = item['IsDir'] == true;
+      }
       final disk = await _diskStamp(local, folder: folder);
 
       final contents = <String>[];

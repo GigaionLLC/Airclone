@@ -350,9 +350,11 @@ class ServerLinks {
 
   // What is a link.
 
-  Future<bool> _isFolderLink(String asIs, String without, String path) async =>
-      await _noLinks.run(() => _ops.stat(without, path)) == null &&
-      ((await _asIs.run(() => _ops.stat(asIs, path)))?.isDir ?? false);
+  Future<bool> _isFolderLink(String asIs, String without, String path) async {
+    final plain = await _noLinks.run(() => _ops.stat(without, path));
+    if (plain?.isDir ?? false) return false;
+    return (await _asIs.run(() => _ops.stat(asIs, path)))?.isDir ?? false;
+  }
 
   /// Whether [at] itself is a link to a folder.
   Future<bool> isLink(Place at) async {
@@ -629,14 +631,20 @@ class ServerLinks {
     var there = false;
     final links = <(_Way, String)>[];
     for (final way in ways) {
-      if (await _ops.stat(way.noLinks, way.path) != null) {
+      // Of a link, an rclone before 1.76 says without links that it is a file,
+      // and a newer one that there is nothing.
+      final plain = await _ops.stat(way.noLinks, way.path);
+      final followed = plain?.isDir ?? false
+          ? null
+          : await _ops.stat(way.fs, way.path);
+      if (followed?.isDir ?? false) {
+        there = true;
+        links.add((way, way.path));
+      } else if (plain != null) {
         left = there = true;
         for (final path in await _linksIn(way, stopped: stopped)) {
           links.add((way, path));
         }
-      } else if ((await _ops.stat(way.fs, way.path))?.isDir ?? false) {
-        there = true;
-        links.add((way, way.path));
       }
     }
     final checked = <String>{};

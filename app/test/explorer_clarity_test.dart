@@ -220,7 +220,7 @@ void main() {
     expect(shell.client.writes, isEmpty);
   }, variant: _windows);
 
-  testWidgets('the Airclone layout keeps its palette', (t) async {
+  testWidgets('the palette finds Split by its other names', (t) async {
     final shell = await pumpShell(t);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
@@ -228,8 +228,8 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(find.byType(EditableText).last, 'dual');
     await t.pump();
-    // Its button, and the row that is found by the old name.
-    expect(find.text('Split'), findsNWidgets(2));
+    // The row is found by its other name; places stay apart from commands.
+    expect(find.text('Split'), findsOneWidget);
     expect(
       PaletteAction(label: '', icon: Icons.add, run: () {}).isPlace,
       false,

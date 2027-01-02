@@ -108,7 +108,10 @@ class ExplorerStatusTexts {
       if (st.error != null) return ('Not loaded', null);
     }
     final hidden = st.leftOutIn(st.path);
-    final all = _n(st.entries.length - hidden, 'item');
+    final all = _n(
+      st.entries.length - hidden,
+      st.isBigFolderIncomplete ? 'loaded item' : 'item',
+    );
     final text = _withHidden(
       st.filter.trim().isEmpty
           ? all
@@ -119,6 +122,8 @@ class ExplorerStatusTexts {
       text,
       st.isStale
           ? 'The last refresh failed, so this may be out of date'
+          : st.isBigFolderIncomplete
+          ? 'Only the loaded part of this folder is shown'
           : st.hiddenUndecryptable > 0
           ? 'Not counting ${_n(st.hiddenUndecryptable, 'name')} '
                 'that could not be decrypted'

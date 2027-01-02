@@ -76,7 +76,8 @@ try {
         if ($t.goarm) { $env:GOARM = $t.goarm } else { Remove-Item Env:GOARM -ErrorAction SilentlyContinue }
         # noselfupdate: self-update would try to replace the extracted binary.
         & $go build -tags 'android noselfupdate' -trimpath `
-            -ldflags '-s -w -buildid=' -o $out github.com/rclone/rclone
+            -ldflags "-s -w -buildid= -X github.com/rclone/rclone/fs.Version=$RcloneVersion" `
+            -o $out github.com/rclone/rclone
         if ($LASTEXITCODE -ne 0) { throw "go build failed for $abi" }
         Write-Host ("   -> {0}  {1:N1} MB" -f $out, ((Get-Item $out).Length / 1MB))
     }

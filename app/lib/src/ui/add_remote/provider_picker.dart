@@ -5,6 +5,7 @@
 /// `config/providers`, because that list is alphabetical and starts at `alias`.
 library;
 
+import '../../state/in_browser.dart';
 import '../../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,16 +93,20 @@ class _ProviderPickerState extends ConsumerState<ProviderPicker> {
                   ),
                   if (_showAll || _query.isNotEmpty)
                     ..._allTypes(list, ctrl, c),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => showConfigImportDialog(context),
-                      icon: const Icon(Icons.file_download_outlined, size: 16),
-                      label: const Text(
-                        'Import from FileZilla, WinSCP or Cyberduck…',
+                  if (!ref.watch(inBrowserProvider))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => showConfigImportDialog(context),
+                        icon: const Icon(
+                          Icons.file_download_outlined,
+                          size: 16,
+                        ),
+                        label: const Text(
+                          'Import from FileZilla, WinSCP or Cyberduck…',
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

@@ -120,13 +120,7 @@ abstract final class LinuxTouchCommands {
       if (s.ref.read(deviceFormProvider) != DeviceForm.phone) {
         return AppCommands.settings.run!(s);
       }
-      final color = LinuxStyle.of(s.context).color;
-      return showSettingsPage(
-        s.context,
-        background: color.content,
-        bar: color.content,
-        text: color.text,
-      );
+      return showSettingsPage(s.context);
     },
   );
 

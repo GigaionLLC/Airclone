@@ -52,7 +52,7 @@ Supporting types in the same file: `ObjectRef`, `enum EngineState {stopped, star
 [`quick_look.dart`](../../app/lib/src/ui/quick_look.dart),
 [`inspector_panel.dart`](../../app/lib/src/ui/inspector_panel.dart),
 [`folder_preview.dart`](../../app/lib/src/state/folder_preview.dart),
-[`browser_pane.dart`](../../app/lib/src/ui/browser_pane.dart) and
+[`thumb_request.dart`](../../app/lib/src/ui/thumb_request.dart) and
 [`open_external_action.dart`](../../app/lib/src/ui/open_external_action.dart), none of which knows which
 engine is live.
 
@@ -220,7 +220,7 @@ per-method options.
 | `config/create` | Add a remote; answer an interactive question (when not editing); import merge and replace; create a `crypt` remote; duplicate a remote. **It silently REPLACES a section of the same name** — see §6 — so the add-remote and encrypt wizards refuse a taken name first, and import has to make replacing an explicit choice | [`add_remote_controller.dart#L139`](../../app/lib/src/state/add_remote_controller.dart#L139), `#L232` · [`config_transfer_controller.dart#L165`](../../app/lib/src/state/config_transfer_controller.dart#L165), `#L264` · [`encrypt_remote_controller.dart#L94`](../../app/lib/src/state/encrypt_remote_controller.dart#L94) · [`remote_actions.dart#L70`](../../app/lib/src/ui/shell/remote_actions.dart#L70) |
 | `config/update` | Save an edit; answer an interactive question **during** an edit (never `config/create`, which would recreate) | [`add_remote_controller.dart#L215`](../../app/lib/src/state/add_remote_controller.dart#L215), `#L232` |
 | `config/get` | Prefill the edit form (password fields blanked — an obscured token is never surfaced); read a remote for duplication | [`add_remote_controller.dart#L177`](../../app/lib/src/state/add_remote_controller.dart#L177) · [`remote_actions.dart#L64`](../../app/lib/src/ui/shell/remote_actions.dart#L64) |
-| `config/delete` | Remove a remote; prune remotes absent from an incoming config during a replace; **remove every remote at once** (Settings → Remove all remotes), which backs the config up first and refuses if it cannot | [`remote_actions.dart#L46`](../../app/lib/src/ui/shell/remote_actions.dart#L46) · [`mobile_action_sheets.dart#L583`](../../app/lib/src/ui/mobile_action_sheets.dart#L583) · [`config_transfer_controller.dart#L216`](../../app/lib/src/state/config_transfer_controller.dart#L216) (remove all), `#L292` (replace prune) |
+| `config/delete` | Remove a remote; prune remotes absent from an incoming config during a replace; **remove every remote at once** (Settings → Remove all remotes), which backs the config up first and refuses if it cannot | [`remote_actions.dart#L44`](../../app/lib/src/ui/shell/remote_actions.dart#L44) · [`remove_all_remotes.dart#L20`](../../app/lib/src/ui/remove_all_remotes.dart#L20) · [`config_transfer_controller.dart#L216`](../../app/lib/src/state/config_transfer_controller.dart#L216) (remove all), `#L536` (replace prune) |
 | `config/paths` | Probe for the config file location — for the in-process engine's encryption gate, and for `engineConfigPath()`, which pins the engine's own config onto every re-exec'd child (§6) | [`engine_controller.dart#L528`](../../app/lib/src/state/engine_controller.dart#L528) · [`http_rclone_client.dart#L427`](../../packages/airclone_rc/lib/src/http_rclone_client.dart#L427) |
 | `config/setpath` | Point librclone at an explicit config **after** `RcloneInitialize` | [`librclone_ffi.dart#L324`](../../packages/airclone_rc/lib/src/librclone_ffi.dart#L324) |
 | `config/listremotes` 🖥️ | console `listremotes` | [`console_rc_translate.dart#L302`](../../app/lib/src/state/console/console_rc_translate.dart#L302) |
@@ -416,7 +416,7 @@ enqueueing is something the app does, never something a worker does to itself.
 
 Everything else that crosses into native code does so through a **pub plugin's own** channel
 (`path_provider`, `flutter_secure_storage`, `local_auth`, `url_launcher`, `package_info_plus`,
-`shared_preferences`, `file_selector`, `mobile_scanner`, `desktop_multi_window`, `media_kit`,
+`shared_preferences`, `file_selector`, `camera` (through `flutter_zxing`), `desktop_multi_window`, `media_kit`,
 `pdfrx`, `super_drag_and_drop`, `flutter_acrylic`) — not through a channel of Airclone's own.
 
 ---
@@ -463,7 +463,7 @@ Release/packaging mechanics — signing, notarization, Store submission — belo
 | **Android foreground service** | `dataSync` service declared in the manifest, driven by the channel, holding the app **and its engine child** alive while transfers run. | [`TransferService.kt`](../../app/android/app/src/main/kotlin/app/airclone/airclone/TransferService.kt) |
 | **Windows background execution** | `schtasks /Create /XML … /F` registers *this exe's own* `--run-due` / `--run-task` invocation (`/F` doubles as the update on an edited schedule); `/Delete … /F` removes one and `/Query /FO CSV /NH` lists them — there is no "query one folder" form. The definition must be in the Task Scheduler **v1.2 namespace** and is written **UTF-16** to a temp file, because `schtasks /XML` reads a file and not stdin. | [`windows_task_scheduler.dart`](../../app/lib/src/state/windows_task_scheduler.dart) |
 | **Android background execution** | One WorkManager periodic request under the unique name `airclone.run-due`, driven over `airclone/work`; the worker boots a second Flutter engine and talks back over `airclone/work_bg` (§3.3). Needs three manifest/Gradle pieces: `android:name=".AircloneApplication"`, a `tools:node="merge"` `foregroundServiceType` on `androidx.work.impl.foreground.SystemForegroundService` (Android 14+ wants the type on *that* service, not only ours), and `androidx.work:work-runtime-ktx`. | [`android_work_channel.dart`](../../app/lib/src/state/android_work_channel.dart) · [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
-| **Camera** | `mobile_scanner`, for scanning an Offline-QR config. Permission requested in-flow on first open, never at launch; `uses-feature` declared optional so camera-less devices can still install. | [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
+| **Camera** | `flutter_zxing` (zxing-cpp, compiled from the package's sources; no Google library) over the `camera` plugin, for scanning an Offline-QR config. On macOS the camera comes from [`packages/camera_desktop_macos`](../../packages/camera_desktop_macos/README.md), on iOS from [`packages/camera_avfoundation`](../../packages/camera_avfoundation/README.md); both are copies without any microphone code, and `app/test/no_microphone_test.dart` keeps it that way. `image_picker`, which `flutter_zxing` imports, is an empty stand-in ([`packages/image_picker`](../../packages/image_picker/README.md)): no picture is picked and no photo library code ships (§5.2). Permission requested in-flow on first open, never at launch; no sound is asked for and no picture is taken; `uses-feature` declared optional so camera-less devices can still install. | [`AndroidManifest.xml`](../../app/android/app/src/main/AndroidManifest.xml) |
 | **Extra desktop windows** | `desktop_multi_window` — pop-out image viewers, each its own `FlutterEngine` in the same process. Desktop only; every call is `Platform`-guarded. | [`popout_image_app.dart`](../../app/lib/src/ui/popout_image_app.dart) |
 | **Update channel** | Detects how this copy was installed and routes "Check for updates" to the owning store — MSIX via `GetCurrentPackageFullName`/`…FamilyName`, Android via `installerPackage`, macOS via a `_MASReceipt` in the bundle, Linux via `FLATPAK_ID`/`SNAP`. See §5.1. | [`install_source.dart`](../../app/lib/src/state/install_source.dart) |
 
@@ -500,6 +500,16 @@ fall through to rendering "Open release".
 > "Check for updates" offered an **Open release** button that led to the GitHub releases page.
 > Google Play and the App Store enforce the same rule. Never add an out-of-store download link
 > behind a code path a store build can reach.
+
+### 5.2 Upgrading `flutter_zxing` or `camera`: three stand-in packages
+
+`camera_avfoundation`, `camera_desktop` (macOS only) and `image_picker` come from `packages/`, not as published.
+
+1. An override beats every version constraint without a word: compare what the new `camera` / `flutter_zxing` asks for in their `pubspec.yaml`.
+2. Camera copies: take the new archive, check its SHA-256, make the changes in the copy's `README.md` again.
+3. `image_picker`: add any new name `flutter_zxing` imports, failing with `UnsupportedError`; raise its version if asked.
+4. Run `no_microphone_test`, `image_picker_stub_test`, `camera_desktop_test`, `scan_sheet_camera_test`; build iOS and macOS in CI.
+5. Scan a real code on a phone and on a Mac.
 
 ### Three features have no RC method and run as real subprocesses
 

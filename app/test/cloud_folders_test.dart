@@ -26,7 +26,6 @@ const _styles = [
   ('Windows Style', Skin.windows, AppLayout.explorer),
   ('macOS Style', Skin.macos, AppLayout.mac),
   ('Linux Style', Skin.gnome, AppLayout.linux),
-  ('Airclone Style', Skin.airclone, null),
 ];
 
 const _start = {
@@ -52,6 +51,14 @@ List<String> _names(List<CloudRow> rows) => [
   for (final r in rows) '${'  ' * r.depth}${r.name}',
 ];
 
+class _Form extends DeviceFormController {
+  _Form(this.form);
+  final DeviceForm form;
+
+  @override
+  DeviceForm build() => form;
+}
+
 Future<(Shell, SideRig, FoldersClient)> _pump(
   WidgetTester t,
   Skin skin,
@@ -68,7 +75,10 @@ Future<(Shell, SideRig, FoldersClient)> _pump(
     open: open,
     client: client,
     prefs: {'show_experimental_layouts': true, 'mac_enter_hint_seen': true},
-    overrides: client.overrides,
+    overrides: [
+      ...client.overrides,
+      deviceFormProvider.overrideWith(() => _Form(form)),
+    ],
   );
   if (layout != null) {
     await shell.container.read(savedLayoutsProvider.notifier).set(form, layout);
@@ -393,7 +403,7 @@ void main() {
       await t.longPress(find.text('Home'));
       await t.pumpAndSettle();
       if (find.text('Remove the folder').evaluate().isEmpty) {
-        // Airclone Style has a button for it.
+        // Some compact menus keep it behind the folder actions button.
         await t.tap(find.byTooltip('Folder actions').first);
         await t.pumpAndSettle();
       }

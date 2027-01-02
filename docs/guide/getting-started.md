@@ -37,9 +37,9 @@ your platform.
 
 | Platform | What happens |
 | :--- | :--- |
-| Windows, Linux, macOS | The engine ships with the app. Nothing to download. |
-| Android | The engine ships inside the app. Nothing to download. |
-| iPhone, iPad, Mac App Store | The engine runs inside the app itself. Nothing to download. |
+| Windows, Linux, macOS | The engines ship with the app. Nothing to download. |
+| Android | The engines ship inside the app. On Google Play, an older one is downloaded when you choose it. |
+| iPhone, iPad, Mac App Store | The engines run inside the app itself. Nothing to download. |
 
 To use an rclone of your own instead, name it in Settings; see
 [The rclone engine and updates](platforms.md#the-rclone-engine-and-updates).
@@ -62,9 +62,10 @@ Once the engine is up, the desktop status bar along the bottom reads `engine ok 
 
 ## Choosing how Airclone looks
 
-The first time you open Airclone it asks how it should look and work. If you already had Airclone, it asks
-once after the update. There is one choice to make, with a picture of each, and the window behind the page
-changes as you try them:
+The first time you open Airclone on a new installation, it asks how it should look and work. If you used
+the older Airclone look, it asks once more after the update and says that look is gone. If you already chose
+Windows, macOS or Linux Style, it does not ask again. There is one choice to make, with a picture of each, and
+the window behind the page changes as you try them:
 
 | Style | What it is like |
 |---|---|
@@ -81,14 +82,13 @@ On a new installation, closing the page without choosing gives you Windows Style
 
 ### If you had Airclone before
 
-Nothing changes until you press **Use this look**. **Keep what I have now** leaves everything as it is, and so
-does closing the page with **✕**, `Esc` or Back, including your tabs.
+Airclone starts in **Windows Style** and shows this page once if you used the older Airclone look (the look
+before these three styles): it says the older Airclone look is gone. While you try the choices the window behind
+the page changes; **Use this look** keeps the one you picked, and closing the page with **✕**, `Esc` or Back
+keeps Windows Style. Nothing else in your settings changes, and tabs, folders and selections stay open either way.
 
 - If you had chosen the Windows, macOS or Linux colors in an older version, that style is the one selected.
-- The **Airclone** design from before is no longer offered. If you chose it, it is still in your list, and you keep it
-  until you choose another. After that it is gone from the list.
-- The old arrangement in the colors of a system is not in the list either. If you keep it, Settings shows it under a name
-  such as `Airclone with Windows colors`.
+- The older **Airclone** look is gone; it is not in the list any more. Its place is taken by Windows Style.
 
 ### Changing it later
 
@@ -111,25 +111,13 @@ phone. The new side asks what to show, and the same button puts the window toget
 
 ## Large and small windows
 
-**The three styles** arrange themselves for the size of the window. In a small one, and on a phone, the list of
-places on the left becomes a page or a drawer, and the main buttons move to the bottom. On a tablet everything you
-press is larger, and on a television there is a list on the left for the remote control.
+**The three styles** arrange themselves for the size of the window and the kind of device. In a small one, and on
+a phone, the list of places on the left becomes a page or a drawer, and the main buttons move to the bottom. On a
+tablet everything you press is larger, and on a television there is a list on the left for the remote control.
 [Browsing your files](browsing.md#windows-style) describes what is special in each style.
 
-**The Airclone design** from before has two arrangements, and which one you see depends on **window width**, not on
-the operating system:
-
-- **Below 700 logical pixels wide** — the phone shell: three tabs along the bottom, `Files`,
-  `Transfers` and `Settings`.
-- **700 or wider** — the desktop shell: a top bar, a sidebar on the left, the files, and
-  a status bar.
-
-So an Android tablet and an iPad get the desktop layout, and a desktop window you drag narrow
-switches to the phone layout while it stays narrow. An Android TV always uses the phone shell, with
-the three tabs shown as a side rail on the left instead of along the bottom.
-
-This guide says "on the desktop" to mean a wide window and "on the phone" to mean a narrow one. Where it names
-a button of only one design, it is the Airclone design unless a style is named.
+This guide says "on the desktop" to mean a wide window and "on the phone" to mean a narrow one. Where it names a
+button or key that differs between the styles, it names the style.
 
 ### Making everything bigger or smaller
 
@@ -147,8 +135,7 @@ AIRCLONE_SCALE=150% airclone
 ```
 
 It wins over the saved setting every time it is set. A larger size leaves fewer logical pixels, so a
-window under 700 of them switches to the phone layout described above; widen or maximise the window
-to get the desktop layout back.
+window can switch to the phone form of its style; widen or maximise the window to get the desktop form back.
 
 ## What a remote is
 
@@ -235,7 +222,7 @@ this happens.
 ## Quick Connect: a server without saving it
 
 To look at a server once, you need not add a remote. Press **Quick Connect** below **Add a remote** in the side bar or on
-the start page. In Linux Style it is on **All locations**, and in the Airclone design in the **+** menu of `CLOUD`.
+the start page. In Linux Style it is on **All locations**.
 
 1. Type the **server**, or paste a whole address, such as `sftp://anna@files.example.com:2222/photos` or `\\nas\photos`.
    Airclone puts the parts of it into their boxes.
@@ -414,6 +401,10 @@ install a file it cannot prove came from this project. When it is on, it will:
 Until then, and for any package that cannot replace itself, the answer stays what it is today: a
 link to the release page.
 
+### Choosing an earlier rclone version
+
+**Settings → Engine → rclone engine version** offers the current version and the three earlier series in every build; on Google Play an older one is downloaded when you choose it. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. The direct desktop downloads also offer a beta. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
+
 ### Trying a beta of rclone
 
 When a problem is already fixed in a beta of rclone, you can use that beta before the release: **Settings → Engine**,
@@ -425,8 +416,8 @@ comes from rclone.org over a secure connection, and that it is the version you a
 installed: `Back to stable` works at any time, also without the internet. If a beta does not start, Airclone goes back
 to stable by itself and tells you.
 
-This is only in the Windows, macOS and Linux downloads, not in store versions, the Flatpak or on phones. The
-In-process engine has no betas.
+This is only in the direct Windows, macOS and Linux downloads, not in store versions, the Flatpak or on
+phones. The In-process engine has no betas.
 
 ### Using an rclone of your own
 

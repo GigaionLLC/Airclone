@@ -1,0 +1,252 @@
+# Source Flatpak recipe for Airclone, for x86_64 and aarch64.
+#
+# This is our own recipe, separate from the direct-download Flatpak in
+# linux/packaging/com.gigaionllc.airclone.yml. flatpak-flutter turns this file
+# into com.gigaionllc.airclone.yaml and the offline source lists under
+# generated/. Nothing is submitted to Flathub while Flathub does not accept
+# AI-assisted packaging.
+#
+# All four pinned rclone versions are built from their tags here, each as the
+# program and as the in-process librclone, and installed together with
+# engines.json and the licences the app checks at start. Also in this folder:
+# flatpak-modules/ (the tray indicator), foreign.json (the two pdfium archives
+# and the console program's pubspec), and the rclone Go source lists.
+#
+# Airclone source pin: commit 4186c07d4502bda820f7ee16e94a8529fbaee306 (the
+# 1.5.0 code, with all four engines). When the release tag exists, run
+# `python3 tool/flathub_recipe.py renew --app-tag vX.Y.Z` to update it and the
+# offline source lists.
+id: com.gigaionllc.airclone
+
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm22
+  - org.freedesktop.Sdk.Extension.golang
+
+command: airclone
+
+finish-args:
+  # Window and GPU rendering.
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+
+  # Cloud providers: outbound only, there is no server of ours.
+  - --share=network
+
+  # Audio and video previews.
+  - --socket=pulseaudio
+
+  # The config-password vault (libsecret is in the runtime).
+  - --talk-name=org.freedesktop.secrets
+
+  # Tray icon.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --filesystem=xdg-run/tray-icon:create
+
+  # A file manager browses and syncs folders chosen at run time. A portal
+  # returns one file at a time and cannot stand in for a folder tree or an rclone
+  # remote path.
+  - --filesystem=host
+
+  # Every rclone engine is inside this package; the marker turns off the
+  # runtime download and the app's own update check.
+  - --env=AIRCLONE_INSTALL_CHANNEL=flathub
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/*.la
+
+modules:
+  # mpv for image, audio and video previews. The runtime has ffmpeg but not
+  # libmpv. libplacebo v7.387.0 carries its own glad/jinja/markupsafe used to
+  # generate the GL loader, so the build needs no pip step and no network.
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - --libdir=lib
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dmanpage-build=disabled
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dlibarchive=disabled
+      - -Dvaapi=enabled
+      - -Dpulse=enabled
+      - -Dalsa=enabled
+    cleanup:
+      - /share/applications
+      - /share/icons
+    sources:
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        tag: v0.42.0
+        commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+    modules:
+      - name: libass
+        buildsystem: autotools
+        config-opts:
+          - --enable-shared
+          - --disable-static
+        sources:
+          - type: git
+            url: https://github.com/libass/libass.git
+            tag: 0.17.5
+            commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
+      - name: libplacebo
+        buildsystem: meson
+        config-opts:
+          - --libdir=lib
+          - -Ddemos=false
+          - -Dtests=false
+          - -Dvulkan=enabled
+          - -Dshaderc=enabled
+        sources:
+          - type: git
+            url: https://code.videolan.org/videolan/libplacebo.git
+            tag: v7.387.0
+            commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  # Tray icon: libayatana-appindicator3 is not in the runtime. Same modules as
+  # linux/packaging/flatpak-modules.
+  - flatpak-modules/libayatana-appindicator-gtk3.json
+
+  # BEGIN rclone engines (tool/flathub_recipe.py renew rewrites this section)
+  # rclone v1.76.1: current program and in-process library.
+  - name: rclone-v1.76.1
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        GOEXPERIMENT: nodwarf5
+    build-commands:
+      - install -d /app/airclone /app/airclone/engines
+      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1" -o /app/airclone/rclone .
+      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.76.1" -o /app/airclone/librclone.so ./librclone
+      - rm -f /app/airclone/librclone.h
+    sources:
+      - type: git
+        url: https://github.com/rclone/rclone.git
+        tag: v1.76.1
+        commit: 90b51bb9bccc1df9ab0edb9524b30345315ab00b
+      - rclone-v1.76.1.go.mod.yml
+
+  # rclone v1.75.2: older program and in-process library in engines/.
+  - name: rclone-v1.75.2
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        GOEXPERIMENT: nodwarf5
+    build-commands:
+      - install -d /app/airclone/engines
+      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.75.2" -o /app/airclone/engines/rclone-v1.75.2 .
+      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.75.2" -o /app/airclone/engines/librclone-v1.75.2.so ./librclone
+      - rm -f /app/airclone/engines/librclone-v1.75.2.h
+    sources:
+      - type: git
+        url: https://github.com/rclone/rclone.git
+        tag: v1.75.2
+        commit: be8d6044eacb843b74d335db0c5fbe09222031fe
+      - rclone-v1.75.2.go.mod.yml
+
+  # rclone v1.74.4.
+  - name: rclone-v1.74.4
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        GOEXPERIMENT: nodwarf5
+    build-commands:
+      - install -d /app/airclone/engines
+      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4" -o /app/airclone/engines/rclone-v1.74.4 .
+      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4" -o /app/airclone/engines/librclone-v1.74.4.so ./librclone
+      - rm -f /app/airclone/engines/librclone-v1.74.4.h
+    sources:
+      - type: git
+        url: https://github.com/rclone/rclone.git
+        tag: v1.74.4
+        commit: 5bc93a2a7ab0ebd0a11352bc4968eabeffb18027
+      - rclone-v1.74.4.go.mod.yml
+
+  # rclone v1.73.5.
+  - name: rclone-v1.73.5
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        GOEXPERIMENT: nodwarf5
+    build-commands:
+      - install -d /app/airclone/engines
+      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5" -o /app/airclone/engines/rclone-v1.73.5 .
+      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5" -o /app/airclone/engines/librclone-v1.73.5.so ./librclone
+      - rm -f /app/airclone/engines/librclone-v1.73.5.h
+    sources:
+      - type: git
+        url: https://github.com/rclone/rclone.git
+        tag: v1.73.5
+        commit: 2c12ca64d451d79252982fcf96b09dff1d55b55e
+      - rclone-v1.73.5.go.mod.yml
+  # END rclone engines
+
+  - name: airclone
+    buildsystem: simple
+    # The Flutter app lives in app/; packages/ and tool/ are its siblings.
+    subdir: app
+    build-options:
+      # The Dart AOT console program carries its snapshot after the ELF data;
+      # stripping it breaks --help. The rclone files are already built with -s -w.
+      strip: false
+      no-debuginfo: true
+      arch:
+        x86_64:
+          env:
+            BUNDLE_PATH: build/linux/x64/release/bundle
+        aarch64:
+          env:
+            BUNDLE_PATH: build/linux/arm64/release/bundle
+      append-path: /usr/lib/sdk/llvm22/bin:/var/lib/flutter/bin
+      prepend-ld-library-path: /usr/lib/sdk/llvm22/lib
+      env:
+        CC: clang
+        CXX: clang++
+        PUB_CACHE: /run/build/airclone/.pub-cache
+    build-commands:
+      - flutter build linux --release --no-pub
+      - dart ../tool/build_cli.dart --out "$BUNDLE_PATH"
+      - install -d /app/airclone
+      - cp -a "$BUNDLE_PATH"/. /app/airclone/
+      - chmod +x /app/airclone/airclone /app/airclone/airclone-cli
+      # The whole bundle stays together under /app/airclone: a Flutter Linux app
+      # resolves data/ and lib/ beside its binary, and rclone finds engines/
+      # beside it. /app/bin is only the launcher.
+      - printf '%s\n' '#!/bin/sh' 'if [ "${1:-}" = "--assistant-host" ]; then' '  /app/airclone/airclone "$@" </dev/null >/dev/null 2>&1 &' '  exit 0' 'fi' 'exec /app/airclone/airclone "$@"' > /app/airclone-launcher && install -Dm755 /app/airclone-launcher /app/bin/airclone && rm -f /app/airclone-launcher
+      - printf '%s\n' '#!/bin/sh' 'exec /app/airclone/airclone-cli "$@"' > /app/airclone-cli-launcher && install -Dm755 /app/airclone-cli-launcher /app/bin/airclone-cli && rm -f /app/airclone-cli-launcher
+      # Mounting uses the host's fusermount only if the user grants the host
+      # command permission themselves; this manifest does not request it.
+      - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount3
+      - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount
+      # Write engines.json and the licences from the exact bytes just installed,
+      # then verify the four programs, the four libraries and the layout.
+      - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone
+      - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone
+      - install -Dm644 linux/packaging/com.gigaionllc.airclone.desktop -t /app/share/applications/
+      - install -Dm644 linux/packaging/com.gigaionllc.airclone.metainfo.xml -t /app/share/metainfo/
+      - install -Dm644 linux/packaging/icons/64.png /app/share/icons/hicolor/64x64/apps/com.gigaionllc.airclone.png
+      - install -Dm644 linux/packaging/icons/128.png /app/share/icons/hicolor/128x128/apps/com.gigaionllc.airclone.png
+      - install -Dm644 linux/packaging/icons/256.png /app/share/icons/hicolor/256x256/apps/com.gigaionllc.airclone.png
+      - install -Dm644 linux/packaging/icons/512.png /app/share/icons/hicolor/512x512/apps/com.gigaionllc.airclone.png
+      - install -Dm644 ../LICENSE /app/share/licenses/com.gigaionllc.airclone/LICENSE
+      - install -Dm644 /app/airclone/engines/licenses/rclone-*.txt -t /app/share/licenses/com.gigaionllc.airclone/
+    sources:
+      - type: git
+        url: https://github.com/GigaionLLC/Airclone.git
+        commit: 4186c07d4502bda820f7ee16e94a8529fbaee306
+      - type: git
+        url: https://github.com/flutter/flutter.git
+        tag: 3.47.0
+        dest: flutter

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:airclone_rc/airclone_rc.dart';
 import 'engine_controller.dart';
+import 'engine_mode.dart';
 import 'serve_policy.dart';
 
 /// Protocols Airclone offers, intersected with what the engine reports via
@@ -18,7 +19,8 @@ const _curatedServeTypes = ['http', 'webdav', 'ftp', 'sftp', 'dlna'];
 /// engine.
 final serveTypesProvider = FutureProvider<List<String>>((ref) async {
   final client = ref.watch(engineControllerProvider.select((e) => e.client));
-  if (client == null) return const [];
+  final mode = ref.watch(engineControllerProvider.select((e) => e.mode));
+  if (client == null || mode == EngineMode.inProcess) return const [];
   try {
     final types = (await RcApi(client).serve.types()).toSet();
     return [
@@ -94,8 +96,14 @@ class ServeController extends Notifier<List<ServeServer>> {
   }
 
   Future<void> _poll() async {
-    final client = ref.read(engineControllerProvider).client;
+    final engine = ref.read(engineControllerProvider);
+    final client = engine.client;
     if (client == null) return;
+    if (engine.mode == EngineMode.inProcess) {
+      _credentials.clear();
+      if (state.isNotEmpty) state = const [];
+      return;
+    }
     try {
       final res = await client.rpc('serve/list');
       final list = res['list'];

@@ -1,19 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_info.dart';
 import '../state/build_flavor.dart' show kInMacAppStore;
 
 /// Adds what Flutter cannot know of to the app's licenses: it lists the Dart
-/// packages by itself, but not the programs that are shipped beside them.
-void registerAppLicenses() => LicenseRegistry.addLicense(
-  () => Stream.fromIterable(const [
-    LicenseEntryWithLineBreaks(['rclone'], _rclone),
-    LicenseEntryWithLineBreaks(['mpv and FFmpeg'], _mpv),
-    LicenseEntryWithLineBreaks(['Logos of cloud services'], _logos),
-  ]),
-);
+/// packages by itself, but not the programs that are shipped beside them, nor
+/// the C and C++ libraries that a package carries inside it: of `flutter_zxing`
+/// it lists that package's own license only.
+void registerAppLicenses() => LicenseRegistry.addLicense(() async* {
+  yield const LicenseEntryWithLineBreaks(['rclone'], _rclone);
+  yield const LicenseEntryWithLineBreaks(['mpv and FFmpeg'], _mpv);
+  yield const LicenseEntryWithLineBreaks(['Logos of cloud services'], _logos);
+  // The QR scanner's engine, compiled into the app.
+  yield LicenseEntryWithLineBreaks(const [
+    'zxing-cpp',
+  ], await rootBundle.loadString('assets/licenses/zxing-cpp.txt'));
+  yield LicenseEntryWithLineBreaks(const [
+    'zint and zueci',
+  ], await rootBundle.loadString('assets/licenses/zint.txt'));
+  yield const LicenseEntryWithLineBreaks(['stb_image'], _stb);
+});
 
 /// Opens the page with the licenses of everything Airclone is made of.
 Future<void> openLicenses(BuildContext context, WidgetRef ref) async {
@@ -49,6 +58,10 @@ const _logos =
     'Which one belongs to whom, and where it is from, is in '
     'app/assets/service_logos/README.md of the source code, at '
     'github.com/GigaionLLC/Airclone.';
+
+const _stb =
+    'stb_image by Sean Barrett and contributors (github.com/nothings/stb), used '
+    'under its public domain terms (unlicense.org).';
 
 const _mpv =
     'Airclone plays video and music with libmpv, a part of mpv (mpv.io), which '

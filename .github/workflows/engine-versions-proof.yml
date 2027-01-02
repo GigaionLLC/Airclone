@@ -1,0 +1,224 @@
+name: Engine versions (Apple proof)
+
+# Several rclone versions INSIDE the app on iPhone, iPad and the Mac App Store:
+# one framework (iOS) or dylib (macOS) per version, the chosen one opened at
+# start. This builds them, starts the app five times on a simulator and five
+# times sandboxed on a Mac, and measures sizes. Needs no Apple secret and sends
+# nothing to Apple. Push a branch engine-proof/<name> to run it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['engine-proof/**']
+
+permissions:
+  contents: read
+
+jobs:
+  link-probe:
+    # The shortest question first: rclone v1.73.5 for iphoneos arm64 alone,
+    # built twice and linked under several candidate linker settings, every
+    # result printed as a LINK-PROBE line. The long jobs wait for this one and
+    # run only when the proposed patch links. Target: under 6 minutes.
+    runs-on: ${{ github.event_name != 'pull_request' && (vars.MAC_RUNNER || vars.IOS_RUNNER) || 'macos-latest' }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version: 'stable', cache: false }
+      - name: Link rclone v1.73.5 for iphoneos arm64 under candidate settings
+        run: bash dev/apple-engines/link-probe.sh
+
+  ios:
+    needs: link-probe
+    runs-on: ${{ github.event_name != 'pull_request' && (vars.MAC_RUNNER || vars.IOS_RUNNER) || 'macos-latest' }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
+      - uses: actions/setup-go@v7
+        with: { go-version: 'stable', cache: false }
+
+      - name: Build one framework per version
+        run: |
+          set -euo pipefail
+          go version; xcodebuild -version
+          start=$(date +%s)
+          bash dev/ios/build-librclone-ios.sh
+          echo "built in $(( $(date +%s) - start )) s"
+
+      - name: Boot a simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.isAvailable and (.name | test("iPhone")))] | sort_by(.name) | last | .udid')"
+          test -n "$UDID" && test "$UDID" != null
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: What loading one engine does, and two in one process
+        # For the record, never a failure: this is why the current version is a
+        # framework too and is not linked into the app.
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -uo pipefail
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          CC=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios13.0-simulator -isysroot "$SDK")
+          LIBS=(-framework CoreFoundation -framework Foundation -framework Security -lresolv)
+          SIM="$PWD/app/ios/librclone/simulator"
+          A="$SIM/RcloneEngine.framework/RcloneEngine"
+          B="$(ls -d "$SIM"/RcloneEngine_*.framework | tail -1)"
+          B="$B/$(basename "$B" .framework)"
+          ARCHIVE="$(ls -d "$HOME"/.airclone-librclone-ios/v*/out/ios-arm64-sim/librclone.a | tail -1)"
+          "${CC[@]}" dev/apple-engines/load-probe.c -o "$RUNNER_TEMP/probe"
+          "${CC[@]}" -DLINKED dev/apple-engines/load-probe.c -Wl,-force_load,"$ARCHIVE" "${LIBS[@]}" -o "$RUNNER_TEMP/probe-linked"
+          run() { echo "=== $1"; shift; xcrun simctl spawn "$UDID" "$@"; echo "exit=$?"; }
+          run "one framework" "$RUNNER_TEMP/probe" "$A"
+          run "two frameworks" "$RUNNER_TEMP/probe" "$A" "$B"
+          run "one engine linked into the program, nothing opened" "$RUNNER_TEMP/probe-linked"
+          run "one linked, one opened" "$RUNNER_TEMP/probe-linked" "$B"
+
+      - name: Five starts on the simulator, one version each
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build ios --simulator --debug -t tool/engine_proof_main.dart
+          APP=build/ios/iphonesimulator/Runner.app
+          bash ../dev/ios/check-engines.sh "$APP"
+          xcrun simctl install "$UDID" "$APP"
+          DATA="$(xcrun simctl get_app_container "$UDID" com.gigaionllc.airclone data)"
+          mkdir -p ../artifacts
+          for n in 1 2 3 4 5; do
+            xcrun simctl launch "$UDID" com.gigaionllc.airclone
+            for _ in $(seq 1 120); do
+              F="$(find "$DATA" -name results.jsonl 2>/dev/null | head -1)"
+              if [ -n "$F" ] && [ "$(wc -l < "$F")" -ge "$n" ]; then break; fi
+              sleep 1
+            done
+            sleep 2
+            xcrun simctl terminate "$UDID" com.gigaionllc.airclone 2>/dev/null || true
+          done
+          cp "$(find "$DATA" -name results.jsonl | head -1)" ../artifacts/ios-results.jsonl
+          python3 ../dev/apple-engines/check-proof.py ../artifacts/ios-results.jsonl
+
+      - name: The device archive, and what each version costs
+        # The same unsigned archive ios-release.yml makes, with the app's own
+        # main.
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-codesign --dart-define=AIRCLONE_IOS_STORE=true
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Airclone.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -60 "$RUNNER_TEMP/archive.log"; exit 1; }
+          APP="$(find "$RUNNER_TEMP/Airclone.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
+          bash ../dev/ios/check-engines.sh "$APP"
+          echo "--- dSYMs in the archive ---"
+          ls "$RUNNER_TEMP/Airclone.xcarchive/dSYMs"
+          ipa() { # app -> bytes of a zipped Payload
+            local d; d="$(mktemp -d)"
+            mkdir "$d/Payload"; cp -R "$1" "$d/Payload/"
+            (cd "$d" && zip -qry9 app.ipa Payload)
+            stat -f%z "$d/app.ipa"
+          }
+          echo "IPA with every version (unsigned): $(ipa "$APP") bytes; unpacked $(du -sk "$APP" | cut -f1) KiB"
+          ONE="$(mktemp -d)/Runner.app"; cp -R "$APP" "$ONE"
+          for fw in "$ONE"/Frameworks/RcloneEngine_*.framework; do
+            rm -rf "${fw:?}"
+          done
+          echo "IPA with the current version only: $(ipa "$ONE") bytes"
+          echo "--- per Mach-O: __TEXT bytes, size, zipped (Apple's limit: 500 MB __TEXT per app) ---"
+          for f in "$APP"/Runner "$APP"/Frameworks/*.framework; do
+            [ -d "$f" ] && f="$f/$(basename "$f" .framework)"
+            echo "$(basename "$f"): __TEXT $(size -m "$f" | awk '/^Segment __TEXT:/{print $3; exit}'), $(stat -f%z "$f"), $(gzip -9c "$f" | wc -c | tr -d ' ')"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: engine-proof-ios
+          path: artifacts/
+          if-no-files-found: warn
+
+  macos:
+    needs: link-probe
+    runs-on: ${{ github.event_name != 'pull_request' && vars.MAC_RUNNER || 'macos-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
+        with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
+      - uses: actions/setup-go@v7
+        with: { go-version: 'stable', cache: false }
+
+      - name: Build one dylib per version
+        run: |
+          set -euo pipefail
+          bash dev/desktop/build-librclone.sh
+          bash dev/desktop/build-librclone-older.sh
+
+      - name: Two engines in one process (for the record)
+        run: |
+          set -uo pipefail
+          clang dev/apple-engines/load-probe.c -o "$RUNNER_TEMP/probe"
+          D="$PWD/app/macos/librclone"
+          B="$(ls "$D"/librclone-*.dylib | head -1)"
+          for set in "one" "two"; do
+            echo "=== $set"
+            if [ "$set" = one ]; then "$RUNNER_TEMP/probe" "$D/librclone.dylib"; else "$RUNNER_TEMP/probe" "$D/librclone.dylib" "$B"; fi
+            echo "exit=$?"
+          done
+
+      - name: Five sandboxed starts of a Mac App Store build
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter config --enable-macos-desktop
+          flutter pub get
+          flutter build macos --release --dart-define=AIRCLONE_MAS=true -t tool/engine_proof_main.dart
+          APP="build/macos/Build/Products/Release/Airclone.app"
+          mkdir -p "$APP/Contents/Frameworks" ../artifacts
+          cp macos/librclone/librclone*.dylib "$APP/Contents/Frameworks/"
+          for f in "$APP/Contents/Frameworks"/*; do
+            codesign --force --timestamp=none -s - "$f"
+          done
+          codesign --force --timestamp=none --entitlements macos/Runner/MacAppStore.entitlements -s - "$APP"
+          codesign --verify --strict --deep "$APP"
+          [[ "$(codesign -d --entitlements - "$APP" 2>&1)" == *app-sandbox* ]]
+          for n in 1 2 3 4 5; do
+            # macOS has no `timeout`; perl's alarm survives the exec.
+            perl -e 'alarm 120; exec @ARGV' "$APP/Contents/MacOS/Airclone" >> ../artifacts/mac-stdout.txt 2>&1 \
+              || { cat ../artifacts/mac-stdout.txt; echo "::error::start $n ended badly"; exit 1; }
+          done
+          grep '^ENGINE-PROOF ' ../artifacts/mac-stdout.txt > ../artifacts/mac-results.jsonl
+          python3 ../dev/apple-engines/check-proof.py ../artifacts/mac-results.jsonl
+
+          echo "--- sizes: dylib, zipped ---"
+          for f in "$APP/Contents/Frameworks"/librclone*.dylib; do
+            echo "$(basename "$f"): $(stat -f%z "$f"), $(gzip -9c "$f" | wc -c | tr -d ' ')"
+          done
+          zipped() { local z; z="$(mktemp -d)/a.zip"; ditto -c -k --keepParent "$1" "$z"; stat -f%z "$z"; }
+          echo "app with every version: $(du -sk "$APP" | cut -f1) KiB, zipped $(zipped "$APP") bytes"
+          ONE="$(mktemp -d)/Airclone.app"; cp -R "$APP" "$ONE"
+          for f in "$ONE/Contents/Frameworks"/librclone-*.dylib; do rm -f "${f:?}"; done
+          echo "app with the current version only: $(du -sk "$ONE" | cut -f1) KiB, zipped $(zipped "$ONE") bytes"
+          # What today's one-version layout needs on this Mac: one more start,
+          # same app with only librclone.dylib. Not part of check-proof.py.
+          echo "--- one start of the single-version copy (today's layout) ---"
+          perl -e 'alarm 120; exec @ARGV' "$ONE/Contents/MacOS/Airclone" > ../artifacts/mac-single-stdout.txt 2>&1 \
+            || { cat ../artifacts/mac-single-stdout.txt; echo "::error::single-version start ended badly"; exit 1; }
+          grep '^ENGINE-PROOF ' ../artifacts/mac-single-stdout.txt | tee ../artifacts/mac-single-result.jsonl
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: engine-proof-macos
+          path: artifacts/
+          if-no-files-found: warn

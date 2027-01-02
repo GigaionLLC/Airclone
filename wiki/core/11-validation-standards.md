@@ -75,7 +75,7 @@ shared file rather than copying it a third time.
   `\ * ? [ ] { }`. Without it a multi-select compress of `data[1].csv` would emit
   `--include /data[1].csv`, whose `[1]` is a character class that matches `data1.csv` — silently
   archiving the wrong files. Two live callers: the browser's archive path
-  ([browser_pane.dart#L800](../../app/lib/src/ui/browser_pane.dart#L800)) and
+  ([archive_actions.dart#L64](../../app/lib/src/ui/commands/archive_actions.dart#L64)) and
   [`photoFolderRule`](../../app/lib/src/state/photo_backup.dart#L83), which anchors a user-chosen
   camera-roll folder into an rclone `--filter` rule. Any new `--include` / `--exclude` / `--filter`
   built from a real name must do the same — and anything that reads such a rule back must unescape,
@@ -263,7 +263,7 @@ for in-body errors on any RC method that has them.
 | Scope of failure | Surface | Reference |
 | :--- | :--- | :--- |
 | The engine is not up at all | the full-screen `EngineGate` (locating / not installed / needs password / provisioning / error), not an error string | [engine_gate.dart](../../app/lib/src/ui/engine_gate.dart), [`EnginePhase`](../../app/lib/src/state/engine_controller.dart#L55) |
-| A pane's content failed to load | inline, centred in the pane's content area | [browser_pane.dart#L333](../../app/lib/src/ui/browser_pane.dart#L333) |
+| A pane's content failed to load | inline, centred in the pane's content area | [folder_failed.dart](../../app/lib/src/ui/layout_kit/folder_failed.dart), [explorer_file_area_failed.dart](../../app/lib/src/ui/explorer/explorer_file_area_failed.dart) |
 | A field is invalid | inline next to / under the field | [file_op_dialogs.dart#L146](../../app/lib/src/ui/file_op_dialogs.dart#L146) |
 | A wizard step failed | the controller's `state.error`, rendered by that step | [add_remote_controller.dart#L266](../../app/lib/src/state/add_remote_controller.dart#L266) |
 | Anything **inside a modal dialog** | inline in the dialog — **never** a SnackBar; it renders behind the modal barrier and is easy to miss | [mount_panel.dart#L255](../../app/lib/src/ui/mount_panel.dart#L255) |

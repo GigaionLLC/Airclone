@@ -21,6 +21,7 @@ import '../rclone/models/remote.dart';
 import '../ui/column_header.dart' show SortKey;
 import 'file_order.dart';
 import '../ui/pane_drag.dart' show joinPath;
+import 'browse_listing.dart';
 import 'browser_controller.dart' show kListingStopped;
 import 'column_lister.dart';
 import 'entry_selection.dart';
@@ -286,6 +287,7 @@ class ColumnView implements ListingKeeper {
   ColumnState get state => _state;
 
   final _tickets = <String, ListTicket>{};
+  final _dateJobs = <String, RealDatesJob>{};
 
   /// Changed while they were being listed, so to be listed once more.
   final _again = <String>{};
@@ -622,8 +624,13 @@ class ColumnView implements ListingKeeper {
     _state = _state._with(listings: listings);
   }
 
-  void _publish() =>
-      _set(_state._with(loading: {..._tickets.keys, ?_settling}));
+  void _publish() {
+    final shown = _state.folders.toSet();
+    for (final folder in [..._dateJobs.keys]) {
+      if (!shown.contains(folder)) _stopDates(folder);
+    }
+    _set(_state._with(loading: {..._tickets.keys, ?_settling}));
+  }
 
   // ── listing ────────────────────────────────────────────────────────────────
 
@@ -685,8 +692,54 @@ class ColumnView implements ListingKeeper {
 
   void _cancel(String folder) {
     _again.remove(folder);
+    _stopDates(folder);
     final ticket = _tickets.remove(folder);
     if (ticket != null) _lister.cancel(ticket);
+  }
+
+  void _stopDates(String folder) {
+    _dateJobs.remove(folder)?.stop();
+  }
+
+  /// Server-date listings show real values as soon as the background job has
+  /// them (folders up to 1000 rows); bigger folders stay with the upload date.
+  void _startDates(String folder, List<RcloneFile> files) {
+    _dateJobs.remove(folder)?.stop();
+    if (_disposed ||
+        !usesServerDates(remote) ||
+        files.isEmpty ||
+        files.length > kRealDateFolderLimit) {
+      return;
+    }
+    final client = _lister.currentClient;
+    if (client == null) return;
+    final job = RealDatesJob(client: client, remote: remote, folder: folder);
+    _dateJobs[folder] = job;
+    unawaited(
+      job.run().then(
+        (real) {
+          if (_disposed || !identical(_dateJobs[folder], job)) return;
+          _dateJobs.remove(folder);
+          final listing = _state.listings[folder];
+          if (listing == null || listing.files == null) return;
+          final updated = applyRealDates(listing.files!, real);
+          final sorted = _order(updated);
+          final next = ColumnListing(
+            folder: folder,
+            files: sorted,
+            rows: _rowsOf(folder, sorted),
+            error: listing.error,
+            hiddenNames: listing.hiddenNames,
+            current: listing.current,
+          );
+          _state = _state._with(listings: {..._state.listings, folder: next});
+          _publish();
+        },
+        onError: (_) {
+          if (identical(_dateJobs[folder], job)) _dateJobs.remove(folder);
+        },
+      ),
+    );
   }
 
   List<RcloneFile> _rowsOf(String folder, List<RcloneFile> files) =>
@@ -758,6 +811,8 @@ class ColumnView implements ListingKeeper {
         _reveal = const {};
       }
     }
+
+    _startDates(folder, files);
   }
 
   /// The row of [folder] that [path], somewhere below it, is in.
@@ -1047,6 +1102,7 @@ class ColumnView implements ListingKeeper {
   @override
   void forget(String folder) {
     _used.remove(folder);
+    _stopDates(folder);
     // Not on screen, so nobody has to be told.
     _state = _state._with(listings: {..._state.listings}..remove(folder));
   }
@@ -1059,6 +1115,10 @@ class ColumnView implements ListingKeeper {
     for (final folder in [..._tickets.keys]) {
       _cancel(folder);
     }
+    for (final job in _dateJobs.values) {
+      job.stop();
+    }
+    _dateJobs.clear();
     _lister.removeKeeper(this);
   }
 }

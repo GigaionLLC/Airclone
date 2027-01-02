@@ -1,0 +1,1008 @@
+/// The rclone version choice for the engine inside the app (librclone): one
+/// library per process, restart needed, crash fallback, mayStart before every
+/// open, and the same choice for scheduled/headless runs.
+@TestOn('vm')
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:airclone/src/headless/headless_runner.dart';
+import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/rclone/bundled_engine_source.dart';
+import 'package:airclone/src/rclone/engine_version_source.dart';
+import 'package:airclone/src/rclone/engine_versions.dart';
+import 'package:airclone/src/rclone/program_hash.dart';
+import 'package:airclone/src/rclone/startup_probe_memory.dart';
+import 'package:airclone/src/state/diagnostics.dart';
+import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/engine_mode.dart';
+import 'package:airclone/src/ui/beta_engine_section.dart';
+import 'package:airclone_rc/airclone_rc.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/beta_harness.dart';
+
+const _livingPid = 424242;
+const _deadPid = 111111;
+
+class _World {
+  bool libraryHere = true;
+  EngineVersionSource? source;
+  String currentPath = '';
+  String currentSha = '';
+  final versions = <String, String>{};
+  final probes = <String>[];
+  final starts = <String>[];
+  final programs = <String>[];
+  final failStarts = <String>{};
+  final failProbes = <String>{};
+  String? expectedPassword;
+  int probeClients = 0;
+  int libraryClients = 0;
+  Future<void> Function(String kind, String path)? onStart;
+
+  String versionFor(String path) =>
+      versions[path] ?? currentEngineVersion.version;
+}
+
+class _FakeClient implements RcloneClient {
+  _FakeClient(this.world, this.path, this.kind, this.password);
+  final _World world;
+  final String path;
+  final String kind;
+  final String? password;
+
+  @override
+  Future<void> start() async {
+    await world.onStart?.call(kind, path);
+    if (kind == 'probe' && world.failProbes.contains(path)) {
+      throw StateError('probe cannot open');
+    }
+    if (kind != 'probe' && world.failStarts.contains(path)) {
+      throw StateError('cannot open');
+    }
+    if (kind != 'probe' &&
+        world.expectedPassword != null &&
+        password != world.expectedPassword) {
+      throw StateError('unable to decrypt configuration');
+    }
+    if (kind == 'probe') {
+      world.probes.add(path);
+    } else if (kind == 'library') {
+      world.starts.add(path);
+    } else if (kind == 'program') {
+      world.programs.add(path);
+    }
+  }
+
+  @override
+  Future<EngineStatus> status() async =>
+      EngineStatus(EngineState.running, version: world.versionFor(path));
+
+  @override
+  Future<void> quit() async {}
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async => {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestController extends EngineController {
+  _TestController(this.world, this.pidValue, this.startedValue);
+  final _World world;
+  final int pidValue;
+  final int startedValue;
+
+  @override
+  int get processId => pidValue;
+
+  @override
+  int get processStartedAt => startedValue;
+
+  @override
+  bool get libraryHere => world.libraryHere;
+
+  @override
+  String get currentLibraryPath => world.currentPath;
+
+  @override
+  RcloneClient libraryClient(
+    String path, {
+    String? configPath,
+    String? password,
+    String? previewCacheDir,
+    LibrcloneEngine? engine,
+  }) {
+    world.libraryClients++;
+    return _FakeClient(world, path, 'library', password);
+  }
+
+  @override
+  RcloneClient probeClient(String path) {
+    world.probeClients++;
+    return _FakeClient(world, path, 'probe', null);
+  }
+
+  @override
+  RcloneClient programClient(
+    String path, {
+    String? configPath,
+    String? password,
+    Map<String, String> extraEnv = const {},
+  }) => _FakeClient(world, path, 'program', password);
+
+  @override
+  Future<String?> versionOf(String path) async {
+    try {
+      final text = File(path).readAsStringSync();
+      return text.contains('broken') ? null : text;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final originalHashOf = BetaEngines.hashOf;
+  final originalSource = BetaEngines.platformSource;
+
+  late Directory root;
+  late _World world;
+  late Directory support;
+  late String stableProgram;
+
+  ({String path, String sha256}) writeLib(String name, String version) {
+    final text = 'library $version $name';
+    final file = File('${root.path}/$name')..writeAsStringSync(text);
+    final sha = sha256.convert(utf8.encode(text)).toString();
+    world.versions[file.path] = version;
+    return (path: file.path, sha256: sha);
+  }
+
+  Future<void> setChoiceSeries(PinnedEngineVersion pin) async {
+    final engines = await BetaEngines.here();
+    expect(engines, isNotNull);
+    await engines!.chooseSeries(pin.series);
+  }
+
+  Future<BetaChoice> choice() async =>
+      await (await BetaEngines.here())!.choice();
+
+  ProviderContainer open(int pid, int started) {
+    final c = ProviderContainer(
+      overrides: [
+        engineControllerProvider.overrideWith(
+          () => _TestController(world, pid, started),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(engineControllerProvider, (_, _) {});
+    c.listen(betaChoiceProvider, (_, _) {});
+    return c;
+  }
+
+  EngineUi ui(ProviderContainer c) => c.read(engineControllerProvider);
+  EngineController engine(ProviderContainer c) =>
+      c.read(engineControllerProvider.notifier);
+
+  setUp(() {
+    EngineController.backgroundTask = false;
+    SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
+    fakePrograms();
+    support = useSupportFolder();
+    root = Directory.systemTemp.createTempSync('airclone-choice-');
+    addTearDown(() {
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    world = _World();
+    final current = writeLib('librclone-current', currentEngineVersion.version);
+    world.currentPath = current.path;
+    world.currentSha = current.sha256;
+    stableProgram = '${support.path}/engine/$programName';
+    world.versions[stableProgram] = currentEngineVersion.version;
+    BetaEngines.hashOf = (path) async {
+      try {
+        return sha256.convert(File(path).readAsBytesSync()).toString();
+      } catch (_) {
+        return null;
+      }
+    };
+    BetaEngines.platformSource = () => world.source;
+    StartupProbeMemory.processAliveCheck = (attempt, _, _) async =>
+        attempt.pid == _livingPid;
+  });
+
+  tearDown(() {
+    BetaEngines.hashOf = originalHashOf;
+    BetaEngines.platformSource = originalSource;
+    StartupProbeMemory.processAliveCheck = null;
+    EngineController.backgroundTask = false;
+    // ignore: invalid_use_of_visible_for_testing_member
+    ProgramHashes.forget();
+  });
+
+  BundledEngineSource libraryList({
+    Map<String, ({String path, String sha256})> extra = const {},
+  }) => BundledEngineSource.libraries({
+    currentEngineVersion.version: (
+      path: world.currentPath,
+      sha256: world.currentSha,
+    ),
+    ...extra,
+  }, currentLibrary: world.currentPath);
+
+  test(
+    'a chosen older library runs in-process, its probe opens it and it stays '
+    'chosen after a restart',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+
+      final c1 = open(1001, 11);
+      await engine(c1).bootstrap();
+      expect(ui(c1).phase, EnginePhase.ready, reason: ui(c1).message);
+      expect(
+        (ui(c1).version, ui(c1).mode),
+        (pin.version, EngineMode.inProcess),
+      );
+      expect(world.probes, [
+        old.path,
+      ], reason: 'the probe opens the chosen one');
+      expect(world.probes, isNot(contains(world.currentPath)));
+      expect(world.starts, [old.path]);
+      expect((await choice()).series, pin.series);
+
+      final c2 = open(1002, 12);
+      await engine(c2).bootstrap();
+      expect(ui(c2).version, pin.version);
+      expect(world.starts, [old.path, old.path]);
+      expect((await choice()).series, pin.series);
+    },
+  );
+
+  test('changing the library version in-process needs a restart, never opens a '
+      'second library, and uses the new one at the next start', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    final c = open(2001, 21);
+    await engine(c).bootstrap();
+    expect(
+      (ui(c).version, ui(c).mode),
+      (currentEngineVersion.version, EngineMode.inProcess),
+    );
+    expect(world.starts, [world.currentPath]);
+
+    var asked = false;
+    final used = await engine(c).usePinnedStable(
+      pin,
+      mayRestart: () async {
+        asked = true;
+        return true;
+      },
+    );
+    expect(used, isTrue);
+    expect(asked, isFalse, reason: 'the running engine is not restarted');
+    expect(ui(c).version, currentEngineVersion.version);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [world.currentPath]);
+    expect(world.probes, [world.currentPath]);
+    final note = c.read(engineRestartNoteProvider);
+    expect(note, contains(pin.version));
+    expect(note, contains('after Airclone restarts'));
+    expect((await choice()).series, pin.series);
+
+    final c2 = open(2002, 22);
+    await engine(c2).bootstrap();
+    expect(ui(c2).version, pin.version);
+    expect(world.starts, [world.currentPath, old.path]);
+    expect(world.probes.last, old.path);
+    expect(c2.read(engineRestartNoteProvider), isNull);
+    expect((await choice()).series, pin.series);
+  });
+
+  test(
+    'going back to the running library before a restart drops the note',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      final c = open(2101, 31);
+      await engine(c).bootstrap();
+      await engine(c).usePinnedStable(pin, mayRestart: () async => true);
+      expect(c.read(engineRestartNoteProvider), isNotNull);
+      expect((await choice()).series, pin.series);
+
+      await engine(c).useStable();
+      expect(c.read(engineRestartNoteProvider), isNull);
+      expect((await choice()).series, isNull);
+      expect(ui(c).version, currentEngineVersion.version);
+      expect(world.starts, [world.currentPath]);
+    },
+  );
+
+  test(
+    'in-process to program, and back to the same open library, happen at once',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'inProcess',
+        'configPath': '${support.path}/rclone.conf',
+      });
+      File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+      world.source = libraryList();
+      final c = open(2201, 41);
+      await engine(c).bootstrap();
+      expect(ui(c).mode, EngineMode.inProcess);
+      expect(world.starts, [world.currentPath]);
+
+      expect(
+        await engine(
+          c,
+        ).changeEngineMode(EngineMode.binary, mayRestart: () async => true),
+        isTrue,
+      );
+      expect(ui(c).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram]);
+      expect(world.starts, [world.currentPath]);
+
+      expect(
+        await engine(
+          c,
+        ).changeEngineMode(EngineMode.inProcess, mayRestart: () async => true),
+        isTrue,
+      );
+      expect(ui(c).mode, EngineMode.inProcess);
+      expect(world.starts, [world.currentPath, world.currentPath]);
+      expect(c.read(engineRestartNoteProvider), isNull);
+    },
+  );
+
+  test('no library open yet: going to in-process happens at once', () async {
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': '${support.path}/rclone.conf',
+    });
+    File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+    world.source = libraryList();
+    final c = open(2301, 51);
+    await engine(c).bootstrap();
+    expect(ui(c).mode, EngineMode.binary);
+    expect(world.starts, isEmpty);
+
+    var asked = 0;
+    expect(
+      await engine(c).changeEngineMode(
+        EngineMode.inProcess,
+        mayRestart: () async {
+          asked++;
+          return true;
+        },
+      ),
+      isTrue,
+    );
+    expect(asked, 1);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [world.currentPath]);
+    expect(c.read(engineRestartNoteProvider), isNull);
+  });
+
+  test(
+    'mayStart is asked before the probe and before the start open a library',
+    () async {
+      world.source = BundledEngineSource.libraries({
+        currentEngineVersion.version: (
+          path: world.currentPath,
+          sha256: '0' * 64,
+        ),
+      }, currentLibrary: world.currentPath);
+      final c = open(3001, 61);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.error);
+      expect(ui(c).message, kLibraryDamaged);
+      expect(world.probeClients, 0);
+      expect(world.libraryClients, 0);
+      expect(world.probes, isEmpty);
+      expect(world.starts, isEmpty);
+    },
+  );
+
+  test(
+    'a chosen library with the wrong hash is reported once, is never opened, '
+    'and 1.76.1 runs',
+    () async {
+      final pin = pinnedEngineVersions[2];
+      final old = writeLib('librclone-1744', pin.version);
+      world.source = BundledEngineSource.libraries({
+        currentEngineVersion.version: (
+          path: world.currentPath,
+          sha256: world.currentSha,
+        ),
+        pin.version: (path: old.path, sha256: '0' * 64),
+      }, currentLibrary: world.currentPath);
+      await setChoiceSeries(pin);
+
+      final c1 = open(3101, 71);
+      attachGlobalDiagnostics(c1.read(diagnosticsProvider.notifier));
+      await engine(c1).bootstrap();
+      expect(ui(c1).phase, EnginePhase.ready, reason: ui(c1).message);
+      expect(ui(c1).version, currentEngineVersion.version);
+      expect(world.probes, [world.currentPath]);
+      expect(world.probes, isNot(contains(old.path)));
+      expect(world.starts, [world.currentPath]);
+      final after = await choice();
+      expect((after.series, after.left), (null, pin.version));
+      expect(
+        after.why,
+        contains('missing or damaged in this copy of Airclone'),
+      );
+      expect(after.why, contains(currentEngineVersion.version));
+      final warnings = c1
+          .read(diagnosticsProvider)
+          .where((e) => e.area == 'engine' && e.level == DiagLevel.warning)
+          .toList();
+      expect(warnings, hasLength(1));
+      expect(warnings.single.detail, isNot(contains('\n')));
+
+      final c2 = open(3102, 72);
+      attachGlobalDiagnostics(c2.read(diagnosticsProvider.notifier));
+      await engine(c2).bootstrap();
+      expect(ui(c2).version, currentEngineVersion.version);
+      expect((await choice()).left, pin.version);
+      expect(
+        c2
+            .read(diagnosticsProvider)
+            .where((e) => e.area == 'engine' && e.level == DiagLevel.warning),
+        isEmpty,
+        reason: 'reported once, not every start',
+      );
+    },
+  );
+
+  test('a crash marker is written before opening; the first leftover is tried '
+      'again, the second falls back to 1.76.1 with a message', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+
+    // A normal start writes its marker before open and clears it when ready.
+    var seen = <StartupAttempt>[];
+    world.onStart = (kind, path) async {
+      if (kind == 'library' && path == old.path) {
+        seen = [
+          for (final e in await StartupProbeMemory(
+            await SharedPreferences.getInstance(),
+          ).attempts())
+            e.attempt,
+        ];
+      }
+    };
+    final c0 = open(4001, 81);
+    await engine(c0).bootstrap();
+    expect(ui(c0).version, pin.version);
+    expect(seen, hasLength(1));
+    expect((seen.single.pid, seen.single.startedAt), (4001, 81));
+    expect(
+      (seen.single.kind, seen.single.version, seen.single.path),
+      ('library', pin.version, old.path),
+    );
+    expect(seen.single.failures, 1);
+    expect(
+      await StartupProbeMemory(
+        await SharedPreferences.getInstance(),
+      ).attempts(),
+      isEmpty,
+    );
+
+    // First dead leftover: try the same version once more (2nd attempt).
+    final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+    await memory.starting(
+      StartupAttempt(
+        pid: _deadPid,
+        startedAt: 1,
+        kind: 'library',
+        version: pin.version,
+        path: old.path,
+        failures: 1,
+      ),
+    );
+    seen = <StartupAttempt>[];
+    world.onStart = (kind, path) async {
+      if (kind == 'library' && path == old.path) {
+        seen = [
+          for (final e in await StartupProbeMemory(
+            await SharedPreferences.getInstance(),
+          ).attempts())
+            e.attempt,
+        ];
+      }
+    };
+    final c1 = open(4002, 82);
+    await engine(c1).bootstrap();
+    expect(ui(c1).version, pin.version);
+    expect(seen.single.pid, 4002);
+    expect(seen.single.failures, 2);
+    expect((await choice()).series, pin.series);
+
+    // Second dead leftover in a row: 1.76.1 runs and the choice says why.
+    await StartupProbeMemory(await SharedPreferences.getInstance()).starting(
+      StartupAttempt(
+        pid: _deadPid,
+        startedAt: 2,
+        kind: 'library',
+        version: pin.version,
+        path: old.path,
+        failures: 2,
+      ),
+    );
+    world.onStart = null;
+    final c2 = open(4003, 83);
+    await engine(c2).bootstrap();
+    expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
+    expect(ui(c2).version, currentEngineVersion.version);
+    expect(world.starts.last, world.currentPath);
+    expect(world.probes.last, world.currentPath);
+    final it = await choice();
+    expect((it.series, it.left), (null, pin.version));
+    expect(it.why, kEngineDidNotStart);
+    expect('${betaGivenUpText(it)} ${it.why}', contains('did not start'));
+    expect(
+      await StartupProbeMemory(
+        await SharedPreferences.getInstance(),
+      ).attempts(),
+      isEmpty,
+    );
+
+    // The choice is still there to be chosen again and clears the message.
+    await setChoiceSeries(pin);
+    expect((await choice()).left, isNull);
+  });
+
+  test(
+    'a dead marker for 1.76.1 itself is never counted into a loop',
+    () async {
+      world.source = libraryList();
+      final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+      await memory.starting(
+        const StartupAttempt(
+          pid: _deadPid,
+          startedAt: 4,
+          kind: 'library',
+          version: 'v1.76.1',
+          path: '',
+          failures: 2,
+        ),
+      );
+      final c = open(4051, 85);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, currentEngineVersion.version);
+      expect(ui(c).mode, EngineMode.inProcess);
+      final it = await choice();
+      expect((it.series, it.left), (null, null));
+      expect(await memory.attempts(), isEmpty);
+    },
+  );
+
+  test(
+    'a living process marker is not taken as a crash and not cleared',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+      final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+      await memory.starting(
+        StartupAttempt(
+          pid: _livingPid,
+          startedAt: 99,
+          kind: 'library',
+          version: pin.version,
+          path: old.path,
+          failures: 2,
+        ),
+      );
+      final c = open(4101, 91);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(
+        ui(c).version,
+        pin.version,
+        reason: 'living marker is not a crash',
+      );
+      expect(world.starts, [old.path]);
+      final attempts = await memory.attempts();
+      expect(attempts.map((e) => e.attempt.pid), [_livingPid]);
+      expect(attempts.single.attempt.startedAt, 99);
+    },
+  );
+
+  test('a background start writes no marker before the engine opens', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    var seenAtStart = <StartupAttempt>[];
+    world.onStart = (kind, path) async {
+      if (kind == 'library' && path == old.path) {
+        seenAtStart = [
+          for (final e in await StartupProbeMemory(
+            await SharedPreferences.getInstance(),
+          ).attempts())
+            e.attempt,
+        ];
+      }
+    };
+    EngineController.backgroundTask = true;
+    final c = open(4191, 99);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect(
+      seenAtStart,
+      isEmpty,
+      reason: 'a background wake leaves no marker until the engine opened',
+    );
+    expect(
+      await StartupProbeMemory(
+        await SharedPreferences.getInstance(),
+      ).attempts(),
+      isEmpty,
+    );
+  });
+
+  test('a background start does not count or clear a dead marker', () async {
+    final pin = pinnedEngineVersions[1];
+    final old = writeLib('librclone-1752', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+    final deadKey = await memory.starting(
+      StartupAttempt(
+        pid: _deadPid,
+        startedAt: 1,
+        kind: 'library',
+        version: pin.version,
+        path: old.path,
+        failures: 2,
+      ),
+    );
+    EngineController.backgroundTask = true;
+    final c = open(4192, 100);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect((await choice()).series, pin.series);
+    expect((await memory.attempts()).map((e) => e.key), [deadKey]);
+  });
+
+  test(
+    'a chosen library that cannot be opened falls back to 1.76.1 on the next '
+    'start with the message',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+      world.failStarts.add(old.path);
+      final c1 = open(4201, 101);
+      await engine(c1).bootstrap();
+      expect(ui(c1).phase, EnginePhase.error);
+      expect(ui(c1).message, contains('did not start'));
+      expect(ui(c1).message, contains(currentEngineVersion.version));
+      final after = await choice();
+      expect((after.series, after.left), (null, pin.version));
+      expect(after.why, kEngineDidNotStart);
+      expect(
+        await StartupProbeMemory(
+          await SharedPreferences.getInstance(),
+        ).attempts(),
+        isEmpty,
+        reason: 'a caught error left no crash marker',
+      );
+
+      world.failStarts.clear();
+      final c2 = open(4202, 102);
+      await engine(c2).bootstrap();
+      expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
+      expect(ui(c2).version, currentEngineVersion.version);
+      expect(world.starts.last, world.currentPath);
+      expect((await choice()).left, pin.version);
+    },
+  );
+
+  test('auto: a chosen program that cannot start stays chosen in-process when '
+      'its library is here', () async {
+    final pin = pinnedEngineVersions[1];
+    final folder = Directory('${root.path}/engines')..createSync();
+    final program = File('${folder.path}/rclone-1.75.2')
+      ..writeAsStringSync('rclone ${pin.version}');
+    world.versions[program.path] = pin.version;
+    Future<String> sha(File f) async =>
+        sha256.convert(await f.readAsBytes()).toString();
+    final oldLib = writeLib('librclone-1752', pin.version);
+    final libFile = File('${folder.path}/librclone-1.75.2')
+      ..writeAsStringSync(File(oldLib.path).readAsStringSync());
+    world.versions[libFile.path] = pin.version;
+    File('${folder.path}/engines.json').writeAsStringSync(
+      jsonEncode({
+        'engines': [
+          {
+            'version': pin.version,
+            'kind': 'program',
+            'file': 'rclone-1.75.2',
+            'sha256': await sha(program),
+          },
+          {
+            'version': pin.version,
+            'kind': 'library',
+            'file': 'librclone-1.75.2',
+            'sha256': await sha(libFile),
+          },
+          {
+            'version': currentEngineVersion.version,
+            'kind': 'library',
+            'sha256': world.currentSha,
+          },
+        ],
+      }),
+    );
+    world.source = BundledEngineSource(
+      folder.path,
+      currentLibrary: world.currentPath,
+    );
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'auto',
+      'configPath': '${support.path}/rclone.conf',
+    });
+    File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+    await setChoiceSeries(pin);
+    world.failStarts.add(program.path);
+
+    final c = open(4301, 111);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.inProcess));
+    expect(world.starts, [libFile.path]);
+    expect((await choice()).series, pin.series);
+    expect(c.read(engineRestartNoteProvider), isNull);
+  });
+
+  test(
+    'auto: when the chosen program fails and its library is missing, it says '
+    'which version runs instead',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final folder = Directory('${root.path}/engines')..createSync();
+      final program = File('${folder.path}/rclone-1.75.2')
+        ..writeAsStringSync('rclone ${pin.version}');
+      world.versions[program.path] = pin.version;
+      final sha = sha256.convert(await program.readAsBytes()).toString();
+      File('${folder.path}/engines.json').writeAsStringSync(
+        jsonEncode({
+          'engines': [
+            {
+              'version': pin.version,
+              'kind': 'program',
+              'file': 'rclone-1.75.2',
+              'sha256': sha,
+            },
+          ],
+        }),
+      );
+      world.source = BundledEngineSource(
+        folder.path,
+        currentLibrary: world.currentPath,
+      );
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'auto',
+        'configPath': '${support.path}/rclone.conf',
+      });
+      File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+      await setChoiceSeries(pin);
+      world.failStarts.add(program.path);
+
+      final c = open(4401, 121);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(
+        (ui(c).version, ui(c).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+      expect(world.programs.last, stableProgram);
+      final it = await choice();
+      expect((it.series, it.left), (null, pin.version));
+      expect(
+        it.why,
+        contains('rclone ${currentEngineVersion.version} runs instead'),
+      );
+    },
+  );
+
+  test(
+    'auto: when the program cannot run, 1.76.1 library runs in-process and is named',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'auto',
+        'configPath': '${support.path}/rclone.conf',
+      });
+      File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+      world.source = libraryList();
+      world.failStarts.add(stableProgram);
+      final c = open(4501, 131);
+      attachGlobalDiagnostics(c.read(diagnosticsProvider.notifier));
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(
+        (ui(c).version, ui(c).mode),
+        (currentEngineVersion.version, EngineMode.inProcess),
+      );
+      expect(world.starts, [world.currentPath]);
+      final notice = c.read(diagnosticsProvider).last;
+      expect(notice.area, 'engine');
+      expect(notice.message, contains(currentEngineVersion.version));
+      expect(notice.message, contains('in-process'));
+    },
+  );
+
+  test('a chosen older program changes at once in the program kind', () async {
+    final pin = pinnedEngineVersions[1];
+    final folder = Directory('${root.path}/engines')..createSync();
+    final program = File('${folder.path}/rclone-1.75.2')
+      ..writeAsStringSync('rclone ${pin.version}');
+    world.versions[program.path] = pin.version;
+    final sha = sha256.convert(await program.readAsBytes()).toString();
+    File('${folder.path}/engines.json').writeAsStringSync(
+      jsonEncode({
+        'engines': [
+          {
+            'version': pin.version,
+            'kind': 'program',
+            'file': 'rclone-1.75.2',
+            'sha256': sha,
+          },
+        ],
+      }),
+    );
+    world.source = BundledEngineSource(
+      folder.path,
+      currentLibrary: world.currentPath,
+    );
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': '${support.path}/rclone.conf',
+    });
+    File('${support.path}/rclone.conf').writeAsStringSync('[a]\n');
+    final c = open(4301, 140);
+    await engine(c).bootstrap();
+    expect(ui(c).mode, EngineMode.binary);
+    expect(ui(c).version, currentEngineVersion.version);
+
+    var asked = false;
+    expect(
+      await engine(c).usePinnedStable(
+        pin,
+        mayRestart: () async {
+          asked = true;
+          return true;
+        },
+      ),
+      isTrue,
+    );
+    expect(asked, isTrue);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.binary));
+    expect(world.programs.last, program.path);
+    expect(c.read(engineRestartNoteProvider), isNull);
+    expect((await choice()).series, pin.series);
+  });
+
+  test(
+    'a wrong password and a too old version clear the start marker',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+      final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+      final c = open(6001, 151);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      world.expectedPassword = 'right';
+      await engine(c).unlockAndStart('wrong');
+      expect(ui(c).phase, EnginePhase.needsPassword);
+      expect(ui(c).message, 'Wrong password, try again');
+      expect(await memory.attempts(), isEmpty, reason: 'not a crash');
+
+      await engine(c).unlockAndStart('right');
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(await memory.attempts(), isEmpty);
+
+      // A version too old is an error that returned to us, not a crash.
+      world.expectedPassword = null;
+      world.versions[old.path] = 'v1.70.0';
+      final c2 = open(6002, 152);
+      await engine(c2).bootstrap();
+      expect(ui(c2).phase, EnginePhase.error);
+      expect(ui(c2).message, contains('older than the minimum'));
+      expect(await memory.attempts(), isEmpty);
+    },
+  );
+
+  test('old dead markers and their lock files are cleaned up', () async {
+    world.source = libraryList();
+    final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+    final old = StartupAttempt(
+      pid: _deadPid,
+      startedAt: 7,
+      kind: 'library',
+      version: pinnedEngineVersions[1].version,
+      path: '${root.path}/gone',
+      createdAt:
+          StartupProbeMemory.now().microsecondsSinceEpoch -
+          const Duration(hours: 2).inMicroseconds,
+    );
+    await memory.starting(old);
+    final lock = File(StartupProbeMemory.lockPathFor(old.key))
+      ..writeAsStringSync('');
+    final c = open(6101, 161);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(await memory.attempts(), isEmpty);
+    expect(lock.existsSync(), isFalse);
+  });
+
+  test(
+    'headless and scheduled runs use the same choice and fallback',
+    () async {
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
+      world.source = libraryList(extra: {pin.version: old});
+      await setChoiceSeries(pin);
+      final c1 = open(5001, 141);
+      expect(await startEngineUnattended(c1), isNull);
+      expect(ui(c1).version, pin.version);
+      expect(world.starts, [old.path]);
+      expect((await choice()).series, pin.series);
+
+      // A headless run after two crashes goes back to 1.76.1 and carries the
+      // message for the background log.
+      final memory = StartupProbeMemory(await SharedPreferences.getInstance());
+      await memory.starting(
+        StartupAttempt(
+          pid: _deadPid,
+          startedAt: 3,
+          kind: 'library',
+          version: pin.version,
+          path: old.path,
+          failures: 2,
+        ),
+      );
+      final c2 = open(5002, 142);
+      expect(await startEngineUnattended(c2), isNull);
+      expect(ui(c2).version, currentEngineVersion.version);
+      final after = await choice();
+      expect((after.series, after.left), (null, pin.version));
+      expect(
+        '${betaGivenUpText(after)} ${after.why}',
+        contains('did not start'),
+      );
+    },
+  );
+}

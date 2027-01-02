@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide EnginePhase;
 
+import 'support/mac_rig.dart';
 import 'support/shell_harness.dart';
 
 Map<String, dynamic> _e(String path, {bool dir = false}) => {
@@ -46,7 +47,7 @@ Future<Shell> _pump(
   Map<String, List<Map<String, dynamic>>>? folders,
   ShellClient? client,
 }) async {
-  final shell = await pumpShell(
+  final shell = await pumpMac(
     t,
     client: client ?? (ShellClient()..folders = folders ?? _folders),
   );
@@ -132,11 +133,11 @@ void main() {
   }, variant: shellPlatform);
 
   testWidgets(
-    'the list opens at the folder of the selection, and Back returns',
+    'a flat view opens at the folder of the selection, and Back returns',
     (t) async {
       final shell = await _pump(t);
       final asked = shell.client.sent('operations/list').length;
-      shell.pane(0).setViewMode(ViewMode.list);
+      shell.pane(0).setViewMode(ViewMode.grid);
       var s = shell.state(0);
       expect(s.path, 'Photos');
       expect(s.selected, {'2026'});

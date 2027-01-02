@@ -33,7 +33,7 @@ import 'package:airclone/src/ui/inspector_panel.dart'
     show inspectorVisibleProvider;
 import 'package:airclone/src/ui/jobs_dock.dart';
 import 'package:airclone/src/ui/settings_screen.dart';
-import 'package:airclone/src/ui/shell/classic_shell.dart';
+import 'package:airclone/src/ui/linux/linux_shell.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone/src/ui/theme/tokens.dart';
 import 'package:flutter/gestures.dart';
@@ -439,7 +439,7 @@ void main() {
     expect(shell.state(0).ascending, isFalse, reason: 'the largest first');
   });
 
-  _test('switching to Airclone and back keeps every place', (t) async {
+  _test('switching to Linux Style and back keeps every place', (t) async {
     final shell = await _pump(t, dual: true, size: const Size(1600, 900));
     await shell.pane(0).navigateTo('Photos');
     shell.container.read(windowTabsProvider.notifier).openNew(remote: kBox);
@@ -453,10 +453,9 @@ void main() {
     final listings = shell.client.sent('operations/list').length;
 
     final layouts = shell.container.read(savedLayoutsProvider.notifier);
-    await layouts.set(DeviceForm.desktop, AppLayout.airclone);
+    await layouts.set(DeviceForm.desktop, AppLayout.linux);
     await shell.settle();
-    expect(find.byType(ClassicShell), findsOneWidget);
-    expect(shell.win.enabled, isFalse);
+    expect(find.byType(LinuxShell), findsOneWidget);
     expect(shell.state(0).tabs.map((x) => x.label), ['Photos', 'box']);
     expect(shell.state(1).tabs.map((x) => x.label), contains('box'));
     expect(shell.state(0).viewMode, ViewMode.list, reason: 'its own view');
@@ -572,8 +571,8 @@ void main() {
 
     _test('one choice: the looks in their order', (t) async {
       final shell = await pump(t, const {'skin': 'airclone'});
-      // The old design only because they have it.
-      expect(offered(t), [...styles, 'Airclone']);
+      // A retired skin key does not add an old-look row.
+      expect(offered(t), styles);
       expect(find.text('Skin'), findsNothing);
       // Nothing is being tested here, so there is nothing to switch on.
       expect(forUnfinished, findsNothing);
@@ -584,8 +583,26 @@ void main() {
       expect(find.byType(ExplorerShell), findsOneWidget);
       final p = await SharedPreferences.getInstance();
       expect(p.getString('layout_desktop'), 'explorer');
-      // For the Airclone layout, and for older versions.
+      // The old stored skin key is left as it was.
       expect(p.getString('skin'), 'airclone');
+    });
+
+    _test('picking the look already in use stores it', (t) async {
+      final shell = await pump(t, const {});
+      await shell.click(picker);
+      await shell.choose(windows);
+      final p = await SharedPreferences.getInstance();
+      expect(storedIn(p), const {'layout_desktop': 'explorer'});
+    });
+
+    _test('picking the fallback keeps a newer stored layout', (t) async {
+      const prefs = {'layout_desktop': 'later'};
+      final shell = await pump(t, prefs);
+      await shell.click(picker);
+      await shell.choose(windows);
+      final p = await SharedPreferences.getInstance();
+      expect(storedIn(p), prefs);
+      expect(shell.chosen, AppLayout.explorer);
     });
 
     _test('layouts that are being tested come with the switch', (t) async {
@@ -605,8 +622,10 @@ void main() {
       );
       showSettingsDialog(t.element(find.byType(HomeScreen)));
       await shell.settle();
-      const finished = [...styles, 'Airclone'];
-      expect(offered(t), finished.skip(1));
+      const finished = styles;
+      // Windows Style is the fallback while its layout is hidden, so it still
+      // says what the window shows.
+      expect(offered(t), [...finished.skip(1), windows]);
       final row = find.ancestor(of: forUnfinished, matching: find.byType(Row));
       await t.tap(find.descendant(of: row, matching: find.byType(Switch)));
       await shell.settle();
@@ -628,13 +647,11 @@ void main() {
       expect(p.getString('layout_desktop'), 'linux');
     });
 
-    _test('what is no row is shown as it is, and opening changes nothing', (
-      t,
-    ) async {
+    _test('a legacy skin key is not a look of its own', (t) async {
       const prefs = {'skin': 'windows'};
       final shell = await pump(t, prefs);
-      expect(offered(t), [...styles, 'Airclone with Windows colors']);
-      expect(find.text('Airclone with Windows colors'), findsOneWidget);
+      expect(offered(t), styles);
+      expect(find.text(windows), findsOneWidget);
       final p = await SharedPreferences.getInstance();
       expect(storedIn(p), prefs);
       await shell.click(picker);
@@ -651,7 +668,7 @@ void main() {
           ProviderScope(
             overrides: [deviceFormProvider.overrideWith(() => _Form(form))],
             child: MaterialApp(
-              theme: AppTheme.build(Skin.airclone, Brightness.light),
+              theme: AppTheme.build(Skin.windows, Brightness.light),
               home: const Scaffold(body: LayoutSettingsSection()),
             ),
           ),
@@ -667,9 +684,7 @@ void main() {
     }
   });
 
-  _test('everything the classic layout can do has a place on screen', (
-    t,
-  ) async {
+  _test('everything the other styles can do has a place on screen', (t) async {
     // Tall, so that a long menu is all in sight.
     final shell = await _pump(
       t,

@@ -210,13 +210,11 @@ void main() {
       expect(shell.client.writes, isEmpty);
     }
 
-    // The Airclone design is not offered to who has left it.
-    AppLayout otherThan(AppLayout first) => AppLayout.values.firstWhere(
-      (l) => l != first && l != AppLayout.airclone,
-    );
+    AppLayout otherThan(AppLayout first) =>
+        AppLayout.values.firstWhere((l) => l != first);
     for (final first in AppLayout.values) {
       final other = otherThan(first);
-      for (final back in [false, if (first != AppLayout.airclone) true]) {
+      for (final back in [false, true]) {
         for (final size in const [Size(1600, 900), Size(560, 900)]) {
           _test('${first.name} to ${other.name}${back ? ' and back' : ''} in '
               'Settings, ${size.width.round()} wide', (t) async {

@@ -4,7 +4,17 @@ import '../state/display_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:flutter_zxing/scanner.dart'
+    show
+        BarcodeCapture,
+        BarcodeFormat,
+        BarcodeScanner,
+        CameraPermissionException,
+        CameraResolution,
+        ScanWindow,
+        ScannerController,
+        ScannerException,
+        ScannerStatus;
 
 import '../state/android_native.dart';
 import '../state/build_flavor.dart';
@@ -51,9 +61,29 @@ Future<void> showScanFromDesktopSheet(BuildContext context) => Navigator.of(
   context,
 ).push<void>(MaterialPageRoute(builder: (_) => const _ScanFromDesktopScreen()));
 
-/// A computer can't scan a QR (no camera / no camera plugin on desktop), so its
-/// "Import QR Config" explains that and points at the file-based flows instead.
-/// QR transfer is phone-camera only, by design.
+/// What to do instead, where "Import QR Config" has no scanner: Windows, Linux,
+/// the Mac App Store app, Android TV and the Web UI. A QR is only ever scanned
+/// live; no picture of one is read.
+///
+/// The Web UI has its own words: a browser cannot import a config file (the
+/// import first saves a backup on the computer that has the config).
+String qrCameraUnavailableText({required bool web, required bool tv}) {
+  if (web) {
+    return 'The Web UI can\'t scan a QR or import a config file. Add your '
+        'remotes here one at a time, or use "Import File Config" in the '
+        'Airclone app on the computer that runs this Web UI (with Docker, see '
+        'the Docker page of the guide). To send this config to a phone, use '
+        '"Export QR Config" and scan it with the phone\'s camera (its "Import '
+        'QR Config").';
+  }
+  return 'Airclone can\'t reach a camera on this device, so it can\'t scan a '
+      'QR. Use "Export File Config" on the other device, bring the file here '
+      'and use "Import File Config".'
+      '${tv ? ' A TV needs a file manager app for that, and many have none.' : ''}'
+      ' To send THIS device\'s config the other way, use "Export QR Config" '
+      'and scan it with a phone\'s camera (its "Import QR Config").';
+}
+
 Future<void> showQrCameraUnavailableDialog(BuildContext context) {
   final c = AircloneTheme.of(context);
   return showDialog<void>(
@@ -80,12 +110,10 @@ Future<void> showQrCameraUnavailableDialog(BuildContext context) {
       content: DialogBody(
         width: 420,
         child: Text(
-          'Airclone can\'t reach a camera on this device, so it can\'t scan a '
-          'QR live. It can still read one from a picture: use "Import File '
-          'Config" and choose "From QR image…", then pick a photo or screenshot '
-          'of the code. To send THIS device\'s config the other way, use '
-          '"Export QR Config" and scan it with a phone\'s camera (its "Import '
-          'QR Config").',
+          qrCameraUnavailableText(
+            web: HostPlatform.isWeb,
+            tv: androidIsTelevision,
+          ),
           style: TextStyle(color: c.textMuted, fontSize: 13, height: 1.4),
         ),
       ),
@@ -126,12 +154,16 @@ class _ScanFromDesktopScreenState
   /// collision rename before apply, exactly as the file-import wizard does.
   static final RegExp _validRemoteName = RegExp(r'^[A-Za-z0-9_.-]+$');
 
-  /// Only-scan-QRs, and ignore repeated reads of the same code. autoStart:false —
-  /// we drive start()/stop() ourselves so the camera is off on the code screen
-  /// and the permission prompt only appears when the user taps "Scan the QR".
-  final MobileScannerController _scanner = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.noDuplicates,
+  /// QR codes only, anywhere in the picture (the default is a window in the
+  /// middle), each code reported once while it stays in view. The camera runs
+  /// at full HD: a large config is a dense code. autoStart:false — we drive
+  /// start()/stop() ourselves so the camera is off on the code screen and the
+  /// permission prompt only appears when the user taps "Scan the QR". Nothing
+  /// here takes or keeps a picture.
+  final ScannerController _scanner = ScannerController(
+    formats: const {BarcodeFormat.qrCode},
+    scanWindow: const ScanWindow.full(),
+    resolution: CameraResolution.fullHd,
     autoStart: false,
   );
 
@@ -175,12 +207,35 @@ class _ScanFromDesktopScreenState
 
   bool _disposed = false;
 
+  /// Android's screen turned: see [_reopenCamera].
+  StreamSubscription<Object?>? _rotations;
+  Timer? _reopen;
+  AppLifecycleListener? _lifecycle;
+
+  /// Whether Android would ask for the camera again, asked once per refusal.
+  Future<bool>? _canAskAgain;
+
   ConfigTransferController get _ctrl =>
       ref.read(configTransferControllerProvider);
 
   @override
+  void initState() {
+    super.initState();
+    _rotations = androidDisplayRotations().listen((_) => _reopenSoon());
+    _lifecycle = AppLifecycleListener(onResume: _resumeCamera);
+    // However the camera is opened again (also by the scanner itself, on the
+    // way back from Settings), what Android would ask is asked anew.
+    _scanner.addListener(() {
+      if (_scanner.value.status == ScannerStatus.starting) _canAskAgain = null;
+    });
+  }
+
+  @override
   void dispose() {
     _disposed = true;
+    _lifecycle?.dispose();
+    _rotations?.cancel();
+    _reopen?.cancel();
     _scanner.dispose();
     _disposeRenames();
     super.dispose();
@@ -194,6 +249,44 @@ class _ScanFromDesktopScreenState
   }
 
   // --- Scan -----------------------------------------------------------------
+
+  /// The scanner closes its camera when the app is hidden and opens it again
+  /// when the app is shown. When Android replaces the Activity under a kept
+  /// engine, the app goes from "detached" straight to "resumed", "shown" is
+  /// never said and the preview stays black. So look again on "resumed".
+  void _resumeCamera() {
+    if (_disposed || _step != _Step.scanning) return;
+    if (_scanner.value.status == ScannerStatus.idle) {
+      unawaited(_scanner.start());
+    }
+  }
+
+  /// Several turns in a row open the camera once, after the last one.
+  void _reopenSoon() {
+    _reopen?.cancel();
+    _reopen = Timer(const Duration(milliseconds: 350), _reopenCamera);
+  }
+
+  /// Closes and opens the camera after the screen has turned: the Android camera
+  /// plugin can keep the rotation from before the turn, and then shows the
+  /// picture sideways or upside down until the camera is opened anew. What is
+  /// collected of a several-code set stays.
+  void _reopenCamera() {
+    if (_disposed || _step != _Step.scanning) return;
+    switch (_scanner.value.status) {
+      case ScannerStatus.running:
+        // Both at once: the scanner opens only after it has closed, and no
+        // moment is left in which the app could go to the background between.
+        unawaited(_scanner.stop());
+        unawaited(_scanner.start());
+      case ScannerStatus.starting:
+        // Opening, perhaps with the rotation from before: look again.
+        _reopenSoon();
+      default:
+        // Closed (in the background) or failed: nothing to turn.
+        break;
+    }
+  }
 
   /// Arm and open the camera: clear any partial chunk collection, re-arm the
   /// one-shot guard, and start the scanner. The permission prompt (Android
@@ -218,8 +311,8 @@ class _ScanFromDesktopScreenState
     if (_handledScan) return;
     String? raw;
     for (final b in capture.barcodes) {
-      if (b.rawValue != null && b.rawValue!.isNotEmpty) {
-        raw = b.rawValue;
+      if (b.text.isNotEmpty) {
+        raw = b.text;
         break;
       }
     }
@@ -601,58 +694,85 @@ class _ScanFromDesktopScreenState
   Widget _scanView(AircloneColors c) => Column(
     children: [
       Expanded(
-        child: MobileScanner(
+        // No template, so only the preview: none of the package's own buttons,
+        // result sheet or "read a picture".
+        child: BarcodeScanner(
           controller: _scanner,
           onDetect: _onDetect,
+          // Black while the camera opens.
+          placeholderBuilder: (context) =>
+              const ColoredBox(color: Colors.black),
           // Camera unavailable / permission denied: a clear message, never a
-          // crash. The permission is requested in-flow by mobile_scanner the
-          // first time the camera starts (never at launch).
+          // crash. The permission is requested in-flow by the camera plugin
+          // the first time the camera starts (never at launch).
           errorBuilder: (context, error) => _cameraError(c, error),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.all(Space.x4),
-        child: _chunkTotal > 0
-            // Multi-QR in progress: show how many chunks are still to scan.
-            ? Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(Radii.sm),
-                    child: LinearProgressIndicator(
-                      value: _chunks.length / _chunkTotal,
-                      minHeight: 4,
-                      backgroundColor: c.surfaceSunken,
-                    ),
-                  ),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Scanned ${_chunks.length} of $_chunkTotal codes — keep '
-                    'pointing at the rest (any order).',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: c.text, fontSize: 13),
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Icon(Icons.qr_code_scanner, size: 24, color: c.primary),
-                  const SizedBox(height: Space.x2),
-                  Text(
-                    'Point the camera at the QR your computer is showing '
-                    '(Export QR Config). It opens automatically.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: c.textMuted, fontSize: 13),
-                  ),
-                ],
-              ),
+      // Not under a camera error: there is nothing to point then.
+      ValueListenableBuilder(
+        valueListenable: _scanner,
+        builder: (context, state, _) => state.status == ScannerStatus.error
+            ? const SizedBox.shrink()
+            : _scanHint(c),
       ),
     ],
   );
 
-  Widget _cameraError(AircloneColors c, MobileScannerException error) {
-    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+  Widget _scanHint(AircloneColors c) => Padding(
+    padding: const EdgeInsets.all(Space.x4),
+    child: _chunkTotal > 0
+        // Multi-QR in progress: show how many chunks are still to scan.
+        ? Column(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.sm),
+                child: LinearProgressIndicator(
+                  value: _chunks.length / _chunkTotal,
+                  minHeight: 4,
+                  backgroundColor: c.surfaceSunken,
+                ),
+              ),
+              const SizedBox(height: Space.x2),
+              Text(
+                'Scanned ${_chunks.length} of $_chunkTotal codes — keep '
+                'pointing at the rest (any order).',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.text, fontSize: 13),
+              ),
+            ],
+          )
+        : Column(
+            children: [
+              Icon(Icons.qr_code_scanner, size: 24, color: c.primary),
+              const SizedBox(height: Space.x2),
+              Text(
+                'Point the camera at the QR your computer is showing '
+                '(Export QR Config). It opens automatically.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
+            ],
+          ),
+  );
+
+  Widget _cameraError(AircloneColors c, ScannerException error) {
+    final denied = error is CameraPermissionException;
+    if (!denied) return _cameraErrorText(c, denied: false, canAsk: false);
+    return FutureBuilder<bool>(
+      future: _canAskAgain ??= androidCanAskForCamera(),
+      builder: (context, asked) =>
+          _cameraErrorText(c, denied: true, canAsk: asked.data ?? false),
+    );
+  }
+
+  Widget _cameraErrorText(
+    AircloneColors c, {
+    required bool denied,
+    required bool canAsk,
+  }) {
     return Center(
-      child: Padding(
+      // Scrolls: a phone held sideways leaves little height.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Space.x5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -669,7 +789,10 @@ class _ScanFromDesktopScreenState
             ),
             const SizedBox(height: Space.x2),
             Text(
-              denied
+              canAsk
+                  ? 'Airclone needs the camera to scan the QR code. Try again '
+                        'and allow it, or use "Import File Config" instead.'
+                  : denied
                   ? 'Airclone needs the camera to scan the QR code. Turn it on '
                         'in the device Settings → Apps → Airclone → Permissions, '
                         'then come back — or use "Import File Config" instead.'
@@ -678,6 +801,14 @@ class _ScanFromDesktopScreenState
               textAlign: TextAlign.center,
               style: TextStyle(color: c.textMuted, fontSize: 13),
             ),
+            if (canAsk) ...[
+              const SizedBox(height: Space.x4),
+              FilledButton.icon(
+                onPressed: () => unawaited(_scanner.start()),
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: const Text('Try again'),
+              ),
+            ],
           ],
         ),
       ),
@@ -973,7 +1104,8 @@ class _ScanFromDesktopScreenState
   Widget _reportView(AircloneColors c) {
     final report = _report;
     final ok = report?.allOk ?? true;
-    return Padding(
+    // Scrolls: a large import has more rows than a phone is high.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(Space.x5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

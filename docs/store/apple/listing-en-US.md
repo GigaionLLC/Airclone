@@ -95,6 +95,7 @@ You pick a style the first time you open Airclone. You can change it any time in
 • Windows Style: tabs at the top, a row of buttons below them, and your folders and clouds on the left.
 • Linux Style: one slim bar with the path in the middle, and little else in the way.
 Each one has a light and a dark version.
+The older Airclone look is gone. If you used it, Airclone opens in Windows Style; nothing else in your settings changes.
 
 WHAT YOU CAN DO
 • See two folders at once. Press Split, and they stand side by side in one window.
@@ -120,7 +121,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 ABOUT THIS VERSION
 This is the Mac App Store edition, which runs inside Apple's App Sandbox. Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available here, because the sandbox does not allow what they need.
@@ -207,22 +208,28 @@ The first time it opens, the app asks which look to use. Press "Use this look"; 
 
 On guideline 5.2.5: one of the looks to choose from is called "macOS Style". It has a side bar and shows folders side by side in columns. The window keeps its normal title bar with the name Airclone, and the app's icon and name are also at the top of the side bar. It is not the default; the user has to choose it. None of its icons or artwork are Apple's: they are our own, apart from a few open source ones and the logos of cloud services. The app's own name and icon stay in the menu bar and the Dock, and the app does not claim to be made by, or connected with, Apple.
 
-To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — a sandboxed build seeds no folders of its own, because under the sandbox the home directory is redirected into the app's container and a seeded entry would point somewhere that is not the user's folder. To grant access to any folder through the standard macOS panel, open the "New" menu and choose "Add a folder to the navigation pane…" (in macOS Style, which has no "New" menu: choose "Add a folder…" in the side bar, under Favorites). Then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
+To try it without configuring a real cloud account: no folder of the Mac is listed at first, which is deliberate — the App Sandbox redirects the home directory into the app's container, so a seeded folder would not be the user's. To grant access to any folder through the standard macOS panel, open the "New" menu and choose "Add a folder to the navigation pane…" (in macOS Style, which has no "New" menu: choose "Add a folder…" in the side bar, under Favorites). Then browse, copy and move files within it — this exercises the same transfer engine used for cloud remotes.
 
 To try a cloud remote, open the "New" menu and choose "Add a remote…" (in macOS Style: "Add a remote…" in the side bar, under Cloud), and pick any provider.
 
-NEW IN 1.4.2
-- iCloud: spaces around the Apple ID are removed and an e-mail Apple ID is in lower case.
-- The keyboard no longer changes a password while it is shown.
-- A clear message when Apple refuses an iCloud sign-in. Apple can refuse a correct password too.
-- The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
+NEW IN 1.5.0
+- "Keep file details (metadata)" in Transfer options, off by default, with "Use this choice for new tasks".
+- The Web UI (Settings, Remote access) can export the config, as a file or a QR code.
+- Backups and "Keep replaced files" keep every replaced version, dated.
+- "Clean up old versions": 500 at a time, a Stop button, and a "Delete these too" box.
+- "Edit" on a saved task keeps its folders and says "Save".
+- "Copy / Move / Sync selection…" works with single files.
+- Settings, Engine: choose one of four included rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
+- Very large S3 folders load in parts.
 
-On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The rclone engine is statically bundled and runs in-process, which is why mounting a cloud as a disk and archive create/extract are absent from this edition.
+The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
-On the com.apple.security.network.server entitlement (guideline 2.4.5): it is used for an internal loopback bridge, for signing in to a cloud, and for one optional feature. The bridge: the embedded rclone library exposes a JSON-RPC interface and cannot hand raw file bytes to the app, so image previews, thumbnails, video and audio playback and the PDF viewer stream through a small HTTP endpoint inside the app's own process. It binds InternetAddress.loopbackIPv4 on an ephemeral port, is bound to 127.0.0.1 only, and each request carries a per-session Authorization token. App Sandbox requires this entitlement to call listen() at all, loopback included. rclone's own "serve" feature, which does expose a real network server, is deliberately disabled in this build and unreachable by the user. Signing in: while the user signs in to a provider in the browser, the engine listens on 127.0.0.1:53682 for the provider's redirect, and stops afterwards. The optional feature is the Web UI (Settings, Remote access): off by default, it lets the user open their own Airclone in a browser, with a password. It listens on this Mac only unless the user chooses to allow other devices on their network.
+On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. Four versions of the rclone engine are compiled into the app and run in-process; the user's choice selects one, and nothing is downloaded or executed. Older ones have known security holes, so Airclone warns first. Mounting a cloud as a disk and archive create/extract are absent from this edition.
+
+On the com.apple.security.network.server entitlement (guideline 2.4.5): it is used for an internal loopback bridge, for signing in to a cloud, and for one optional feature. The bridge: the embedded rclone library exposes a JSON-RPC interface and cannot hand raw file bytes to the app, so image previews, media playback and the PDF viewer stream through a small HTTP endpoint inside the app's own process. It binds 127.0.0.1 on an ephemeral port, and each request carries a per-session Authorization token. App Sandbox requires this entitlement to call listen() at all, loopback included. rclone's own "serve" feature, a real network server, is deliberately disabled in this build and unreachable. Signing in: while the user signs in to a provider in the browser, the engine listens on 127.0.0.1:53682 for the provider's redirect, and stops afterwards. The optional feature is the Web UI (Settings, Remote access), off by default: it lets the user open Airclone in a browser with a password, on this Mac only unless they allow other devices on their network.
 ```
 
-**NEW IN 1.4.2 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
+**NEW IN 1.5.0 is there because guideline 2.3.1(a) asks for it:** every new feature, by name, in
 these notes. Write that paragraph anew for each version, or take it out; `tool/test_store_pages.py`
 refuses an old one. `asc-version.yml` with `notes` sends these notes.
 

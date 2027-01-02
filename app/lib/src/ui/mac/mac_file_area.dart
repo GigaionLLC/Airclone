@@ -27,7 +27,7 @@ import '../../state/list_navigation.dart';
 import '../../state/remote_features.dart';
 import '../../state/thumbnail_prefs.dart';
 import '../../state/type_to_find.dart';
-import '../browser_pane.dart' show buildThumbRequest;
+import '../thumb_request.dart' show buildThumbRequest;
 import '../browser_transfer_actions.dart';
 import '../column_header.dart' show SortKey;
 import '../commands/app_commands.dart';
@@ -44,6 +44,8 @@ import '../layout_kit/press_gate.dart';
 import '../layout_kit/rename_field.dart';
 import '../layout_kit/text_size.dart';
 import '../layout_kit/touch.dart';
+import '../big_folder_notice.dart';
+import '../big_folder_scroll.dart';
 import '../listing_notices.dart';
 import '../media_gallery.dart';
 import '../native_drag.dart';
@@ -476,7 +478,7 @@ class _MacFileAreaState extends ConsumerState<MacFileArea> {
       return MacColumns(pane: _pane);
     }
     _readRows(s);
-    return _whole(s, view);
+    return BigFolderScroll(pane: _pane, child: _whole(s, view));
   }
 }
 

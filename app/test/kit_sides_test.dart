@@ -64,6 +64,9 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     container.read(singlePaneProvider.notifier).state = !split;
+    await container
+        .read(paneSplitOrientationProvider.notifier)
+        .set(orientation);
     if (ratio != null) {
       await container.read(paneSplitRatioProvider.notifier).set(ratio);
     }
@@ -87,7 +90,6 @@ void main() {
                   link: const TextStyle(),
                   dropLabel: (KitDropTarget _) => const SizedBox(),
                 ),
-                orientation: orientation,
                 noted: false,
                 head: (_, pane, {onShow}) => GestureDetector(
                   onTap: onShow,

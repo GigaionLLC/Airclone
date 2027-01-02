@@ -559,7 +559,15 @@ class _MacColumnsState extends ConsumerState<MacColumns> {
             final (to, path) = _uploadTo;
             final w = _window;
             return (
-              paths: (paths) => uploadLocal(w.context, w.ref, paths, to, path),
+              paths: (paths) => uploadLocal(
+                w.context,
+                w.ref,
+                paths,
+                to,
+                path,
+                destinationPartial:
+                    _state.isBigFolderIncomplete && path == _state.path,
+              ),
               data: (file) =>
                   uploadDroppedBytes(w.context, w.ref, file, to, path),
             );

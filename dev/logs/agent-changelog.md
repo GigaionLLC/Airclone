@@ -13,6 +13,476 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-01 02:07] - Final 1.5.0 preflight corrections
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/pubspec.yaml`, `dev/fdroid/com.gigaionllc.airclone.yml`, `tool/test_fdroid_recipe.py`, `fastlane/metadata/android/en-US/changelogs/{1189,2189,4189}.txt`
+- `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `dev/releases/v1.5.0.md`, `website/site.json`, `docs/guide/README.md`, `dev/archive-plans/keep-file-details-plan.md`
+- `tool/flathub_recipe.py`, `tool/test_flathub_recipe.py`
+
+**Database/API Changes:** none
+
+**Summary:** Build number 189 across pubspec, F-Droid recipe, recipe test and changelog filenames; MetaInfo date 2027-01-01; release-note sizes with "about" and the Settings live theme and quick S3 folder delete notes; engine-versions chapter placed in site.json and the guide index; owner name removed from the archived plan; `flathub_recipe.py renew` now updates the Flatpak pin header comment.
+
+## [2026-12-31 02:12] - Merge release/v1.5.0 (833f1edc) into lane/old-look-words
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- Merged `833f1edc` (large S3 folders): S3 paging/state/UI files and tests; resolved conflicts in `app/lib/src/ui/{big_folder_notice,commands/file_actions,home_screen}.dart`
+- Ported deleted-file changes into present styles: `app/lib/src/ui/media_view.dart`, `app/lib/src/ui/big_folder_notice.dart`; kept `browser_pane.dart` and `shell/status_bar.dart` deleted
+- Tests: `app/test/big_folder_paging_test.dart` (style paths), new `app/test/big_folder_styles_test.dart`
+- Texts: `dev/releases/v1.5.0.md`, `docs/guide/{browsing,platforms}.md`, store release notes; `docs/store/store-release-notes*.txt`
+
+**Database/API Changes:** none
+
+**Summary:** All S3 behaviour from the release branch is present in Windows, macOS and Linux Style on desktop, phone/tablet and TV: the notice bar and controls, partial counts, loaded-only sort/search/select-all wording, drop/rename/new-folder/paste guards and the three guards ported from deleted `browser_pane.dart` to `media_view.dart`. `big_folder_notice.dart` uses `AircloneTheme.of(context)` (no `AircloneColors.light` fallback), 48px Android touch targets and screen-reader names. Store notes still carry both large S3 folders and old look, each under 500 bytes; the old-look notice wording now says the notice is in the file area. Note: the one-time page still suggests Windows Style on every system (`suggestLook`), so the release note says that instead of the requested "style of your system".
+
+## [2026-12-31 01:37] - Old-look wording removed; public texts state the three styles
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `README.md`, `website/index.html`, `dev/releases/v1.5.0.md`, `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`
+- `docs/guide/{README,getting-started,platforms}.md`, `wiki/core/20-explorer-design.md`
+- `docs/store/store-release-notes{,-ios,-mac,-windows}.txt`, `docs/store/{play,windows,apple}/listing*.md`
+- `fastlane/metadata/android/en-US/{full_description.txt,changelogs/1188.txt,changelogs/2188.txt,changelogs/4188.txt}`
+- Comments and test names in `app/lib/src/{state,ui}/…`, `app/test/…` (including rename `classic_and_mac_targets_test.dart` to `windows_and_mac_targets_test.dart`)
+
+**Database/API Changes:** none
+
+**Summary:** All public texts now say the older Airclone look is gone, Airclone looks like Windows, macOS or Linux (Windows and Linux on iPhone/iPad), and old-look users open in Windows Style with nothing else in their settings changed; old release notes, changelogs and history were left untouched. Code comments and test names no longer call the removed layout "Airclone design/layout/style" or "classic". The picture audit is recorded in the lane's `task/pictures-todo.md`: 14 raw captures in `docs/store/play/{phone,tablet-10in}` still show the old look; all other picture sets checked are current. Note: code at this commit migrates old-look users to Windows Style on every system (not the system's own style); no code was changed by this text task.
+
+## [2026-12-31 00:38] - Texts for the four rclone versions and very large S3 folders
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `README.md`, `dev/releases/v1.5.0.md`, `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `website/index.html`
+- `docs/guide/README.md`, `engine-versions.md`, `platforms.md`, `getting-started.md`, `installing.md`, `browsing.md`
+- `docs/store/store-release-notes.txt`, `-ios.txt`, `-mac.txt`, `-windows.txt`, `store-release-notes.md`
+- `docs/store/play/listing-en-US.md`, `docs/store/windows/listing-en-US.md`, `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`
+- `fastlane/metadata/android/en-US/full_description.txt`, `changelogs/1188.txt`, `2188.txt`, `4188.txt`
+- `dev/windows-signing-and-store.md`, `dev/fdroid/com.gigaionllc.airclone.yml`
+
+**Database/API Changes:** none
+
+**Summary:** Every user and store text now says every build offers the current rclone version and three earlier series, with Google Play's older engines downloaded on demand when chosen, restart on iPhone/iPad/Mac App Store, beta only in direct desktop downloads, and measured package sizes; Flathub/Flatpak has the choice and old no-choice lines are gone. Very large S3 folders are described as S3-only paged loading (first 5,000, +5,000, up to 100,000, Stop, Name starts with) with sorting, search and Select all covering only loaded files until complete. Play common notes avoid claiming all four are installed; Microsoft tester notes and F-Droid metadata say all engine versions ship inside and no program code is downloaded, with F-Droid built from source.
+
+## [2026-12-31 00:26] - F-Droid recipe builds all four rclone engines and checks them against the pins
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/fdroid/com.gigaionllc.airclone.yml` (new), `tool/fdroid_recipe.py` (new), `tool/test_fdroid_recipe.py` (new), `tool/test_packaging.py`, `.github/workflows/ci.yml`
+- `README.md`, `dev/README.md`, `docs/guide/engine-versions.md`, `docs/guide/platforms.md`, `dev/releases/v1.5.0.md`
+- `app/lib/src/state/build_flavor.dart`, `app/lib/src/rclone/android_engine_source.dart`, `app/android/app/build.gradle.kts`, `app/test/release_lanes_test.dart`
+- `fastlane/metadata/android/en-US/changelogs/1188.txt`, `2188.txt`, `4188.txt`
+
+**Database/API Changes:** none
+
+**Summary:** The F-Droid recipe now builds all four rclone versions from source per ABI with one Go 1.27.5 pin and passes `AIRCLONE_OLDER_ENGINES=true`, so Settings offers the same engine switch as the direct APK with no runtime download; `tool/fdroid_recipe.py check` fails on drift from `dev/rclone-versions.json` or `app/pubspec.yaml`, and the checks run in CI. The arm64-v8a 1.5.0 build (versionCode 2188) passed `fdroid lint` and `fdroid scanner` in `fdroidserver:buildserver-trixie` under a 12 GB memory limit (26 min 40 s, APK 133,251,377 bytes, all four engines report v1.76.1/v1.75.2/v1.74.4/v1.73.5, no Play/GMS/ML Kit classes); the other two ABIs were not rebuilt with four engines. The bundled older engines' advisories and possible `KnownVulnerabilities` are documented in the draft recipe notes.
+
+## [2026-12-30 23:05] - Apple engine proof numbers recorded
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/apple-engines/README.md` (new), `dev/README.md`, `wiki/core/08-core-architecture.md`, `docs/guide/engine-versions.md`
+
+**Database/API Changes:** none
+
+**Summary:** The passed Apple proof (run 52840983838, commit 2237d226) is written down per version: five Mac App Store starts took 5.06-6.18 s and added 42-46 MB RSS (mean 43.2 MB; current-only copy 5.58 s and +49 MB); five iPhone simulator starts took 0.23-0.34 s, and simulator memory is labelled as not comparable with a phone. The unsigned iPhone/iPad IPA grew by 66,342,471 bytes (114,976,211 vs 48,633,740 bytes), cross-checked against the three older engine binaries' gzip sizes; the Mac app is 159.0 MB larger zipped.
+
+## [2026-12-30 22:05] - Background engine starts on iOS do not leave false start markers
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/state/engine_controller.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/src/state/android_work_entrypoint.dart`
+- `app/test/engine_choice_library_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** A background task start (iOS BGProcessingTask / Android WorkManager) now writes its start-attempt marker only after the engine has really opened, and does not count or clear another start's leftover markers; foreground starts keep the pre-open marker. Opening the engine adds 41-45 MB RSS per version on the Mac proof (mean 42.6 MB), 1-2 MB apart across versions.
+
+## [2026-12-30 21:37] - Apple builds choose one of four rclone versions; older engines packaged for the Mac App Store
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/src/rclone/bundled_engine_source.dart`, `engine_version_source.dart`, `app/test/bundled_engine_source_test.dart`
+- `dev/macos/check-engines.sh` (new), `.github/workflows/mas-release.yml`, `mas-verify.yml`, `release.yml`
+- `docs/store/apple/listing-en-US.md`, `listing-ios-en-US.md`, `docs/store/store-release-notes-mac.txt`, `-ios.txt`
+- `docs/guide/engine-versions.md`, `platforms.md`, `getting-started.md`, `wiki/core/08-core-architecture.md`
+
+**Database/API Changes:** none
+
+**Summary:** The Mac App Store, iPhone and iPad builds list the pinned current and three older engine libraries as `BundledEngineSource.libraries` with no byte hash: the list is compiled into the signed app, Apple re-signs the frameworks on upload, and the system signature plus the version reported at start replace the hash. MAS release builds, copies and signs the older dylibs and copies dSYMs into the archive; verification checks all four libraries and exports; release notes, review notes and guide pages name the included versions and their warning.
+
+## [2026-12-30 12:00] - Old Airclone layout removed; three styles remain
+
+**Agent:** OpenCode
+
+**Files Modified:**
+- `app/lib/src/ui/` — old-look shell, pane, row, tab, mobile and tree widgets deleted; Linux Style's photos-by-date view moved to `media_view.dart` with `thumb_request.dart`; shared split, menu, command and start-page pieces kept in the three styles and `layout_kit/`.
+- `app/lib/src/state/{app_layout,look_intro,pane_layout,split_sides}.dart`, `app/lib/src/ui/{home_screen,look_intro,look_intro_preview,popout_image_app}.dart`, `app/lib/src/ui/theme/`, command tables, tests, `docs/guide/`, `wiki/`, `dev/releases/v1.5.0.md`.
+- Old store and guide captures are listed in the task results; no new store pictures were made.
+
+**Database/API Changes:** Stored `layout_<form>=airclone` is rewritten to `explorer` at start, old `airclone_*` session keys are copied to `explorer_*` where absent, and `look_intro_old_gone_<form>` keeps the one-time old-look question open until answered or closed.
+
+**Summary:** Windows Style, macOS Style and Linux Style are the only styles; Windows Style is the default and fallback on every system, and old-look users get one page saying the older Airclone look is gone. Stored preferences migrate without losing tabs, folders, sort, views or sizes. Split orientation (Adaptive / Side by side / Stacked) works in all three styles through the shared split command tables and `KitSides`; start-page search filters in all styles and Recent is opt-in under Settings → Advanced and reachable from every style. The old Airclone skin and its tokens/chrome are deleted; each style wears its own skin, default themes use Windows, and the pop-out image window follows the chosen style or Windows. Guide, wiki, README references and the v1.5.0 note describe the three styles.
+
+## [2026-12-30 11:00] - Older engine: two-way sync says it is off before a first sync
+**Agent:** Claude Code (Claude Sonnet 5.6)
+**Files Modified:**
+- `app/lib/src/ui/two_way_off_dialog.dart` (new), `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_here_action.dart`, `commands/file_actions.dart`
+- `app/test/two_way_off_dialog_test.dart`
+**Database/API Changes:** None
+**Summary:** With rclone before 1.76.1, a two-way run started by hand now says that two-way sync is off before any first-sync window, the transfer window says it when Two-way is chosen, and a dry run stays possible.
+
+## [2026-12-30 09:40] - Clean up leaves names without a time; Edit says Save
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `backup_prune.dart`, `backup_actions.dart`, `transfer_options_dialog.dart`, `tasks_panel.dart`, tests, `backup.md`, `scheduling.md`, `feat-backup.md`, release notes
+
+**Database/API Changes:** none
+
+**Summary:** A cleanup takes files without a time in their name only when ticked; making or editing a task says Save and Edit offers no dry run; the empty task list reads right on a phone.
+
+## [2026-12-30 08:45] - Saved tasks title with large text
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `tasks_panel.dart`
+
+**Database/API Changes:** none
+
+**Summary:** On a narrow phone with large text the list icon stays on the title's line when New task moves under it.
+
+## [2026-12-30 08:35] - Clean up takes the 500 oldest instead of refusing
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `backup_prune.dart`, `backup_actions.dart`, `feat-backup.md`, clean-up tests
+
+**Database/API Changes:** none
+
+**Summary:** Above 500 old versions a cleanup now deletes the oldest 500, says the total before the confirm, can be run again and stops between files; the age rule is judged over all versions.
+
+## [2026-12-30 08:10] - Edit on a saved task keeps the folders of the device
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `task_places.dart`, `from_to_picker.dart`, `tasks_panel.dart`, `edit_task_places_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Edit looked for a task's places among the remotes only, so a folder of the phone came up empty; both places are now filled in, shown with their saved names, and an unchanged save leaves the task as it was.
+
+## [2026-12-30 07:45] - First sync again reads plainly on a phone
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `bisync_confirm.dart`, `tasks_panel.dart`, `jobs_panel.dart`, `explorer_transfers_parts.dart`, `file_times.dart`, `task_row_narrow_test.dart`, `job_row_narrow_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Wording of the first sync window, task rows and size-only notes is plainer; a finished transfer and the Transfers header can be read on a narrow phone with large text.
+
+## [2026-12-30 07:40] - Copies kept by older versions keep their names
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `old_copies.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, three engine tests, `feat-backup.md`
+
+**Database/API Changes:** none
+
+**Summary:** A Sync with "Keep replaced files" leaves `name.replaced.ext` copies that are only in the destination alone, so it no longer renames them; a file of that pattern which is in the source is synced as before.
+
+## [2026-12-30 05:55] - The time step leaves no changed file looking unchanged
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `two_way_first_sync_again_engine_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Files written in the last 10 minutes are left alone, set files have their checksums asked for again (unconfirmed ones get the present time), and links are never followed.
+
+## [2026-12-30 05:10] - Every replaced version is kept, with its time
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `task_kind.dart`, `backup_retention.dart`, `transfer_options.dart`, `transfer_service.dart`, `sync_preview.dart`, `task_actions.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_preview_dialog.dart`, tests, `dev/releases/v1.5.0.md`, `wiki/features/feat-backup.md`
+
+**Database/API Changes:** none; new names are `name.replaced-YYYYMMDD-HHMMSSmmm.ext`
+
+**Summary:** The fixed `.replaced` suffix let each replacement overwrite the one before. Each attempt now has its own suffix, Sync leaves stamped names alone, and cleanup counts from the stamp.
+
+## [2026-12-30 05:00] - Fixes after review of the first sync again
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `task_runner.dart`, `tasks_controller.dart`, `tasks_panel.dart`, `two_way_first_sync_again_engine_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** none
+
+**Summary:** The kept folder's name is saved before anything is replaced, or the run is refused. The time step sets only the file time (no copy, so nothing can be overwritten), and Stop ends it before the task is free again. An old size-only task says so in its row and keeps what it replaces when made anew.
+
+## [2026-12-30 03:30] - Saved tasks row on a phone
+**Agent:** Claude Code (Claude Sonnet 5.6)
+**Files Modified:**
+- `app/lib/src/ui/tasks_panel.dart`
+- `app/test/task_row_narrow_test.dart`
+**Database/API Changes:** None
+**Summary:** Where a saved task's controls would squeeze its name and places, they now sit under the text, and on a short screen the notes under the list scroll with it.
+
+## [2026-12-30 00:40] - Android: files are compared by time or checksum, not by size alone
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `file_times.dart` (new), `engine_controller.dart`, `transfer_options.dart`, `transfer_service.dart`, `task_runner.dart`, `scheduler_controller.dart`, `headless_runner.dart`, `task_actions.dart`, `console_controller.dart`, `tasks_panel.dart`, `transfer_options_dialog.dart`, `sync_here_action.dart`, `file_actions.dart`, `http_rclone_client.dart`, tests
+
+**Database/API Changes:** saved tasks gain `baselineHasTimes`, `keptFolders`, `comparesContents` (absent = empty/false), and a run record may carry `notice`
+
+**Review fixes:** a new kept folder for every attempt; only the task's own folders are left out; a good Retry records the baseline; the result names the folders.
+
+**Summary:** `RCLONE_LOCAL_NO_SET_MODTIME` is set only where a probe of the storage fails. Two-way tasks baselined before must make their first sync again (bisync names its listings after the setting). Refusing storage: checksum compare, or a plain "size only" note; "Keep file details" left out. rclone's "xattrs not supported" line is a notice.
+
+## [2026-12-29 22:45] - A selected file in "Copy / Move / Sync selection…" is transferred as a file
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `transfer_service.dart`, `transfer_options.dart`, `transfer_options_dialog.dart`, `file_actions.dart`, `tasks_panel.dart`, `sync_here_action.dart`, `selected_file_transfer_engine_test.dart` (new), `transfer_options_dialog_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Since alpha.15 each selected file went to `sync/*` as a folder and failed. It now goes as its folder with filters that leave only that name (Sync runs as Copy). The "rclone cmd" tab shows commands made of the engine's paths.
+
+## [2026-12-29 23:30] - Choose the rclone engine version (current, three earlier series, beta)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `dev/rclone-versions.json` and `tool/engine_versions.py` (new), `engine_versions.dart`, `engine_version_source.dart`, `beta_engine.dart`, `engine_controller.dart`, `beta_engine_section.dart`, settings and home screens, headless, web UI and Assistant status, `server_links.dart`, `archive_service.dart`, `rclone_engine.dart`, their tests, the rclone bump and CI workflows, the guide (`engine-versions.md`, new) and the release note
+
+**Database/API Changes:** `engine-beta/choice.json` gains `series`; Assistant status gains `engine`
+
+**Summary:** Below 1.76.1 `OldEngineGuard`, in front of the engine, refuses two-way sync and whatever acts on a local link or on a folder that holds one. Of commands in rclone's words only reading ones run there; the look for links is limited to 30 s and ends at Stop; a scheduled two-way task waits and says why once. A program's hash is kept for one run of the app, for exactly that file (`program_hash.dart`). On Windows the guard also looks at links right below a drive, at `\\` in a path and past `\\\\?\\`; CI runs it there with junctions and rclone 1.75.2. The Android release job makes room on the runner's disk and gives Gradle 4 GB. A downloaded engine's bytes are checked against `program_sha256` before every start. Direct desktop downloads can run 1.75.2, 1.74.4 or 1.73.5, downloaded from downloads.rclone.org and checked against a SHA256 that is in the app, and go back to the current one when the chosen one does not work. Extracting is now off below 1.76.1. Links are recognised on older engines too: before 1.76, `operations/stat` without links says that a link is a file, not that there is nothing. `deliveredEngineSource()` is the seam for engines that are not downloaded (Android).
+
+## [2026-12-29 21:25] - Android: the engine says its version without `-DEV`
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `release.yml`, `ci.yml`, `dev/android/build-rclone.ps1`, `tool/check_engine_version.py` and its test (new)
+
+**Database/API Changes:** none (the engine's version, and so its User-Agent, lose `-DEV`)
+
+**Summary:** The Android builds did not set `fs.Version`, so rclone called itself `v1.76.1-DEV`. They do now, and the release checks the engine inside every APK and the AAB.
+
+## [2026-12-29 07:55] - Android: after a new Activity, the scanner gets its camera back and Back works
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `scan_from_desktop_sheet.dart`, `MainActivity.kt`, `scan_sheet_camera_test.dart`
+
+**Database/API Changes:** none
+
+**Summary:** Android replaces the Activity under a kept engine for changes the manifest does not handle (Bold text, for one). The app then goes from "detached" straight to "resumed", so the scanner, which restarts on "shown", kept a black preview; it now also looks on "resumed". Back left the app from the new Activity because Flutter says only once that it takes Back; `MainActivity` now passes that on.
+
+## [2026-12-29 05:45] - QR scanner: the screen-turn listener no longer outlives its Activity (Android)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `DisplayRotation.kt`, `MainActivity.kt`
+
+**Database/API Changes:** none
+
+**Summary:** With the engine kept across a new Activity, the old `DisplayListener` stayed registered and held the dead Activity (`setStreamHandler(null)` calls no `onCancel`). The stream is now built on the application context, registered once for each engine, and dropped when the engine is destroyed.
+
+## [2026-12-29 03:10] - QR scanner: the camera opens again after the screen turns (Android)
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/state/android_native.dart`, `DisplayRotation.kt` (new), `MainActivity.kt`, `app/test/scan_sheet_camera_test.dart`
+
+**Database/API Changes:** Event channel `airclone/display_rotation` (Android)
+
+**Summary:** `camera_android_camerax` 0.7.6+5 (the newest) reads the screen's rotation only when the motion sensor reports a change, which can be before the screen has turned; the preview then stays sideways or upside down until the sensor reports again (at once on a hand-held phone, not on an emulator or a device that lies still). The scanner now closes and opens its camera after a turn; scanned codes of a set stay. 1.4.2's scanner did not have this.
+
+## [2026-12-29 03:00] - QR scanner: try again after a refused camera, no scan hint under an error
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/state/android_native.dart`, `NativeChannel.kt`, `app/test/scan_sheet_camera_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** `airclone/native` method `canAskForCamera` (Android)
+
+**Summary:** After one refusal Android still asks, so the camera error offers Try again; refused for good, and on iPhone, it names Settings as before. "Point the camera..." no longer stands under a camera error.
+
+## [2026-12-29 01:30] - The QR scanner is tested on the simulator and on macOS
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/integration_test/qr_scanner_test.dart` (new), `dev/macos/check-camera-app.sh` (new), `.github/workflows/ios-verify.yml`, `.github/workflows/macos-runner.yml`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/test/scan_sheet_camera_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** CI runs pictures of exported QR codes through the scanner's own frame path on the native decoder, the screen without a camera, and a check of the built apps (camera only). The test found that the scanner's report of a large import did not scroll; it does now.
+
+## [2026-12-28 23:20] - The weekly CI run uses GitHub's Mac
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `.github/workflows/ci.yml`, `tool/test_release_engine.py`, `dev/ci-triage-playbook.md`
+
+**Database/API Changes:** None
+
+**Summary:** The weekly `schedule` run of `ci.yml` asked for our Mac runner, which does not take that event and takes nothing else while such a job waits. The line now names the events that get it; the guard test fails when a workflow with another trigger does not; the triage playbook says what to do when Mac jobs stay queued.
+
+## [2026-12-28 23:50] - Web UI: a move that would replace is refused
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/transfer_service.dart`, `app/lib/src/state/leftovers.dart`, `app/test/write_safety_test.dart`, `docs/guide/web-ui.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** A move that sets the old file aside needs the list of what was set aside, which a browser does not keep, so a browser now fails such a move before anything is touched. It never started before: `LeftoverStore` read `dart:io`'s `pid` while being made. That number is now read at first use, which also ends the home screen's `pageerror: Error`.
+
+## [2026-12-28 21:00] - --run-task no longer resyncs by itself
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/headless/headless_runner.dart`, `app/lib/src/state/tasks_controller.dart` (`recordRun` can be awaited), `app/lib/src/ui/tasks_panel.dart`, `app/test/headless_first_run_test.dart`, `docs/guide/scheduling.md`, `wiki/features/feat-scheduling.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** `--run-task` refuses a two-way task without a baseline (exit 1, a line in its history) instead of running `--resync` at every call, with the winner saved in the task (path1 unless changed), as it had since v0.3.3; a repeated refusal replaces itself in the history; the schedule editor says so when the closed-app box is ticked.
+
+## [2026-12-28 19:00] - A first two-way run is marked when it worked
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/task_runner.dart`, `app/lib/src/state/jobs_controller.dart`, `app/lib/src/state/transfer_service.dart`, `app/lib/src/ui/tasks_panel.dart`, `app/test/baseline_run_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** The watch that marks a two-way baseline made moved from the task row's widget to `startBaselineRun`: it no longer ends with the Tasks dialog, waits out a Stop that came too late (`JobsController.lookedInto`) and leaves a task alone whose folders changed meanwhile.
+
+## [2026-12-28 17:00] - A task's run ends when its job row does
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/scheduler_controller.dart`, `app/lib/src/state/jobs_controller.dart`, `app/lib/src/rclone/models/job.dart` (the unused `Job.settles` is gone), `app/test/run_end_test.dart`, `app/test/assistant_actions_test.dart`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None
+
+**Summary:** `recordRunOutcome` no longer asks the engine for `job/status`: it waits for the job row, so a two-way or dry run is not recorded, and `ended` not sent, while the row still says running (the assistant's activity log showed such a good run as failed); `JobsController.endOf` hands it the row as the attempt ended, so a Clear, Dismiss or Retry right after loses nothing; a test of `read_file` no longer counts bytes in socket buffers.
+
+## [2026-12-28 19:00] - QR gzip: the pure Dart encoder for the browser only
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/qr_gzip{,_io,_web}.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/offline_qr_dialog.dart`, `app/test/web_ui_config_test.dart`, `docs/guide/config-and-devices.md`
+
+**Database/API Changes:** None.
+
+**Summary:** Review: the pure Dart gzip on every platform packed 8 % worse than zlib on long tokens, so a config that fit 39 QR codes in 1.4.2 was refused. Computers and phones compress with `dart:io` again, chosen by conditional import; only the browser takes the pure Dart encoder, which tries a 32 KB and a 1 KB window and keeps the shorter. The same case then takes 39 codes there too. The "too large" message now names Export File Config.
+
+## [2026-12-28 17:30] - Web UI: a download's link is revoked; the QR gzip is tested for real
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/browser_download{,_io,_web}.dart` (new), `app/lib/src/state/in_browser.dart`, `app/lib/src/state/offline_qr.dart`, `app/test/web_ui_config_test.dart`, `app/pubspec.yaml` and `.lock` (`web`, already in the lock, is now a direct dependency)
+
+**Database/API Changes:** None.
+
+**Summary:** Review of the export repair. `XFile.saveTo` never revokes its `blob:` link, so an exported config stayed readable through it until the tab closed: the download is now its own code, which removes the link element at once and revokes the link after 40 s, or at once if the click fails. The QR payload builders take their compressor as a seam, so a test sees which one they use, and gzip is now the pure Dart encoder on every platform.
+
+## [2026-12-28 14:30] - Web UI: config export works, import is taken out
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/state/in_browser.dart` (new), `app/lib/src/state/offline_qr.dart`, `app/lib/src/ui/config_export_dialog.dart`, `app/lib/src/ui/settings_screen.dart`, `app/lib/src/ui/commands/app_commands.dart`, `app/lib/src/ui/add_remote/provider_picker.dart`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/test/web_ui_config_test.dart` (new), `app/test/qr_camera_policy_test.dart`, `docs/guide/{config-and-devices,docker,web-ui}.md`, `dev/releases/v1.5.0.md`
+
+**Database/API Changes:** None. No Web UI server, allowlist or content policy change.
+
+**Summary:** Seen in the real Web UI: QR export threw (`_newZLibDeflateFilter`), file export threw (`_Namespace`), import could not read the picked file (content policy), Remove all failed without a word. Export now works (gzip in Dart, the file as a browser download); import, restore and Remove all, which need a backup on the host, are no longer offered there.
+
+## [2026-12-28 14:00] - QR hint: no picture reading
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/config_import_dialog.dart` and `app/lib/src/state/remote_summary.dart` (comments), `app/test/qr_camera_policy_test.dart`, `docs/guide/platforms.md`
+
+**Database/API Changes:** None
+
+**Summary:** The dialog shown without a camera no longer offers reading a QR from a picture, which does not exist; it names the config file way, and says in the Web UI that neither file import nor QR export works there yet (a bug, not fixed here).
+
+## [2026-12-28 13:30] - v1.5.0: version, texts
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `packages/airclone_wire/lib/src/bridge/bridge_client.dart`, `packages/airclone_wire/lib/src/cli/runner.dart`, `dev/releases/v1.5.0.md` (new), `app/linux/packaging/com.gigaionllc.airclone.metainfo.xml`, `docs/store/store-release-notes.txt`, `docs/store/store-release-notes-ios.txt` (new), `docs/store/store-release-notes-mac.txt` (new), `docs/store/store-release-notes-windows.txt`, `docs/store/store-release-notes.md`, `docs/store/apple/listing-en-US.md`, `docs/store/apple/listing-ios-en-US.md`
+
+**Database/API Changes:** None
+
+**Summary:** Version 1.5.0+188 and wire 1.5.0, release note, MetaInfo release (date to be set on the release day), a What's new text per store and Apple review notes NEW IN 1.5.0 for Keep file details and the new QR scanner. Local only: nothing pushed or sent to a store.
+
+## [2026-12-28 07:45] - Keep file details in the transfer dialog
+
+**Agent:** DeepSeek V4.1 Flash 1214
+
+**Files Modified:** `app/lib/src/state/transfer_options.dart`, `app/lib/src/state/transfer_defaults.dart` (new), `app/lib/src/ui/transfer_options_dialog.dart`, `app/lib/src/ui/tasks_panel.dart`, `app/test/{transfer_options_build_test,transfer_options_dialog_test,keep_file_details_engine_test,webui_param_guards_test}.dart`, `docs/guide/transferring.md`, `docs/guide/platforms.md`, `wiki/core/07-state-context.md`, `dev/archive-plans/keep-file-details-plan.md`
+
+**Database/API Changes:** None
+
+**Summary:** `TransferOptions.keepFileDetails` (default false; old JSON reads false) sends `Metadata: true` in RC `_config` only when on, for `sync/copy`, `sync/move`, `sync/sync` and `sync/bisync`; the command preview shows `--metadata`. The transfer dialog offers `Keep file details (metadata)` for every mode with plain-worded help naming rclone's `--metadata` and `Use this choice for new tasks`, which saves the present state to SharedPreferences only on confirm (Cancel saves nothing; editing a task shows its own value). The remembered default loads once at app start (never awaited or fatal); a new window opens at once and Run/Dry run send the shown box value, a late load may still update an untouched open box, and once Run, Dry run, Cancel or back is pressed nothing changes; the window closes with its result before the write starts, so a slow or failed write cannot lose the transfer; a late read never overwrites a choice already made; remembered-default writes are chained so the newest choice is written last and a failed write does not block the next. The engine-wide flag still works when off because no `_config` key is sent.
+
+## [2026-12-28 06:30] - image_picker: an empty stand-in
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/image_picker/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/image_picker_stub_test.dart` (new), `app/test/no_microphone_test.dart`, `app/android/app/src/main/AndroidManifest.xml`, `wiki/core/10-external-integrations.md`, the copies' READMEs
+
+**Database/API Changes:** None
+
+**Summary:** `flutter_zxing`'s `image_picker` import is served by an empty package through `dependency_overrides`, so no `image_picker_*` platform part ships and the iPhone app holds no photo library code; the Android photo-picker service removal is gone with its cause.
+
+## [2026-12-28 05:20] - iPhone: no microphone code
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `packages/camera_avfoundation/` (new), `app/pubspec.yaml`, `app/pubspec.lock`, `app/test/no_microphone_test.dart` (new), `app/android/app/build.gradle.kts` (comment), `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** A copy of `camera_avfoundation` 0.11.1 without audio capture or the microphone permission replaces the published plugin through `dependency_overrides`; a test scans the iOS plugins and the copied camera packages for microphone code. Not compiled: no Mac.
+
+## [2026-12-28 04:15] - Web build without the scanner's ready-built files
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/tool/web_fonts.dart`, `app/lib/src/ui/mobile_action_sheets.dart`, `app/test/web_fonts_test.dart`, `app/test/qr_camera_policy_test.dart`
+
+**Database/API Changes:** None
+
+**Summary:** `web_fonts.dart fetch` removes `flutter_zxing`'s `.wasm` files from a web build and `check` refuses a copy that has them; the phone layout's "Import QR Config" goes through the same camera gate as the other ways in, so a narrow window on a computer or the Web UI no longer opens a scanner.
+
+## [2026-12-28 03:30] - QR scanner: zxing-cpp instead of Google's ML Kit
+
+**Agent:** Claude Code (Claude Sonnet 5.6)
+
+**Files Modified:** `app/pubspec.yaml`, `app/lib/src/ui/scan_from_desktop_sheet.dart`, `app/lib/src/ui/licenses.dart`, `app/assets/licenses/` (new), `app/android/app/src/main/AndroidManifest.xml`, `app/android/app/build.gradle.kts`, `packages/camera_desktop_macos/` (new), `app/test/`, `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** None
+
+**Summary:** The setup-QR scanner uses `flutter_zxing` 4.2.0 (zxing-cpp, built from source), so no ML Kit, Play services, Firebase or datatransport is in the Android build; macOS uses a trimmed, vendored `camera_desktop`. Not tried on a real phone or iPhone; the macOS part is not compiled.
+
 ## [2026-12-28 01:20] - v1.4.2: version, texts
 
 **Agent:** DeepSeek V4.1 Flash 1214
@@ -559,7 +1029,6 @@ then reports where the item ended up.
 
 **Summary:** Airclone checks names and the reported free space before unpacking, limits the amount rclone may write, and says what stayed when unpacking stopped.
 
-
 ## [2026-12-26 08:43] - Keep both when accents are written in different ways
 
 **Agent:** Codex (GPT-6)
@@ -569,7 +1038,6 @@ then reports where the item ended up.
 **Database/API Changes:** None
 
 **Summary:** File operations compare the canonical forms of names before writing and keep the original forms for paths. A conflicting paste offers Keep both, a conflicting rename is refused, and an archive with conflicting names is left packed.
-
 
 ## [2026-12-26 08:40] - Check the agreed destination again before replacing
 
@@ -581,7 +1049,6 @@ then reports where the item ended up.
 
 **Summary:** Replace records the old destination before asking and checks it again before the write. A changed, missing, or unreadable destination is refused, with a message to open the folder and try again.
 
-
 ## [2026-12-26 08:32] - Check file operations with replayable random trees
 
 **Agent:** Codex (GPT-6)
@@ -591,7 +1058,6 @@ then reports where the item ended up.
 **Database/API Changes:** None
 
 **Summary:** One hundred small cases exercise copy, move, rename, delete, and folder creation through the app services. The test checks the original bytes after each operation, including interrupted transfers. Replay it with the printed `AIRCLONE_SAFETY_SEED`.
-
 
 ## [2026-12-26 08:25] - Make hidden signs in names visible
 
@@ -605,7 +1071,6 @@ then reports where the item ended up.
 
 **Summary:** Names show a visible mark for hidden controls. Ordinary script and emoji joiners keep their shaping, and file operations and copied paths use the original name.
 
-
 ## [2026-12-26 05:40] - Links move again with rclone 1.76.1, and are not replaced unasked
 
 **Agent:** Claude Code (Claude Opus 5.6)
@@ -613,7 +1078,6 @@ then reports where the item ended up.
 **Files Modified:** new `app/lib/src/state/disk_links.dart`; `transfer_service.dart`, `file_ops.dart`, `set_aside.dart` and `archive_service.dart` next to it; `copy_links_test.dart`, `write_safety_test.dart`; the transfer guide and the file browser page.
 
 **Summary:** Since its security fixes in 1.76.1, rclone says of a link on a disk that there is nothing. Moving a link, and renaming one that leads to a file or nowhere, was refused, with a wrong reason. A file sent to the name of a link that the app had not shown replaced that link without a question. What the link leads to was never touched. Links are now moved and renamed as links, by a rename or not at all, and a link in the way counts as taken. The test that ends the engine in the middle of a move now waits for the middle and not for a time.
-
 
 ## [2026-12-26 09:00] - A wrong config password is asked for again
 
@@ -2926,7 +3390,6 @@ CI job-by-job rather than by run badge found a job that had been failing for fiv
    no default. Every call site now passes `with: { toolchain: stable }`, and Dependabot is told to
    leave that one alone, since it would resolve the pin backwards onto the tag.
 
-
 ## [2026-09-19] - Contributions become Gigaion's, and the actions beside our keys stop floating
 
 **Agent:** Claude Opus 5 - `main`
@@ -2965,7 +3428,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    required with no default, so the day someone moves the pin there, an unstated toolchain becomes
    an exit 1. The input says it out loud instead.
 
-
 ## [2026-09-19] - v0.13.8 sent to all three app stores
 
 **Agent:** Claude Opus 5 - `main`
@@ -2986,7 +3448,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    every store first (`asc-release` / `submit-msstore` / `publish-play` / `promote-play`). They read
    real state and write nothing.
 
-
 ## [2026-09-19] - v0.13.9: a remembered drive letter never survived a restart
 
 **Agent:** Claude Opus 5 - `main`
@@ -3004,7 +3465,6 @@ can merge, checked by our own script, and every third-party action is pinned to 
    it. The fix is the `TasksController.ready` pattern: writes wait for the load, and the one reader
    that acts on the answer re-checks once it lands. Check other build()-returns-empty stores with the
    same shape before trusting what they say in their first microtasks.
-
 
 ## [2026-09-15] - v0.13.8: a self-updater, and a crash that was never ours
 
@@ -3043,7 +3503,6 @@ Stores; issue #5 closed.
 
 **Still a person's job:** the release signing key (`dev/update/signing-key-setup.md`). Until it
 exists the updater refuses to install anything, which is the safe half of not having one.
-
 
 ## [2026-09-14] - v0.13.7: nobody could type on Linux, and how that was proved
 
@@ -3094,7 +3553,6 @@ update_trust, update_fetch), new `dev/linux/test-keyboard.sh` + `keycontrol_main
 on the reporter's box), mounting from a Flatpak with the host permission granted, and anything
 about mounting on macOS.
 
-
 ## [2026-09-13] - v0.13.6: mounting never worked on Linux, and the Flatpak can mount after all
 
 **Agent:** Claude Opus 5 - `main`
@@ -3137,7 +3595,6 @@ v0.13.4 shipped with no Linux downloads (see below); its and v0.13.5's notes now
 whether rclone unmounts it on exit - it checks `/proc/self/mountinfo` first, which may not see a host
 mount), the AppImage's spare `libGLESv2` on a machine that needs it, and anything about macOS mounting.
 
-
 ## [2026-09-12] - v0.13.2: two user-found bugs, and v0.13.2 to all three stores
 
 **Agent:** Claude Opus 5 - `main`
@@ -3170,7 +3627,6 @@ same as proving the RC accepts it over HTTP. The listing fix was re-verified by 
 **Also in this run:** issue #4 finished (preview operations reachable on every platform, not just a
 phone - they were absent entirely on iOS and in the Web UI), and
 `dev/plans/advanced-file-manager-research.md` written as RESEARCH ONLY.
-
 
 ## [2026-09-12] - v0.8.3 through v0.13.1: a browser, a security audit, and the disk you do not have
 
@@ -3229,7 +3685,6 @@ or the generic `key = value` rule mangles the header before it matches.
   that, which is the kind of thing you find out by seeing a build in testing you did not send.
 - `dev/plans/advanced-file-manager-research.md` is **research, not a task list** — bulk transfers,
   multi-user and federation, with the finding that transfers are already parallel and unbounded.
-
 
 ## [2026-09-09] - v0.8.0: backups, a scheduler you can find, and the runs nobody is watching
 
@@ -3471,7 +3926,6 @@ not the one that runs, and that tab is what people copy out and run by hand.
 release, which is what actually runs `flutter analyze` and `dart format --set-exit-if-changed`; the
 published v0.7.6 release carries all 11 artifacts.
 
-
 ## [2026-09-06] - 0.7.5 submitted to Apple from CI, and a documentation library brought back to the tree
 
 **Agent:** Claude Opus 5 - `main`
@@ -3520,7 +3974,6 @@ again and its diffs can be reviewed.
 
 **Verified:** 740 tests pass, `flutter analyze` clean, `dart format` clean, `check-docs.py` reports
 0 broken links across 114 docs.
-
 
 ## [2026-09-06] - v0.7.5, and the Apple release lanes stop minting a certificate per run
 

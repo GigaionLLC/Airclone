@@ -33,7 +33,9 @@ LDFLAGS_VERSION="-X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}"
 
 # Dummy module pinning the rclone version, kept out of the repo so the module
 # cache is reused across runs (mirrors the Windows/Android scripts).
-WORK="${HOME}/.airclone-librclone-desktop"
+# One directory per version: a shared go.mod keeps the newer dependencies when
+# an older rclone is asked for.
+WORK="${HOME}/.airclone-librclone-desktop/${RCLONE_VERSION}"
 mkdir -p "$WORK"
 pushd "$WORK" >/dev/null
 [ -f go.mod ] || go mod init rclone-librclone-build

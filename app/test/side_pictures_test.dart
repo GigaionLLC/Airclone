@@ -35,7 +35,6 @@ const _layouts = {
   AppLayout.explorer: Skin.windows,
   AppLayout.mac: Skin.macos,
   AppLayout.linux: Skin.gnome,
-  AppLayout.airclone: Skin.airclone,
 };
 const _clouds = [
   kBox,
@@ -266,14 +265,7 @@ void main() {
         await shot(t, 'tablet_1_finger_drags');
         await hand.cancel();
         await t.pumpAndSettle();
-        layout == AppLayout.airclone
-            ? await t.tap(
-                find.descendant(
-                  of: rig.row('Trips'),
-                  matching: find.byTooltip('Actions'),
-                ),
-              )
-            : await t.longPress(rig.row('Trips'));
+        await t.longPress(rig.row('Trips'));
         await t.pumpAndSettle();
         await shot(t, 'tablet_2_menu');
         expect(t.takeException(), isNull);
@@ -296,14 +288,7 @@ void main() {
         }
         await shot(t, 'phone_1_rest');
         final pin = find.text('Trips').hitTestable().first;
-        layout == AppLayout.airclone
-            ? await t.tap(
-                find.descendant(
-                  of: find.ancestor(of: pin, matching: find.byType(ListTile)),
-                  matching: find.byTooltip('Actions'),
-                ),
-              )
-            : await t.longPress(pin);
+        await t.longPress(pin);
         await t.pumpAndSettle();
         await shot(t, 'phone_2_menu');
         expect(t.takeException(), isNull);
@@ -311,7 +296,6 @@ void main() {
         await t.pump(const Duration(seconds: 5));
       }, variant: shellPlatform);
 
-      if (layout == AppLayout.airclone) continue;
       testWidgets('${layout.name} ${b.name} television', (t) async {
         final r = await TvRemote.start(
           t,

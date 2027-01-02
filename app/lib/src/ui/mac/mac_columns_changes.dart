@@ -144,7 +144,14 @@ extension _Changing on _MacColumnsState {
     final done = await runOrReport(
       _window.context,
       "Couldn't rename ${displayName(file.name)}",
-      () => ops.rename(remote, from, name, isDir: file.isDir, recordUndo: true),
+      () => ops.rename(
+        remote,
+        from,
+        name,
+        isDir: file.isDir,
+        recordUndo: true,
+        folderPartial: _state.isBigFolderIncomplete && folder == _state.path,
+      ),
     );
     // Also after a failure: what was in the way may not be on screen yet.
     done
@@ -280,6 +287,8 @@ extension _Changing on _MacColumnsState {
       destPath: target.path,
       type: target.moves ? JobType.move : JobType.copy,
       knownNames: _state.knownNamesIn(target.path),
+      destinationPartial:
+          _state.isBigFolderIncomplete && target.path == _state.path,
     );
     if (ran) await ctrl.reloadFolders([target.path], tab: tab);
   }

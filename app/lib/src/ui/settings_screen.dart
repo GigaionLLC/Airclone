@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:airclone_rc/airclone_rc.dart' show librcloneLibraryAvailable;
 import '../rclone/rclone_engine.dart';
+import '../rclone/engine_versions.dart';
 import '../rclone/rclone_version.dart';
 import '../state/advanced_mode.dart';
 import '../state/android_native.dart';
@@ -30,6 +30,7 @@ import '../state/engine_flags.dart';
 import '../state/engine_mode.dart';
 import '../state/external_config_backup.dart';
 import '../state/host_platform.dart';
+import '../state/in_browser.dart';
 import '../state/folder_sizes.dart';
 import '../state/ios_background.dart';
 import '../state/install_source.dart';
@@ -80,16 +81,64 @@ import 'look_intro.dart';
 import 'mount_panel.dart';
 
 /// Opens the app settings dialog (theme, engine path override, update check).
-Future<void> showSettingsDialog(BuildContext context) =>
-    showDialog(context: context, builder: (_) => const SettingsDialog());
+/// With [engine], scrolls to the Engine section.
+Future<void> showSettingsDialog(BuildContext context, {bool engine = false}) =>
+    showDialog(
+      context: context,
+      builder: (_) => SettingsDialog(focusEngine: engine),
+    );
+
+/// Closes the dialog on top (such as Add a cloud) and opens Settings at
+/// Engine.
+void openSettingsAtEngine(BuildContext context) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final host = navigator.context;
+  if (navigator.canPop()) navigator.pop();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (host.mounted) showSettingsDialog(host, engine: true);
+  });
+}
 
 /// Settings panel shown as a centered desktop dialog. Lives entirely off
 /// [settingsControllerProvider] plus the app-info providers.
-class SettingsDialog extends ConsumerWidget {
-  const SettingsDialog({super.key});
+class SettingsDialog extends ConsumerStatefulWidget {
+  const SettingsDialog({super.key, this.focusEngine = false});
+
+  /// Scroll to Settings > Engine when opened.
+  final bool focusEngine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends ConsumerState<SettingsDialog> {
+  final _engineKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusEngine) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealEngine());
+    }
+  }
+
+  Future<void> _revealEngine() async {
+    for (var i = 0; i < 4 && mounted; i++) {
+      final context = _engineKey.currentContext;
+      if (context != null && context.mounted) {
+        await Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 150),
+          alignment: 0.05,
+        );
+        return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
     return Dialog(
       backgroundColor: c.surfaceRaised,
@@ -101,10 +150,10 @@ class SettingsDialog extends ConsumerWidget {
           maxWidth: 480,
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
-        child: const SingleChildScrollView(
+        child: SingleChildScrollView(
           child: Padding(
-            padding: EdgeInsets.all(Space.x5),
-            child: SettingsContent(),
+            padding: const EdgeInsets.all(Space.x5),
+            child: SettingsContent(engineSectionKey: _engineKey),
           ),
         ),
       ),
@@ -117,11 +166,18 @@ class SettingsDialog extends ConsumerWidget {
 /// with a desktop window/engine (backdrop, rclone path override) hide
 /// themselves on mobile.
 class SettingsContent extends ConsumerWidget {
-  const SettingsContent({super.key, this.embedded = false});
+  const SettingsContent({
+    super.key,
+    this.embedded = false,
+    this.engineSectionKey,
+  });
 
   /// True when shown as a plain screen (phone Settings tab) rather than a
   /// dismissable dialog.
   final bool embedded;
+
+  /// Anchor for opening Settings at the Engine section.
+  final Key? engineSectionKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,6 +186,12 @@ class SettingsContent extends ConsumerWidget {
         HostPlatform.isWindows || HostPlatform.isMacOS || HostPlatform.isLinux;
     // Only an engine that Airclone starts itself takes them: not the one inside
     // the app (iOS, the Mac App Store), nor the host's, seen from a browser.
+    final engineChoice = ref.watch(engineChoiceAllowedProvider);
+    final libraryAvailable = ref.watch(inProcessLibraryAvailableProvider);
+    final showKindChoice = engineKindChoiceShownFor(
+      subprocessAllowed: subprocessAllowedHere,
+      libraryAvailable: libraryAvailable,
+    );
     final engineFlags =
         advanced && !HostPlatform.isWeb && subprocessAllowedHere;
     return Column(
@@ -210,22 +272,36 @@ class SettingsContent extends ConsumerWidget {
           const _GroupHeader('Assistant access'),
           const AssistantSection(),
         ],
-        if (desktop || engineFlags) ...[
+        // A phone has the version choice only where the build came with older
+        // engines, and it needs no Advanced mode.
+        if (desktop || engineFlags || engineChoice) ...[
           const SizedBox(height: Space.x5),
-          const _GroupHeader('Engine'),
-          if (desktop) ...[
-            _EngineModeSection(),
-            const SizedBox(height: Space.x4),
-            if (subprocessAllowedHere) ...[
-              _RclonePathSection(),
-              const SizedBox(height: Space.x4),
-            ],
-            _EngineVersionSection(),
-          ],
-          if (engineFlags) ...[
-            if (desktop) const SizedBox(height: Space.x4),
-            _EngineFlagsSection(),
-          ],
+          KeyedSubtree(
+            key: engineSectionKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _GroupHeader('Engine'),
+                if (desktop) ...[
+                  if (showKindChoice) ...[
+                    _EngineModeSection(),
+                    const SizedBox(height: Space.x4),
+                  ],
+                  if (subprocessAllowedHere) ...[
+                    _RclonePathSection(),
+                    const SizedBox(height: Space.x4),
+                  ],
+                  _EngineVersionSection(),
+                ],
+                if (!desktop && engineChoice) _EngineVersionSection(),
+                if (engineFlags) ...[
+                  if (desktop || engineChoice) const SizedBox(height: Space.x4),
+                  _EngineFlagsSection(),
+                ],
+              ],
+            ),
+          ),
         ],
         // Security: OS-vault release of the encrypted-config password. The vault
         // opt-in ("Remember config password") works on every platform's keystore;
@@ -864,7 +940,9 @@ class _ConfigSectionState extends ConsumerState<_ConfigSection> {
         //
         // [_ExternalBackupSection] is the opt-in way out of that, and owns the
         // copy for BOTH states so the two can never contradict each other.
-        if (!desktop) const _ExternalBackupSection(),
+        // Android's own; a browser is not a desktop either.
+        if (!desktop && !ref.watch(inBrowserProvider))
+          const _ExternalBackupSection(),
         if (desktop) ...[
           const SizedBox(height: Space.x3),
           Row(
@@ -1053,16 +1131,29 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
+    final web = ref.watch(inBrowserProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: Space.x4),
-        const _SectionLabel(
+        _SectionLabel(
           'Import & export',
-          help:
-              'Move your remotes to another device, or roll back to an '
-              'automatic backup.',
+          help: web
+              ? 'Move your remotes to another device.'
+              : 'Move your remotes to another device, or roll back to an '
+                    'automatic backup.',
         ),
+        // Importing, removing all and restoring first save a backup on the
+        // computer that has the config, which a browser cannot do.
+        if (web) ...[
+          Text(
+            'To import a config file, restore a backup or remove all remotes, '
+            'use Airclone on the computer that runs this Web UI. With Docker, '
+            'see the Docker page of the guide.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: Space.x2),
+        ],
         // A Wrap (not a Row) so the buttons flow to a second line on a narrow
         // dialog rather than overflowing.
         Wrap(
@@ -1071,16 +1162,17 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
           children: [
             // Four config-transfer actions, the same set on desktop and mobile:
             // a specific config FILE, or the offline "data-in-the-QR" method.
-            OutlinedButton.icon(
-              onPressed: () => showConfigImportDialog(context),
-              icon: const Icon(Icons.file_download_outlined, size: 16),
-              label: const Text('Import File Config'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.text,
-                side: BorderSide(color: c.borderStrong),
-                visualDensity: VisualDensity.compact,
+            if (!web)
+              OutlinedButton.icon(
+                onPressed: () => showConfigImportDialog(context),
+                icon: const Icon(Icons.file_download_outlined, size: 16),
+                label: const Text('Import File Config'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.text,
+                  side: BorderSide(color: c.borderStrong),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
-            ),
             OutlinedButton.icon(
               onPressed: () => showConfigExportDialog(context),
               icon: const Icon(Icons.file_upload_outlined, size: 16),
@@ -1094,8 +1186,8 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
             OutlinedButton.icon(
               // QR import is phone-camera only. A phone scans the QR live; a
               // Wherever a camera can actually be driven — phones, and a Mac,
-              // which has a built-in one and a mobile_scanner implementation to
-              // reach it. Windows and Linux have no implementation at all and
+              // which has a built-in one that the scanner reaches through the
+              // camera plugin. Windows and Linux are given no camera plugin and
               // keep the file-based flows; so does a television, which has no
               // camera, and offering it a scanner that cannot open is exactly
               // the dead end a TV review fails on. See qrCameraScanAvailableFor.
@@ -1122,51 +1214,54 @@ class _ConfigToolsHookState extends ConsumerState<_ConfigToolsHook> {
             // because the backup it takes first is what makes starting over
             // recoverable — but it is the only button here that removes
             // anything, so it must not look like its neighbours.
-            OutlinedButton.icon(
-              onPressed: () => showRemoveAllRemotesDialog(context, ref),
-              icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-              label: const Text('Remove all remotes'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.error,
-                side: BorderSide(color: c.error.withValues(alpha: 0.5)),
-                visualDensity: VisualDensity.compact,
+            if (!web)
+              OutlinedButton.icon(
+                onPressed: () => showRemoveAllRemotesDialog(context, ref),
+                icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                label: const Text('Remove all remotes'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.error,
+                  side: BorderSide(color: c.error.withValues(alpha: 0.5)),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: Space.x3),
-        InkWell(
-          onTap: _toggleBackups,
-          borderRadius: BorderRadius.circular(Radii.sm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.x1),
-            child: Row(
-              children: [
-                Icon(
-                  _showBackups ? Icons.expand_less : Icons.expand_more,
-                  size: 18,
-                  color: c.textMuted,
-                ),
-                const SizedBox(width: Space.x1),
-                Flexible(
-                  child: Text(
-                    'Restore a backup…',
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
+        if (!web) ...[
+          const SizedBox(height: Space.x3),
+          InkWell(
+            onTap: _toggleBackups,
+            borderRadius: BorderRadius.circular(Radii.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.x1),
+              child: Row(
+                children: [
+                  Icon(
+                    _showBackups ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: c.textMuted,
                   ),
-                ),
-                if (_restoring) ...[
-                  const SizedBox(width: Space.x2),
-                  const SizedBox(
-                    height: 12,
-                    width: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(width: Space.x1),
+                  Flexible(
+                    child: Text(
+                      'Restore a backup…',
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    ),
                   ),
+                  if (_restoring) ...[
+                    const SizedBox(width: Space.x2),
+                    const SizedBox(
+                      height: 12,
+                      width: 12,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        if (_showBackups) _backupsList(c),
+          if (_showBackups) _backupsList(c),
+        ],
         if (_message != null) ...[
           const SizedBox(height: Space.x2),
           Text(_message!, style: TextStyle(color: c.textFaint, fontSize: 12)),
@@ -1350,17 +1445,19 @@ class _EngineModeSection extends ConsumerStatefulWidget {
 
 class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
   bool _switching = false;
-  // Resolved once: whether this build shipped the in-process engine library.
-  late final bool _libAvailable = librcloneLibraryAvailable();
 
   Future<void> _select(EngineMode mode) async {
     if (_switching) return;
     final container = ProviderScope.containerOf(context, listen: false);
-    if (!await confirmEngineRestart(context, container) || !mounted) return;
     setState(() => _switching = true);
     try {
-      await ref.read(settingsControllerProvider.notifier).setEngineMode(mode);
-      await ref.read(engineControllerProvider.notifier).switchEngineAndStart();
+      await ref
+          .read(engineControllerProvider.notifier)
+          .changeEngineMode(
+            mode,
+            mayRestart: () async =>
+                mounted && await confirmEngineRestart(context, container),
+          );
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -1372,12 +1469,13 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
     final mode = ref.watch(
       settingsControllerProvider.select((s) => s.engineMode),
     );
+    final libAvailable = ref.watch(inProcessLibraryAvailableProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionLabel(
           'Engine',
-          help: _libAvailable
+          help: libAvailable
               ? 'Binary runs rclone as a separate process; In-process embeds '
                     'rclone inside Airclone (no subprocess). Auto picks for you.'
               : 'Runs rclone as a separate process. The in-process engine was '
@@ -1411,7 +1509,7 @@ class _EngineModeSectionState extends ConsumerState<_EngineModeSection> {
             'Restarting engine…',
             style: TextStyle(color: c.textFaint, fontSize: 11),
           ),
-        ] else if (!_libAvailable && mode == EngineMode.inProcess) ...[
+        ] else if (!libAvailable && mode == EngineMode.inProcess) ...[
           const SizedBox(height: Space.x2),
           Text(
             'The in-process engine is not available in this build — Airclone '
@@ -1576,7 +1674,7 @@ class LayoutSettingsSection extends ConsumerWidget {
                   ),
               ],
               onChanged: (look) {
-                if (look != null && look != now) {
+                if (look != null) {
                   ref.read(lookPreviewProvider.notifier).use(look);
                 }
               },
@@ -1926,7 +2024,8 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     // it updates only when the app itself updates. Every build now bundles the
     // engine, so the signal is "am I the packaged Store build?" ([isStoreManaged]),
     // not merely "is a binary beside the app?". Resolved once (sync, cached).
-    _bundled = RcloneEngine.isStoreManaged();
+    // An Android engine only ever comes with the app.
+    _bundled = HostPlatform.isAndroid || RcloneEngine.isStoreManaged();
   }
 
   Future<void> _check() async {
@@ -1982,6 +2081,10 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     final running = ref.watch(
       engineControllerProvider.select((e) => e.version),
     );
+    final runningMode = ref.watch(
+      engineControllerProvider.select((e) => e.mode),
+    );
+    final restartNote = ref.watch(engineRestartNoteProvider);
     // Only offer an update when the resolved latest is strictly newer than the
     // engine we're actually running.
     final newer =
@@ -1991,8 +2094,12 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
     final busy = _checking || _updating;
     final runsBeta =
         running != null && (RcloneVersion.parse(running)?.isBeta ?? false);
-    final choseBeta =
-        ref.watch(betaChoiceProvider).valueOrNull?.version != null;
+    final engineChoice = ref.watch(betaChoiceProvider).valueOrNull;
+    final choseBeta = engineChoice?.version != null;
+    final choseVersion = choseBeta || engineChoice?.series != null;
+    final oldPin = pinnedEngineVersions
+        .where((pin) => running != null && running.contains(pin.version))
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2005,19 +2112,29 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             Icon(Icons.memory_outlined, size: 16, color: c.textMuted),
             const SizedBox(width: Space.x2),
             Expanded(
-              child: Text(
-                running != null
-                    ? engineLabel(
-                        running,
-                        built: ref.watch(engineBuiltProvider).valueOrNull,
-                      )
-                    : 'rclone (not running)',
-                style: TextStyle(color: c.textMuted, fontSize: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    running != null
+                        ? engineLabel(
+                            running,
+                            built: ref.watch(engineBuiltProvider).valueOrNull,
+                          )
+                        : 'rclone (not running)',
+                    style: TextStyle(color: c.textMuted, fontSize: 13),
+                  ),
+                  if (runningMode != null)
+                    Text(
+                      'Running: ${engineModeLabel(runningMode)}',
+                      style: TextStyle(color: c.textFaint, fontSize: 11),
+                    ),
+                ],
               ),
             ),
             const SizedBox(width: Space.x2),
             // The section below looks for newer ones then.
-            if (choseBeta)
+            if (choseVersion)
               const SizedBox.shrink()
             else if (_bundled)
               Text(
@@ -2055,10 +2172,22 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
         ],
-        // Not a block - the engine still runs - but the one feature 1.75.1
-        // made safe is off until it is updated, and this is where the user
-        // can do that. See RcloneEngine.secureRcloneVersion.
-        if (running != null && !RcloneEngine.meetsSecureRclone(running)) ...[
+        if (oldPin != null &&
+            oldPin.version != currentEngineVersion.version) ...[
+          const SizedBox(height: Space.x1),
+          Text(
+            '${oldPin.version} was released ${oldPin.released}. It has known '
+            'security holes fixed in newer rclone releases. Until you go '
+            'back, extracting archives, two-way sync and actions on links on '
+            'this computer are off.',
+            style: TextStyle(color: c.warning, fontSize: 12),
+          ),
+        ],
+        // Archive extraction requires the security and byte-accounting fixes.
+        // Said above already for one that was chosen here.
+        if (running != null &&
+            !RcloneEngine.meetsSecureRclone(running) &&
+            (oldPin == null || oldPin == currentEngineVersion)) ...[
           const SizedBox(height: Space.x1),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2069,8 +2198,9 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
                 child: Text(
                   'This rclone is older than '
                   '${RcloneEngine.secureRcloneVersion}, which fixed security '
-                  'issues. Extracting archives is off until the engine is '
-                  'updated.',
+                  'issues. Until the engine is updated, extracting archives, '
+                  'two-way sync and actions on links on this computer are '
+                  'off.',
                   style: TextStyle(color: c.warning, fontSize: 12),
                 ),
               ),
@@ -2099,7 +2229,23 @@ class _EngineVersionSectionState extends ConsumerState<_EngineVersionSection> {
             ],
           ),
         ],
-        if (ref.watch(betaEngineAllowedProvider)) const BetaEngineSection(),
+        if (restartNote != null) ...[
+          const SizedBox(height: Space.x1),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.restart_alt, size: 14, color: c.warning),
+              const SizedBox(width: Space.x2),
+              Expanded(
+                child: Text(
+                  restartNote,
+                  style: TextStyle(color: c.warning, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (ref.watch(engineChoiceAllowedProvider)) const BetaEngineSection(),
       ],
     );
   }
@@ -2794,7 +2940,7 @@ class _DiagnosticsSectionState extends ConsumerState<_DiagnosticsSection> {
         installChannel: source.channel.name,
         buildKind: currentBuildKind(width: size?.width, height: size?.height),
         engineVersion: engineLabelInFull(engine.version, built: built),
-        engineMode: ref.read(settingsControllerProvider).engineMode.name,
+        engineMode: engine.mode?.name,
       ),
       ref.read(diagnosticsProvider),
       minLevel: scope.minLevel,

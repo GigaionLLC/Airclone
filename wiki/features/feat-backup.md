@@ -99,16 +99,32 @@ Three details worth knowing:
 
 ## 4. Versions, and pruning them
 
-An overwritten file is kept beside the new one with a `.replaced` marker.
-`report.pdf` becomes `report.replaced.pdf` — or `report.pdf.replaced` on a config
-written by an older build; both shapes are recognised.
+An overwritten file is kept beside the new one with a `.replaced` marker and the
+local date and time of the attempt: `report.replaced-20261230-141502123.pdf`, so
+no later run takes that name again (stamped in `_dispatchResolved`, which every
+attempt and Retry passes). Names without a time, from older builds
+(`report.replaced.pdf`, `report.pdf.replaced`), are still recognised. A **Sync**
+that keeps replaced files leaves stamped names out, or the engine would take them
+for extra files and rename them again; copies with the older names are left out
+by their paths, and only where the source has no file of that name
+(`state/old_copies.dart`). Each version is a full copy and counts
+against the storage until cleanup.
+
+Cleanup counts age from the time in the name, and from the file's own
+modification time only for names that have none.
+
+**Names without a time are not taken by default** (`pickVersions`). A user's own
+`x.replaced.txt` beside `x.txt` looks exactly like an older Airclone's copy of
+`x.txt`. The cleanup window names them and has a box, off each time, to delete
+them too. Nothing else cleans up, and a caller that does not pass
+`includeUnstamped` never takes them.
 
 **Retention defaults to 30 days and is configurable** (0, 7, 14, 30, 60, 90 or
 365). Zero means "keep nothing beyond the current file", which is a legitimate
 choice for someone short on space. There is deliberately **no "forever"**: a
 version history that only grows is a bill nobody agreed to.
 
-The setting is **Settings → Automation → "Keep replaced file versions for"**,
+The setting is **Settings → Automation → "Clean up may delete replaced files older than"**,
 and it appears only once you have a backup to retain versions *of* — a retention
 window over nothing is a setting asking about something you have not done yet.
 Choosing one does not delete anything by itself either: cleanup is per backup,
@@ -131,7 +147,7 @@ space, a false positive destroys data**, so anything ambiguous is kept.
 | A version with **no modification time** is kept | Unknown age is not "old enough"; a backend that omits `ModTime` must not cost you your history |
 | A recursive listing is **grouped by folder first** | Otherwise `a/report.pdf` vouches for `b/report.replaced.pdf`, and a version in a different folder is judged redundant and deleted |
 | **Dry run by default** | Every caller opts in, and the UI can show what is about to happen using exactly the code that will do it |
-| Over `kMaxPrunePerPass` (500) it **refuses entirely** | A pass that large is more likely a bug than a real backlog; truncating would destroy data while hiding the reason |
+| Over `kMaxPrunePerPass` (500) a go deletes the **500 oldest** and says how many are left | Every version is kept, so more than 500 is ordinary. The age rule is judged over all of them before any are picked; the window says the total first, and Stop ends it between files |
 | A **failed listing deletes nothing** | Not knowing what is there is the one state in which deleting is indefensible |
 
 Each of those was confirmed by breaking it deliberately and watching a test go

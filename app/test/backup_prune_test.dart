@@ -71,6 +71,8 @@ void main() {
     bool dryRun = true,
     int maxPerPass = kMaxPrunePerPass,
     int retentionDays = 30,
+    // Most of these name their versions without a time.
+    bool includeUnstamped = true,
   }) async {
     final c = ProviderContainer(
       overrides: [
@@ -84,6 +86,7 @@ void main() {
           fs: 'gdrive:Airclone/Backups/laptop/Docs',
           retentionDays: retentionDays,
           dryRun: dryRun,
+          includeUnstamped: includeUnstamped,
           maxPerPass: maxPerPass,
           now: now,
         );
@@ -96,7 +99,7 @@ void main() {
     final client = _FakeClient(
       list: [
         entry('report.pdf'),
-        entry('report.replaced.pdf', modTime: oldStamp),
+        entry('report.replaced-20260101-000000000.pdf', modTime: oldStamp),
       ],
     );
     final c = ProviderContainer(
@@ -113,7 +116,9 @@ void main() {
           now: now,
         );
 
-    expect(r.candidates.map((e) => e.path), ['report.replaced.pdf']);
+    expect(r.candidates.map((e) => e.path), [
+      'report.replaced-20260101-000000000.pdf',
+    ]);
     expect(r.deleted, 0);
     expect(
       client.deleted,
@@ -164,23 +169,35 @@ void main() {
     expect(r.error, isNotNull);
   });
 
-  test('OVER THE CAP IT REFUSES ENTIRELY, rather than deleting some', () async {
-    // A pass this large is more likely a bug than a real backlog. Truncating
-    // would destroy data while hiding the reason.
+  test('over one go it takes the oldest and says how many there are', () async {
     final client = _FakeClient(
       list: [
         for (var i = 0; i < 12; i++) ...[
           entry('f$i.txt'),
-          entry('f$i.replaced.txt', modTime: oldStamp),
+          entry(
+            'f$i.replaced.txt',
+            modTime: now.subtract(Duration(days: 40 + i)).toIso8601String(),
+          ),
         ],
       ],
     );
     final r = await run(client, dryRun: false, maxPerPass: 5);
-    expect(r.abortedOverCap, isTrue);
-    expect(r.deleted, 0);
-    expect(client.deleted, isEmpty);
-    // The candidates are still reported, so a human can look at them.
-    expect(r.candidates.length, 12);
+    expect(r.total, 12);
+    expect(r.deleted, 5);
+    expect(client.deleted, [for (var i = 11; i > 6; i--) 'f$i.replaced.txt']);
+  });
+
+  test('a file with no time in its name is left unless asked for', () async {
+    final client = _FakeClient(
+      list: [
+        entry('x.txt'),
+        entry('x.replaced.txt', modTime: oldStamp),
+        entry('x.replaced-20250101-000000000.txt', modTime: oldStamp),
+      ],
+    );
+    final r = await run(client, dryRun: false, includeUnstamped: false);
+    expect(client.deleted, ['x.replaced-20250101-000000000.txt']);
+    expect((r.total, r.all.length), (1, 2));
   });
 
   test('a mid-run failure stops, and reports what it managed', () async {

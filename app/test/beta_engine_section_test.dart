@@ -6,6 +6,7 @@ import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/build_flavor.dart';
 import 'package:airclone/src/state/engine_controller.dart';
+import 'package:airclone/src/state/engine_mode.dart';
 import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/settings_controller.dart';
 import 'package:airclone/src/ui/beta_engine_section.dart';
@@ -36,15 +37,20 @@ class _Client extends ShellClient {
 }
 
 class _Engine extends EngineController {
-  _Engine(this.client, this.version);
+  _Engine(this.client, this.version, {this.mode});
   final _Client client;
   final String version;
+  final EngineMode? mode;
   final asked = <String>[];
   BetaEngineError? fails;
 
   @override
-  EngineUi build() =>
-      EngineUi(phase: EnginePhase.ready, client: client, version: version);
+  EngineUi build() => EngineUi(
+    phase: EnginePhase.ready,
+    client: client,
+    version: version,
+    mode: mode,
+  );
 
   void _runs(String version, BetaChoice choice) {
     ref.read(_choice.notifier).state = choice;
@@ -52,6 +58,7 @@ class _Engine extends EngineController {
       phase: EnginePhase.ready,
       client: client,
       version: version,
+      mode: mode,
     );
   }
 
@@ -102,6 +109,17 @@ Future<void> settle(WidgetTester t) async {
 
 final _choice = StateProvider<BetaChoice>((_) => const BetaChoice());
 
+Future<void> pickVersion(WidgetTester t, String label) async {
+  await t.tap(
+    find.descendant(
+      of: find.byType(BetaEngineSection),
+      matching: find.byType(DropdownButtonFormField<String>),
+    ),
+  );
+  await t.pumpAndSettle();
+  await t.tap(find.text(label).last);
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -116,7 +134,12 @@ void main() {
     _Client? client,
     String installed = kStable,
     String newest = kStable,
+    EngineMode? mode,
+    String engineMode = 'auto',
+    bool inProcessLibrary = false,
+    String? restartNote,
   }) async {
+    SharedPreferences.setMockInitialValues({'engineMode': engineMode});
     t.view
       ..physicalSize = const Size(900, 6000)
       ..devicePixelRatio = 1;
@@ -124,6 +147,7 @@ void main() {
     final engine = _Engine(
       client ?? _Client(),
       version ?? choice.version ?? kStable,
+      mode: mode,
     );
     await t.pumpWidget(
       ProviderScope(
@@ -140,6 +164,9 @@ void main() {
             final v = ref.watch(engineControllerProvider).version;
             return v == kBeta ? DateTime(2026, 12, 21) : null;
           }),
+          inProcessLibraryAvailableProvider.overrideWithValue(inProcessLibrary),
+          if (restartNote != null)
+            engineRestartNoteProvider.overrideWith((_) => restartNote),
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
@@ -159,7 +186,7 @@ void main() {
   }
 
   final desktop = TargetPlatformVariant.only(TargetPlatform.windows);
-  const segment = 'Stable (recommended)';
+  const segment = 'v1.76.1 (recommended)';
 
   testWidgets('stable is the default, and Beta alone changes nothing', (
     t,
@@ -168,12 +195,12 @@ void main() {
     // Once in the Engine section and once in Settings → About, as on a computer.
     expect(find.text('rclone $kStable'), findsNWidgets(2));
     expect(find.text('Use the newest beta'), findsNothing);
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     expect(find.text('Use the newest beta'), findsOneWidget);
     expect(find.text('Or a certain version'), findsOneWidget);
     expect(find.text('Back to stable'), findsNothing);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.text('Use the newest beta'), findsNothing);
     expect(engine.asked, isEmpty);
@@ -226,7 +253,7 @@ void main() {
   testWidgets('the first beta comes with a question', (t) async {
     serveVersions([kBeta]);
     final engine = await open(t);
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     await t.tap(find.text('Use the newest beta'));
     await settle(t);
@@ -268,7 +295,7 @@ void main() {
 
   testWidgets('a version typed wrong, and one that is gone', (t) async {
     final engine = await open(t, choice: const BetaChoice(agreed: true));
-    await t.tap(find.text('Beta'));
+    await pickVersion(t, 'Beta');
     await settle(t);
     final field = find.widgetWithText(TextField, 'Or a certain version');
     await t.enterText(field, '1.77.0');
@@ -307,7 +334,7 @@ void main() {
           dest: 'b',
           status: JobStatus.running,
         );
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.text('Restart the engine now?'), findsOneWidget);
     for (final text in [
@@ -320,7 +347,7 @@ void main() {
     await t.tap(find.text('Not now'));
     await settle(t);
     expect(engine.asked, isEmpty);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     await t.tap(find.text('Restart anyway'));
     await settle(t);
@@ -354,7 +381,7 @@ void main() {
         )
         .id;
     // Its files are being put in place, by the engine.
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(find.textContaining('The restart stops it'), findsOneWidget);
     await t.tap(find.text('Not now'));
@@ -362,7 +389,7 @@ void main() {
     expect(engine.asked, isEmpty);
     // Its own program is at work.
     c.read(archiveServiceProvider).onTheirOwn.add(id);
-    await t.tap(find.text(segment));
+    await pickVersion(t, segment);
     await settle(t);
     expect(engine.asked, ['stable']);
   }, variant: desktop);
@@ -454,5 +481,50 @@ void main() {
     await open(t, allowed: false);
     expect(find.text(segment), findsNothing);
     expect(find.text('Beta'), findsNothing);
+  }, variant: desktop);
+
+  testWidgets(
+    'in-process shows the running kind, the version choice, and the restart '
+    'note, and offers no beta',
+    (t) async {
+      const note =
+          'rclone v1.75.2 will be used after Airclone restarts. The engine '
+          'running now is unchanged.';
+      await open(
+        t,
+        mode: EngineMode.inProcess,
+        engineMode: 'inProcess',
+        inProcessLibrary: true,
+        restartNote: note,
+      );
+      expect(find.text('Running: In-process'), findsOneWidget);
+      expect(find.text(note), findsOneWidget);
+      expect(find.byType(SegmentedButton<EngineMode>), findsOneWidget);
+      await t.tap(
+        find.descendant(
+          of: find.byType(BetaEngineSection),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('v1.75.2 (older)'), findsWidgets);
+      expect(find.text('Beta'), findsNothing);
+      expect(
+        find.textContaining('Betas of rclone are programs of their own'),
+        findsNothing,
+      );
+    },
+    variant: desktop,
+  );
+
+  testWidgets('a build with only one kind shows no choice of kind', (t) async {
+    await open(
+      t,
+      mode: EngineMode.inProcess,
+      engineMode: 'inProcess',
+      inProcessLibrary: false,
+    );
+    expect(find.byType(SegmentedButton<EngineMode>), findsNothing);
+    expect(find.text('Running: In-process'), findsOneWidget);
   }, variant: desktop);
 }

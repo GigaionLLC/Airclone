@@ -34,18 +34,18 @@ builds with different limits:
   the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
   the same app, built natively, and every row below applies to them unchanged.
 - **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
-  page. Only updates differ: Play updates itself, and the APK tells you when a new version is out.
-  **Android TV** is that same build on a television.
+  page. Only updates and delivery of the older rclone versions differ: Play updates itself and
+  downloads an older rclone version when you choose it, while the APK carries all four and tells
+  you when a new version is out. **Android TV** is that same build on a television.
 - **iPhone / iPad** comes from the App Store, the free TestFlight beta, or (from v0.24.1) the unsigned
   `airclone-ios-unsigned.ipa` on the Releases page, which a sideloading tool such as AltStore, SideStore
   or Sideloadly signs with your own Apple ID. All three are the same app; only updates differ: the
   App Store and TestFlight update it, and a sideloaded copy tells you when a new version is out.
 
-**The layout follows the screen, not the device.** Windows, macOS and Linux Style each fit themselves to the size
-of the window. In the Airclone design from before, a window narrower than 700 pixels gets the phone
-layout, with three tabs along the bottom. A wider one gets the desktop layout, with a sidebar
-and a top bar. So an iPad or an Android tablet gets the desktop layout, and a desktop window
-dragged narrow gets the phone layout. The ⚠️ marks for tablets below are about this.
+**The layout follows the screen, not just the device.** Windows, macOS and Linux Style each have a form
+for computers, phones, tablets and television, and the size of the window decides which one you see. A
+desktop window dragged narrow gets the phone form, and an iPad or an Android tablet gets the tablet form.
+The ⚠️ marks for tablets below are about what needs a wider window or a mouse and keyboard.
 
 ## Browsing and files
 
@@ -54,6 +54,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Calculate folder sizes in the list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Automatic sizes for eligible local folders | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Browse every remote, previews, thumbnails, video and audio | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Very large S3 folders load in parts | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Save mobile data: only small thumbnails load | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ⏳ |
 | Search, find duplicates, get a public link | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Deleting on this computer's disk goes to the Recycle Bin or Trash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -61,7 +62,6 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Windows Style and Linux Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | macOS Style | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Two folders at once with `Split` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ one side at a time | ✅ |
-| Desktop layout of the Airclone design (sidebar and top bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
 | Interface size (80–250%, and `AIRCLONE_SCALE`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Drag and drop (between the sides and to or from the OS) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -81,9 +81,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   could use for this, so there a delete is permanent and says so. In the Web UI it is the bin of the
   computer that runs the Airclone app; a server without a desktop has none. See
   [The item menu](browsing.md#the-item-menu).
-- **Tablets** (⚠️) get these only in the desktop layout, which needs a window at least 700 pixels
-  wide. In the Airclone design, Android TV always uses the phone layout, with the tabs as a side rail, and you drive
-  it with the remote.
+- **Tablets** (⚠️) get the mouse and keyboard features of a style when its window is wide enough, and
+  stay touch-first on a narrow one. On a television, a style has its own form with large tiles and rows for the
+  remote control.
 - **Choose your style** is shown once when you first open Airclone, and any time from Settings →
   Appearance. Windows Style is selected at first, on every system. See
   [Choosing how Airclone looks](getting-started.md#choosing-how-airclone-looks).
@@ -93,7 +93,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   [Linux Style](browsing.md#linux-style).
 - **macOS Style** (❌) is not in the iPhone and iPad version, from the App Store or as the `.ipa`. The Mac App Store
   version and its Web UI have it since 1.3.0.
-- **The Airclone design** from before is only there for people who had it.
+- **The older Airclone look is gone.** If you used it, Airclone starts in Windows Style and shows the one-time
+  note about the older look; nothing else in your settings changes, and you can pick another style in
+  Settings → Appearance.
 - **Open in another app** on a desktop opens a file straight from a drive you have already mounted
   for that remote, with no download first. Without a mount, and on phones, it downloads a copy
   first, as before. This follows wherever mounting works; see
@@ -107,6 +109,11 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 - **Interface size** is a desktop setting. Phones, tablets and TVs follow the system's own display
   and font size instead, and the Web UI has the browser's zoom, so they have nothing to add (❌ is
   "not needed", not "not built").
+- **Very large S3 folders** load in parts on S3 connections: the first 5,000 items appear after
+  a few seconds, more load as you scroll or press `Load more` (up to 100,000), `Stop` stops
+  loading, and `Name starts with` asks S3 for that prefix. Until the whole folder is loaded,
+  sorting, search and `Select all` cover only the loaded files, and the notice in the file area
+  says so. Other clouds keep the normal listing. See [Very large S3 folders](browsing.md#very-large-s3-folders).
 
 - **Folder sizes** are on request in the Web UI and on mobile and TV. See
   [Folder sizes in the list](browsing.md#folder-sizes-in-the-list) for when a
@@ -127,7 +134,8 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Transfers keep going when you switch to another app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ about 30 s |
 
 - **Copy, Move, Sync and Two-way sync** are in the transfer dialog, with filters and dry run. It is in
-  the desktop `Tools` menu and the phone's **⋯** sheet.
+  the desktop `Tools` menu and the phone's **⋯** sheet. `Keep file details (metadata)` and its
+  `Use this choice for new tasks` remember box are in the same dialog on every build.
 - **Engine flags** are given to rclone when Airclone starts it as a program of its own. The iPhone, iPad
   and Mac App Store builds run rclone inside the app, and the Web UI uses the engine of the computer that
   hosts it, so they do not have the setting.
@@ -200,7 +208,7 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
 | Unlock with fingerprint or face | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
 | Choose where the config file lives | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Export a config as a file or a QR code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Import a QR by scanning it with the camera | ⚠️ image | ⚠️ image | ✅ | ❌ | ⚠️ image | ⚠️ image | ✅ | ❌ | ✅ |
+| Import a QR by scanning it with the camera | ⏳ | ⏳ | ✅ | ❌ | ⏳ | ⏳ | ✅ | ❌ | ✅ |
 | Keep an encrypted config backup that survives uninstalling | — | ❌ export first | — | ❌ export first | — | ❌ export first | ✅ | ✅ | ❌ |
 | Recent locations list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -209,8 +217,9 @@ dragged narrow gets the phone layout. The ⚠️ marks for tablets below are abo
   and the console say so. See [The command console](console.md#two-engines-two-consoles).
 - **The console below the files** is there on computers and on tablets, in windows wide enough for it.
   Phones and TVs open the console in a tab of its own.
-- **"Image"** means that Windows and Linux have no camera scanner, but can read the QR code from a
-  picture file you pick instead.
+- **Where there is no camera scan** (Windows, Linux, the Mac App Store version and Android TV), move the
+  config as a file: `Export File Config` on the other device, then `Import File Config` here. An Android
+  TV needs a file manager for that, and many have none.
 - **The uninstall-proof backup** is not needed where the config lives outside the app and stays when you
   remove it (—). In the Microsoft Store version, a config that the app made itself lies in the app's own
   folder, and Windows deletes it when you uninstall; the Mac App Store version and the Flatpak can keep it in
@@ -246,17 +255,18 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
+| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** The one that came with Airclone, or a newer one you fetched in Settings. Another
-  rclone on your computer is used only when you name it there.
-- **Engine updates.** Every store build updates its engine only when the app itself updates, through
-  the store. The Flatpak from the Releases page can update its engine in Settings; the Flathub
-  Flatpak cannot. Android and iOS always use the engine that shipped with the app.
+- **Which rclone runs.** Every build offers the current version and three earlier series; choose them in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads an older one when you choose it. Older versions have known security holes. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Engine updates.** Every store build gets the current engine with the app, through the store.
+  Google Play downloads an older one when you choose it. The Flatpak from the Releases page can
+  update its engine in Settings; the Flathub Flatpak cannot. iPhone, iPad and the F-Droid version
+  run only the engines that shipped with the app.
 - **A beta of rclone** can be chosen in Settings where Airclone may bring its own engine: the Windows,
   macOS and Linux downloads. A store or a Flatpak delivers the engine with the app. See
   [Trying a beta of rclone](getting-started.md#trying-a-beta-of-rclone).
@@ -283,7 +293,7 @@ point other devices at. The phone is where you *open* the Web UI, not where it r
 
 **iPhone and iPad cannot start another program.** iOS gives apps no way to run a separate process,
 so Airclone runs rclone inside the app itself. That rules out anything rclone offers only as a
-separate command: archives, the full command-line console, engine flags, and swapping in a different rclone. iOS
+separate command: archives, the full command-line console, engine flags, and swapping in an rclone of your own. iOS
 also pauses an app shortly after you leave it, so there is no scheduling with the app closed, and a
 transfer only runs while Airclone is on screen.
 

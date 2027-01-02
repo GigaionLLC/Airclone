@@ -122,7 +122,6 @@ void main() {
           'Arranged like it, with folders side by side in columns.',
         );
       }
-      expect(row.isRetired, isFalse);
       expect(row.suggestedOn, isEmpty, reason: 'nobody is given it unasked');
     });
 

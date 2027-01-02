@@ -1,7 +1,7 @@
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/browser_controller.dart';
 import 'package:airclone/src/state/engine_controller.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/selection_actions.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:flutter/material.dart';
@@ -57,13 +57,9 @@ class _FakeEngine extends EngineController {
 
 const _remote = Remote(name: 'cloud', type: 'drive', fs: 'cloud:');
 
-/// A real pane over [client], with [select] selected, and its toolbar's Delete
-/// pressed.
-Future<void> _pressDelete(
-  WidgetTester t,
-  _Client client,
-  List<String> select,
-) async {
+/// A real pane over [client], with all its items selected, and the shared
+/// selection delete pressed.
+Future<ProviderContainer> _pressDelete(WidgetTester t, _Client client) async {
   t.view.physicalSize = const Size(1400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -72,46 +68,34 @@ Future<void> _pressDelete(
       engineControllerProvider.overrideWith(() => _FakeEngine(client)),
     ],
   );
-  addTearDown(container.dispose);
   final ctrl = container.read(browserAProvider.notifier);
   await ctrl.open(_remote);
-  select.forEach(ctrl.toggleSelect);
+  ctrl.selectAll();
   await t.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
         theme: AppTheme.light(),
-        home: const Scaffold(body: BrowserPane(index: 0)),
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => selectionDelete(context, ref, 0),
+              child: const Text('delete'),
+            ),
+          ),
+        ),
       ),
     ),
   );
   await t.pumpAndSettle();
-  await t.tap(find.byTooltip('Delete'));
+  await t.tap(find.text('delete'));
   await t.pumpAndSettle();
-}
-
-/// Ends the app, so that its poller is gone before the test is checked for
-/// timers.
-Future<void> _close(WidgetTester t) async {
-  final scope = t.widget<UncontrolledProviderScope>(
-    find.byType(UncontrolledProviderScope),
-  );
-  await t.pumpWidget(const SizedBox());
-  scope.container.dispose();
+  return container;
 }
 
 Future<void> _confirm(WidgetTester t) async {
   await t.tap(find.widgetWithText(FilledButton, 'Delete'));
   await t.pumpAndSettle();
-}
-
-class _BrokenClient extends _Client {
-  _BrokenClient() : super({});
-  @override
-  Future<Map<String, dynamic>> rpc(
-    String method, [
-    Map<String, dynamic>? params,
-  ]) async => throw Exception('no route to host');
 }
 
 void main() {
@@ -122,7 +106,7 @@ void main() {
       {'a.txt': false, 'b.txt': false, 'c.txt': false},
       refuse: {'a.txt'},
     );
-    await _pressDelete(t, client, ['a.txt', 'b.txt', 'c.txt']);
+    final c = await _pressDelete(t, client);
     final before = client.lists;
     await _confirm(t);
     expect(t.takeException(), isNull);
@@ -130,50 +114,30 @@ void main() {
     expect(client.lists, greaterThan(before));
     expect(find.textContaining("Couldn't delete a.txt"), findsOneWidget);
     expect(find.text('b.txt'), findsNothing);
-    await _close(t);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
   });
 
   testWidgets('the warning says when folders are in the selection', (t) async {
     final client = _Client({'Photos': true, 'a.txt': false, 'b.txt': false});
-    await _pressDelete(t, client, ['Photos', 'a.txt', 'b.txt']);
+    final c = await _pressDelete(t, client);
     expect(find.textContaining('everything inside'), findsOneWidget);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
     expect(client.deleted, isEmpty);
-  });
-
-  testWidgets('a folder that fails to load shows why, not "Empty"', (t) async {
-    final container = ProviderContainer(
-      overrides: [
-        engineControllerProvider.overrideWith(
-          () => _FakeEngine(_BrokenClient()),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-    await container.read(browserAProvider.notifier).open(_remote);
-    await t.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const Scaffold(body: BrowserPane(index: 0)),
-        ),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(find.textContaining('no route to host'), findsOneWidget);
-    expect(find.textContaining('Empty'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
   });
 
   testWidgets('a files-only selection does not mention folders', (t) async {
     final client = _Client({'a.txt': false, 'b.txt': false});
-    await _pressDelete(t, client, ['a.txt', 'b.txt']);
+    final c = await _pressDelete(t, client);
     expect(find.text('Delete 2 files?'), findsOneWidget);
     expect(find.textContaining('everything inside'), findsNothing);
     await _confirm(t);
     expect(client.deleted, ['a.txt', 'b.txt']);
     expect(find.textContaining("Couldn't"), findsNothing);
-    await _close(t);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
   });
 }

@@ -12,7 +12,7 @@ void main() {
   ) async {
     await t.pumpWidget(
       MaterialApp(
-        theme: AppTheme.build(Skin.airclone, Brightness.light),
+        theme: AppTheme.build(Skin.windows, Brightness.light),
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async => onDone(await show(context)),

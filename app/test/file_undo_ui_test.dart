@@ -6,7 +6,6 @@ import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/file_undo.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
-import 'package:airclone/src/ui/context_menu.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
 import 'package:airclone/src/ui/linux/linux_menus.dart';
@@ -62,7 +61,6 @@ Future<void> _picture(WidgetTester t, Size size, String name) async {
 void main() {
   const label = 'Undo rename of "alpha.txt"';
   for (final (layout, skin) in const [
-    (AppLayout.airclone, Skin.airclone),
     (AppLayout.explorer, Skin.windows),
     (AppLayout.mac, Skin.macos),
     (AppLayout.linux, Skin.gnome),
@@ -113,15 +111,6 @@ void main() {
         if (form == DeviceForm.desktop) {
           const at = Offset(700, 340);
           switch (layout) {
-            case AppLayout.airclone:
-              unawaited(
-                showEmptyContextMenu(
-                  home,
-                  at,
-                  canPaste: false,
-                  undoLabel: label,
-                ),
-              );
             case AppLayout.explorer:
               unawaited(showExplorerFolderMenu(home, ref, pane: 0, at: at));
             case AppLayout.mac:
@@ -133,15 +122,12 @@ void main() {
           expect(find.text(label), findsOneWidget);
         } else if (form == DeviceForm.tv) {
           // A remote cannot reach a button in a message, so it says where to go.
-          final own = layout == AppLayout.airclone;
           expect(find.byType(SnackBarAction), findsNothing);
           expect(
-            find.textContaining(
-              'Undo is in the ${own ? 'Tools or More' : 'More'} menu.',
-            ),
+            find.textContaining('Undo is in the More menu.'),
             findsOneWidget,
           );
-          await t.tap(find.text(own ? 'Tools' : 'More').first);
+          await t.tap(find.text('More').first);
           await t.pumpAndSettle();
           expect(find.text(label), findsOneWidget);
         } else {

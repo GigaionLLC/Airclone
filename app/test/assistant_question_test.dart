@@ -66,7 +66,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1280, 800),
-    Skin skin = Skin.airclone,
+    Skin skin = Skin.windows,
     Brightness brightness = Brightness.light,
     double letters = 1,
     Widget child = const SizedBox.expand(),

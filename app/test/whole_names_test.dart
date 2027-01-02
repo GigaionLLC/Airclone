@@ -15,8 +15,6 @@ import 'package:airclone/src/state/shell_layout.dart';
 import 'package:airclone/src/ui/commands/side_panes.dart';
 import 'package:airclone/src/ui/explorer/explorer_nav_pane.dart';
 import 'package:airclone/src/ui/layouts/layout_spec.dart';
-import 'package:airclone/src/ui/layouts/plain_shell.dart';
-import 'package:airclone/src/ui/mobile_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,9 +47,7 @@ void main() {
   setUpAll(loadNameFonts);
 
   for (final MapEntry(key: layout, value: spec) in layoutSpecs.entries) {
-    // Airclone's own arrangement is the one for every device.
-    final forms = spec.shell == null ? {...DeviceForm.values} : spec.forms;
-    for (final form in forms) {
+    for (final form in spec.forms) {
       for (final width in _widths[form]!) {
         for (final text in const [1.0, 2.0]) {
           testWidgets('${layout.name} on ${form.name}, '
@@ -114,14 +110,7 @@ void main() {
             }
             expectWholeNames(
               t,
-              names: [
-                ...kLongNames,
-                // Its own arrangement names them in another way.
-                if (find.byType(MobileHomeScreen).evaluate().isEmpty) _disk,
-                if (find.byType(PlainShell).evaluate().isEmpty &&
-                    spec.shell != null)
-                  _pin,
-              ],
+              names: [...kLongNames, _disk, _pin],
               where: 'side bar',
             );
           }, variant: shellPlatform);

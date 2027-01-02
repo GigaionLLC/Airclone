@@ -7,10 +7,12 @@ name: librclone (in-process engine)
 # (workflow_dispatch); it also runs automatically when the build scripts or the
 # FFI code change.
 #
-# Each matrix leg: build librclone -> confirm the artifact is well-formed ->
-# run the live FFI integration test (test/librclone_integration_test.dart) AGAINST
-# the freshly-built lib -> upload it for inspection. A green run means the whole
-# build+bundle+FFI pipeline works on that OS.
+# Each matrix leg: build librclone for the current and every older pinned
+# version (dev/rclone-versions.json), confirm every artifact is well-formed and
+# says its pinned version, run the live FFI integration test
+# (test/librclone_integration_test.dart) AGAINST each freshly-built lib, and
+# upload them for inspection. A green run means the whole build+bundle+FFI
+# pipeline works on that OS for all four versions.
 
 on:
   workflow_dispatch:
@@ -18,6 +20,9 @@ on:
     paths:
       - 'dev/desktop/build-librclone.ps1'
       - 'dev/desktop/build-librclone.sh'
+      - 'tool/build_desktop_libraries.py'
+      - 'tool/desktop_engines.py'
+      - 'dev/rclone-versions.json'
       # The FFI engine lives in the airclone_rc package since v0.20.0. These
       # paths are the trigger for the only job that builds librclone and runs
       # the live integration test against it: point them at the old app/lib
@@ -43,14 +48,22 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            lib: windows/librclone/librclone.dll
+            platform: windows
+            ext: dll
+            dir: app/windows/librclone
           - os: macos-latest
-            lib: macos/librclone/librclone.dylib
+            platform: macos
+            ext: dylib
+            dir: app/macos/librclone
           - os: ubuntu-latest
-            lib: linux/librclone/librclone.so
+            platform: linux
+            ext: so
+            dir: app/linux/librclone
     runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2.24.0
         with: { channel: stable, flutter-version: 3.47.0, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-go@v7
@@ -58,6 +71,25 @@ jobs:
         # the pinning module in /tmp), so the default cache lookup would warn on
         # every run and cache nothing.
         with: { go-version: 'stable', cache: false }
+      - name: Go version for the cache key
+        id: go
+        shell: bash
+        run: echo "version=$(go version | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Toolchain version for the cache key
+        id: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            id="$( (clang --version | head -1; xcodebuild -version) | { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; } | awk '{print $1}')"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - name: Keep libraries built from the same pins
+        uses: actions/cache@v6
+        with:
+          path: ${{ matrix.dir }}
+          key: librclone-${{ matrix.platform }}-${{ runner.arch }}-${{ steps.go.outputs.version }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('dev/rclone-versions.json', 'tool/build_desktop_libraries.py') }}
       - name: Set up mingw-w64 (Windows cgo compiler)
         if: runner.os == 'Windows'
         uses: ./.github/actions/ensure-mingw
@@ -71,59 +103,81 @@ jobs:
             (clang --version || gcc --version) | head -1
           fi
 
-      - name: Build librclone (Windows)
+      - name: Build librclone for all four pinned versions (Windows)
         if: runner.os == 'Windows'
         working-directory: .
         shell: pwsh
-        run: ./dev/desktop/build-librclone.ps1
-      - name: Build librclone (macOS/Linux)
+        run: python tool/build_desktop_libraries.py --platform windows --out ${{ matrix.dir }} --reuse
+      - name: Build librclone for all four pinned versions (macOS/Linux)
         if: runner.os != 'Windows'
         working-directory: .
-        run: bash dev/desktop/build-librclone.sh
+        run: python3 tool/build_desktop_libraries.py --platform ${{ matrix.platform }} --out ${{ matrix.dir }} --reuse
 
-      - name: Verify the built library
+      - name: Verify every built library is well formed and says its version
         working-directory: .
         shell: bash
         run: |
           set -euo pipefail
-          LIB="app/${{ matrix.lib }}"
-          test -f "$LIB" || { echo "::error::librclone not built at $LIB"; exit 1; }
-          ls -lh "$LIB"
-          case "$RUNNER_OS" in
-            macOS)
-              # Must be a universal (arm64 + x86_64) dylib.
-              lipo -info "$LIB"
-              for arch in arm64 x86_64; do [[ " $(lipo -archs "$LIB") " == *" $arch "* ]] || exit 1; done ;;
-            Linux)
-              grep -qi 'shared object' <<<"$(file "$LIB")" ;;
-            Windows)
-              # objdump ships with the mingw we set up; confirm no mingw-runtime dep.
-              # Read whole first: objdump's output is long, and `| grep -q` under
-              # pipefail would miss exactly the line it is here for (see the ios-ipa
-              # job in release.yml).
-              names="$(objdump -p "$LIB" | grep -i 'DLL Name')"
-              echo "$names"
-              if grep -Eiq 'libwinpthread|libgcc|libstdc' <<<"$names"; then
-                echo "::error::librclone.dll is not self-contained (mingw runtime dep)"; exit 1
-              fi ;;
-          esac
+          if [ "$RUNNER_OS" = "Windows" ]; then py=python; else py=python3; fi
+          for LIB in ${{ matrix.dir }}/librclone.${{ matrix.ext }} ${{ matrix.dir }}/engines/librclone-*.${{ matrix.ext }}; do
+            test -f "$LIB" || { echo "::error::librclone not built at $LIB"; exit 1; }
+            ls -lh "$LIB"
+            case "$RUNNER_OS" in
+              macOS)
+                # Must be a universal (arm64 + x86_64) dylib.
+                lipo -info "$LIB"
+                for arch in arm64 x86_64; do
+                  [[ " $(lipo -archs "$LIB") " == *" $arch "* ]] || exit 1
+                done ;;
+              Linux)
+                grep -qi 'shared object' <<<"$(file "$LIB")" ;;
+              Windows)
+                # objdump ships with the mingw we set up; confirm no mingw-runtime dep.
+                # Read whole first: objdump's output is long, and `| grep -q` under
+                # pipefail would miss exactly the line it is here for (see the ios-ipa
+                # job in release.yml).
+                names="$(objdump -p "$LIB" | grep -i 'DLL Name')"
+                echo "$names"
+                if grep -Eiq 'libwinpthread|libgcc|libstdc' <<<"$names"; then
+                  echo "::error::$(basename "$LIB") is not self-contained (mingw runtime dep)"; exit 1
+                fi ;;
+            esac
+          done
+          "$py" tool/desktop_engines.py check-libraries --platform ${{ matrix.platform }} --out ${{ matrix.dir }}
 
       - run: flutter pub get
 
       # The test moved with the FFI client into packages/airclone_rc, which is
       # a pure Dart package: `dart test`, not `flutter test`, and run from the
       # package rather than from app/ (this workflow's default directory).
-      - name: FFI round-trip against the freshly-built lib
+      - name: FFI round-trip against each freshly-built lib
         working-directory: packages/airclone_rc
-        env:
-          # The integration test opts in only when this points at a real lib.
-          AIRCLONE_LIBRCLONE: ${{ github.workspace }}/app/${{ matrix.lib }}
+        shell: bash
         run: |
+          set -euo pipefail
           dart pub get
-          dart test test/librclone_integration_test.dart
+          dir="$GITHUB_WORKSPACE/${{ matrix.dir }}"
+          for lib in "$dir/librclone.${{ matrix.ext }}" "$dir"/engines/librclone-*.${{ matrix.ext }}; do
+            if [ "$RUNNER_OS" = "Windows" ]; then lib="$(cygpath -m "$lib")"; fi
+            echo "== $lib"
+            AIRCLONE_LIBRCLONE="$lib" dart test test/librclone_integration_test.dart
+          done
+
+      - name: Guard in front of each freshly-built lib (Linux, real engine)
+        if: runner.os == 'Linux'
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dir="$GITHUB_WORKSPACE/${{ matrix.dir }}"
+          for lib in "$dir/librclone.${{ matrix.ext }}" "$dir"/engines/librclone-*.${{ matrix.ext }}; do
+            echo "== guard $lib"
+            AIRCLONE_LIBRCLONE="$lib" flutter test test/old_engine_guard_librclone_test.dart
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: librclone-${{ matrix.os }}
-          path: app/${{ matrix.lib }}
+          path: ${{ matrix.dir }}
           if-no-files-found: error

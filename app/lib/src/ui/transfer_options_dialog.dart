@@ -1,12 +1,18 @@
+import 'dart:async' show unawaited;
 import 'dart:math' show min;
 
+import '../state/old_engine_guard.dart';
+import '../state/engine_controller.dart';
+import '../state/file_times.dart';
 import '../state/display_name.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dialog_body.dart';
 import '../state/advanced_mode.dart';
+import '../state/transfer_defaults.dart';
 import '../state/transfer_options.dart';
 import 'theme/tokens.dart';
 import 'overflow_name.dart';
@@ -28,6 +34,21 @@ Future<TransferOptions?> showTransferOptionsDialog(
   required String toLabel,
   TransferOptions initial = const TransferOptions(),
   bool isRunNow = false,
+  bool editingExisting = false,
+  // A task is being made: the window saves it and runs nothing. So does
+  // [editingExisting].
+  bool newTask = false,
+  // What the command tab shows, from the paths the engine is given; the labels
+  // are for reading and need not be paths.
+  String Function(TransferOptions)? command,
+  // Single files are transferred: a Sync of them deletes nothing.
+  bool filesOnly = false,
+  // What has to be known before starting, once it is worked out.
+  Future<String?>? note,
+  // Which side is a folder that file details cannot be written to.
+  ({bool from, bool to}) noDetails = (from: false, to: false),
+  // The source is this phone's storage, see [kCopiedTimesNote].
+  bool fromPhone = false,
 }) => showDialog<TransferOptions>(
   context: context,
   builder: (_) => _TransferOptionsDialog(
@@ -35,6 +56,13 @@ Future<TransferOptions?> showTransferOptionsDialog(
     toLabel: toLabel,
     initial: initial,
     isRunNow: isRunNow,
+    editingExisting: editingExisting,
+    newTask: newTask,
+    command: command,
+    filesOnly: filesOnly,
+    note: note,
+    noDetails: noDetails,
+    fromPhone: fromPhone,
   ),
 );
 
@@ -103,25 +131,46 @@ Future<_SyncRunChoice?> _showSyncConfirm(BuildContext context) =>
       },
     );
 
-class _TransferOptionsDialog extends StatefulWidget {
+class _TransferOptionsDialog extends ConsumerStatefulWidget {
   const _TransferOptionsDialog({
     required this.fromLabel,
     required this.toLabel,
     required this.initial,
     required this.isRunNow,
+    required this.editingExisting,
+    required this.newTask,
+    required this.command,
+    required this.filesOnly,
+    required this.note,
+    required this.noDetails,
+    required this.fromPhone,
   });
 
+  final bool fromPhone;
+
+  final ({bool from, bool to}) noDetails;
+  final Future<String?>? note;
+  final String Function(TransferOptions)? command;
+  final bool filesOnly;
   final String fromLabel;
   final String toLabel;
   final TransferOptions initial;
   final bool isRunNow;
+  final bool editingExisting;
+  final bool newTask;
 
   @override
-  State<_TransferOptionsDialog> createState() => _TransferOptionsDialogState();
+  ConsumerState<_TransferOptionsDialog> createState() =>
+      _TransferOptionsDialogState();
 }
 
-class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
-  late TransferOptions _o = widget.initial;
+class _TransferOptionsDialogState
+    extends ConsumerState<_TransferOptionsDialog> {
+  late TransferOptions _o;
+  bool _keepTouched = false;
+  bool _useForNew = false;
+  bool _closed = false;
+  ProviderSubscription<bool>? _defaultSub;
 
   late final TextEditingController _includes = TextEditingController(
     text: widget.initial.includes.join('\n'),
@@ -134,7 +183,35 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _o = widget.initial;
+    if (!widget.editingExisting) {
+      if (ref.read(keepFileDetailsDefaultProvider)) {
+        _o = _o.copyWith(keepFileDetails: true);
+      }
+      // The saved value may still be loading; apply it when it arrives unless
+      // the person has already touched the checkbox.
+      _defaultSub = ref.listenManual<bool>(keepFileDetailsDefaultProvider, (
+        _,
+        next,
+      ) {
+        if (!_closed && !_keepTouched && mounted) {
+          setState(() => _o = _o.copyWith(keepFileDetails: next));
+        }
+      });
+    }
+  }
+
+  /// Why a two-way run is off with the engine in use, if it is.
+  late final Future<String?> _twoWayOffNote = twoWayOff(
+    ref.read(engineControllerProvider).client,
+    const TransferOptions(mode: TransferMode.bisync),
+  );
+
+  @override
   void dispose() {
+    _defaultSub?.close();
     _includes.dispose();
     _excludes.dispose();
     _filters.dispose();
@@ -153,7 +230,35 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
       if (l.trim().isNotEmpty) l.trim(),
   ];
 
-  void _set(TransferOptions next) => setState(() => _o = next);
+  void _set(TransferOptions next) {
+    if (next.keepFileDetails != _o.keepFileDetails) _keepTouched = true;
+    setState(() => _o = next);
+  }
+
+  /// Closes the dialog as confirmed, then remembers the present Keep file
+  /// details choice for new windows when "Use this choice for new tasks" is
+  /// ticked. The route is final before the write starts, so Cancel and every
+  /// other way out are gone and a slow or failed write cannot lose the result.
+  void _confirm(TransferOptions result) {
+    if (_closed) return;
+    _closed = true;
+    final remember = _useForNew
+        ? ref.read(keepFileDetailsDefaultProvider.notifier)
+        : null;
+    // A box that was not offered is not part of what was chosen. A saved task
+    // keeps its own; its runs say that they leave the details out.
+    final hidden =
+        widget.noDetails.to ||
+        result.mode == TransferMode.bisync && widget.noDetails.from;
+    Navigator.of(context).pop(
+      hidden && !widget.editingExisting
+          ? result.copyWith(keepFileDetails: false)
+          : result,
+    );
+    if (remember != null && !hidden) {
+      unawaited(remember.set(result.keepFileDetails));
+    }
+  }
 
   /// Run button. A real (non-dry) one-way Sync permanently deletes every file
   /// that exists only on the destination, so make the user acknowledge that —
@@ -167,43 +272,49 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
     final current = _current;
     if (widget.isRunNow &&
         current.mode == TransferMode.sync &&
-        !current.dryRun) {
+        !current.dryRun &&
+        !widget.filesOnly) {
       final choice = await _showSyncConfirm(context);
-      if (!mounted || choice == null) return;
-      Navigator.of(context).pop(
+      if (!mounted || _closed || choice == null) return;
+      _confirm(
         choice == _SyncRunChoice.dryRun
             ? current.copyWith(dryRun: true)
             : current,
       );
       return;
     }
-    Navigator.of(context).pop(current);
+    _confirm(current);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = AircloneTheme.of(context);
-    return Dialog(
-      backgroundColor: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      // DialogBody, not SizedBox: 720 is the DESKTOP width, and this dialog is
-      // reachable from the shared browser pane on a phone too. Raw, it
-      // overflowed by 170px on a 320px screen. DialogBody clamps against the
-      // live MediaQuery, so it also follows a folding device across a resize.
-      child: DialogBody(
-        width: 720,
-        height: _height,
-        child: DefaultTabController(
-          length: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _body(c)),
-              Divider(height: 1, color: c.border),
-              _footer(c),
-            ],
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _closed = true;
+      },
+      child: Dialog(
+        backgroundColor: c.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
+        // DialogBody, not SizedBox: 720 is the DESKTOP width, and this dialog is
+        // reachable from the shared browser pane on a phone too. Raw, it
+        // overflowed by 170px on a 320px screen. DialogBody clamps against the
+        // live MediaQuery, so it also follows a folding device across a resize.
+        child: DialogBody(
+          width: 720,
+          height: _height,
+          child: DefaultTabController(
+            length: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _body(c)),
+                Divider(height: 1, color: c.border),
+                _footer(c),
+              ],
+            ),
           ),
         ),
       ),
@@ -217,7 +328,16 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
   Widget _body(AircloneColors c) {
     final tabs = TabBarView(
       children: [
-        _SettingsTab(options: _o, onChanged: _set),
+        _SettingsTab(
+          note: widget.note,
+          twoWayOffNote: _twoWayOffNote,
+          noDetails: widget.noDetails,
+          fromPhone: widget.fromPhone,
+          options: _o,
+          onChanged: _set,
+          useForNew: _useForNew,
+          onUseForNew: (v) => setState(() => _useForNew = v),
+        ),
         _FiltersTab(
           includes: _includes,
           excludes: _excludes,
@@ -225,7 +345,9 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
           onChanged: () => setState(() {}),
         ),
         _CmdTab(
-          cmd: rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
+          cmd:
+              widget.command?.call(_current) ??
+              rcloneCmdPreview(_current, widget.fromLabel, widget.toLabel),
         ),
       ],
     );
@@ -340,19 +462,34 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
       runSpacing: Space.x2,
       children: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            _closed = true;
+            Navigator.of(context).pop();
+          },
           child: Text('Cancel', style: TextStyle(color: c.textMuted)),
         ),
-        OutlinedButton(
-          onPressed: () =>
-              Navigator.of(context).pop(_current.copyWith(dryRun: true)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: c.text,
-            side: BorderSide(color: c.borderStrong),
+        // A task that only does dry runs stays one, and says so. An ordinary
+        // one is not turned into that from Edit.
+        if (widget.editingExisting && widget.initial.dryRun)
+          Text(
+            'This task only does dry runs: it changes nothing.',
+            style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
-          child: const Text('Dry run'),
+        if (!widget.editingExisting)
+          OutlinedButton(
+            onPressed: () => _confirm(_current.copyWith(dryRun: true)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: c.text,
+              side: BorderSide(color: c.borderStrong),
+            ),
+            child: Text(widget.newTask ? 'Save as dry run' : 'Dry run'),
+          ),
+        FilledButton(
+          onPressed: _onRun,
+          child: Text(
+            widget.editingExisting || widget.newTask ? 'Save' : 'Run',
+          ),
         ),
-        FilledButton(onPressed: _onRun, child: const Text('Run')),
       ],
     ),
   );
@@ -361,10 +498,26 @@ class _TransferOptionsDialogState extends State<_TransferOptionsDialog> {
 // ── Settings tab ──────────────────────────────────────────────────────────────
 
 class _SettingsTab extends ConsumerWidget {
-  const _SettingsTab({required this.options, required this.onChanged});
+  const _SettingsTab({
+    required this.options,
+    required this.onChanged,
+    required this.useForNew,
+    required this.onUseForNew,
+    required this.note,
+    required this.twoWayOffNote,
+    required this.noDetails,
+    required this.fromPhone,
+  });
 
+  final bool fromPhone;
+
+  final ({bool from, bool to}) noDetails;
+  final Future<String?>? note;
+  final Future<String?> twoWayOffNote;
   final TransferOptions options;
   final ValueChanged<TransferOptions> onChanged;
+  final bool useForNew;
+  final ValueChanged<bool> onUseForNew;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -376,10 +529,36 @@ class _SettingsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(Space.x5),
       children: [
+        if (note != null)
+          FutureBuilder<String?>(
+            future: note,
+            builder: (context, said) => said.data == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: Space.x4),
+                    child: Text(
+                      said.data!,
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                  ),
+          ),
         _label(c, 'Mode'),
         const SizedBox(height: Space.x2),
         for (final m in TransferMode.values)
           if (m != TransferMode.bisync || advanced) _modeRadio(c, m),
+        if (bisync && !options.dryRun)
+          FutureBuilder<String?>(
+            future: twoWayOffNote,
+            builder: (context, said) => said.data == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: Space.x2),
+                    child: Text(
+                      said.data!,
+                      style: TextStyle(color: c.warning, fontSize: 12),
+                    ),
+                  ),
+          ),
         const SizedBox(height: Space.x4),
         if (bisync) ..._bisyncSection(c) else ..._oneWaySection(c),
       ],
@@ -400,6 +579,14 @@ class _SettingsTab extends ConsumerWidget {
       options.skipNewer,
       (v) => onChanged(options.copyWith(skipNewer: v)),
     ),
+    if (fromPhone)
+      Padding(
+        padding: const EdgeInsets.only(bottom: Space.x2),
+        child: Text(
+          kCopiedTimesNote,
+          style: TextStyle(color: c.textMuted, fontSize: 12),
+        ),
+      ),
     _check(
       c,
       'Skip existing files',
@@ -410,11 +597,13 @@ class _SettingsTab extends ConsumerWidget {
     _check(
       c,
       'Keep replaced files',
-      'Rename overwritten/deleted files (.replaced) instead of losing '
-          'them — makes Move/Sync recoverable (--suffix).',
+      'A file that would be overwritten or deleted is renamed instead, with '
+          '".replaced" and the date and time in its name. Every one is kept, '
+          'and each takes up space until you delete it (--suffix).',
       options.keepReplaced,
       (v) => onChanged(options.copyWith(keepReplaced: v)),
     ),
+    _keepFileDetails(c),
     _check(
       c,
       'Dry run',
@@ -683,6 +872,7 @@ class _SettingsTab extends ConsumerWidget {
       options.dryRun,
       (v) => onChanged(options.copyWith(dryRun: v)),
     ),
+    _keepFileDetails(c),
   ];
 
   Widget _strDropdown(
@@ -822,6 +1012,53 @@ class _SettingsTab extends ConsumerWidget {
         ],
       ),
     ),
+  );
+
+  /// "Keep file details" for every mode, with the optional remember choice
+  /// beside it on a wide dialog and below it on a phone.
+  Widget _keepFileDetails(AircloneColors c) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (noDetails.to ||
+          options.mode == TransferMode.bisync && noDetails.from) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.x2),
+          child: Text(
+            kNoFileDetails,
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+        );
+      }
+      final keep = _check(
+        c,
+        'Keep file details (metadata)',
+        "Same as rclone's --metadata. Permissions, owner, extra attributes and "
+            'cloud details; copied with the file, later changes to details '
+            'alone are not copied.',
+        options.keepFileDetails,
+        (v) => onChanged(options.copyWith(keepFileDetails: v)),
+      );
+      final remember = _check(
+        c,
+        'Use this choice for new tasks',
+        '',
+        useForNew,
+        onUseForNew,
+      );
+      if (constraints.maxWidth >= 460) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: keep),
+            const SizedBox(width: Space.x3),
+            Expanded(flex: 2, child: remember),
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [keep, remember],
+      );
+    },
   );
 
   Widget _compareDropdown(AircloneColors c) {

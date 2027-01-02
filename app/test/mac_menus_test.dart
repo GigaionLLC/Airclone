@@ -119,6 +119,7 @@ void main() {
       'Close Other Tabs',
       'Close Tabs to the Right',
     ]);
+    expect(_rows(shell.scope(), MacMenu.tab), contains('Split orientation >'));
   }, variant: shellPlatform);
 
   testWidgets('the (...) menu is a menu bar, and View has four views', (
@@ -150,6 +151,7 @@ void main() {
     // The sizes only where they do something.
     expect(view, isNot(contains('Icon Size >')));
     expect(view, containsAll(['Hide Sidebar', 'Show Preview']));
+    expect(view, contains('Split orientation >'));
     AppCommands.navPane.call(shell.scope());
     shell.pane(0).setViewMode(ViewMode.grid);
     await t.pumpAndSettle();

@@ -15,7 +15,7 @@ import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/pane_layout.dart';
 import 'package:airclone/src/state/transfer_options.dart';
 import 'package:airclone/src/state/transfer_service.dart';
-import 'package:airclone/src/ui/browser_pane.dart';
+import 'package:airclone/src/ui/explorer/explorer_file_area.dart';
 import 'package:airclone/src/ui/browser_transfer_actions.dart';
 import 'package:airclone/src/ui/commands/entry_target.dart';
 import 'package:airclone/src/ui/commands/file_actions.dart';
@@ -1242,7 +1242,7 @@ void main() {
     t,
   ) async {
     final shell = await pumpShell(t, dual: true);
-    final pane = t.element(find.byType(BrowserPane).first);
+    final pane = t.element(find.byType(ExplorerFileArea).first);
     RcloneFile folder(String n) =>
         RcloneFile(name: n, path: n, isDir: true, size: -1);
     unawaited(
@@ -1264,9 +1264,9 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   }, variant: shellPlatform);
 
-  testWidgets('the classic layout: a question outlives its pane', (t) async {
+  testWidgets('a question outlives its pane', (t) async {
     final shell = await pumpShell(t, dual: true);
-    final pane = t.element(find.byType(BrowserPane).last);
+    final pane = t.element(find.byType(ExplorerFileArea).last);
     final ref = pane as WidgetRef;
     unawaited(
       dropOnto(

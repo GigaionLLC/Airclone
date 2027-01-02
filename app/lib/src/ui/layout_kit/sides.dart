@@ -154,10 +154,9 @@ class _KitSidesState extends ConsumerState<KitSides> with _Measures {
       builder: (context, box) {
         final area = box.biggest;
         var fit = _measure(context, area, split);
-        if (split &&
-            !_typing &&
-            widget.orientation != PaneSplitOrientation.adaptive) {
-          fit = widget.orientation == PaneSplitOrientation.sideBySide
+        final orientation = ref.watch(paneSplitOrientationProvider);
+        if (split && !_typing && orientation != PaneSplitOrientation.adaptive) {
+          fit = orientation == PaneSplitOrientation.sideBySide
               ? SidesFit.beside
               : SidesFit.stacked;
         }

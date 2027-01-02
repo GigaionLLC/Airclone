@@ -111,6 +111,13 @@ chown -hR test:test .
         'obscure',
         'airclone-test',
       ]).stdout.toString().trim();
+      // rclone before 1.76 reads "none" as the name of a file. Without the
+      // line it asks nothing about the host, which is what the newer one is
+      // told here.
+      final version = Process.runSync(_exe, ['version']).stdout.toString();
+      final noHosts = version.startsWith('rclone v1.76')
+          ? 'known_hosts_file = none\n'
+          : '';
       conf.writeAsStringSync('''
 [srv]
 type = sftp
@@ -118,8 +125,7 @@ host = 127.0.0.1
 port = $port
 user = test
 pass = $pass
-known_hosts_file = none
-
+$noHosts
 [alias]
 type = alias
 remote = srv:$top/box
@@ -554,6 +560,7 @@ touch box/dir/nest/b.replaced.txt; chown -R test real box/dir/nest
           .prune(
             fs: 'srv:$top/box/dir/nest',
             retentionDays: 0,
+            includeUnstamped: true,
             now: DateTime.now().add(const Duration(days: 2)),
           );
       expect(done.error, isNull);

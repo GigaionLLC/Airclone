@@ -5,7 +5,7 @@
   "sharePicture": "assets/share.png",
   "resourceHosts": [],
   "chapters": [
-    { "title": "Start", "files": ["getting-started", "installing", "google-drive", "platforms"] },
+    { "title": "Start", "files": ["getting-started", "installing", "google-drive", "platforms", "engine-versions"] },
     { "title": "Files and folders", "files": ["browsing", "transferring", "mount-and-share"] },
     { "title": "Backups and schedules", "files": ["backup", "scheduling", "photos-android", "tray"] },
     { "title": "On other devices", "files": ["config-and-devices", "web-ui", "docker"] },
