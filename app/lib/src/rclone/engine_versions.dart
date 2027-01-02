@@ -159,6 +159,17 @@ const pinnedEngineVersions = <PinnedEngineVersion>[
   older3EngineVersion,
 ];
 
+const engineVersionsByPlatform = <String, List<PinnedEngineVersion>>{
+  'windows': pinnedEngineVersions,
+  'macos': pinnedEngineVersions,
+  'linux': pinnedEngineVersions,
+  'android': pinnedEngineVersions,
+  'ios': [currentEngineVersion, older1EngineVersion],
+};
+
+List<PinnedEngineVersion> engineVersionsForPlatform(String platform) =>
+    engineVersionsByPlatform[platform] ?? pinnedEngineVersions;
+
 PinnedEngineVersion? pinnedEngineForSeries(String series) {
   for (final item in pinnedEngineVersions) {
     if (item.series == series) return item;

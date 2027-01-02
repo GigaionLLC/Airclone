@@ -239,19 +239,41 @@ void main() {
     );
   });
 
-  test('Apple builds list all four pinned libraries with no hash', () {
-    final libs = appleEngineLibraries(
-      isIOS: true,
-      macAppStore: false,
-      executable: '/A/Runner.app/Runner',
-      separator: '/',
-    );
-    expect(libs.keys.toList(), pinnedEngineVersions.map((p) => p.version));
-    expect(libs.values.every((v) => v.sha256 == null), isTrue);
-    expect(
-      libs['v1.73.5']!.path,
-      '/A/Runner.app/Frameworks/RcloneEngine_1_73_5.framework/'
-      'RcloneEngine_1_73_5',
-    );
-  });
+  test(
+    'Apple builds list the versions their platform carries, with no hash',
+    () {
+      final ios = appleEngineLibraries(
+        isIOS: true,
+        macAppStore: false,
+        executable: '/A/Runner.app/Runner',
+        separator: '/',
+      );
+      expect(
+        ios.keys.toList(),
+        engineVersionsForPlatform('ios').map((p) => p.version),
+      );
+      expect(ios.keys.toList(), ['v1.76.1', 'v1.75.2']);
+      expect(ios.values.every((v) => v.sha256 == null), isTrue);
+      expect(
+        ios['v1.75.2']!.path,
+        '/A/Runner.app/Frameworks/RcloneEngine_1_75_2.framework/'
+        'RcloneEngine_1_75_2',
+      );
+      expect(ios, isNot(contains('v1.74.4')));
+      expect(ios, isNot(contains('v1.73.5')));
+
+      final mac = appleEngineLibraries(
+        isIOS: false,
+        macAppStore: true,
+        executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
+        separator: '/',
+      );
+      expect(mac.keys.toList(), pinnedEngineVersions.map((p) => p.version));
+      expect(mac.values.every((v) => v.sha256 == null), isTrue);
+      expect(
+        mac['v1.73.5']!.path,
+        '/Applications/Airclone.app/Contents/Frameworks/librclone-1.73.5.dylib',
+      );
+    },
+  );
 }

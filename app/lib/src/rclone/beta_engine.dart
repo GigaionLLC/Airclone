@@ -314,8 +314,12 @@ class BetaEngines {
   static Future<String?> Function(String path) hashOf = ProgramHashes.of;
 
   Future<void> chooseSeries(String series) async {
-    if (pinnedEngineForSeries(series) == null ||
-        series == currentEngineVersion.series) {
+    final pin = pinnedEngineForSeries(series);
+    if (pin == null ||
+        series == currentEngineVersion.series ||
+        !engineVersionsForPlatform(
+          HostPlatform.enginePlatform,
+        ).any((p) => p.version == pin.version)) {
       throw const BetaEngineError('This rclone series is not offered.');
     }
     await _write(BetaChoice(series: series));
@@ -401,7 +405,10 @@ class BetaEngines {
     void Function(String message)? onStatus,
   }) async {
     if (pin.version == currentEngineVersion.version ||
-        pinnedEngineForSeries(pin.series) != pin) {
+        pinnedEngineForSeries(pin.series) != pin ||
+        !engineVersionsForPlatform(
+          HostPlatform.enginePlatform,
+        ).any((p) => p.version == pin.version)) {
       throw const BetaEngineError('This rclone version is not offered.');
     }
     if (await worksStable(pin)) return;

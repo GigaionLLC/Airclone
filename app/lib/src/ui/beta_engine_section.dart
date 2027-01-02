@@ -54,14 +54,21 @@ Future<bool> confirmBetaEngine(BuildContext context) async =>
     false;
 
 /// What Airclone says when it stopped using a beta by itself.
-String betaGivenUpText(BetaChoice choice) =>
-    '${engineLabel(choice.left)} did not work, so Airclone went back to the '
-    'stable engine.';
+String betaGivenUpText(BetaChoice choice) {
+  if (choice.why case final why? when why.contains(kEngineNotIncludedInBuild)) {
+    return why;
+  }
+  return '${engineLabel(choice.left)} did not work, so Airclone went back to '
+      'the stable engine.';
+}
 
 /// [betaGivenUpText] with why it stopped, in one message for a snack bar or a
 /// background log.
-String betaGivenUpMessage(BetaChoice choice) =>
-    [betaGivenUpText(choice), ?choice.why].join(' ');
+String betaGivenUpMessage(BetaChoice choice) {
+  final text = betaGivenUpText(choice);
+  final why = choice.why;
+  return why == null || text.contains(why) ? text : '$text $why';
+}
 
 /// The in-process browser sign-in limit of [pin], for the list in
 /// [confirmOlderEngine].
@@ -346,6 +353,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
         ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
     final using = choice.version;
     final series = choice.series;
+    final offered = ref.watch(offeredEngineVersionsProvider);
+    final seriesOffered =
+        series != null && offered.any((pin) => pin.series == series);
     final betas = ref.watch(betaEngineAllowedProvider);
     final settings = ref.watch(settingsControllerProvider);
     final engine = ref.watch(engineControllerProvider);
@@ -373,7 +383,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
           key: ValueKey((using, series, _open, _picks)),
           initialValue: using != null || _open
               ? 'beta'
-              : series ?? currentEngineVersion.series,
+              : seriesOffered
+              ? series
+              : currentEngineVersion.series,
           // Narrow windows and large text.
           isExpanded: true,
           itemHeight: null,
@@ -383,7 +395,9 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
               value: currentEngineVersion.series,
               child: Text('${currentEngineVersion.version} (recommended)'),
             ),
-            for (final pin in pinnedEngineVersions.skip(1))
+            for (final pin in offered.where(
+              (pin) => pin.version != currentEngineVersion.version,
+            ))
               DropdownMenuItem(
                 value: pin.series,
                 child: Text('${pin.version} (older)'),

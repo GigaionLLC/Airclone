@@ -5,8 +5,10 @@ Run from the repo root: python tool/test_packaging.py
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -173,6 +175,49 @@ class Release(unittest.TestCase):
         self.assertIn("python tool/test_fdroid_recipe.py", text)
         self.assertIn("dev/fdroid/com.gigaionllc.airclone.yml",
                       read("tool/fdroid_recipe.py"))
+
+
+class IosEngines(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "tool"))
+        import engine_versions
+        self.ev = engine_versions
+        self.data = engine_versions.read()
+        self.older = [v["version"] for v in self.data["older"]]
+
+    def test_platform_lists_come_from_the_one_pin_file(self):
+        current = self.data["current"]["version"]
+        self.assertEqual(
+            [v["version"] for v in self.ev.versions_for(self.data, "ios")],
+            [current, self.older[0]])
+        for platform in ("windows", "macos", "linux", "android"):
+            self.assertEqual(
+                [v["version"] for v in self.ev.versions_for(self.data, platform)],
+                [current, *self.older])
+
+    def test_a_wrong_or_missing_engine_in_a_platform_list_is_refused(self):
+        wrong = json.loads(json.dumps(self.data))
+        wrong["platforms"]["ios"].append("older9")
+        with self.assertRaises(AssertionError):
+            self.ev.validate(wrong)
+        empty = json.loads(json.dumps(self.data))
+        empty["platforms"]["ios"] = []
+        with self.assertRaises(AssertionError):
+            self.ev.validate(empty)
+        no_current = json.loads(json.dumps(self.data))
+        no_current["platforms"]["ios"] = ["older1"]
+        with self.assertRaises(AssertionError):
+            self.ev.validate(no_current)
+
+    def test_the_ios_build_and_check_use_the_platform_list_and_size_guard(self):
+        build = read("dev/ios/build-librclone-ios.sh")
+        check = read("dev/ios/check-engines.sh")
+        self.assertIn("engine_versions.py", build)
+        self.assertIn("--platform ios", build)
+        self.assertIn('versions_for(data, "ios")', check)
+        self.assertIn("is not part of this platform's engines", check)
+        self.assertIn("IOS_APP_RAW_LIMIT=220000000", check)
+        self.assertIn("200 / 0.906 = 220.7 MB", check)
 
 
 if __name__ == "__main__":

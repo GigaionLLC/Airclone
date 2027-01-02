@@ -255,14 +255,14 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Choose one of three earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Choose an earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ 1.75.2 only |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** Every build offers the current version and three earlier series; choose them in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads an older one when you choose it. Older versions have known security holes. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Which rclone runs.** Windows, macOS, Linux and Android offer the current version and three earlier series; iPhone and iPad offer 1.76.1 and 1.75.2 only. Choose in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads an older one when you choose it. Older versions have known security holes. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build gets the current engine with the app, through the store.
   Google Play downloads an older one when you choose it. The Flatpak from the Releases page can
   update its engine in Settings; the Flathub Flatpak cannot. iPhone, iPad and the F-Droid version

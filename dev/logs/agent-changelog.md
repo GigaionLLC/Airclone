@@ -13,6 +13,20 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 05:35] - iPhone and iPad carry two rclone engines
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/rclone-versions.json`, `tool/engine_versions.py`, `app/lib/src/rclone/engine_versions.dart`
+- `dev/ios/build-librclone-ios.sh`, `dev/ios/check-engines.sh`, `dev/apple-engines/check-proof.py`, `.github/workflows/engine-versions-proof.yml`, `.github/workflows/release.yml`
+- `app/lib/src/rclone/beta_engine.dart`, `app/lib/src/rclone/engine_version_source.dart`, `app/lib/src/state/engine_controller.dart`, `app/lib/src/state/host_platform.dart`, `app/lib/src/ui/beta_engine_section.dart` and their tests
+- `README.md`, `docs/guide/`, `docs/store/apple/listing-ios-en-US.md`, `docs/store/store-release-notes-ios.txt`, `wiki/core/`, `dev/README.md`, `dev/apple-engines/README.md`, `tool/test_packaging.py`
+
+**Database/API Changes:** none
+
+**Summary:** The one pin file now has a `platforms` map: iPhone and iPad carry rclone 1.76.1 and 1.75.2, while Windows, macOS, Linux, Android and the Mac App Store keep all four. iOS builds, checks, app library lists and Settings use that list; an iPhone choice of 1.74.4 or 1.73.5 from 1.5.0, or a choice file from another device naming a version this platform lacks, starts 1.76.1 with settings and remotes untouched and says why once in plain words. The iOS check rejects missing and extra engine frameworks and fails over 220,000,000 raw bytes (Apple processed 1.5.0 at 0.906 x 329.6 MB raw; two engines estimate 203 MB raw and 184-196 MB processed). The engine size audit found `-s -w`, `-trimpath`, dead-strip, exported-symbol list and device `strip -x` already in place, dSYMs outside the app and only tiny plist resources; no risk-free material reduction beyond removing the two engines, so no build flag changed. Docs and iOS store texts now say two on iPhone and iPad.
+
 ## [2027-01-01 03:41] - Four load-flaky tests wait for their conditions
 
 **Agent:** DeepSeek (V4.1 Flash)

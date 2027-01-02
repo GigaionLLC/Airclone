@@ -1,7 +1,10 @@
 # Apple engines: the measured proof
 
-The Mac App Store, iPhone and iPad apps carry four rclone engine libraries (1.76.1, 1.75.2,
-1.74.4 and 1.73.5); only the chosen one is opened at start. These are the numbers from
+> **After 1.5.0:** iPhone and iPad carry two rclone engine libraries (1.76.1 and 1.75.2); the Mac
+> App Store keeps all four. The measurements below are from 1.5.0, when both carried four.
+
+The Mac App Store, iPhone and iPad apps carried four rclone engine libraries (1.76.1, 1.75.2,
+1.74.4 and 1.73.5) in that run; only the chosen one is opened at start. These are the numbers from
 [`engine-versions-proof.yml`](../../.github/workflows/engine-versions-proof.yml), run
 52840983838 on commit `2237d226` (2026-12-30). Five starts in a row in each environment
 chose `1.76.1 -> 1.75.2 -> 1.74.4 -> 1.73.5 -> 1.76.1`; every start held all four

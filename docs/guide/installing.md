@@ -35,9 +35,10 @@ Which file to take:
 The macOS download is signed with a Developer ID and notarized by Apple, so macOS opens it without a
 warning.
 
-**The rclone engine**, the part that talks to the clouds, comes in four versions in every
-download and every store version. The app carries them inside except on Google Play, which
-downloads an older one when you choose it: see [First launch: the engine](getting-started.md#first-launch-the-engine).
+**The rclone engine**, the part that talks to the clouds, comes in four versions on Windows,
+macOS, Linux and Android, and in two (1.76.1 and 1.75.2) on iPhone and iPad. The app carries
+them inside except on Google Play, which downloads an older one when you choose it: see
+[First launch: the engine](getting-started.md#first-launch-the-engine).
 
 **Test versions** have `-rc` in their name and are marked *pre-release* on the Releases page. The stores
 only get final versions.

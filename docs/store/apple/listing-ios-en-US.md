@@ -101,7 +101,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between two included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 Airclone is made by Gigaion, LLC. It is not made by, or connected with, Microsoft or the companies whose clouds it opens.
 ```
@@ -181,7 +181,7 @@ NEW IN 1.5.0
 - Clean up old versions: 500 at a time, with Stop and "Delete these too".
 - Edit on a saved task keeps its folders and says "Save".
 - Single files work in Copy / Move / Sync selection.
-- Settings, Engine: choose one of four included rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
+- Settings, Engine: choose one of two included rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
 - Very large S3 folders load in parts.
 
 The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
@@ -194,7 +194,7 @@ Camera and Face ID: the camera is used only to scan a configuration QR code the 
 
 WHAT THE APP DOES, AND FOR WHOM (guideline 2.1). Airclone browses, previews, transfers and organises files across more than 70 storage providers (Google Drive, Dropbox, OneDrive, S3, Backblaze B2, WebDAV, SFTP and others) through one interface. People keep files across unrelated cloud accounts with no single place to see or move them; the alternatives are single-provider apps or separate tools. Audience: individuals and small teams using more than one provider - photographers, developers, researchers, anyone migrating between services.
 
-EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, compiled into the app in four versions as signed frameworks and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user configures, contacted directly. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. Airclone operates no server.
+EXTERNAL SERVICES. rclone (MIT licence) is the transfer engine, compiled into the app in two versions as signed frameworks and run in-process; nothing is downloaded or executed at runtime. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project. The only other external parties are the storage providers the user configures, contacted directly. There are no analytics, no telemetry, no crash reporting, no advertising SDKs, no authentication service, no payment processor and no AI services. Airclone operates no server.
 
 REGIONAL DIFFERENCES. The app is the same in every region except France, left out for its encryption declaration.
 

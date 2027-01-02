@@ -59,6 +59,16 @@ abstract final class HostPlatform {
   static String get operatingSystem =>
       kIsWeb ? 'web' : Platform.operatingSystem;
 
+  /// The key in the generated platform engine lists (see `engine_versions.dart`).
+  static String get enginePlatform {
+    if (isIOS) return 'ios';
+    if (isAndroid) return 'android';
+    if (isWindows) return 'windows';
+    if (isMacOS) return 'macos';
+    if (isLinux) return 'linux';
+    return 'web';
+  }
+
   /// The path separator, or `'/'` in a browser (URLs, not file paths).
   static String get pathSeparator => kIsWeb ? '/' : Platform.pathSeparator;
 

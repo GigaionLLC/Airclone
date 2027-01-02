@@ -1231,7 +1231,8 @@ jobs:
           app="$(find "$RUNNER_TEMP/Airclone.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
           test -d "$app" || { echo "::error::no .app in the archive"; exit 1; }
           # The engines are embedded frameworks, one per version, and not
-          # linked into the app; the step above checked all four.
+          # linked into the app; the step above checked every engine this
+          # platform carries.
 
           # Unsigned means no identity of ours: no signing authority (an ad-hoc
           # signature has none and is harmless) and no provisioning profile.

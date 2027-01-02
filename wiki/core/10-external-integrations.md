@@ -435,7 +435,9 @@ Everything else that crosses into native code does so through a **pub plugin's o
 
 **The rclone version is pinned once**, as `RCLONE_VERSION` in
 [`release.yml`](../../.github/workflows/release.yml) — the value bundled on Windows, built into
-librclone, and built as the Android jniLib. [`ci.yml`](../../.github/workflows/ci.yml) greps that line
+librclone, and built as the Android jniLib. The versions each platform carries are in the `platforms`
+map of [`dev/rclone-versions.json`](../../dev/rclone-versions.json) (iOS two, the other platforms
+four). [`ci.yml`](../../.github/workflows/ci.yml) greps that line
 and warns when any of the three build scripts drift from it, or when the pin falls behind the latest
 upstream release (rclone ships security fixes in patch releases). A test release can carry a beta, from a pin of
 its own that is empty otherwise: [dev/beta-engine.md](../../dev/beta-engine.md).

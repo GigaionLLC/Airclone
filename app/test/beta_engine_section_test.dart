@@ -2,6 +2,7 @@
 library;
 
 import 'package:airclone/src/rclone/beta_engine.dart';
+import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/state/archive_service.dart';
 import 'package:airclone/src/state/build_flavor.dart';
@@ -138,6 +139,7 @@ void main() {
     String engineMode = 'auto',
     bool inProcessLibrary = false,
     String? restartNote,
+    List<Override> extraOverrides = const [],
   }) async {
     SharedPreferences.setMockInitialValues({'engineMode': engineMode});
     t.view
@@ -167,6 +169,7 @@ void main() {
           inProcessLibraryAvailableProvider.overrideWithValue(inProcessLibrary),
           if (restartNote != null)
             engineRestartNoteProvider.overrideWith((_) => restartNote),
+          ...extraOverrides,
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
@@ -482,6 +485,42 @@ void main() {
     expect(find.text(segment), findsNothing);
     expect(find.text('Beta'), findsNothing);
   }, variant: desktop);
+
+  testWidgets(
+    'an iPhone build offers two engines and says why an old one is gone',
+    (t) async {
+      final gone = older2EngineVersion;
+      final why =
+          'rclone ${gone.version} $kEngineNotIncludedInBuild, so rclone '
+          '${currentEngineVersion.version} runs instead.';
+      await open(
+        t,
+        version: currentEngineVersion.version,
+        choice: BetaChoice(left: gone.version, why: why),
+        extraOverrides: [
+          offeredEngineVersionsProvider.overrideWithValue(
+            engineVersionsForPlatform('ios'),
+          ),
+        ],
+      );
+      expect(
+        find.text('rclone ${currentEngineVersion.version}'),
+        findsNWidgets(2),
+      );
+      expect(find.text(why), findsOneWidget);
+      await t.tap(
+        find.descendant(
+          of: find.byType(BetaEngineSection),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('v1.75.2 (older)'), findsWidgets);
+      expect(find.text('v1.74.4 (older)'), findsNothing);
+      expect(find.text('v1.73.5 (older)'), findsNothing);
+    },
+    variant: desktop,
+  );
 
   testWidgets(
     'in-process shows the running kind, the version choice, and the restart '

@@ -179,12 +179,17 @@ void main() {
   Future<BetaChoice> choice() async =>
       await (await BetaEngines.here())!.choice();
 
-  ProviderContainer open(int pid, int started) {
+  ProviderContainer open(
+    int pid,
+    int started, {
+    List<Override> overrides = const [],
+  }) {
     final c = ProviderContainer(
       overrides: [
         engineControllerProvider.overrideWith(
           () => _TestController(world, pid, started),
         ),
+        ...overrides,
       ],
     );
     addTearDown(c.dispose);
@@ -1005,4 +1010,105 @@ void main() {
       );
     },
   );
+
+  test(
+    'an iPhone choice from 1.5.0 that this build lacks falls back and says why',
+    () async {
+      final unavailable = older2EngineVersion;
+      final old = writeLib('librclone-1752', older1EngineVersion.version);
+      world.source = libraryList(extra: {older1EngineVersion.version: old});
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'inProcess',
+        'themeMode': 'dark',
+        'configPath': config.path,
+      });
+      final choiceFile = File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"${unavailable.series}","agreed":true}');
+
+      final c = open(
+        7001,
+        171,
+        overrides: [
+          offeredEngineVersionsProvider.overrideWithValue(
+            engineVersionsForPlatform('ios'),
+          ),
+        ],
+      );
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, currentEngineVersion.version);
+      expect(ui(c).mode, EngineMode.inProcess);
+      expect(world.starts, [world.currentPath]);
+      final after = await choice();
+      expect((after.series, after.left), (null, unavailable.version));
+      expect(after.why, contains(kEngineNotIncludedInBuild));
+      expect(
+        after.why,
+        contains('rclone ${currentEngineVersion.version} runs instead'),
+      );
+      expect(after.told, isFalse);
+      expect(betaGivenUpText(after), after.why);
+      expect(betaGivenUpMessage(after), after.why);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('engineMode'), 'inProcess');
+      expect(prefs.getString('themeMode'), 'dark');
+      expect(prefs.getString('configPath'), config.path);
+      expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+      expect(choiceFile.existsSync(), isTrue);
+      final saved = jsonDecode(choiceFile.readAsStringSync()) as Map;
+      expect(saved['left'], unavailable.version);
+      expect(saved['series'], isNull);
+    },
+  );
+
+  test(
+    'a settings file from another device naming a missing series falls back',
+    () async {
+      final unavailable = older3EngineVersion;
+      final old = writeLib('librclone-1752', older1EngineVersion.version);
+      world.source = libraryList(extra: {older1EngineVersion.version: old});
+      SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
+      File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"${unavailable.series}"}');
+
+      final c = open(
+        7002,
+        172,
+        overrides: [
+          offeredEngineVersionsProvider.overrideWithValue(
+            engineVersionsForPlatform('ios'),
+          ),
+        ],
+      );
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, currentEngineVersion.version);
+      final after = await choice();
+      expect((after.series, after.left), (null, unavailable.version));
+      expect(after.why, contains(kEngineNotIncludedInBuild));
+      expect(
+        after.why,
+        contains('rclone ${currentEngineVersion.version} runs instead'),
+      );
+      expect(after.told, isFalse);
+    },
+  );
+
+  test('other platforms keep a choice this build still carries', () async {
+    final pin = older2EngineVersion;
+    final old = writeLib('librclone-1744', pin.version);
+    world.source = libraryList(extra: {pin.version: old});
+    await setChoiceSeries(pin);
+    final c = open(7003, 173);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, pin.version);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [old.path]);
+    expect((await choice()).series, pin.series);
+  });
 }

@@ -80,5 +80,12 @@
         "linux-arm64": "0cb6cd35c0e4262c01aaed461dd554dbec53fe3170a6e434b605e8aae7543a68"
       }
     }
-  ]
+  ],
+  "platforms": {
+    "windows": ["current", "older1", "older2", "older3"],
+    "macos": ["current", "older1", "older2", "older3"],
+    "linux": ["current", "older1", "older2", "older3"],
+    "android": ["current", "older1", "older2", "older3"],
+    "ios": ["current", "older1"]
+  }
 }

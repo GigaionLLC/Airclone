@@ -1,13 +1,13 @@
 # Choose the rclone engine version
 
-Every Airclone 1.5.0 build offers rclone 1.76.1 and the last three earlier series: 1.75.2 (October 9, 2026), 1.74.4 (July 8, 2026) and 1.73.5 (April 19, 2026). Open **Settings → Engine → rclone engine version** to choose one. Choose an earlier version only when it helps with a specific cloud or workflow. The choice is remembered by series. A direct Windows, macOS or Linux download also offers a beta.
+Airclone offers rclone 1.76.1 and the last three earlier series on Windows, macOS, Linux and Android: 1.75.2 (October 9, 2026), 1.74.4 (July 8, 2026) and 1.73.5 (April 19, 2026). iPhone and iPad offer the current 1.76.1 and 1.75.2 only, to keep the app smaller. Open **Settings → Engine → rclone engine version** to choose one. Choose an earlier version only when it helps with a specific cloud or workflow. The choice is remembered by series. A direct Windows, macOS or Linux download also offers a beta.
 
 Where the engines are:
 
 - **Direct Windows, macOS and Linux downloads, and the Microsoft Store build:** all four programs and libraries are inside the app and the choice takes effect at once.
 - **Flatpak:** all four programs and libraries are inside the app, in both the Flatpak from the Releases page and the Flathub build, and the choice takes effect at once. A beta is not offered in a Flatpak.
 - **Mac App Store:** all four libraries are inside the app. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app. The app is 259.6 MB zipped with all four instead of 100.6 MB (about 159 MB larger).
-- **iPhone and iPad:** all four engine libraries are inside the app. A different version takes effect after Airclone restarts. The app is 115 MB with all four instead of 48.6 MB, unsigned (about 66 MB larger).
+- **iPhone and iPad:** the two engine libraries for 1.76.1 and 1.75.2 are inside the app. A different version takes effect after Airclone restarts. Apple processed the four-engine 1.5.0 app at 298.5 MB; with two engines the estimate is 184 to 196 MB. If an update no longer includes the earlier version chosen before, Airclone starts with 1.76.1 and says why once.
 - **Android:** the APKs from the Releases page and the F-Droid build carry all four versions (the arm64 APK is about 133 MB). Google Play delivers an older one when you pick it (about 25 to 35 MB). There is no beta on Android.
 
 If the chosen engine is missing or cannot start, Airclone goes back to the current stable engine and shows a message. A scheduled or background run uses the same chosen engine.

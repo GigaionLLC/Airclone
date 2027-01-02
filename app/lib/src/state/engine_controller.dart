@@ -191,6 +191,9 @@ const kLibraryDamaged =
 /// The chosen version started twice and did not reach ready.
 const kEngineDidNotStart = 'It did not start.';
 
+/// Part of the reason when a saved choice is not one this platform carries.
+const kEngineNotIncludedInBuild = 'is not included in this version of Airclone';
+
 class _ProgramPick {
   const _ProgramPick({this.path, this.beta, this.pin});
   final String? path;
@@ -396,6 +399,12 @@ class EngineController extends Notifier<EngineUi> {
   }
 
   String _missingWhy(PinnedEngineVersion pin, {bool saysRuns = false}) {
+    if (!ref
+        .read(offeredEngineVersionsProvider)
+        .any((p) => p.version == pin.version)) {
+      return 'rclone ${pin.version} $kEngineNotIncludedInBuild, so rclone '
+          '${currentEngineVersion.version} runs instead.';
+    }
     final instead = saysRuns
         ? ', so rclone ${currentEngineVersion.version} runs instead'
         : '';
@@ -2160,6 +2169,12 @@ final engineChoiceAllowedProvider = Provider<bool>(
 
 final betaEngineAllowedProvider = Provider<bool>(
   (_) => BetaEngines.allowedHere,
+);
+
+/// The pinned engine versions this platform offers in Settings and accepts
+/// from a saved choice.
+final offeredEngineVersionsProvider = Provider<List<PinnedEngineVersion>>(
+  (_) => engineVersionsForPlatform(HostPlatform.enginePlatform),
 );
 
 /// Which beta was chosen, or given up. [EngineController] says when to look

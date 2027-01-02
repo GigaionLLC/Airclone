@@ -71,23 +71,24 @@ String? appleEngineLibraryPath({
   return join(['Frameworks', name]);
 }
 
-/// The four libraries of a signed Apple bundle: every pinned version, at its
-/// own path, with no byte hash.
+/// The libraries of a signed Apple bundle: every version the platform carries
+/// (two on iPhone and iPad, four on the Mac App Store), each at its own path,
+/// with no byte hash.
 ///
-/// The list comes from [pinnedEngineVersions] compiled into the app (generated
-/// from `dev/rclone-versions.json`), never from a writable file, so it cannot
-/// be extended or pointed elsewhere. No SHA256 of the shipped Mach-O is kept:
-/// Apple re-signs embedded frameworks and dylibs on upload, which changes their
-/// bytes. The system checks the code signature of the app and of everything
-/// nested in it; a modified or replaced library fails that check, and the app
-/// checks the engine's reported version when it starts.
+/// The list comes from [engineVersionsForPlatform] compiled into the app
+/// (generated from `dev/rclone-versions.json`), never from a writable file, so
+/// it cannot be extended or pointed elsewhere. No SHA256 of the shipped Mach-O
+/// is kept: Apple re-signs embedded frameworks and dylibs on upload, which
+/// changes their bytes. The system checks the code signature of the app and of
+/// everything nested in it; a modified or replaced library fails that check,
+/// and the app checks the engine's reported version when it starts.
 Map<String, ({String path, String? sha256})> appleEngineLibraries({
   required bool isIOS,
   required bool macAppStore,
   required String executable,
   required String separator,
 }) => {
-  for (final pin in pinnedEngineVersions)
+  for (final pin in engineVersionsForPlatform(isIOS ? 'ios' : 'macos'))
     if (appleEngineLibraryPath(
           isIOS: isIOS,
           macAppStore: macAppStore,

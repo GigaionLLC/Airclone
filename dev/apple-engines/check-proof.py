@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
 """Check the lines tool/engine_proof_main.dart wrote: one per start of the app.
 
-Usage: check-proof.py results.jsonl
+Usage: check-proof.py results.jsonl [platform]
+
+platform defaults to macos; ios now carries two engines and therefore three
+starts in its proof (current, older, current).
 """
 
 import json
 from pathlib import Path
 import sys
 
-pin = json.loads((Path(__file__).resolve().parents[1] / "rclone-versions.json").read_text())
-older = [v["version"] for v in pin["older"]]
-want = [pin["current"]["version"], *older, pin["current"]["version"]]
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tool"))
+import engine_versions  # noqa: E402
+
+data = engine_versions.read()
+platform = sys.argv[2] if len(sys.argv) > 2 else "macos"
+versions = [v["version"] for v in engine_versions.versions_for(data, platform)]
+current = data["current"]["version"]
+older = [v for v in versions if v != current]
+want = [current, *older, current]
 
 lines = [json.loads(x.removeprefix("ENGINE-PROOF "))
          for x in Path(sys.argv[1]).read_text().splitlines() if x.strip()]
