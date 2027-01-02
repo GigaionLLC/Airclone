@@ -444,34 +444,40 @@ const Set<EnginePhase> _transientPhases = {
 /// behave identically for a scheduled task and for a server that has just been
 /// started by systemd.
 Future<String?> startEngineUnattended(ProviderContainer container) async {
-  final engine = container.read(engineControllerProvider.notifier);
-  await engine.bootstrap();
-  var phase = await _awaitEngineSettled(container);
+  final wasUnattended = EngineController.unattended;
+  EngineController.unattended = true;
+  try {
+    final engine = container.read(engineControllerProvider.notifier);
+    await engine.bootstrap();
+    var phase = await _awaitEngineSettled(container);
 
-  // Encrypted config: there is no human to type the password. bootstrap() itself
-  // already attempts a silent unlock from the OS vault (DPAPI / Keychain / Secret
-  // Service) on a cold start, so parking in needsPassword means that attempt was
-  // absent or failed. Fall back to an explicit vault read + unlock (which also
-  // retries past a transient start failure); an absent password → we genuinely
-  // can't proceed unattended.
-  if (phase == EnginePhase.needsPassword) {
-    final password = await container.read(configPasswordVaultProvider).read();
-    if (password == null || password.isEmpty) {
-      return 'the rclone config is encrypted but no config password is '
-          'stored — enable "Remember config password" in Settings to allow '
-          'unattended runs.';
+    // Encrypted config: there is no human to type the password. bootstrap()
+    // itself already attempts a silent unlock from the OS vault (DPAPI /
+    // Keychain / Secret Service) on a cold start, so parking in needsPassword
+    // means that attempt was absent or failed. Fall back to an explicit vault
+    // read + unlock (which also retries past a transient start failure); an
+    // absent password → we genuinely can't proceed unattended.
+    if (phase == EnginePhase.needsPassword) {
+      final password = await container.read(configPasswordVaultProvider).read();
+      if (password == null || password.isEmpty) {
+        return 'the rclone config is encrypted but no config password is '
+            'stored — enable "Remember config password" in Settings to allow '
+            'unattended runs.';
+      }
+      await engine.unlockAndStart(password);
+      phase = await _awaitEngineSettled(container);
     }
-    await engine.unlockAndStart(password);
-    phase = await _awaitEngineSettled(container);
-  }
 
-  final st = container.read(engineControllerProvider);
-  if (!st.isReady) {
-    // needsPassword here means the stored password was wrong; any other
-    // non-ready phase is a missing binary or a failed start.
-    return 'the engine did not start (${st.message ?? phase.name}).';
+    final st = container.read(engineControllerProvider);
+    if (!st.isReady) {
+      // needsPassword here means the stored password was wrong; any other
+      // non-ready phase is a missing binary or a failed start.
+      return 'the engine did not start (${st.message ?? phase.name}).';
+    }
+    return null;
+  } finally {
+    EngineController.unattended = wasUnattended;
   }
-  return null;
 }
 
 /// Polls the engine until it leaves the [_transientPhases], or [timeout]

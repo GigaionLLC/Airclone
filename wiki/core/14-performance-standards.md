@@ -511,10 +511,15 @@ Off-screen thumbnail players obey the same reasoning from the other direction �
 - **Why:** an engine we cannot verify is a supply-chain hole. Any failure to fetch *or* parse the
   official `SHA256SUMS`, a missing entry for the zip, or a mismatch throws with an actionable
   message instead of trusting the bytes.
+- **Pinned older program (direct desktop downloads):** `BetaEngines.installStable` checks the
+  archive and program SHA-256 values pinned in the app, probes the program's reported version,
+  stages under `engine-beta/stable-<version>.part`, and removes staging on any failure or Cancel;
+  it never stops the running engine before that succeeds. A downloaded program is checked again
+  against the pinned program hash before every start (`BetaEngines.installStable` / `intact`).
 - **Related gates in the same method:** Android has no downloadable engine (it must ship in the APK),
-  and the packaged Microsoft Store build refuses to download executable code — the signal is
-  `isStoreManaged()`, not the presence of a bundled binary. See
-  [dev/README.md](../../dev/README.md) for the packaging side.
+  and the packaged Microsoft Store/Flathub build refuses to download executable code — the signal is
+  `isStoreManaged()`, not the presence of a bundled binary. MSIX, marked Flathub and Docker carry
+  the older program inside instead. See [dev/README.md](../../dev/README.md) for the packaging side.
 
 ---
 

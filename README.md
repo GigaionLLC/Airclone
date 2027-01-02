@@ -77,7 +77,7 @@ The free [downloads](#downloads-and-price) for Windows, Mac and Linux have all t
 - **Back up a folder.** Choose what, where and how often. Every replaced version of a changed file is kept, until you clean up.
 - **Save your phone's photos** to a cloud automatically (Android).
 - **Keep two folders the same.** This is called *sync*.
-- **Choose the rclone version.** Every platform offers the two newest rclone versions, 1.76.1 and 1.75.2. Choose in Settings. (Google Play downloads the older one when you choose it.) [More](docs/guide/engine-versions.md)
+- **Choose the rclone version.** Every platform offers the two newest rclone versions, 1.76.1 and 1.75.2. Choose in Settings. On direct desktop downloads and the Release-page Flatpak, the older program downloads from rclone.org (about 30 MB) when you choose it; the Microsoft Store package, marked Flathub build and Docker image carry it inside. (Google Play downloads the older engine when you choose it.) [More](docs/guide/engine-versions.md)
 - **Use a cloud like a drive**, so that other programs on your computer can open its files. This is called *mounting*.
   It needs [a small extra driver](docs/guide/mount-and-share.md#where-mounting-works), and on a Mac it is not fully tested yet.
 - **Encrypt your files** and their names before they are uploaded, so that they can't be read without your password.

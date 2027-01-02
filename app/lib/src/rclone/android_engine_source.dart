@@ -54,6 +54,12 @@ class AndroidEngineSource implements EngineVersionSource {
   bool get canChoose => true;
 
   @override
+  bool get downloadsProgram => false;
+
+  @override
+  Future<bool> includesProgram(PinnedEngineVersion pin) async => true;
+
+  @override
   Future<String?> installedProgram(PinnedEngineVersion pin) async {
     try {
       // Asked each time: installing a module moves the folder.

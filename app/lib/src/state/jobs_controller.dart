@@ -119,6 +119,10 @@ class JobsController extends Notifier<List<Job>> {
     _quietly = quietly;
     state = jobs;
     _quietly = false;
+    final active = jobs.where((j) => j.isActive).length;
+    if (ref.read(activeJobCountProvider) != active) {
+      ref.read(activeJobCountProvider.notifier).state = active;
+    }
   }
 
   // ---- The queue --------------------------------------------------------------
@@ -749,6 +753,11 @@ class JobsController extends Notifier<List<Job>> {
 final jobsControllerProvider = NotifierProvider<JobsController, List<Job>>(
   JobsController.new,
 );
+
+/// How many jobs are queued or running. Separate from the job list so the
+/// engine controller can tell whether a background engine switch would stop
+/// one, without depending on [jobsControllerProvider] (which listens to it).
+final activeJobCountProvider = StateProvider<int>((_) => 0);
 
 /// Whether the transfer queue is paused: queued jobs hold until resumed;
 /// already-running transfers finish normally. Session-only (not persisted —

@@ -12,7 +12,10 @@ section has been prepared for the two newest versions pinned in
 and as the in-process `librclone.so`, for the next renewal. The current version
 will be installed beside the app and the older version in `engines/`;
 `engines.json` and the licences are written from the exact installed bytes and
-checked during the build.
+checked during the build. This marked Flathub build carries both programs and
+both libraries, so it never downloads an rclone program at run time (the direct
+Flatpak from the Releases page carries only the older library and downloads the
+older program when it is chosen).
 
 ## Files
 

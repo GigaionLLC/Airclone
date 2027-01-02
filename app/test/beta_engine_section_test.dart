@@ -1,6 +1,8 @@
 /// Settings, Engine: choosing a beta of rclone.
 library;
 
+import 'dart:async';
+
 import 'package:airclone/src/rclone/beta_engine.dart';
 import 'package:airclone/src/rclone/engine_versions.dart';
 import 'package:airclone/src/rclone/models/job.dart';
@@ -43,7 +45,17 @@ class _Engine extends EngineController {
   final String version;
   final EngineMode? mode;
   final asked = <String>[];
+  final pinnedAsked = <PinnedEngineVersion>[];
+  final librariesAsked = <PinnedEngineVersion>[];
   BetaEngineError? fails;
+  Future<void> Function(
+    PinnedEngineVersion pin,
+    void Function(String message)? onStatus,
+    BetaDownloadControl? control,
+    Future<bool> Function() mayRestart,
+  )?
+  onPinnedStable;
+  BetaEngineError? pinnedFails;
 
   @override
   EngineUi build() => EngineUi(
@@ -80,6 +92,36 @@ class _Engine extends EngineController {
   Future<void> useStable() async {
     asked.add('stable');
     _runs(kStable, const BetaChoice(agreed: true));
+  }
+
+  @override
+  Future<bool> usePinnedStable(
+    PinnedEngineVersion pin, {
+    required Future<bool> Function() mayRestart,
+    void Function(String message)? onStatus,
+    BetaDownloadControl? downloadControl,
+  }) async {
+    pinnedAsked.add(pin);
+    if (onPinnedStable case final custom?) {
+      await custom(pin, onStatus, downloadControl, mayRestart);
+      return true;
+    }
+    if (pinnedFails case final failure?) throw failure;
+    if (!await mayRestart()) return false;
+    _runs(pin.version, BetaChoice(series: pin.series));
+    return true;
+  }
+
+  @override
+  Future<bool> usePinnedLibrary(
+    PinnedEngineVersion pin, {
+    required Future<bool> Function() mayRestart,
+    String why = '',
+  }) async {
+    librariesAsked.add(pin);
+    if (!await mayRestart()) return false;
+    _runs(pin.version, BetaChoice(series: pin.series));
+    return true;
   }
 
   @override
@@ -435,6 +477,128 @@ void main() {
     await t.tap(find.text('Update to beta 10960'));
     await settle(t);
     expect(engine.asked, [kNewerBeta]);
+  }, variant: desktop);
+
+  testWidgets('choosing 1.75.2 in program mode explains the download, shows '
+      'progress, and cancelling leaves the old engine running', (t) async {
+    final engine = await open(t);
+    final sawProgress = Completer<void>();
+    engine.onPinnedStable = (pin, onStatus, control, mayRestart) async {
+      onStatus?.call('Downloading rclone ${pin.version}… 12.0 MB of 30.0 MB');
+      final cancelled = Completer<void>();
+      control?.onCancel = () {
+        if (!cancelled.isCompleted) cancelled.complete();
+      };
+      sawProgress.complete();
+      await cancelled.future;
+      throw const BetaEngineError(kDownloadCancelled, cancelled: true);
+    };
+    await pickVersion(t, 'v1.75.2 (older)');
+    await settle(t);
+    expect(find.text('Use rclone v1.75.2?'), findsOneWidget);
+    expect(find.textContaining('about 30 MB'), findsOneWidget);
+    expect(find.textContaining('rclone.org'), findsOneWidget);
+    expect(find.textContaining('pinned SHA256'), findsOneWidget);
+    expect(
+      find.textContaining('Auto mode can use the in-process copy'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Use older version'));
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pump();
+    }
+    expect(sawProgress.isCompleted, isTrue);
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(
+      find.textContaining('Downloading rclone v1.75.2… 12.0 MB of 30.0 MB'),
+      findsOneWidget,
+    );
+    expect(find.text('Cancel'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(find.text(kDownloadCancelled), findsOneWidget);
+    expect(engine.pinnedAsked, [olderEngineVersion]);
+    expect(find.text('rclone $kStable'), findsNWidgets(2));
+  }, variant: desktop);
+
+  testWidgets('a failed download in Auto offers the same version in-process, '
+      'and keeping the current engine changes nothing', (t) async {
+    final engine = await open(t);
+    engine.pinnedFails = const BetaEngineError(
+      "rclone's server could not be reached. Check your internet connection "
+      'and try again.',
+      canUseInProcess: true,
+    );
+    await pickVersion(t, 'v1.75.2 (older)');
+    await settle(t);
+    await t.tap(find.text('Use older version'));
+    await settle(t);
+    expect(find.text('Use the in-process rclone v1.75.2?'), findsOneWidget);
+    expect(find.textContaining('could not be downloaded'), findsOneWidget);
+    await t.tap(find.text('Keep current version'));
+    await settle(t);
+    expect(find.text('Nothing was changed.'), findsOneWidget);
+    expect(engine.librariesAsked, isEmpty);
+    expect(find.text('rclone $kStable'), findsNWidgets(2));
+
+    await pickVersion(t, 'v1.75.2 (older)');
+    await settle(t);
+    await t.tap(find.text('Use older version'));
+    await settle(t);
+    await t.tap(find.text('Use in-process'));
+    await settle(t);
+    expect(engine.librariesAsked, [olderEngineVersion]);
+    expect(find.text('Now using rclone v1.75.2.'), findsOneWidget);
+  }, variant: desktop);
+
+  testWidgets('Binary says why the program cannot come now and how to switch, '
+      'and a wrong checksum leaves the old engine running', (t) async {
+    final engine = await open(t, engineMode: 'binary');
+    engine.pinnedFails = const BetaEngineError(
+      'The rclone download failed the pinned SHA256 check. Nothing changed.',
+    );
+    await pickVersion(t, 'v1.75.2 (older)');
+    await settle(t);
+    expect(
+      find.textContaining('Auto mode can use the in-process copy'),
+      findsNothing,
+    );
+    await t.tap(find.text('Use older version'));
+    await settle(t);
+    expect(
+      find.text(
+        'The rclone download failed the pinned SHA256 check. Nothing changed.',
+      ),
+      findsOneWidget,
+    );
+    expect(engine.librariesAsked, isEmpty);
+    expect(find.text('rclone $kStable'), findsNWidgets(2));
+  }, variant: desktop);
+
+  testWidgets('a deferred older program keeps the choice and Settings offers '
+      'the download again', (t) async {
+    final pin = olderEngineVersion;
+    final why =
+        'The rclone ${pin.version} program is not downloaded (no internet), '
+        'so rclone $kStable runs instead. Connect to the internet and choose '
+        'rclone ${pin.version} in Settings > Engine to get it back.';
+    final engine = await open(
+      t,
+      choice: BetaChoice(series: pin.series, left: pin.version, why: why),
+    );
+    expect(find.text(why), findsOneWidget);
+    final retry = find.text('Download the rclone ${pin.version} program');
+    expect(retry, findsOneWidget);
+    await t.tap(retry);
+    await settle(t);
+    expect(find.text('Use rclone ${pin.version}?'), findsOneWidget);
+    await t.tap(find.text('Use older version'));
+    await settle(t);
+    expect(engine.pinnedAsked, [pin]);
+    expect(find.text('Now using rclone ${pin.version}.'), findsOneWidget);
   }, variant: desktop);
 
   testWidgets('a beta that was given up is said', (t) async {

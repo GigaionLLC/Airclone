@@ -103,13 +103,22 @@ class Release(unittest.TestCase):
                       text)
         self.assertIn('desktop_engines.py verify --platform windows --root "$dir" --store --run',
                       text)
-        # Linux tar.gz, AppImage, installed Flatpak.
+        # Linux tar.gz, AppImage, installed GitHub-release Flatpak (direct: no
+        # older program), and the marked Flathub recipe (all inside).
         self.assertIn('desktop_engines.py verify --platform linux --root "$tmp" --run',
                       text)
         self.assertIn('desktop_engines.py verify --platform linux --root squashfs-root/usr/bin --run',
                       text)
-        self.assertIn('desktop_engines.py verify --platform linux --root "$root" --store --run',
+        self.assertIn('desktop_engines.py verify --platform linux --root "$root" --run',
                       text)
+        self.assertNotIn('desktop_engines.py verify --platform linux --root "$root" --store', text)
+        flathub = read("app/linux/flathub/flatpak-flutter.yaml")
+        self.assertIn("verify --platform linux --root /app/airclone --store", flathub)
+        self.assertIn("write-list --platform linux --root /app/airclone --older-program", flathub)
+        # Docker's Web UI image keeps the older program inside too.
+        self.assertIn('desktop_engines.py programs --triple "linux-${{ matrix.platform }}" --dest docker/bundle --part older', text)
+        self.assertIn('desktop_engines.py write-list --platform linux --root docker/bundle --older-program', text)
+        self.assertIn('desktop_engines.py verify --platform linux --root docker/bundle --older-program --run', text)
         # macOS zip, stapled zip, DMG.
         self.assertGreaterEqual(
             text.count('desktop_engines.py verify --platform macos --root'), 3)
@@ -119,6 +128,13 @@ class Release(unittest.TestCase):
         windows = text.index("        run: python tool/desktop_engines.py write-list --platform windows")
         signing = text.index("Sign app binary (Azure Trusted Signing)")
         self.assertLess(signing, windows)
+        store_older = text.index("desktop_engines.py programs --triple windows-amd64 --dest app/build/windows/x64/runner/Release --part older")
+        store_list = text.index("desktop_engines.py write-list --platform windows --root app/build/windows/x64/runner/Release --older-program")
+        msix = text.index("Build MSIX (Microsoft Store package)")
+        installer = text.index("Build installer (Inno Setup)")
+        self.assertLess(signing, store_older)
+        self.assertLess(installer, store_older)
+        self.assertLess(store_list, msix)
         # On macOS the write happens inside the codesign step BEFORE the outer
         # app is signed (otherwise engines.json would break the app's seal).
         codesign = text.index("- name: Codesign (Hardened Runtime)")

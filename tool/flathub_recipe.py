@@ -280,8 +280,8 @@ def check(root: Path = ROOT) -> list[str]:
         commands = "\n".join(str(c) for c in app.get("build-commands", []))
         for token in ("setup-flutter.sh", "flutter build linux --release --no-pub",
                       "dart ../tool/build_cli.dart",
-                      "python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone",
-                      "python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone",
+                      "python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone --older-program",
+                      "python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone --store",
                       "/app/bin/airclone", "/app/bin/airclone-cli",
                       "linux/packaging/com.gigaionllc.airclone.desktop",
                       "linux/packaging/com.gigaionllc.airclone.metainfo.xml",

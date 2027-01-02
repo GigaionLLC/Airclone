@@ -26,13 +26,16 @@ A missing feature is usually missing for one of three reasons:
 builds with different limits:
 
 - **Windows** is the installer or the portable zip. **Windows (MS Store)** is the Microsoft Store
-  package; the `.msix` on the Releases page is that same package and behaves the same way. The only
-  difference between the two columns is how the app and its rclone engine are updated.
+  package; the `.msix` on the Releases page is that same package and behaves the same way. The
+  differences between the two columns are how the app and its rclone engine are updated, and that
+  the Store package carries the older rclone program inside while the direct download fetches it
+  when you choose 1.75.2 in program mode.
 - **macOS** is the signed download from GitHub. **macOS (App Store)** is the Mac App Store build,
   which runs inside Apple's App Sandbox and has real limits (see below).
 - **Linux** is the AppImage or the tar.gz. **Linux (Flatpak)** is the Flatpak from
-  the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
-  the same app, built natively, and every row below applies to them unchanged.
+  the Releases page (the Flathub build carries the older program inside as well). Both columns
+  cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are the same app, built natively, and
+  every row below applies to them unchanged.
 - **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
   page. Only updates and delivery of the older rclone version differ: Play updates itself and
   downloads the older one when you choose it, while the APK carries the two newest and tells
@@ -253,7 +256,7 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 
 | Feature | Windows | Windows (MS Store) | macOS | macOS (App Store) | Linux | Linux (Flatpak) | Android | Android TV | iPhone / iPad |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Current rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose an earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -262,7 +265,7 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** Every platform offers the two newest rclone versions, 1.76.1 and 1.75.2. Choose in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads the older one when you choose it. Older versions have known security holes. If a saved choice names a version this build no longer includes, Airclone starts with 1.76.1 and says why once. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Which rclone runs.** Every platform offers the two newest rclone versions, 1.76.1 and 1.75.2. Choose in Settings. On direct Windows, macOS and Linux downloads (and the Release-page Flatpak), choosing 1.75.2 in program mode downloads its program from rclone.org (about 30 MB) the first time; the Microsoft Store package, marked Flathub build and Docker image carry both programs inside. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads the older one when you choose it. Older versions have known security holes. If a saved program choice cannot be downloaded yet, online starts fetch it in the background, offline Auto uses the in-process 1.75.2 library and otherwise 1.76.1 runs with a one-time reason that keeps the choice; if a saved choice names a version this build no longer includes, Airclone starts with 1.76.1 and says why once. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build gets the current engine with the app, through the store.
   Google Play downloads an older one when you choose it. The Flatpak from the Releases page can
   update its engine in Settings; the Flathub Flatpak cannot. iPhone, iPad and the F-Droid version

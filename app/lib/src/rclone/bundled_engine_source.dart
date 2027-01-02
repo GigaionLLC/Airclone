@@ -122,6 +122,13 @@ class BundledEngineSource implements CheckedEngineSource {
   bool get canChoose =>
       _fixed?.isNotEmpty ?? File(_in(kBundledEngineList)).existsSync();
 
+  @override
+  bool get downloadsProgram => _fixed == null;
+
+  @override
+  Future<bool> includesProgram(PinnedEngineVersion pin) async =>
+      (await _list()).containsKey((pin.version, 'program'));
+
   /// (version, kind) to (path, SHA256 or null when the bundle signature is the
   /// check). Empty when the list is missing or damaged.
   Future<Map<(String, String), (String, String?)>> _list() async {

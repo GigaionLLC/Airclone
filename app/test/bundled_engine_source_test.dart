@@ -187,6 +187,69 @@ void main() {
     expect(await engines.intact('${temp.path}/elsewhere'), isTrue);
   });
 
+  test('one version can take its library from engines.json and its program '
+      'from the downloaded folder, each by its own trust', () async {
+    final oldProgramText = 'rclone ${pin.version}';
+    final oldProgramHash = sha256.convert(oldProgramText.codeUnits).toString();
+    final libraryHash = sha256.convert('library'.codeUnits).toString();
+    final currentHash = sha256.convert('current-library'.codeUnits).toString();
+    final betaRoot = Directory(
+      '${temp.path}${Platform.pathSeparator}engine-beta',
+    );
+    betaRoot.createSync(recursive: true);
+    final oldProgram = File(BetaEngines(betaRoot).stableProgramPath(pin))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(oldProgramText);
+    final oldLibrary = File(
+      '$folder${Platform.pathSeparator}librclone-${pin.version}',
+    )..writeAsStringSync('library');
+    write(
+      kBundledEngineList,
+      '{"engines":['
+      '{"version":"${pin.version}","kind":"library",'
+      '"file":"librclone-${pin.version}",'
+      '"sha256":"$libraryHash"},'
+      '{"version":"${currentEngineVersion.version}","kind":"library",'
+      '"sha256":"$currentHash"}'
+      ']}',
+    );
+    final originalHash = BetaEngines.hashOf;
+    final originalProgramHash = BetaEngines.programHashFor;
+    addTearDown(() {
+      BetaEngines.hashOf = originalHash;
+      BetaEngines.programHashFor = originalProgramHash;
+      ProgramHashes.forget();
+    });
+    BetaEngines.hashOf = (path) async {
+      try {
+        return sha256.convert(await File(path).readAsBytes()).toString();
+      } catch (_) {
+        return null;
+      }
+    };
+    BetaEngines.programHashFor = (p, triple) =>
+        p.version == pin.version ? oldProgramHash : p.programSha256[triple];
+
+    expect(source.downloadsProgram, isTrue);
+    expect(await source.includesProgram(pin), isFalse);
+    final engines = BetaEngines(betaRoot, source: source);
+    expect(await engines.installedLibrary(pin), oldLibrary.path);
+    expect(await engines.installedProgram(pin), oldProgram.path);
+    expect(await engines.intact(oldProgram.path), isTrue);
+    expect(await engines.intact(oldLibrary.path), isTrue);
+
+    // A changed listed library breaks its list hash.
+    oldLibrary.writeAsStringSync('changed-library');
+    ProgramHashes.forget();
+    expect(await source.installedLibrary(pin), isNull);
+    expect(await engines.intact(oldLibrary.path), isFalse);
+    // A changed downloaded program breaks its pinned program hash.
+    oldProgram.writeAsStringSync('rclone ${pin.version} plus');
+    ProgramHashes.forget();
+    expect(await engines.intact(oldProgram.path), isFalse);
+    expect(await engines.installedProgram(pin), isNull);
+  });
+
   test('the Apple library paths match the build scripts', () {
     expect(
       appleEngineLibraryPath(

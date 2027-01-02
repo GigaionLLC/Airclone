@@ -269,7 +269,7 @@ jobs:
           set -euo pipefail
           msys="$(mktemp -d)"
           win="$(cygpath -m "$msys")"
-          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win"
+          python tool/desktop_engines.py programs --triple windows-amd64 --dest "$win" --part both
           python - "$win" <<'PY'
           import json, os, subprocess, sys
           dest = sys.argv[1]

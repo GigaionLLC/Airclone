@@ -6,13 +6,16 @@ the [README](../../README.md#downloads-and-price).
 
 ## Store or direct download
 
-It is the same app. They differ in two ways:
+It is the same app. They differ in three ways:
 
 - **Price.** A direct download is free. A store version has a small fee, which helps pay for the signing
   certificates and the store fees that come with publishing Airclone. It buys convenience, not features.
   You can also build Airclone from source yourself. There are no accounts and no locked features.
 - **Updates.** A store installs new versions for you. With a direct download you do it yourself: see
   [Keeping Airclone up to date](getting-started.md#keeping-airclone-up-to-date).
+- **Older rclone program.** Direct Windows, macOS and Linux downloads fetch rclone 1.75.2 from rclone.org
+  (about 30 MB) the first time you choose it in program mode; the Microsoft Store and marked Flathub
+  packages carry it inside, and Google Play downloads the older engine when you choose it.
 
 On a Mac there is one more difference. The App Store version runs in Apple's sandbox, so it cannot
 mount drives, show files in Finder or work with archives. The direct download can.
@@ -36,8 +39,12 @@ The macOS download is signed with a Developer ID and notarized by Apple, so macO
 warning.
 
 **The rclone engine**, the part that talks to the clouds, comes in the two newest rclone
-versions, 1.76.1 and 1.75.2, on every platform. The app carries them inside except on Google
-Play, which downloads the older one when you choose it: see
+versions, 1.76.1 and 1.75.2, on every platform. The direct Windows, macOS and Linux downloads,
+and the `.flatpak` from the Releases page, carry both versions' in-process libraries and the
+current program. When you choose 1.75.2 in program mode (Auto or Binary), Airclone downloads its
+program from rclone.org (about 30 MB) the first time and checks it before using it. The Microsoft
+Store `.msix`, the Flathub build and the Docker image carry both programs inside. On Google Play
+the older one is downloaded when you choose it: see
 [First launch: the engine](getting-started.md#first-launch-the-engine).
 
 **Test versions** have `-rc` in their name and are marked *pre-release* on the Releases page. The stores
@@ -66,7 +73,9 @@ Each comes for **x86_64** (most PCs) and **ARM64** (Raspberry Pi 4/5 on a 64-bit
 | `airclone.flatpak` | `flatpak install --user ./airclone.flatpak`. Integrates with your software centre, but **does not update itself**: it is a single file, so `flatpak update` refreshes the GNOME runtime it uses and not Airclone. **Settings → Updates** tells you whether there is a newer release; install the new `.flatpak` over the old one. **Mounting needs one extra permission** you grant yourself, because it lets Airclone run commands outside the sandbox — see [mounting from the Flatpak](mount-and-share.md#mounting-from-the-flatpak-needs-one-permission). Everything else works without it. |
 | `airclone-linux-x64.tar.gz` | The raw files, for packaging it yourself or putting it where you want. Needs `libmpv`, `libsecret-1`, `libasound2` and `libayatana-appindicator3` (the tray icon) installed already — the other two carry their own. |
 
-All three include the two newest rclone engine versions; there is nothing else to download. The
+All three include both rclone engine libraries and the current program. Choosing rclone 1.75.2
+in program mode downloads its program from rclone.org (about 30 MB) the first time; after that it
+works offline. The Flathub build carries both programs inside. The
 AppImage uses your system's ALSA (`libasound2`) when you have one — replacing a working
 one would break your machine's own sound setup — and carries a last-resort copy so it
 still starts on a slim system that has none. It does the same for OpenGL ES

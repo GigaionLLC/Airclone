@@ -3,12 +3,16 @@
 
     python tool/release_engine.py airclone-windows-x64.zip airclone-macos.zip ...
 
-EVERY desktop file must carry both pinned versions, each as a program and as
-librclone: the current one beside the app, the older one in engines/
-(Contents/Resources/engines inside a Mac app) plus engines.json listing the
-SHA-256 of the bytes as shipped, and the licences of both. The hashes in
-engines.json are checked against the files inside the archive; a missing, extra
-or changed engine is a failure. A store file may not carry a beta of rclone.
+Every desktop file must carry the current program beside the app, both pinned
+libraries (current and older, the older in engines/ or
+Contents/Resources/engines inside a Mac app), both licences and engines.json
+listing the SHA-256 of the bytes as shipped. Direct downloads (the Windows zip,
+macOS zip and Linux tarballs) carry no older program: Airclone downloads it when
+the person chooses 1.75.2 in program mode. The Microsoft Store MSIX is the one
+desktop file that also carries the older program, because a Store copy may not
+download it. The hashes in engines.json are checked against the files inside
+the archive; a missing, extra or changed engine is a failure. A store file may
+not carry a beta of rclone.
 
 The Android files also carry the older engine (dev/rclone-versions.json): the
 APKs inside, the Play bundle each as a module of its own.
@@ -71,37 +75,47 @@ def apk_engines(abi: str) -> tuple[str, ...]:
             *(f"lib/{abi}/librclone_{d}.so" for d in ANDROID_OLDER))
 
 
-def desktop_files(platform: str) -> tuple[tuple[str, ...], dict[str, str], str]:
-    """(engine binary paths, engine key->path, engines/ prefix) per platform."""
+def desktop_files(platform: str, older_program: bool = False
+                  ) -> tuple[tuple[str, ...], dict[str, str], str]:
+    """(engine binary paths, engine key->path, engines/ prefix) per platform.
+
+    [older_program] is true only for a copy that carries the older program too
+    (the Microsoft Store MSIX). A direct download keeps only its library.
+    """
     if platform == "windows":
         files = list(WINDOWS)
         for v in OLDER:
-            files += [f"engines/rclone-{v}.exe",
-                      f"engines/librclone-{v}.dll"]
+            if older_program:
+                files.append(f"engines/rclone-{v}.exe")
+            files.append(f"engines/librclone-{v}.dll")
         return tuple(files), {"current_library": "librclone.dll"}, "engines"
     if platform == "linux":
         files = list(LINUX)
         for v in OLDER:
-            files += [f"engines/rclone-{v}", f"engines/librclone-{v}.so"]
+            if older_program:
+                files.append(f"engines/rclone-{v}")
+            files.append(f"engines/librclone-{v}.so")
         return tuple(files), {"current_library": "librclone.so"}, "engines"
     if platform == "macos":
         files = list(MAC_CURRENT)
         for v in OLDER:
-            files += [f"Airclone.app/Contents/Resources/engines/rclone-{v}",
-                      f"Airclone.app/Contents/Resources/engines/librclone-{v}.dylib"]
+            if older_program:
+                files.append(f"Airclone.app/Contents/Resources/engines/rclone-{v}")
+            files.append(f"Airclone.app/Contents/Resources/engines/librclone-{v}.dylib")
         return (tuple(files),
                 {"current_library": "Airclone.app/Contents/Frameworks/librclone.dylib"},
                 "Airclone.app/Contents/Resources/engines")
     raise ValueError(platform)
 
 
-WINDOWS_FILES, WINDOWS_CURRENT, _ = desktop_files("windows")
-LINUX_FILES, LINUX_CURRENT, _ = desktop_files("linux")
-MAC_FILES, MAC_CURRENT_MAP, _ = desktop_files("macos")
+WINDOWS_FILES, WINDOWS_CURRENT, _ = desktop_files("windows", older_program=False)
+WINDOWS_STORE_FILES, _, _ = desktop_files("windows", older_program=True)
+LINUX_FILES, LINUX_CURRENT, _ = desktop_files("linux", older_program=False)
+MAC_FILES, MAC_CURRENT_MAP, _ = desktop_files("macos", older_program=False)
 
 ENGINES: dict[str, tuple[str, ...]] = {
     "airclone-windows-x64.zip": WINDOWS_FILES,
-    "airclone.msix": WINDOWS_FILES,
+    "airclone.msix": WINDOWS_STORE_FILES,
     "airclone-macos.zip": MAC_FILES,
     "airclone-linux-x64.tar.gz": LINUX_FILES,
     "airclone-linux-arm64.tar.gz": LINUX_FILES,
@@ -121,6 +135,8 @@ DESKTOP = {
     "airclone-linux-arm64.tar.gz": "linux",
 }
 STORE = {"airclone.msix"}
+# The one desktop release file that also carries the older program.
+OLDER_PROGRAM = {"airclone.msix"}
 
 
 def contents(path: str) -> dict[str, tuple[int, str]]:
@@ -193,8 +209,9 @@ def desktop_problems(path: str, name: str,
                      inside: dict[str, tuple[int, str]]) -> list[str]:
     """The engines.json, hashes, licences and exact file set of a desktop file."""
     platform = DESKTOP[name]
+    older_program = name in OLDER_PROGRAM
     wrong: list[str] = []
-    files, current, prefix = desktop_files(platform)
+    files, current, prefix = desktop_files(platform, older_program=older_program)
     list_name = f"{prefix}/engines.json"
     data = engine_versions.read()
     versions = [data["current"]["version"], data["older"]["version"]]
@@ -224,8 +241,9 @@ def desktop_problems(path: str, name: str,
         return wrong + [f"{list_name} cannot be read: {e}"]
 
     expected_keys = {(versions[0], "library")}
-    expected_keys.update((v, k) for v in versions[1:]
-                         for k in ("program", "library"))
+    expected_keys.update((v, "library") for v in versions[1:])
+    if older_program:
+        expected_keys.update((v, "program") for v in versions[1:])
     seen = {}
     for entry in entries:
         if not isinstance(entry, dict):
@@ -287,7 +305,7 @@ def missing(path: str) -> list[str]:
     name = os.path.basename(path)
     small = set()
     if name in DESKTOP:
-        _, _, prefix = desktop_files(DESKTOP[name])
+        _, _, prefix = desktop_files(DESKTOP[name], older_program=name in OLDER_PROGRAM)
         small = {f"{prefix}/engines.json",
                  *(f"{prefix}/licenses/rclone-{v}.txt" for v in [CURRENT, *OLDER])}
     wrong = []

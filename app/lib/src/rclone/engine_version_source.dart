@@ -18,6 +18,16 @@ enum EngineDelivery { download, insideApp, store }
 abstract interface class EngineVersionSource {
   EngineDelivery get delivery;
   bool get canChoose;
+
+  /// Whether a program this source does not carry may be downloaded from
+  /// rclone at run time. True only for the direct desktop builds; false for a
+  /// store, the Apple library lists and Android/iPhone.
+  bool get downloadsProgram;
+
+  /// Whether this build/package itself carries the program for [pin] (listed
+  /// in engines.json, bundled in the APK, or delivered by its store).
+  Future<bool> includesProgram(PinnedEngineVersion pin);
+
   Future<void> makeAvailable(
     PinnedEngineVersion pin, {
     void Function(String message)? onStatus,

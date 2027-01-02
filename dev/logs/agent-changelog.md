@@ -13,6 +13,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 09:37] - Older rclone program downloads on direct desktop builds
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `tool/{desktop_engines,release_engine,flathub_recipe}.py`, `tool/test_{desktop_engines,release_engine,packaging}.py`
+- `.github/workflows/{release,ci}.yml`, `app/linux/flathub/{flatpak-flutter.yaml,com.gigaionllc.airclone.yaml,README.md}`
+- `app/lib/src/rclone/{beta_engine,engine_version_source,bundled_engine_source,android_engine_source}.dart`, `app/lib/src/state/{engine_controller,jobs_controller}.dart`, `app/lib/src/ui/beta_engine_section.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/main.dart`
+- `app/test/{older_program_test,beta_engine_section_test,engine_choice_library_test,bundled_engine_source_test}.dart`, `app/test/support/older_download_harness.dart`
+- `README.md`, `docs/guide/{installing,engine-versions,platforms,getting-started,README}.md`, `wiki/core/{10-external-integrations,14-performance-standards,15-security}.md`, `dev/windows-signing-and-store.md`, `dev/store-release-playbook.md`
+
+**Database/API Changes:** none; `EngineVersionSource` gains `downloadsProgram` and `includesProgram(pin)`.
+
+**Summary:** Direct desktop downloads (Windows installer/zip, macOS dmg/zip, Linux tar/AppImage, GitHub-release Flatpak) now carry the current rclone program and both libraries, and no older 1.75.2 program. Choosing 1.75.2 in Auto or Binary explains the ~30 MB rclone.org download, checks the pinned archive and program SHA-256 values, shows MB progress with Cancel, stages under `engine-beta/stable-v1.75.2.part`, and only renames after the version probe; failures/cancel/offline/wrong checksum/full disk leave the running engine and choice untouched and no half-written program. Once downloaded it runs offline and is checked against the pinned program hash before each start. MSIX (added to the same Windows build before packing and rewriting `engines.json`), the marked Flathub build, Android, iOS and the Docker/Web UI image keep the older program inside; `desktop_engines.py` exact file/manifest verification, `release_engine.py` per-channel sets and `verify --store` enforce that. A saved 1.5.0 1.75.2 program choice on direct builds fetches in the background of a foreground start online and switches when no job/mount/serve is active; offline Auto uses the in-process 1.75.2 library, otherwise 1.76.1 runs with a one-time deferred reason that keeps `series` in `choice.json` and adds a Settings retry button; headless/scheduled/CLI/Web UI/assistant-host runs never download or wait on a question. Measured savings from removing the older program (compressed contribution in the existing two-engine packages): Windows zip 29,965,024 bytes (28.58 MiB), macOS zip 63,131,965 bytes (60.21 MiB), Linux x64 tar.gz 29,214,975 bytes (27.86 MiB), Linux arm64 tar.gz 26,330,767 bytes (25.11 MiB); installer/DMG/AppImage/Flatpak save the same removed binary's compressed size, while MSIX/Flathub/Docker save none. Tests cover fake server success/progress/cancel/stalled cancel/offline/wrong archive/program/version/full disk, mixed source trust, per-channel workflow ordering and UI dialogs/fallback/retry; docs and wiki updated, macOS proof notes the same engine-beta download path as a beta with arch zip (not universal), no quarantine xattr from Dart HTTP, and official signed/notarized rclone binaries.
+
 ## [2027-01-02 06:30] - Review repairs: installer sweep, verify-only extras, recipe texts
 
 **Agent:** DeepSeek (V4.1 Flash)

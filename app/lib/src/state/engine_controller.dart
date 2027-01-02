@@ -235,7 +235,15 @@ class EngineController extends Notifier<EngineUi> {
   /// clear another start's leftover markers.
   static bool backgroundTask = false;
 
+  /// True in the hidden assistant host, the Web UI server and headless runs:
+  /// nothing here may wait on a question or start a program download.
+  static bool unattended = false;
+
   String? _rclonePath;
+
+  final Map<String, Future<void>> _backgroundFetches = {};
+  final Set<String> _backgroundFetchFinished = {};
+  Completer<void>? _resolveSettled;
 
   /// The beta that [_rclonePath] is; null when it is a stable engine.
   String? _beta;
@@ -298,7 +306,7 @@ class EngineController extends Notifier<EngineUi> {
     if (HostPlatform.isWeb) return _adoptHostEngine();
 
     state = const EngineUi(phase: EnginePhase.locating);
-    await _resolveEngine();
+    await _resolveEngine(scheduleFetch: true);
 
     // In-process engine: the bundled library stands in for the binary, so skip
     // the "binary not found" branch entirely and go straight to the gate.
@@ -402,6 +410,174 @@ class EngineController extends Notifier<EngineUi> {
       'rclone $version $kEngineNotIncludedInBuild, so rclone '
       '${currentEngineVersion.version} runs instead.';
 
+  /// The one-time (and Settings) reason when the saved older program is not
+  /// downloaded. It keeps the choice and says how to get it back.
+  String _olderProgramMissingWhy(
+    PinnedEngineVersion pin,
+    String reason, {
+    required bool inProcess,
+  }) {
+    final clean = reason
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'\.$'), '');
+    final detail = clean.isEmpty ? '' : ' ($clean)';
+    if (inProcess) {
+      return 'The rclone ${pin.version} program is not downloaded$detail, so '
+          'its in-process copy is used. Connect to the internet and choose '
+          'rclone ${pin.version} in Settings > Engine to download it.';
+    }
+    return 'The rclone ${pin.version} program is not downloaded$detail, so '
+        'rclone ${currentEngineVersion.version} runs instead. Connect to the '
+        'internet and choose rclone ${pin.version} in Settings > Engine to '
+        'get it back.';
+  }
+
+  Future<void> _deferOlderProgram(
+    PinnedEngineVersion pin,
+    String reason,
+    BetaEngines betas, {
+    bool? inProcess,
+  }) async {
+    final runningInProcess =
+        inProcess ??
+        (_resolvedMode == EngineMode.inProcess &&
+            _selectedStable == pin.version);
+    final why = _olderProgramMissingWhy(
+      pin,
+      reason,
+      inProcess: runningInProcess,
+    );
+    await betas.deferSeries(pin, why);
+    ref.invalidate(betaChoiceProvider);
+    logDiagnostic(DiagLevel.warning, 'engine', why);
+  }
+
+  bool _olderFetchRunning(PinnedEngineVersion pin) =>
+      _backgroundFetches.containsKey(pin.version) &&
+      !_backgroundFetchFinished.contains(pin.version);
+
+  @visibleForTesting
+  Future<void>? olderProgramFetchForTest(String version) =>
+      _backgroundFetches[version];
+
+  Future<bool> _stillChosenSeries(
+    BetaEngines betas,
+    PinnedEngineVersion pin,
+  ) async => (await betas.choice()).series == pin.series;
+
+  Future<bool> _engineIdleForSwitch() async {
+    if (ref.read(activeJobCountProvider) > 0) return false;
+    final client = state.client;
+    if (client == null) return true;
+    try {
+      final mounts = await client
+          .rpc('mount/listmounts')
+          .timeout(const Duration(seconds: 2));
+      if (mounts['mountPoints'] case final List<Object?> list
+          when list.isNotEmpty) {
+        return false;
+      }
+      final serves = await client
+          .rpc('serve/list')
+          .timeout(const Duration(seconds: 2));
+      if (serves['list'] case final List<Object?> list when list.isNotEmpty) {
+        return false;
+      }
+      final stats = await client
+          .rpc('core/stats')
+          .timeout(const Duration(seconds: 2));
+      for (final key in const [
+        'transferring',
+        'checking',
+        'deleting',
+        'renaming',
+      ]) {
+        if (stats[key] case final List<Object?> list when list.isNotEmpty) {
+          return false;
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _waitForResolve() async {
+    while (true) {
+      final pending = _resolveSettled;
+      if (pending == null) return;
+      await pending.future;
+    }
+  }
+
+  Future<void> _waitForStartSettled() async {
+    while (true) {
+      final phase = state.phase;
+      if (phase != EnginePhase.idle &&
+          phase != EnginePhase.locating &&
+          phase != EnginePhase.provisioning &&
+          phase != EnginePhase.starting) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  /// Fetches the chosen older program in the background of a foreground GUI
+  /// start, then switches to it when the running engine is idle. Headless,
+  /// schedules, CLI and Web UI never call this.
+  void _startOlderProgramFetch(PinnedEngineVersion pin, BetaEngines betas) {
+    if (_backgroundFetches.containsKey(pin.version)) return;
+    final future = () async {
+      try {
+        await betas.installStable(pin);
+      } on BetaEngineError catch (e) {
+        if (e.cancelled) return;
+        await _waitForResolve();
+        await _waitForStartSettled();
+        if (await _stillChosenSeries(betas, pin)) {
+          await _deferOlderProgram(pin, e.message, betas);
+        }
+        return;
+      } catch (e) {
+        await _waitForResolve();
+        await _waitForStartSettled();
+        if (await _stillChosenSeries(betas, pin)) {
+          await _deferOlderProgram(pin, '$e', betas);
+        }
+        return;
+      } finally {
+        _backgroundFetchFinished.add(pin.version);
+      }
+      await _waitForResolve();
+      await _waitForStartSettled();
+      if (!await _stillChosenSeries(betas, pin)) return;
+      await betas.clearDeferred(pin);
+      ref.invalidate(betaChoiceProvider);
+      logDiagnostic(
+        DiagLevel.notice,
+        'engine',
+        'rclone ${pin.version} program downloaded',
+      );
+      // In Auto the older library may already be running (same version).
+      // In Binary the current fallback is running: move to the chosen program
+      // now when nothing would be interrupted; otherwise the next start uses it.
+      if (_resolvedMode == EngineMode.binary &&
+          _selectedStable != pin.version &&
+          !_changing &&
+          await _engineIdleForSwitch()) {
+        _changing = true;
+        try {
+          await _changeEngine();
+        } finally {
+          _changing = false;
+        }
+      }
+    }();
+    _backgroundFetches[pin.version] = future;
+  }
+
   String _missingWhy(PinnedEngineVersion pin, {bool saysRuns = false}) {
     final instead = saysRuns
         ? ', so rclone ${currentEngineVersion.version} runs instead'
@@ -433,7 +609,13 @@ class EngineController extends Notifier<EngineUi> {
       if (await betas.worksStable(pin, startupMemory: await _startupMemory())) {
         return _ProgramPick(path: await betas.installedProgram(pin), pin: pin);
       }
-      if (settle) await _noteBetaGivenUp(pin.version, _missingWhy(pin));
+      // A package that lists the program but whose file is damaged is a
+      // broken copy (given up as before). A direct build that does not carry
+      // it keeps the choice: the caller downloads it, or falls back with a
+      // notice and keeps it for later.
+      if (settle && await betas.includesProgram(pin)) {
+        await _noteBetaGivenUp(pin.version, _missingWhy(pin));
+      }
     } else if (betas != null) {
       if (choice.series case final series?) {
         if (settle) {
@@ -521,7 +703,18 @@ class EngineController extends Notifier<EngineUi> {
   /// Resolve the kind, the program and the library once, honouring an old
   /// choice in either kind and falling back to 1.76.1 with a message when the
   /// chosen version is missing, damaged or has not started.
-  Future<void> _resolveEngine() async {
+  Future<void> _resolveEngine({bool scheduleFetch = false}) async {
+    final settled = Completer<void>();
+    _resolveSettled = settled;
+    try {
+      await _resolveEngineBody(scheduleFetch: scheduleFetch);
+    } finally {
+      _resolveSettled = null;
+      settled.complete();
+    }
+  }
+
+  Future<void> _resolveEngineBody({bool scheduleFetch = false}) async {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
@@ -536,6 +729,22 @@ class EngineController extends Notifier<EngineUi> {
           await _noteBetaGivenUp(version, _notIncludedWhy(version));
           choice = await _readChoice(betas);
         }
+      }
+    }
+    // A foreground GUI start fetches a missing older program in the
+    // background; headless/CLI/Web UI/schedules never wait on it.
+    if (scheduleFetch &&
+        !HostPlatform.isWeb &&
+        !backgroundTask &&
+        !unattended &&
+        betas != null) {
+      final fetchPin = pinnedEngineForSeries(choice.series ?? '');
+      if (setting != EngineMode.inProcess &&
+          fetchPin != null &&
+          fetchPin.version != currentEngineVersion.version &&
+          await betas.missingProgramIsDownloadable(fetchPin) &&
+          await betas.installedProgram(fetchPin) == null) {
+        _startOlderProgramFetch(fetchPin, betas);
       }
     }
 
@@ -644,12 +853,27 @@ class EngineController extends Notifier<EngineUi> {
         continue;
       }
       if (plan.pin != null && plan.programPin == null) {
-        await _noteBetaGivenUp(
-          plan.pin!.version,
-          _missingWhy(plan.pin!, saysRuns: true),
-        );
-        choice = await _readChoice(betas);
-        continue;
+        final pin = plan.pin!;
+        final downloadable =
+            await betas?.missingProgramIsDownloadable(pin) ?? false;
+        if (!downloadable) {
+          await _noteBetaGivenUp(pin.version, _missingWhy(pin, saysRuns: true));
+          choice = await _readChoice(betas);
+          continue;
+        }
+        // Direct desktop build: the program is fetched (or was fetched on a
+        // foreground start). Unattended runs never wait: they keep the choice
+        // and say why once. The current stable program runs meanwhile.
+        if (backgroundTask ||
+            unattended ||
+            HostPlatform.isWeb ||
+            setting == EngineMode.inProcess) {
+          await _deferOlderProgram(pin, '', betas!);
+        } else if (!_olderFetchRunning(pin) &&
+            !_backgroundFetches.containsKey(pin.version)) {
+          // No fetch was started (for example the source changed): try now.
+          _startOlderProgramFetch(pin, betas!);
+        }
       }
       _resolvedMode = EngineMode.binary;
       _rclonePath = plan.program;
@@ -1416,6 +1640,7 @@ class EngineController extends Notifier<EngineUi> {
     PinnedEngineVersion pin, {
     required Future<bool> Function() mayRestart,
     void Function(String message)? onStatus,
+    BetaDownloadControl? downloadControl,
   }) async {
     final engines = await BetaEngines.here();
     if (engines == null) {
@@ -1424,9 +1649,19 @@ class EngineController extends Notifier<EngineUi> {
     if (_changing) {
       throw const BetaEngineError('The engine is still being changed.');
     }
+    await ref.read(settingsControllerProvider.notifier).ensureLoaded();
+    final setting = ref.read(settingsControllerProvider).engineMode;
     _changing = true;
     try {
-      if (_resolvedMode == EngineMode.inProcess) {
+      // Auto keeps the in-process engine only while there is no program to run.
+      // If the program is missing from a direct download and Auto is chosen,
+      // fetch it here rather than treating this as a library-only choice.
+      final fetchProgram =
+          _resolvedMode == EngineMode.inProcess &&
+          setting != EngineMode.inProcess &&
+          await engines.installedProgram(pin) == null &&
+          await engines.missingProgramIsDownloadable(pin);
+      if (_resolvedMode == EngineMode.inProcess && !fetchProgram) {
         final library = await engines.installedLibrary(pin);
         if (library == null || !await BetaEngines.mayStart(library)) {
           throw BetaEngineError(_missingWhy(pin));
@@ -1450,7 +1685,31 @@ class EngineController extends Notifier<EngineUi> {
         await _refreshRestartNote();
         return true;
       }
-      await engines.installStable(pin, onStatus: onStatus);
+      try {
+        await engines.installStable(
+          pin,
+          onStatus: onStatus,
+          control: downloadControl,
+        );
+      } on BetaEngineError catch (e) {
+        if (e.cancelled) rethrow;
+        final library = await engines.installedLibrary(pin);
+        final usable = library != null && await BetaEngines.mayStart(library);
+        if (usable && !await engines.includesProgram(pin)) {
+          await ref.read(settingsControllerProvider.notifier).ensureLoaded();
+          if (setting == EngineMode.auto) {
+            throw BetaEngineError(e.message, canUseInProcess: true);
+          }
+          if (setting == EngineMode.binary) {
+            throw BetaEngineError(
+              '${e.message} Switch to Auto or In-process in Settings > Engine '
+              'to use the in-process rclone ${pin.version} already in '
+              'Airclone.',
+            );
+          }
+        }
+        rethrow;
+      }
       if (!await mayRestart()) return false;
       onStatus?.call('Restarting the engine…');
       final before = await engines.choice();
@@ -1472,6 +1731,70 @@ class EngineController extends Notifier<EngineUi> {
       _changing = false;
       ref.invalidate(betaChoiceProvider);
     }
+  }
+
+  /// Auto mode's same-version fallback when the program could not be
+  /// downloaded: switches to the included in-process library of [pin], keeps
+  /// the choice and records how to fetch the program later.
+  Future<bool> usePinnedLibrary(
+    PinnedEngineVersion pin, {
+    required Future<bool> Function() mayRestart,
+    String why = '',
+  }) async {
+    final engines = await BetaEngines.here();
+    if (engines == null) {
+      throw const BetaEngineError('This build cannot choose a rclone version.');
+    }
+    if (_changing) {
+      throw const BetaEngineError('The engine is still being changed.');
+    }
+    _changing = true;
+    try {
+      final library = await engines.installedLibrary(pin);
+      if (library == null || !await BetaEngines.mayStart(library)) {
+        throw BetaEngineError(_missingWhy(pin));
+      }
+      if (_openedLibraryPath != null && library != _openedLibraryPath) {
+        await engines.chooseSeries(pin.series);
+        await _noteLibraryWithoutProgram(engines, pin, why);
+        ref.invalidate(betaChoiceProvider);
+        await _refreshRestartNote();
+        return true;
+      }
+      if (!await mayRestart()) return false;
+      final before = await engines.choice();
+      await engines.chooseSeries(pin.series);
+      await _changeEngine();
+      if (_resolvedMode != EngineMode.inProcess ||
+          _selectedStable != pin.version) {
+        await _restoreChoice(engines, before);
+        throw const BetaEngineError(
+          'The in-process rclone did not start. The previous engine is '
+          'running.',
+        );
+      }
+      await _noteLibraryWithoutProgram(engines, pin, why);
+      return true;
+    } finally {
+      _changing = false;
+      ref.invalidate(betaChoiceProvider);
+    }
+  }
+
+  /// Records the Settings warning (already seen in the dialog) with the way
+  /// back to the program, without a second notice on top of the dialog.
+  Future<void> _noteLibraryWithoutProgram(
+    BetaEngines engines,
+    PinnedEngineVersion pin,
+    String reason,
+  ) async {
+    if (await engines.installedProgram(pin) != null) return;
+    if (!await engines.missingProgramIsDownloadable(pin)) return;
+    await engines.deferSeries(
+      pin,
+      _olderProgramMissingWhy(pin, reason, inProcess: true),
+      told: true,
+    );
   }
 
   /// Back to the engine that Airclone comes with. Needs no internet.

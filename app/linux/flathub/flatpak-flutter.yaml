@@ -192,8 +192,8 @@ modules:
       - install -Dm755 linux/packaging/fusermount-wrapper.sh /app/bin/fusermount
       # Write engines.json and the licences from the exact bytes just installed,
       # then verify the built engines and the layout.
-      - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone
-      - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone
+      - python3 ../tool/desktop_engines.py write-list --platform linux --root /app/airclone --older-program
+      - python3 ../tool/desktop_engines.py verify --platform linux --root /app/airclone --store
       - install -Dm644 linux/packaging/com.gigaionllc.airclone.desktop -t /app/share/applications/
       - install -Dm644 linux/packaging/com.gigaionllc.airclone.metainfo.xml -t /app/share/metainfo/
       - install -Dm644 linux/packaging/icons/64.png /app/share/icons/hicolor/64x64/apps/com.gigaionllc.airclone.png

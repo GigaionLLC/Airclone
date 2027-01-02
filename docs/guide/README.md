@@ -19,7 +19,7 @@ your first cloud connection.
 | **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), and why some are missing. |
 | [Which download to pick](installing.md) | Store or direct download, the three Linux files, the systems Airclone is known to work on, and what the version numbers mean. |
 | [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and where the features for more experienced users are. |
-| [Choose the rclone version](engine-versions.md) | The two newest rclone versions inside Airclone, what the older one cannot do, and how a fallback works. |
+| [Choose the rclone version](engine-versions.md) | The two newest rclone versions, where each program and library comes from, what the older one cannot do, and how a fallback works. |
 | [Your own Google sign-in](google-drive.md) | Why Google Drive and Google Photos get slow from April 1, 2027, and how to avoid it. |
 | [Browsing your files](browsing.md) | Panes, tabs, view modes, sorting, filter versus search, selection, the details panel, Quick Look, thumbnails and drag-and-drop. |
 | [Copying, moving and syncing](transferring.md) | The four transfer modes and why only Sync can lose data, dry runs and the preview, the conflict prompt, and the transfers list — including what pause really does. |
@@ -56,9 +56,12 @@ once in Windows Style and says so, and nothing else in your settings changes. Wh
 platform](platforms.md).** It covers every build, including the Microsoft Store, Mac App Store,
 Flatpak, Google Play and Android TV builds, and explains why each missing feature is missing.
 
-Two more differences that catch people out: the rclone engines ship inside the app on Windows,
-direct macOS downloads, Linux and Android APKs (on Google Play an older version is downloaded when
-you choose it), and run inside the app itself on iPhone, iPad and the Mac App Store build
+Two more differences that catch people out: both rclone libraries ship inside the app everywhere,
+and the current program on Windows, direct macOS, Linux and Android APKs; choosing rclone 1.75.2
+in program mode downloads its program on direct desktop downloads and the Release-page Flatpak,
+while the Microsoft Store package, marked Flathub build and Docker image carry it inside (on Google
+Play an older engine is downloaded when you choose it). On iPhone, iPad and the Mac App Store build
+the engines run inside the app itself
 ([Getting started](getting-started.md)); and your rclone config sits in an ordinary folder on
 most computers, but in the app's own storage on Android, on iOS and in the Microsoft Store version, where
 uninstalling the app deletes it

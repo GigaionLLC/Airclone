@@ -47,7 +47,7 @@ class Files(unittest.TestCase):
         self.small.start()
         self.addCleanup(self.small.stop)
 
-    def tree(self, platform: str) -> Path:
+    def tree(self, platform: str, older_program: bool = False) -> Path:
         root = self.root / "root"
         root.mkdir(parents=True, exist_ok=True)
         engines = de.engines_dir(platform, root)
@@ -64,18 +64,21 @@ class Files(unittest.TestCase):
              ).write_bytes(b"current-library")
         for version in ("v1.75.2",):
             if platform == "windows":
-                (engines / f"rclone-{version}.exe").write_bytes(
-                    b"program-" + version.encode())
+                if older_program:
+                    (engines / f"rclone-{version}.exe").write_bytes(
+                        b"program-" + version.encode())
                 (engines / f"librclone-{version}.dll").write_bytes(
                     b"library-" + version.encode())
             elif platform == "linux":
-                (engines / f"rclone-{version}").write_bytes(
-                    b"program-" + version.encode())
+                if older_program:
+                    (engines / f"rclone-{version}").write_bytes(
+                        b"program-" + version.encode())
                 (engines / f"librclone-{version}.so").write_bytes(
                     b"library-" + version.encode())
             else:
-                (engines / f"rclone-{version}").write_bytes(
-                    b"program-" + version.encode())
+                if older_program:
+                    (engines / f"rclone-{version}").write_bytes(
+                        b"program-" + version.encode())
                 (engines / f"librclone-{version}.dylib").write_bytes(
                     b"library-" + version.encode())
         return root
@@ -130,30 +133,67 @@ class Files(unittest.TestCase):
 
     def test_write_list_and_verify_on_every_platform(self):
         for platform in de.PLATFORMS:
-            with self.subTest(platform):
-                self.root = Path(tempfile.mkdtemp(dir=self.root.parent))
-                root = self.tree(platform)
-                de.write_list(platform, root, PIN)
-                problems = de.verify(root, platform, data=PIN)
-                self.assertEqual(problems, [])
-                engines = de.engines_dir(platform, root)
-                self.assertEqual(engines, root.parent / "Resources" / "engines"
-                                 if platform == "macos" else root / "engines")
-                doc = json.loads((engines / "engines.json").read_text())
-                self.assertEqual(len(doc["engines"]), 3)
-                self.assertNotIn("file", doc["engines"][0])
-                self.assertEqual(doc["engines"][0]["version"], "v1.76.1")
-                for item in (PIN["current"], PIN["older"]):
-                    lic = (engines / "licenses" /
-                           f"rclone-{item['version']}.txt")
-                    self.assertTrue(lic.is_file())
-                if platform == "macos":
-                    self.assertFalse((root / "engines").exists())
+            for older_program in (False, True):
+                with self.subTest(platform=platform, older_program=older_program):
+                    self.root = Path(tempfile.mkdtemp(dir=self.root.parent))
+                    root = self.tree(platform, older_program=older_program)
+                    de.write_list(platform, root, PIN,
+                                  older_program=older_program)
+                    problems = de.verify(root, platform, data=PIN,
+                                         older_program=older_program)
+                    self.assertEqual(problems, [])
+                    engines = de.engines_dir(platform, root)
+                    self.assertEqual(engines, root.parent / "Resources" / "engines"
+                                     if platform == "macos" else root / "engines")
+                    doc = json.loads((engines / "engines.json").read_text())
+                    self.assertEqual(len(doc["engines"]), 3 if older_program else 2)
+                    self.assertNotIn("file", doc["engines"][0])
+                    self.assertEqual(doc["engines"][0]["version"], "v1.76.1")
+                    kinds = {(e["version"], e["kind"]) for e in doc["engines"]}
+                    self.assertIn(("v1.75.2", "library"), kinds)
+                    self.assertEqual(("v1.75.2", "program") in kinds,
+                                     older_program)
+                    for item in (PIN["current"], PIN["older"]):
+                        lic = (engines / "licenses" /
+                               f"rclone-{item['version']}.txt")
+                        self.assertTrue(lic.is_file())
+                    if platform == "macos":
+                        self.assertFalse((root / "engines").exists())
+
+    def test_verify_is_exact_for_the_channel(self):
+        # A direct manifest and tree (libraries only) does not accept an older
+        # program, and a full/store tree does not accept its absence.
+        direct = self.tree("linux")
+        de.write_list("linux", direct, PIN)
+        self.assertEqual(de.verify(direct, "linux", data=PIN), [])
+        (direct / "engines" / "rclone-v1.75.2").write_bytes(b"extra-program")
+        problems = de.verify(direct, "linux", data=PIN)
+        self.assertTrue(any("rclone-v1.75.2" in p and
+                            "not part of this release" in p
+                            for p in problems), problems)
+        # A manifest that names the unlisted program is an unexpected entry.
+        (direct / "engines" / "rclone-v1.75.2").unlink()
+        doc = json.loads((direct / "engines" / "engines.json").read_text())
+        doc["engines"].append({"version": "v1.75.2", "kind": "program",
+                               "file": "rclone-v1.75.2", "sha256": "0" * 64})
+        (direct / "engines" / "engines.json").write_text(json.dumps(doc))
+        problems = de.verify(direct, "linux", data=PIN)
+        self.assertTrue(any("unexpected entry" in p for p in problems), problems)
+
+        store = self.tree("linux", older_program=True)
+        de.write_list("linux", store, PIN, older_program=True)
+        self.assertEqual(de.verify(store, "linux", data=PIN, older_program=True), [])
+        self.assertTrue(de.verify(store, "linux", data=PIN),
+                        "a direct check must not pass a tree with the program")
+        (store / "engines" / "rclone-v1.75.2").unlink()
+        problems = de.verify(store, "linux", data=PIN, older_program=True)
+        self.assertTrue(any("rclone-v1.75.2" in p and "missing" in p
+                            for p in problems), problems)
 
     def test_a_changed_missing_or_extra_file_is_refused(self):
         root = self.tree("linux")
         de.write_list("linux", root, PIN)
-        (root / "engines" / "rclone-v1.75.2").write_bytes(b"changed!!!!")
+        (root / "engines" / "librclone-v1.75.2.so").write_bytes(b"changed!!!!")
         problems = de.verify(root, "linux", data=PIN)
         self.assertTrue(any("SHA-256" in p for p in problems), problems)
         # Missing engine file.
@@ -163,16 +203,14 @@ class Files(unittest.TestCase):
             (root2 / name).write_bytes(b"current-file")
         (root2 / "engines").mkdir()
         for version in ("v1.75.2",):
-            (root2 / "engines" / f"rclone-{version}").write_bytes(
-                b"program-" + version.encode())
             (root2 / "engines" / f"librclone-{version}.so").write_bytes(
                 b"library-" + version.encode())
         de.write_list("linux", root2, PIN)
-        (root2 / "engines" / "rclone-v1.75.2").unlink()
+        (root2 / "engines" / "librclone-v1.75.2.so").unlink()
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("missing" in p for p in problems), problems)
         # A different file with the same size is not the one listed.
-        (root2 / "engines" / "rclone-v1.75.2").write_bytes(b"not-it-at-all")
+        (root2 / "engines" / "librclone-v1.75.2.so").write_bytes(b"not-it-at-all")
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("SHA-256" in p for p in problems), problems)
         # A dropped engine left behind is an extra file, not part of this release.
@@ -212,14 +250,21 @@ class Files(unittest.TestCase):
             self.assertEqual(list(out.rglob("*.h")), [])
 
     def test_missing_license_and_beta_in_a_store(self):
-        root = self.tree("windows")
-        de.write_list("windows", root, PIN)
+        root = self.tree("windows", older_program=True)
+        de.write_list("windows", root, PIN, older_program=True)
         (root / "engines" / "licenses" / "rclone-v1.75.2.txt").unlink()
-        self.assertTrue(de.verify(root, "windows", data=PIN))
-        de.write_list("windows", root, PIN)
+        self.assertTrue(de.verify(root, "windows", data=PIN,
+                                  older_program=True))
+        de.write_list("windows", root, PIN, older_program=True)
         (root / de.NOTE).write_text("{}")
         self.assertTrue(de.verify(root, "windows", store=True, data=PIN))
-        self.assertEqual(de.verify(root, "windows", data=PIN), [])
+        self.assertEqual(de.verify(root, "windows", data=PIN,
+                                   older_program=True), [],
+                         "a non-store full build may carry a beta note")
+        (root / de.NOTE).unlink()
+        self.assertEqual(de.verify(root, "windows", data=PIN,
+                                   older_program=True), [])
+        self.assertEqual(de.verify(root, "windows", store=True, data=PIN), [])
 
     def test_fetch_programs_checks_both_hashes_and_universal_lipo(self):
         programs = {"v1.76.1": b"prog-176", "v1.75.2": b"prog-175"}
@@ -252,10 +297,28 @@ class Files(unittest.TestCase):
                     return z
             raise AssertionError(url)
 
+        # Direct downloads default to the current program only.
         dest = self.root / "linux"
         de.fetch_programs("linux-amd64", dest, data=data, fetch_one=fetch_one)
         self.assertEqual((dest / "rclone").read_bytes(), b"prog-176")
-        self.assertEqual((dest / "engines" / "rclone-v1.75.2").read_bytes(),
+        self.assertFalse((dest / "engines" / "rclone-v1.75.2").exists())
+        # --part older adds only the older program (the MSIX/Docker step).
+        older = self.root / "linux-old"
+        older_asked = []
+        def fetch_older(url):
+            older_asked.append(url)
+            return fetch_one(url)
+        de.fetch_programs("linux-amd64", older, data=data,
+                          fetch_one=fetch_older, part="older")
+        self.assertFalse((older / "rclone").exists())
+        self.assertEqual((older / "engines" / "rclone-v1.75.2").read_bytes(),
+                         b"prog-175")
+        self.assertEqual(len(older_asked), 1)
+        both = self.root / "linux-both"
+        de.fetch_programs("linux-amd64", both, data=data, fetch_one=fetch_one,
+                          part="both")
+        self.assertEqual((both / "rclone").read_bytes(), b"prog-176")
+        self.assertEqual((both / "engines" / "rclone-v1.75.2").read_bytes(),
                          b"prog-175")
 
         # One wrong program hash fails.
@@ -263,7 +326,7 @@ class Files(unittest.TestCase):
         bad["older"]["program_sha256"]["linux-amd64"] = "0" * 64
         with self.assertRaises(ValueError):
             de.fetch_programs("linux-amd64", self.root / "bad", data=bad,
-                              fetch_one=fetch_one)
+                              fetch_one=fetch_one, part="older")
 
         def fake_lipo(inputs, output):
             output.write_bytes(Path(inputs[0]).read_bytes() + b"|" +
@@ -273,9 +336,13 @@ class Files(unittest.TestCase):
         de.fetch_programs("osx-universal", mac, data=data, fetch_one=fetch_one,
                           lipo=fake_lipo)
         self.assertIn(b"|", (mac / "rclone").read_bytes())
+        self.assertFalse((mac.parent / "Resources" / "engines" /
+                          "rclone-v1.75.2").exists())
+        self.assertFalse((mac / "engines").exists())
+        de.fetch_programs("osx-universal", mac, data=data, fetch_one=fetch_one,
+                          lipo=fake_lipo, part="older")
         self.assertIn(b"|", (mac.parent / "Resources" / "engines" /
                              "rclone-v1.75.2").read_bytes())
-        self.assertFalse((mac / "engines").exists())
         # The release job passes a folder relative to app/, not a full path.
         here = os.getcwd()
         with tempfile.TemporaryDirectory() as d:
@@ -286,10 +353,7 @@ class Files(unittest.TestCase):
                 found = sorted(p.as_posix() for p in Path(".").rglob("rclone*"))
             finally:
                 os.chdir(here)
-        self.assertEqual(found, [
-            "b/A.app/Contents/MacOS/rclone",
-            f"b/A.app/Contents/Resources/engines/rclone-{data['older']['version']}",
-        ])
+        self.assertEqual(found, ["b/A.app/Contents/MacOS/rclone"])
 
 
 class OldPython(unittest.TestCase):
