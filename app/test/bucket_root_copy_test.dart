@@ -2,16 +2,20 @@
 /// there is nowhere for a file to go until a bucket is chosen.
 library;
 
+import 'dart:async';
+
+import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/models/remote.dart';
 import 'package:airclone/src/state/app_layout.dart';
 import 'package:airclone/src/state/bookmarks_controller.dart';
+import 'package:airclone/src/state/bucket_folders.dart';
 import 'package:airclone/src/state/device_form.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/local_locations.dart';
 import 'package:airclone/src/state/remotes_provider.dart';
 import 'package:airclone/src/ui/commands/app_commands.dart';
-import 'package:airclone/src/ui/destination_picker.dart';
 import 'package:airclone/src/ui/commands/command_menus.dart';
+import 'package:airclone/src/ui/destination_picker.dart';
 import 'package:airclone/src/ui/explorer/explorer_compact_sheet.dart';
 import 'package:airclone/src/ui/explorer/explorer_menu_commands.dart';
 import 'package:airclone/src/ui/home_screen.dart';
@@ -21,6 +25,7 @@ import 'package:airclone/src/ui/linux/linux_sheets.dart';
 import 'package:airclone/src/ui/mac/mac_compact_sheet.dart';
 import 'package:airclone/src/ui/mac/mac_menus.dart';
 import 'package:airclone/src/ui/mac/mac_touch_select.dart';
+import 'package:airclone/src/ui/paste_action.dart';
 import 'package:airclone/src/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +40,11 @@ import 'support/shell_harness.dart';
 const _s3 = Remote(name: 'cloud', type: 's3', fs: 'cloud:');
 const _blob = Remote(name: 'blob', type: 'azureblob', fs: 'blob:');
 const _alias = Remote(name: 'aliased', type: 'alias', fs: 'aliased:');
-const _remotes = <Remote>[kBox, kDrive, _s3, _blob, _alias];
+const _rooted = Remote(name: 'rooted', type: 'alias', fs: 'rooted:');
+const _hang = Remote(name: 'hang', type: 'alias', fs: 'hang:');
+const _broken = Remote(name: 'broken', type: 'alias', fs: 'broken:');
+const _offline = Remote(name: 'offline', type: 'sftp', fs: 'offline:');
+const _remotes = <Remote>[kBox, kDrive, _s3, _blob, _alias, _offline];
 const _reason = 'Choose a bucket first.';
 
 /// An engine that tells bucket storage from a storage whose top can take files.
@@ -49,6 +58,7 @@ class _RootsClient extends FilesClient {
       ],
       'Photos': [file('Photos/one.txt')],
       'bucket': [file('bucket/inside.txt')],
+      'source': [file('source/fresh.txt')],
     };
   }
 
@@ -56,6 +66,9 @@ class _RootsClient extends FilesClient {
     'cloud:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'blob:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'aliased:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
+    'rooted:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
+    'hang:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
+    'broken:': {'BucketBased': true, 'CanHaveEmptyDirectories': false},
     'work:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
     'box:': {'BucketBased': false, 'CanHaveEmptyDirectories': true},
   };
@@ -64,6 +77,9 @@ class _RootsClient extends FilesClient {
     'cloud': {'type': 's3'},
     'blob': {'type': 'azureblob'},
     'aliased': {'type': 'alias', 'remote': 'cloud:bucket/top'},
+    'rooted': {'type': 'alias', 'remote': 'cloud:'},
+    'hang': {'type': 'alias', 'remote': 'cloud:'},
+    'broken': {'type': 'alias', 'remote': 'cloud:'},
     'work': {'type': 'drive'},
     'box': {'type': 'dropbox'},
   };
@@ -84,6 +100,27 @@ class _RootsClient extends FilesClient {
       if (_configs[p['name']] case final c?) {
         calls.add((method, p));
         return c;
+      }
+    }
+    return super.rpc(method, params);
+  }
+}
+
+class _TroubleClient extends _RootsClient {
+  final held = <String, Completer<Map<String, dynamic>>>{};
+  final failing = <String>{};
+
+  @override
+  Future<Map<String, dynamic>> rpc(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) {
+    final p = params ?? const <String, dynamic>{};
+    if (method == 'operations/fsinfo') {
+      if (held[p['fs']] case final hold?) return hold.future;
+      if (failing.contains(p['fs'])) {
+        calls.add((method, p));
+        return Future.error(StateError('offline'));
       }
     }
     return super.rpc(method, params);
@@ -186,8 +223,198 @@ Future<void> _back(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
+Future<void> _startCopy(
+  WidgetTester t,
+  _RootsClient client, {
+  required Remote dest,
+  String destPath = '',
+}) async {
+  await t.pumpWidget(
+    ProviderScope(
+      overrides: [engineControllerProvider.overrideWith(() => _Ready(client))],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () {
+                unawaited(
+                  transferNamesIntoFolder(
+                    context,
+                    ref,
+                    srcRemote: kBox,
+                    srcParentPath: 'source',
+                    names: const ['fresh.txt'],
+                    destRemote: dest,
+                    destPath: destPath,
+                    type: JobType.copy,
+                  ),
+                );
+              },
+              child: const Text('copy'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _copyAfterPumps(
+  WidgetTester t,
+  _RootsClient client, {
+  required Remote dest,
+  String destPath = '',
+  Duration wait = Duration.zero,
+}) async {
+  await _startCopy(t, client, dest: dest, destPath: destPath);
+  await t.tap(find.text('copy'));
+  await t.pump();
+  if (wait > Duration.zero) await t.pump(wait);
+  await t.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadMacFonts);
+
+  testWidgets(
+    'building a toolbar and opening Copy to asks no unopened remote',
+    (t) async {
+      final client = _RootsClient();
+      const unopened = {'work:', 'cloud:', 'blob:', 'aliased:', 'offline:'};
+      const names = {'work', 'cloud', 'blob', 'aliased', 'offline'};
+      List<String> asked() => [
+        for (final (method, params) in client.calls)
+          if (const {'operations/fsinfo', 'config/get'}.contains(method) &&
+              (unopened.contains(params['fs']) ||
+                  names.contains(params['name'])))
+            '$method ${params['fs'] ?? params['name']}',
+      ];
+
+      final shell = await _pumpExplorer(t, client, form: DeviceForm.desktop);
+      expect(asked(), isEmpty, reason: 'building the toolbar');
+      shell.pane(0).toggleSelect('alpha.txt');
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('transfer')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Copy to…').last);
+      await t.pumpAndSettle();
+      expect(find.text('cloud'), findsWidgets);
+      expect(asked(), isEmpty, reason: 'opening Copy to');
+    },
+  );
+
+  testWidgets(
+    'unknown destination at a bucket top says why and sends nothing',
+    (t) async {
+      final client = _RootsClient();
+      await _copyAfterPumps(t, client, dest: _rooted);
+      expect(find.text(_reason), findsOneWidget);
+      expect(client.writes, isEmpty);
+      expect(client.sent('operations/list'), isEmpty);
+    },
+  );
+
+  testWidgets('unknown wrapper pointing inside a bucket sends the copy', (
+    t,
+  ) async {
+    final client = _RootsClient();
+    await _copyAfterPumps(t, client, dest: _alias);
+    expect(find.text(_reason), findsNothing);
+    expect(client.writes, isNotEmpty);
+  });
+
+  testWidgets(
+    'bucket check that never answers falls back after a short limit',
+    (t) async {
+      final was = bucketTopCheckLimit;
+      bucketTopCheckLimit = const Duration(milliseconds: 50);
+      addTearDown(() => bucketTopCheckLimit = was);
+      final client = _TroubleClient();
+      final hold = Completer<Map<String, dynamic>>();
+      client.held['hang:'] = hold;
+      addTearDown(() {
+        if (!hold.isCompleted) hold.complete(const {});
+      });
+      await _startCopy(t, client, dest: _hang);
+      await t.tap(find.text('copy'));
+      await t.pump();
+      expect(client.writes, isEmpty);
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pumpAndSettle();
+      expect(find.text(_reason), findsNothing);
+      expect(client.writes, isNotEmpty);
+    },
+  );
+
+  testWidgets('bucket check that fails falls back to copying', (t) async {
+    final client = _TroubleClient()..failing.add('broken:');
+    await _copyAfterPumps(t, client, dest: _broken);
+    expect(find.text(_reason), findsNothing);
+    expect(client.writes, isNotEmpty);
+  });
+
+  testWidgets('picker Select while its check is unanswered cannot bypass the '
+      'run path check', (t) async {
+    final client = _TroubleClient();
+    final hold = Completer<Map<String, dynamic>>();
+    client.held['cloud:'] = hold;
+    addTearDown(() {
+      if (!hold.isCompleted) hold.complete(const {});
+    });
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineControllerProvider.overrideWith(() => _Ready(client)),
+          remotesProvider.overrideWith((_) async => const [_s3]),
+          drivesProvider.overrideWithValue(const []),
+          userLocationsProvider.overrideWith(_EmptyLocations.new),
+          foldersNeedGrantProvider.overrideWithValue(false),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () async {
+                  final dst = await showDestinationPicker(
+                    context,
+                    startInRemote: _s3,
+                  );
+                  if (dst == null || !context.mounted) return;
+                  await transferNamesIntoFolder(
+                    context,
+                    ref,
+                    srcRemote: kBox,
+                    srcParentPath: 'source',
+                    names: const ['fresh.txt'],
+                    destRemote: dst.remote,
+                    destPath: dst.path,
+                    type: JobType.copy,
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('bucket'), findsOneWidget);
+    final select = find.widgetWithText(FilledButton, 'Select this folder');
+    expect(t.widget<FilledButton>(select).onPressed, isNotNull);
+    final before = client.sent('operations/list').length;
+    await t.tap(select);
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(find.text(_reason), findsOneWidget);
+    expect(client.writes, isEmpty);
+    expect(client.sent('operations/list').length, before);
+    hold.complete(const {});
+    await t.pump();
+  });
 
   testWidgets('bucket roots are blocked in Copy to and Move to, other roots '
       'and bucket contents are not', (t) async {

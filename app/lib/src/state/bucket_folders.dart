@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:airclone_rc/airclone_rc.dart';
 
+import '../rclone/models/remote.dart';
 import '../ui/preview_bytes.dart' show readObject;
 import 'name_conflict.dart';
 import 'remote_nature.dart';
@@ -27,6 +28,35 @@ const kFolderKeeperNote =
 /// Said where a copy or move would land at the top of a storage that keeps
 /// only buckets: a bucket has to be chosen first.
 const kChooseBucketFirst = 'Choose a bucket first.';
+
+/// How long a copy or move waits for the bucket check of an unknown
+/// destination before going ahead. Tests lower this.
+Duration bucketTopCheckLimit = const Duration(seconds: 2);
+
+/// Whether a transfer into [path] on [remote] would land at the top of a
+/// storage that keeps only buckets. Plain backends are settled by type;
+/// wrappers and unknown types are asked of [client] once with
+/// [BucketFolders.bucketIn], giving up (false) on failure or after [limit].
+Future<bool> destinationHoldsOnlyBuckets(
+  RcloneClient client,
+  Remote remote,
+  String path, {
+  Duration? limit,
+}) async {
+  if (path.isNotEmpty) return false;
+  if (kBucketBackendTypes.contains(remote.type)) return true;
+  if (remote.type.isNotEmpty && !kRemoteWrapperTypes.contains(remote.type)) {
+    return false;
+  }
+  try {
+    return await BucketFolders(client)
+            .bucketIn((fs: remote.fs, path: path))
+            .timeout(limit ?? bucketTopCheckLimit) !=
+        null;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// Leaves [kFolderKeeper] out of what the engine counts. For counting only: a
 /// transfer takes it along.

@@ -21,11 +21,10 @@ import '../../state/engine_controller.dart';
 import '../../state/file_undo.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
-import '../../state/local_locations.dart';
 import '../../state/pane_layout.dart';
-import '../../state/remotes_provider.dart';
 import '../../state/recycle_bin.dart';
 import '../../state/remote_features.dart';
+import '../../state/remote_nature.dart';
 import '../../state/shell_layout.dart';
 import '../../state/sync_source.dart';
 import '../../state/thumbnail_rule.dart';
@@ -197,15 +196,23 @@ class CommandScope {
     return known == null || known.isEmpty ? null : known;
   }
 
-  /// Whether [path] on [r] is the top of a storage that keeps only buckets, so
-  /// files cannot be copied or moved there without choosing one.
+  /// Whether [path] on [r] is known to be the top of a storage that keeps only
+  /// buckets, so files cannot be copied or moved there without choosing one.
+  /// Never starts an engine call: an unknown destination is checked once by
+  /// the transfer itself.
   bool holdsOnlyBuckets(Remote r, String path) {
-    final checked = ref
-        .read(bucketsOnlyAtProvider((fs: r.fs, path: path)))
-        .valueOrNull;
-    if (checked != null) return checked;
-    // Until the deeper check answers, the backend's own feature says it.
-    return path.isEmpty && featuresOf(r)?['BucketBased'] == true;
+    if (path.isNotEmpty) return false;
+    final provider = bucketsOnlyAtProvider((fs: r.fs, path: path));
+    if (ref.exists(provider)) {
+      final checked = ref.read(provider).valueOrNull;
+      if (checked != null) return checked;
+    }
+    // A wrapper may point at a bucket or inside one, so its type says nothing.
+    if (kRemoteWrapperTypes.contains(r.type)) return false;
+    final featureProvider = remoteFeaturesProvider(r.fs);
+    final features = ref.exists(featureProvider) ? featuresOf(r) : null;
+    if (features != null) return features['BucketBased'] == true;
+    return kBucketBackendTypes.contains(r.type);
   }
 
   /// Whether a move to [to] stays on the server: nothing is downloaded or
@@ -245,16 +252,12 @@ const _mostBinFolders = 8;
 void watchCommands(WidgetRef ref) {
   watchConsoles(ref);
   ref.watch(engineControllerProvider.select((e) => e.phase));
-  void watchBuckets(Remote remote, String path) {
-    ref.watch(bucketsOnlyAtProvider((fs: remote.fs, path: path)));
-  }
-
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
     if (remote != null) {
       ref.watch(remoteFeaturesProvider(remote.fs));
-      watchBuckets(remote, state.openFolder);
+      ref.watch(bucketsOnlyAtProvider((fs: remote.fs, path: state.openFolder)));
     }
     if (remote != null && usesBin(remote)) {
       final groups = selectionGroups(state);
@@ -266,22 +269,6 @@ void watchCommands(WidgetRef ref) {
         ref.watch(binNameProvider((fs: remote.fs, folder: folder)));
       }
     }
-  }
-  final bookmarks = ref.watch(bookmarksProvider);
-  final locations = ref.watch(userLocationsProvider);
-  final drives = ref.watch(drivesProvider);
-  final remotes = ref.watch(remotesProvider).valueOrNull ?? const <Remote>[];
-  for (final b in bookmarks) {
-    watchBuckets(b.remote, b.path);
-  }
-  for (final l in locations) {
-    watchBuckets(l.remote, '');
-  }
-  for (final d in drives) {
-    watchBuckets(d.remote, '');
-  }
-  for (final r in remotes) {
-    watchBuckets(r, '');
   }
   ref
     ..watch(activePaneProvider)
@@ -295,6 +282,7 @@ void watchCommands(WidgetRef ref) {
     ..watch(undoHistoryProvider)
     ..watch(undoRunningProvider)
     ..watch(syncSourceProvider)
+    ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)
     ..watch(layoutOptionsProvider)
     ..watch(thumbRuleProvider)
