@@ -107,7 +107,7 @@ if(EXISTS "${LIBRCLONE_DLL}")
     COMPONENT Runtime)
 endif()
 
-# The older librclone versions (engines/librclone-vX.Y.Z.dll) built by
+# The older librclone version (engines/librclone-vX.Y.Z.dll) built by
 # tool/build_desktop_libraries.py, into <app>/engines beside the app. The
 # programs, engines.json and licences are added by tool/desktop_engines.py.
 # Only the libraries are installed explicitly: a generated .h or any other

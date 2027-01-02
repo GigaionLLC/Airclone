@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a Mac App Store build must hold: librclone.dylib (current) and
-# librclone-X.Y.Z.dylib for every older pinned version, each universal
+# librclone-X.Y.Z.dylib for the older pinned version, each universal
 # (arm64 + x86_64), each exporting exactly the four engine symbols, and no
 # engine linked into the app executable.
 #
@@ -12,8 +12,7 @@ BAD=0
 fail() { echo "::error::$1"; BAD=1; }
 
 WANT="librclone.dylib $(python3 -c 'import json,sys
-for v in json.load(open(sys.argv[1]))["older"]:
-    print("librclone-" + v["version"][1:] + ".dylib")' "$ROOT/dev/rclone-versions.json" | tr '\n' ' ')"
+print("librclone-" + json.load(open(sys.argv[1]))["older"]["version"][1:] + ".dylib")' "$ROOT/dev/rclone-versions.json" | tr '\n' ' ')"
 
 for name in $WANT; do
   bin="$APP/Contents/Frameworks/$name"

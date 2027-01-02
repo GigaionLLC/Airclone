@@ -487,21 +487,16 @@ void main() {
   }, variant: desktop);
 
   testWidgets(
-    'an iPhone build offers two engines and says why an old one is gone',
+    'every build offers the two newest engines and says why an old one is gone',
     (t) async {
-      final gone = older2EngineVersion;
+      const gone = 'v1.74.4';
       final why =
-          'rclone ${gone.version} $kEngineNotIncludedInBuild, so rclone '
+          'rclone $gone $kEngineNotIncludedInBuild, so rclone '
           '${currentEngineVersion.version} runs instead.';
       await open(
         t,
         version: currentEngineVersion.version,
-        choice: BetaChoice(left: gone.version, why: why),
-        extraOverrides: [
-          offeredEngineVersionsProvider.overrideWithValue(
-            engineVersionsForPlatform('ios'),
-          ),
-        ],
+        choice: BetaChoice(left: gone, why: why),
       );
       expect(
         find.text('rclone ${currentEngineVersion.version}'),

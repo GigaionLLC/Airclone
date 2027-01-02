@@ -26,8 +26,7 @@ import desktop_engines as de  # noqa: E402
 
 PIN = {
     "current": {"version": "v1.76.1"},
-    "older": [{"version": "v1.75.2"}, {"version": "v1.74.4"},
-              {"version": "v1.73.5"}],
+    "older": {"version": "v1.75.2"},
 }
 
 
@@ -63,7 +62,7 @@ class Files(unittest.TestCase):
             (root / f"rclone{ext}").write_bytes(b"current-program")
             (root / ("librclone.dll" if platform == "windows" else "librclone.so")
              ).write_bytes(b"current-library")
-        for version in ("v1.75.2", "v1.74.4", "v1.73.5"):
+        for version in ("v1.75.2",):
             if platform == "windows":
                 (engines / f"rclone-{version}.exe").write_bytes(
                     b"program-" + version.encode())
@@ -141,10 +140,10 @@ class Files(unittest.TestCase):
                 self.assertEqual(engines, root.parent / "Resources" / "engines"
                                  if platform == "macos" else root / "engines")
                 doc = json.loads((engines / "engines.json").read_text())
-                self.assertEqual(len(doc["engines"]), 7)
+                self.assertEqual(len(doc["engines"]), 3)
                 self.assertNotIn("file", doc["engines"][0])
                 self.assertEqual(doc["engines"][0]["version"], "v1.76.1")
-                for item in PIN["older"]:
+                for item in (PIN["current"], PIN["older"]):
                     lic = (engines / "licenses" /
                            f"rclone-{item['version']}.txt")
                     self.assertTrue(lic.is_file())
@@ -154,7 +153,7 @@ class Files(unittest.TestCase):
     def test_a_changed_missing_or_extra_file_is_refused(self):
         root = self.tree("linux")
         de.write_list("linux", root, PIN)
-        (root / "engines" / "rclone-v1.74.4").write_bytes(b"changed!!!!")
+        (root / "engines" / "rclone-v1.75.2").write_bytes(b"changed!!!!")
         problems = de.verify(root, "linux", data=PIN)
         self.assertTrue(any("SHA-256" in p for p in problems), problems)
         # Missing engine file.
@@ -163,19 +162,25 @@ class Files(unittest.TestCase):
         for name in ("rclone", "librclone.so"):
             (root2 / name).write_bytes(b"current-file")
         (root2 / "engines").mkdir()
-        for version in ("v1.75.2", "v1.74.4", "v1.73.5"):
+        for version in ("v1.75.2",):
             (root2 / "engines" / f"rclone-{version}").write_bytes(
                 b"program-" + version.encode())
             (root2 / "engines" / f"librclone-{version}.so").write_bytes(
                 b"library-" + version.encode())
         de.write_list("linux", root2, PIN)
-        (root2 / "engines" / "rclone-v1.73.5").unlink()
+        (root2 / "engines" / "rclone-v1.75.2").unlink()
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("missing" in p for p in problems), problems)
         # A different file with the same size is not the one listed.
-        (root2 / "engines" / "rclone-v1.73.5").write_bytes(b"not-it-at-all")
+        (root2 / "engines" / "rclone-v1.75.2").write_bytes(b"not-it-at-all")
         problems = de.verify(root2, "linux", data=PIN)
         self.assertTrue(any("SHA-256" in p for p in problems), problems)
+        # A dropped engine left behind is an extra file, not part of this release.
+        de.write_list("linux", root2, PIN)
+        (root2 / "engines" / "rclone-v1.74.4").write_bytes(b"stale")
+        problems = de.verify(root2, "linux", data=PIN)
+        self.assertTrue(any("rclone-v1.74.4" in p and "not part of this release" in p
+                            for p in problems), problems)
 
     def test_a_c_header_in_engines_is_refused(self):
         root = self.tree("linux")
@@ -207,7 +212,7 @@ class Files(unittest.TestCase):
     def test_missing_license_and_beta_in_a_store(self):
         root = self.tree("windows")
         de.write_list("windows", root, PIN)
-        (root / "engines" / "licenses" / "rclone-v1.73.5.txt").unlink()
+        (root / "engines" / "licenses" / "rclone-v1.75.2.txt").unlink()
         self.assertTrue(de.verify(root, "windows", data=PIN))
         de.write_list("windows", root, PIN)
         (root / de.NOTE).write_text("{}")
@@ -215,10 +220,7 @@ class Files(unittest.TestCase):
         self.assertEqual(de.verify(root, "windows", data=PIN), [])
 
     def test_fetch_programs_checks_both_hashes_and_universal_lipo(self):
-        programs = {
-            "v1.76.1": b"prog-176", "v1.75.2": b"prog-175",
-            "v1.74.4": b"prog-174", "v1.73.5": b"prog-173",
-        }
+        programs = {"v1.76.1": b"prog-176", "v1.75.2": b"prog-175"}
         zips = {}
         for version, body in programs.items():
             zips[("linux-amd64", version)] = make_zip(version, "linux-amd64", body)
@@ -228,10 +230,9 @@ class Files(unittest.TestCase):
                                                     body + b"-amd")
         data = {"current": {"version": "v1.76.1", "sha256": {},
                             "program_sha256": {}},
-                "older": [{"version": v, "sha256": {},
-                           "program_sha256": {}}
-                          for v in ("v1.75.2", "v1.74.4", "v1.73.5")]}
-        for item in [data["current"], *data["older"]]:
+                "older": {"version": "v1.75.2", "sha256": {},
+                          "program_sha256": {}}}
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             body = programs[v]
             z = zips[("linux-amd64", v)]
@@ -252,12 +253,12 @@ class Files(unittest.TestCase):
         dest = self.root / "linux"
         de.fetch_programs("linux-amd64", dest, data=data, fetch_one=fetch_one)
         self.assertEqual((dest / "rclone").read_bytes(), b"prog-176")
-        self.assertEqual((dest / "engines" / "rclone-v1.73.5").read_bytes(),
-                         b"prog-173")
+        self.assertEqual((dest / "engines" / "rclone-v1.75.2").read_bytes(),
+                         b"prog-175")
 
         # One wrong program hash fails.
         bad = json.loads(json.dumps(data))
-        bad["older"][0]["program_sha256"]["linux-amd64"] = "0" * 64
+        bad["older"]["program_sha256"]["linux-amd64"] = "0" * 64
         with self.assertRaises(ValueError):
             de.fetch_programs("linux-amd64", self.root / "bad", data=bad,
                               fetch_one=fetch_one)
@@ -285,9 +286,46 @@ class Files(unittest.TestCase):
                 os.chdir(here)
         self.assertEqual(found, [
             "b/A.app/Contents/MacOS/rclone",
-            *sorted(f"b/A.app/Contents/Resources/engines/rclone-{i['version']}"
-                    for i in data["older"]),
+            f"b/A.app/Contents/Resources/engines/rclone-{data['older']['version']}",
         ])
+
+    def test_fetch_removes_only_the_two_dropped_engines(self):
+        programs = {"v1.76.1": b"prog-176", "v1.75.2": b"prog-175"}
+        zips = {}
+        for version, body in programs.items():
+            zips[("linux-amd64", version)] = make_zip(version, "linux-amd64", body)
+        data = {"current": {"version": "v1.76.1", "sha256": {},
+                            "program_sha256": {}},
+                "older": {"version": "v1.75.2", "sha256": {},
+                          "program_sha256": {}}}
+        for item in [data["current"], data["older"]]:
+            v = item["version"]
+            body = programs[v]
+            z = zips[("linux-amd64", v)]
+            item["sha256"]["linux-amd64"] = hashlib.sha256(z).hexdigest()
+            item["program_sha256"]["linux-amd64"] = hashlib.sha256(body).hexdigest()
+
+        def fetch_one(url: str) -> bytes:
+            for (t, v), z in zips.items():
+                if f"/{v}/rclone-{v}-{t}.zip" in url:
+                    return z
+            raise AssertionError(url)
+
+        dest = self.root / "clean"
+        engines = dest / "engines"
+        (engines / "licenses").mkdir(parents=True)
+        for version in ("v1.74.4", "v1.73.5"):
+            (engines / f"rclone-{version}").write_bytes(b"old")
+            (engines / f"librclone-{version}.so").write_bytes(b"old")
+            (engines / "licenses" / f"rclone-{version}.txt").write_bytes(b"old")
+        (engines / "mine.txt").write_bytes(b"keep")
+        de.fetch_programs("linux-amd64", dest, data=data, fetch_one=fetch_one)
+        for version in ("v1.74.4", "v1.73.5"):
+            self.assertFalse((engines / f"rclone-{version}").exists())
+            self.assertFalse((engines / f"librclone-{version}.so").exists())
+            self.assertFalse((engines / "licenses" / f"rclone-{version}.txt").exists())
+        self.assertEqual((engines / "mine.txt").read_bytes(), b"keep")
+        self.assertTrue((engines / "rclone-v1.75.2").is_file())
 
 
 class OldPython(unittest.TestCase):
@@ -320,7 +358,7 @@ class BuilderLayout(unittest.TestCase):
                 builder.build_platform("windows", out, data=PIN)
             self.assertTrue((out / "librclone.dll").is_file())
             self.assertTrue((out / "engines" / "librclone-v1.75.2.dll").is_file())
-            self.assertEqual(len(built), 4)
+            self.assertEqual(len(built), 2)
 
             built.clear()
             with mock.patch.object(builder, "build_one", side_effect=fake_build_one):
@@ -332,7 +370,7 @@ class BuilderLayout(unittest.TestCase):
                                        data=PIN, uname="x86_64")
             self.assertTrue((Path(d) / "l" / "librclone.so").is_file())
             self.assertTrue((Path(d) / "l" / "engines" /
-                             "librclone-v1.73.5.so").is_file())
+                             "librclone-v1.75.2.so").is_file())
 
             calls = []
 
@@ -347,7 +385,7 @@ class BuilderLayout(unittest.TestCase):
             self.assertTrue((Path(d) / "m" / "librclone.dylib").is_file())
             self.assertTrue((Path(d) / "m" / "engines" /
                              "librclone-v1.75.2.dylib").is_file())
-            self.assertEqual(len(calls), 4)
+            self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":

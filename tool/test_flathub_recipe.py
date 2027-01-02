@@ -40,7 +40,7 @@ class CheckRecipe(unittest.TestCase):
             copy_recipe(root)
             path = root / "app/linux/flathub/com.gigaionllc.airclone.yaml"
             text = path.read_text()
-            text = text.replace("name: rclone-v1.73.5", "name: rclone-v1.60.0")
+            text = text.replace("name: rclone-v1.75.2", "name: rclone-v1.60.0")
             path.write_text(text)
             problems = fr.check(root)
             self.assertTrue(any("lacks rclone modules" in p for p in problems), problems)
@@ -142,11 +142,9 @@ class RenderModules(unittest.TestCase):
     COMMITS = {
         "v1.76.1": "1" * 40,
         "v1.75.2": "2" * 40,
-        "v1.74.4": "3" * 40,
-        "v1.73.5": "4" * 40,
     }
 
-    def test_all_four_modules_build_program_and_library_in_the_right_place(self):
+    def test_both_modules_build_program_and_library_in_the_right_place(self):
         versions = list(self.COMMITS)
         text = fr.rclone_modules_text(versions, self.COMMITS)
         modules = yaml.safe_load(text)
@@ -206,7 +204,7 @@ class SourcePins(unittest.TestCase):
         text = fr.update_app_source(original, fr.APP_URL, "v1.6.0", "a" * 40)
         self.assertIn(
             "# Airclone source pin: commit " + "a" * 40 + " (the\n"
-            "# 1.6.0 code, with all four engines).",
+            "# 1.6.0 code, with the two newest rclone versions).",
             text,
         )
         doc = yaml.safe_load(original)

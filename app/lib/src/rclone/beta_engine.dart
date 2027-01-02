@@ -70,6 +70,20 @@ class BetaEngineError implements Exception {
   String toString() => message;
 }
 
+/// The stable series 1.5.0 offered that this build no longer carries. Kept so
+/// a saved choice can still be named in its one-time fallback notice.
+const retiredEngineVersions = <String, String>{
+  'v1.74': 'v1.74.4',
+  'v1.73': 'v1.73.5',
+};
+
+/// What a saved series is called in a notice: its pinned version, the retired
+/// version 1.5.0 shipped for it, or the series itself when it is unknown.
+String engineVersionForSeries(String series) =>
+    pinnedEngineForSeries(series)?.version ??
+    retiredEngineVersions[series] ??
+    series;
+
 /// What `choice.json` says.
 @immutable
 class BetaChoice {
@@ -88,7 +102,7 @@ class BetaChoice {
     String? name(Object? v) => v is String ? betaVersionName(v) : null;
     String? series(Object? v) =>
         v is String &&
-            pinnedEngineForSeries(v) != null &&
+            RegExp(r'^v\d+\.\d+$').hasMatch(v) &&
             v != currentEngineVersion.series
         ? v
         : null;
@@ -97,8 +111,7 @@ class BetaChoice {
       series: series(data['series']),
       left: switch (data['left']) {
         final String s when name(s) != null => name(s),
-        final String s when pinnedEngineVersions.any((v) => v.version == s) =>
-          s,
+        final String s when RegExp(r'^v\d+\.\d+(?:\.\d+)?$').hasMatch(s) => s,
         _ => null,
       },
       why: switch (data['why']) {
@@ -314,12 +327,8 @@ class BetaEngines {
   static Future<String?> Function(String path) hashOf = ProgramHashes.of;
 
   Future<void> chooseSeries(String series) async {
-    final pin = pinnedEngineForSeries(series);
-    if (pin == null ||
-        series == currentEngineVersion.series ||
-        !engineVersionsForPlatform(
-          HostPlatform.enginePlatform,
-        ).any((p) => p.version == pin.version)) {
+    if (pinnedEngineForSeries(series) == null ||
+        series == currentEngineVersion.series) {
       throw const BetaEngineError('This rclone series is not offered.');
     }
     await _write(BetaChoice(series: series));
@@ -335,11 +344,13 @@ class BetaEngines {
         now.left == null) {
       return;
     }
+    final series = now.series;
     await _write(
       BetaChoice(
         left: because == null
             ? null
-            : now.version ?? pinnedEngineForSeries(now.series ?? '')?.version,
+            : now.version ??
+                  (series == null ? null : engineVersionForSeries(series)),
         why: because,
         agreed: now.agreed,
       ),
@@ -405,10 +416,7 @@ class BetaEngines {
     void Function(String message)? onStatus,
   }) async {
     if (pin.version == currentEngineVersion.version ||
-        pinnedEngineForSeries(pin.series) != pin ||
-        !engineVersionsForPlatform(
-          HostPlatform.enginePlatform,
-        ).any((p) => p.version == pin.version)) {
+        pinnedEngineForSeries(pin.series) != pin) {
       throw const BetaEngineError('This rclone version is not offered.');
     }
     if (await worksStable(pin)) return;
@@ -730,6 +738,11 @@ class BetaEngines {
           ? '${pin.version} (chosen older series, released ${pin.released})'
           : '${currentEngineVersion.version} (chosen ${pin.version} is missing; '
                 'using current stable)';
+    }
+    if (betas != null && choice?.series != null) {
+      final version = engineVersionForSeries(choice!.series!);
+      return '${currentEngineVersion.version} (chosen $version is not '
+          'included; using current stable)';
     }
     if (betas != null && await betas.chosenProgram() != null) {
       final version = choice?.version;

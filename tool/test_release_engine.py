@@ -38,7 +38,7 @@ def full_desktop(name: str) -> dict[str, bytes]:
     platform = r.DESKTOP[name]
     files, current, prefix = r.desktop_files(platform)
     data = engine_versions.read()
-    versions = [data["current"]["version"], *[v["version"] for v in data["older"]]]
+    versions = [data["current"]["version"], data["older"]["version"]]
     inside: dict[str, bytes] = {"airclone": b"x"}
     for path in files:
         inside[path] = b"engine"
@@ -91,7 +91,7 @@ class Files(unittest.TestCase):
             code = r.main(list(paths))
         return code, out.getvalue()
 
-    def test_every_desktop_file_has_all_four_engines(self):
+    def test_every_desktop_file_has_both_engines(self):
         for name in r.DESKTOP:
             full = full_desktop(name)
             with self.subTest(name, case="full"):
@@ -125,7 +125,7 @@ class Files(unittest.TestCase):
         self.assertIn("not part of this release", out)
         # Licence missing.
         inside = dict(full)
-        inside.pop("engines/licenses/rclone-v1.73.5.txt")
+        inside.pop("engines/licenses/rclone-v1.75.2.txt")
         code, out = self.run_on(self.make("airclone-linux-x64.tar.gz", inside))
         self.assertEqual(code, 1)
         # A beta note in the Store package is refused.

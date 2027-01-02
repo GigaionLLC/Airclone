@@ -42,7 +42,12 @@ void main() {
     expect(source.canChoose, isTrue);
     expect(source.delivery, EngineDelivery.insideApp);
     expect(await source.installedProgram(pin), path('old'));
-    expect(await source.installedProgram(pinnedEngineVersions[2]), isNull);
+    expect(
+      await source.installedProgram(
+        const PinnedEngineVersion('v1.74.4', '2026-07-08', {}),
+      ),
+      isNull,
+    );
     final engines = BetaEngines(temp, source: source);
     expect(await engines.installedProgram(pin), path('old'));
     expect(await engines.intact(path('old')), isTrue);
@@ -223,9 +228,9 @@ void main() {
         macAppStore: true,
         executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
         separator: '/',
-        version: 'v1.73.5',
+        version: 'v1.75.2',
       ),
-      '/Applications/Airclone.app/Contents/Frameworks/librclone-1.73.5.dylib',
+      '/Applications/Airclone.app/Contents/Frameworks/librclone-1.75.2.dylib',
     );
     expect(
       appleEngineLibraryPath(
@@ -240,7 +245,7 @@ void main() {
   });
 
   test(
-    'Apple builds list the versions their platform carries, with no hash',
+    'every Apple build lists the two newest rclone versions, with no hash',
     () {
       final ios = appleEngineLibraries(
         isIOS: true,
@@ -248,11 +253,8 @@ void main() {
         executable: '/A/Runner.app/Runner',
         separator: '/',
       );
-      expect(
-        ios.keys.toList(),
-        engineVersionsForPlatform('ios').map((p) => p.version),
-      );
       expect(ios.keys.toList(), ['v1.76.1', 'v1.75.2']);
+      expect(ios.keys.toList(), pinnedEngineVersions.map((p) => p.version));
       expect(ios.values.every((v) => v.sha256 == null), isTrue);
       expect(
         ios['v1.75.2']!.path,
@@ -268,12 +270,15 @@ void main() {
         executable: '/Applications/Airclone.app/Contents/MacOS/Airclone',
         separator: '/',
       );
+      expect(mac.keys.toList(), ['v1.76.1', 'v1.75.2']);
       expect(mac.keys.toList(), pinnedEngineVersions.map((p) => p.version));
       expect(mac.values.every((v) => v.sha256 == null), isTrue);
       expect(
-        mac['v1.73.5']!.path,
-        '/Applications/Airclone.app/Contents/Frameworks/librclone-1.73.5.dylib',
+        mac['v1.75.2']!.path,
+        '/Applications/Airclone.app/Contents/Frameworks/librclone-1.75.2.dylib',
       );
+      expect(mac, isNot(contains('v1.74.4')));
+      expect(mac, isNot(contains('v1.73.5')));
     },
   );
 }

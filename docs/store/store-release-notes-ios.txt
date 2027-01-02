@@ -1,6 +1,6 @@
 Airclone 1.5.0
 
-• Choose your rclone version in Settings; two are included.
+• Choose your rclone version in Settings; the two newest rclone versions are included.
 • Very large S3 folders load in parts.
 • Backups keep every replaced version, dated.
 • Clean up old versions 500 at a time.

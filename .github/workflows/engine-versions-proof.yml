@@ -1,11 +1,11 @@
 name: Engine versions (Apple proof)
 
-# Several rclone versions INSIDE the app on iPhone, iPad and the Mac App Store:
-# one framework (iOS) or dylib (macOS) per version, the chosen one opened at
-# start. This builds them, starts the app three times on a simulator (the two
-# iOS engines) and five times sandboxed on a Mac (the four Mac engines), and
-# measures sizes. Needs no Apple secret and sends nothing to Apple. Push a
-# branch engine-proof/<name> to run it.
+# The two newest rclone versions INSIDE the app on iPhone, iPad and the Mac App
+# Store: one framework (iOS) or dylib (macOS) per version, the chosen one opened
+# at start. This builds them, starts the app three times on a simulator and
+# three times sandboxed on a Mac (both carry the same two engines), and measures
+# sizes. Needs no Apple secret and sends nothing to Apple. Push a branch
+# engine-proof/<name> to run it.
 
 on:
   workflow_dispatch:
@@ -129,7 +129,7 @@ jobs:
             (cd "$d" && zip -qry9 app.ipa Payload)
             stat -f%z "$d/app.ipa"
           }
-          echo "IPA with every version (unsigned): $(ipa "$APP") bytes; unpacked $(du -sk "$APP" | cut -f1) KiB"
+          echo "IPA with both versions (unsigned): $(ipa "$APP") bytes; unpacked $(du -sk "$APP" | cut -f1) KiB"
           ONE="$(mktemp -d)/Runner.app"; cp -R "$APP" "$ONE"
           for fw in "$ONE"/Frameworks/RcloneEngine_*.framework; do
             rm -rf "${fw:?}"
@@ -177,7 +177,7 @@ jobs:
             echo "exit=$?"
           done
 
-      - name: Five sandboxed starts of a Mac App Store build
+      - name: Three sandboxed starts of a Mac App Store build
         working-directory: app
         run: |
           set -euo pipefail
@@ -193,7 +193,7 @@ jobs:
           codesign --force --timestamp=none --entitlements macos/Runner/MacAppStore.entitlements -s - "$APP"
           codesign --verify --strict --deep "$APP"
           [[ "$(codesign -d --entitlements - "$APP" 2>&1)" == *app-sandbox* ]]
-          for n in 1 2 3 4 5; do
+          for n in 1 2 3; do
             # macOS has no `timeout`; perl's alarm survives the exec.
             perl -e 'alarm 120; exec @ARGV' "$APP/Contents/MacOS/Airclone" >> ../artifacts/mac-stdout.txt 2>&1 \
               || { cat ../artifacts/mac-stdout.txt; echo "::error::start $n ended badly"; exit 1; }
@@ -206,7 +206,7 @@ jobs:
             echo "$(basename "$f"): $(stat -f%z "$f"), $(gzip -9c "$f" | wc -c | tr -d ' ')"
           done
           zipped() { local z; z="$(mktemp -d)/a.zip"; ditto -c -k --keepParent "$1" "$z"; stat -f%z "$z"; }
-          echo "app with every version: $(du -sk "$APP" | cut -f1) KiB, zipped $(zipped "$APP") bytes"
+          echo "app with both versions: $(du -sk "$APP" | cut -f1) KiB, zipped $(zipped "$APP") bytes"
           ONE="$(mktemp -d)/Airclone.app"; cp -R "$APP" "$ONE"
           for f in "$ONE/Contents/Frameworks"/librclone-*.dylib; do rm -f "${f:?}"; done
           echo "app with the current version only: $(du -sk "$ONE" | cut -f1) KiB, zipped $(zipped "$ONE") bytes"

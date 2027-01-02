@@ -68,7 +68,7 @@ class CheckEngineVersion(unittest.TestCase):
         self.assertEqual(self.run_on(), 1)
 
     def test_an_older_engine_says_its_own_version(self) -> None:
-        older = check.engine_versions.read()["older"][0]["version"]
+        older = check.engine_versions.read()["older"]["version"]
         digits = check.build_android_engines.series_digits(older)
         name = f"lib/abi/librclone_{digits}.so"
         self.assertEqual(check.version_of(name, VERSION), older)

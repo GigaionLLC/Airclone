@@ -4,7 +4,7 @@
     python3 tool/build_android_engines.py --ndk "$ANDROID_HOME/ndk/28.2.13676358"
 
 The current one becomes app/android/app/src/main/jniLibs/<abi>/librclone.so and
-each older one app/android/engines/<series>/<abi>/librclone_<series>.so ("175"
+the older one app/android/engines/<series>/<abi>/librclone_<series>.so ("175"
 for v1.75.x), where the Gradle files look. Each is built with its version set,
 or it would call itself -DEV. Needs Go. Standard library only.
 """
@@ -42,7 +42,7 @@ def places(data: dict, abis) -> list[tuple[str, str, Path]]:
     """(version, abi, file) of every engine."""
     found = [(data["current"]["version"], abi, MAIN / abi / "librclone.so")
              for abi in abis]
-    for item in data["older"]:
+    for item in ([data["older"]] if data.get("older") else []):
         digits = series_digits(item["version"])
         found += [(item["version"], abi, OLDER / digits / abi / f"librclone_{digits}.so")
                   for abi in abis]
@@ -59,7 +59,7 @@ def main() -> None:
     abis = args.abis.split(",")
     data = engine_versions.read()
     if args.current_only:
-        data = {**data, "older": []}
+        data = {"current": data["current"]}
     host = "darwin-x86_64" if sys.platform == "darwin" else "linux-x86_64"
     bin_dir = Path(args.ndk) / "toolchains" / "llvm" / "prebuilt" / host / "bin"
 

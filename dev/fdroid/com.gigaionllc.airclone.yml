@@ -1,16 +1,17 @@
 # DRAFT F-Droid build recipe for Airclone 1.5.0.
-# Builds all FOUR rclone versions from source (tool/build_android_engines.py):
-# the current one in jniLibs and the three older ones in android/engines/,
-# with AIRCLONE_OLDER_ENGINES=true so Settings offers the choice. Only the
-# current engine is the default; the older three carry published advisories
-# (F-Droid may mark KnownVulnerabilities for the APK). All four engine versions are
-# built from source and ship inside the APK; the app downloads no program code.
+# Builds the two newest rclone versions from source
+# (tool/build_android_engines.py): the current one in jniLibs and the older one
+# in android/engines/, with AIRCLONE_OLDER_ENGINES=true so Settings offers the
+# choice. Only the current engine is the default; the older one carries
+# published advisories (F-Droid may mark KnownVulnerabilities for the APK). Both
+# engine versions are built from source and ship inside the APK; the app
+# downloads no program code.
 # No Google Play library.
 # Pinned to the v1.5.0 tag commit; the version codes are
 # 2000/1000/4000 + build number 189. Draft only until the AI statement and the
 # signing key are decided (recipe/README.md). Path packages are scanignored
 # because app/pubspec.lock locks their versions.
-# Tested with the four-engine recipe in fdroidserver:buildserver-trixie; see README.md.
+# Tested with the two-engine recipe in fdroidserver:buildserver-trixie; see README.md.
 Categories:
   - Cloud Storage & File Sync
   - File Manager

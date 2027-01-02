@@ -403,7 +403,7 @@ link to the release page.
 
 ### Choosing an earlier rclone version
 
-**Settings → Engine → rclone engine version** offers the current version and the three earlier series on Windows, macOS, Linux and Android, and the current version and 1.75.2 on iPhone and iPad; on Google Play an older one is downloaded when you choose it. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. The direct desktop downloads also offer a beta. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
+**Settings → Engine → rclone engine version** offers the two newest rclone versions, 1.76.1 and 1.75.2, on every platform; on Google Play the older one is downloaded when you choose it. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts. The direct desktop downloads also offer a beta. If a saved choice names a version this build no longer includes, Airclone starts with 1.76.1 and says why once. See [Choose the rclone engine version](engine-versions.md) for the version dates, checks, safety limits and fallback.
 
 ### Trying a beta of rclone
 

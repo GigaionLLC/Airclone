@@ -3,8 +3,9 @@
 
 Usage: check-proof.py results.jsonl [platform]
 
-platform defaults to macos; ios now carries two engines and therefore three
-starts in its proof (current, older, current).
+Both Apple platforms carry the same two engines and therefore three starts in
+their proof (current, older, current). `platform` is still accepted for older
+logs and defaults to macos.
 """
 
 import json
@@ -17,9 +18,8 @@ import engine_versions  # noqa: E402
 
 data = engine_versions.read()
 platform = sys.argv[2] if len(sys.argv) > 2 else "macos"
-versions = [v["version"] for v in engine_versions.versions_for(data, platform)]
 current = data["current"]["version"]
-older = [v for v in versions if v != current]
+older = [data["older"]["version"]]
 want = [current, *older, current]
 
 lines = [json.loads(x.removeprefix("ENGINE-PROOF "))

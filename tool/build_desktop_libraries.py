@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build librclone for every rclone version pinned in dev/rclone-versions.json.
+"""Build librclone for the two rclone versions pinned in dev/rclone-versions.json.
 
     python3 tool/build_desktop_libraries.py --platform linux|windows|macos --out DIR
 
-Writes the current version to DIR/librclone.dll|so|dylib and each older one to
+Writes the current version to DIR/librclone.dll|so|dylib and the older one to
 DIR/engines/librclone-vX.Y.Z.dll|so|dylib, the names tool/desktop_engines.py
 expects. Linux and Windows build for the host processor natively (one runner
 for each). macOS builds a universal dylib (arm64 + x86_64) with lipo, as
@@ -31,6 +31,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desktop_engines as de  # noqa: E402
 import engine_versions  # noqa: E402
 
 WORK_ROOT = Path.home() / ".airclone-librclone-desktop"
@@ -94,15 +95,18 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     # A cached/old artifact directory may still hold headers from an earlier
-    # build; clean both the root and engines/ before and after building.
+    # build, or a library of one of the two dropped versions; clean both the
+    # root and engines/ before and after building. Only the exact retired names
+    # are removed, never a whole folder.
     remove_headers(out)
     remove_headers(out / "engines")
+    de.remove_retired_engines(out / "engines", platform_name)
     uname = uname or platform.machine()
     current = data["current"]["version"]
     ext = ""
     if platform_name == "windows":
         ext = ".dll"
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.dll" if v == current else
                     out / "engines" / f"librclone-{v}.dll")
@@ -116,7 +120,7 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
                   "aarch64": "arm64", "arm64": "arm64"}.get(uname)
         if goarch is None:
             raise ValueError(f"unsupported Linux architecture: {uname}")
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.so" if v == current else
                     out / "engines" / f"librclone-{v}.so")
@@ -126,7 +130,7 @@ def build_platform(platform_name: str, out: Path, data: dict | None = None,
             build_one(v, dest, "linux", goarch, "gcc")
     elif platform_name == "macos":
         ext = ".dylib"
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             v = item["version"]
             dest = (out / "librclone.dylib" if v == current else
                     out / "engines" / f"librclone-{v}.dylib")

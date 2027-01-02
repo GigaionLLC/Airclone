@@ -470,13 +470,14 @@ the listing, the tester notes and the capability justification true for the buil
 
 **A. Build + VERIFY the package you are about to submit**
 1. Cut a release tag `vX.Y.Z` → CI's windows job builds the portable zip, the Inno installer and the
-   `--store` MSIX, bundles the four SHA256-verified rclone versions into all three, and
+   `--store` MSIX, bundles the two newest SHA256-verified rclone versions into all three, and
    Artifact-Signs the exes (Gigaion, LLC). The MSIX itself is **unsigned by design** — Partner
    Center signs it.
 2. **Verify the artifact — do NOT trust the green check** (a `continue-on-error` bundle
    step once masked a real failure). Download the installer + zip: confirm the installer
-   is about 215 MB (four rclone versions bundled), `rclone.exe` and `engines\` with the
-   three older programs and libraries are inside the zip, and `Get-AuthenticodeSignature`
+   is about 215 MB in 1.5.0 and smaller with the two newest rclone versions bundled,
+   `rclone.exe` and `engines\` with the older program and library are inside the zip, and
+   `Get-AuthenticodeSignature`
    on the installer + `airclone.exe` + the rclone programs all return
    **Valid / CN="Gigaion, LLC"**, timestamped. Since v0.5.5 also confirm the zip carries
    **`msvcp140.dll` + `vcruntime140.dll` + `vcruntime140_1.dll`** next to `airclone.exe`
@@ -488,8 +489,8 @@ the listing, the tester notes and the capability justification true for the buil
    Application, no `AppListEntry="none"` and only its `airclone.exe` execution alias (`airclone-cli.exe`
    is in the package without an alias; the Store refuses a headless app and Windows allows one
    app execution alias Extension per Application), `rclone.exe` and the three MSVC DLLs are inside
-   the package, and `librclone.dll` and `engines\` with the older engines too: step D2 names those
-   files to the reviewer. The workflow makes no package without all four engines.
+   the package, and `librclone.dll` and `engines\` with the older engine too: step D2 names those
+   files to the reviewer. The workflow makes no package without both engines.
 
 There is no B or C here. They belonged to the EXE product — self-hosting the installer at a direct
 URL, and its Package details — and are kept in the collapsed 2026-07-23 block above; a packaged

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""The four rclone versions that come with every computer build.
+"""The two rclone versions that come with every computer build.
 
-A build carries, beside its own program and library (the current version),
-a folder `engines/` with the three older pinned versions, each as a program
-and as librclone, plus `engines.json` listing them with the SHA-256 of the
-bytes as shipped (after code signing, where that changes them):
+A build carries, beside its own program and library (the current version), a
+folder `engines/` with the one older pinned version, as a program and as
+librclone, plus `engines.json` listing them with the SHA-256 of the bytes as
+shipped (after code signing, where that changes them):
 
     engines/
-      rclone-v1.75.2(.exe)      rclone-v1.74.4(.exe)     rclone-v1.73.5(.exe)
-      librclone-v1.75.2(.dll)   ...                      ...
-      licenses/rclone-v1.75.2.txt ...
+      rclone-v1.75.2(.exe)
+      librclone-v1.75.2(.dll)
+      licenses/rclone-v1.76.1.txt  licenses/rclone-v1.75.2.txt
       engines.json
 
 The current program stays beside the app (rclone / rclone.exe), the current
@@ -23,7 +23,7 @@ there are signed first). Formats in app/lib/src/rclone/bundled_engine_source.dar
         Download the official archives for the current and older versions from
         downloads.rclone.org, check the archive SHA-256 AND the program SHA-256
         against dev/rclone-versions.json, and put the current program at
-        DIR/rclone[.exe] and the older ones in DIR/engines/. For a Mac pass
+        DIR/rclone[.exe] and the older one in DIR/engines/. For a Mac pass
         `--triple osx-universal`: both osx builds are joined with lipo.
     desktop_engines.py write-list --platform windows|linux|macos --root DIR
         Check every engine file is there, write licenses and engines.json with
@@ -97,6 +97,10 @@ PLATFORMS = ("windows", "linux", "macos")
 TRIPLES = ("windows-amd64", "windows-arm64", "linux-amd64", "linux-arm64",
            "osx-amd64", "osx-arm64")
 EXTENSIONS = {"windows": ".dll", "linux": ".so", "macos": ".dylib"}
+# The two versions 1.5.0 carried that this release no longer does. A build
+# folder reused across releases must not keep their files (and never sweep a
+# whole folder): only these exact names are removed.
+RETIRED_VERSIONS = ("v1.74.4", "v1.73.5")
 
 
 def sha256_of(data: bytes) -> str:
@@ -188,7 +192,7 @@ def checked_program(version: str, triple: str, item: dict,
 
 
 def versions(data: dict) -> list[dict]:
-    return [data["current"], *data["older"]]
+    return [data["current"], data["older"]]
 
 
 def write_executable(path: Path, data: bytes, mode: int = 0o755) -> None:
@@ -201,6 +205,25 @@ def lipo_create(inputs: list[str], output: Path) -> None:
     subprocess.run(["lipo", "-create", *inputs, "-output", str(output)], check=True)
 
 
+def remove_retired_engines(engines: Path, platform: str) -> None:
+    """Remove the exact files of the two dropped engines, if they are there."""
+    if not engines.is_dir():
+        return
+    prog_ext = ".exe" if platform == "windows" else ""
+    lib_ext = EXTENSIONS[platform]
+    for version in RETIRED_VERSIONS:
+        for path in (
+            engines / f"rclone-{version}{prog_ext}",
+            engines / f"librclone-{version}{lib_ext}",
+            engines / LICENSE_DIR / f"rclone-{version}.txt",
+        ):
+            try:
+                if path.is_file():
+                    path.unlink()
+            except OSError:
+                pass
+
+
 def fetch_programs(triple: str, dest: Path, data: dict | None = None,
                    fetch_one=fetch, lipo=lipo_create) -> None:
     data = data or engine_versions.read()
@@ -208,6 +231,7 @@ def fetch_programs(triple: str, dest: Path, data: dict | None = None,
     dest = dest.resolve()
     windows = triple.startswith("windows")
     if triple == "osx-universal":
+        remove_retired_engines(mac_engines_for_program_dir(dest), "macos")
         for item in versions(data):
             version = item["version"]
             arm = checked_program(version, "osx-arm64", item, fetch_one)
@@ -227,6 +251,12 @@ def fetch_programs(triple: str, dest: Path, data: dict | None = None,
         return
     if triple not in TRIPLES:
         raise ValueError(f"unknown triple {triple}")
+    if windows:
+        remove_retired_engines(dest / "engines", "windows")
+    elif triple.startswith("osx"):
+        remove_retired_engines(mac_engines_for_program_dir(dest), "macos")
+    else:
+        remove_retired_engines(dest / "engines", "linux")
     for item in versions(data):
         version = item["version"]
         program = checked_program(version, triple, item, fetch_one)
@@ -256,7 +286,7 @@ def expected_files(platform: str, root: Path, data: dict) -> list[tuple[str, str
     engines = engines_dir(platform, root)
     _, current_library = current_paths(platform, root)
     found = [(data["current"]["version"], "library", "", current_library)]
-    for item in data["older"]:
+    for item in [data["older"]]:
         version = item["version"]
         found.append((version, "program",
                       program_name(version, platform == "windows"),
@@ -379,7 +409,7 @@ def check_libraries(platform: str, out: Path, data: dict | None = None) -> int:
     ext = EXTENSIONS[platform]
     current = data["current"]["version"]
     paths = [(current, out / f"librclone{ext}")]
-    for item in data["older"]:
+    for item in [data["older"]]:
         v = item["version"]
         paths.append((v, out / "engines" / f"librclone-{v}{ext}"))
     bad = 0
@@ -481,7 +511,7 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
                 beta = None
         programs = [(current_version, current_program)]
         programs += [(v, by_key[(v, "program")][1])
-                     for v in [i["version"] for i in data["older"]]]
+                     for v in [data["older"]["version"]]]
         programs_say: dict[str, str] = {}
         for version, path in programs:
             if not path.is_file():
@@ -517,7 +547,7 @@ def verify(root: Path, platform: str, store: bool = False, run: bool = False,
                 programs_say[version] = first
         libraries = [(current_version, by_key[(current_version, "library")][1])]
         libraries += [(v, by_key[(v, "library")][1])
-                      for v in [i["version"] for i in data["older"]]]
+                      for v in [data["older"]["version"]]]
         for version, path in libraries:
             if not path.is_file():
                 problems.append(f"{path} is missing, cannot start it")

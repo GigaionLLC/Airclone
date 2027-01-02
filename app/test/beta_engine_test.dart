@@ -239,7 +239,7 @@ void main() {
     test(
       'an older choice is kept by series and falls back when missing',
       () async {
-        final pin = older1EngineVersion;
+        final pin = olderEngineVersion;
         await betas.chooseSeries(pin.series);
         expect((await betas.choice()).series, pin.series);
         expect(await betas.chosenProgram(), isNull);
@@ -258,7 +258,7 @@ void main() {
     );
 
     test('a downloaded program that has changed is not one to start', () async {
-      final pin = older1EngineVersion;
+      final pin = olderEngineVersion;
       final program = File(betas.stableProgramPath(pin));
       await program.parent.create(recursive: true);
       await program.writeAsString('rclone ${pin.version}');
@@ -304,7 +304,7 @@ void main() {
     });
 
     test('an altered older download never becomes an engine', () async {
-      final pin = older1EngineVersion;
+      final pin = olderEngineVersion;
       final asked = serveBetas(
         (_) => http.Response.bytes(betaZip(pin.version), 200),
       );
@@ -343,8 +343,51 @@ void main() {
       expect(versionText('1.2.0'), 'Airclone 1.2.0\n');
     });
 
+    test(
+      'a choice of a retired 1.5.0 series is moved to left and named',
+      () async {
+        final file = File('${support.path}/engine-beta/choice.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('{"series":"v1.73","agreed":true}');
+        final choice = await betas.choice();
+        expect(choice.series, 'v1.73');
+        await betas.leave(
+          because:
+              'rclone v1.73.5 is not included in this version of Airclone.',
+        );
+        final after = await betas.choice();
+        expect(
+          (after.series, after.left, after.why),
+          (
+            null,
+            'v1.73.5',
+            'rclone v1.73.5 is not included in this version of Airclone.',
+          ),
+        );
+        expect(after.told, isFalse);
+        expect(file.existsSync(), isTrue);
+      },
+    );
+
+    test('chooseSeries refuses a retired or unknown series', () async {
+      for (final series in ['v1.74', 'v1.73', 'v1.70', 'v1.76', 'bad']) {
+        await expectLater(
+          betas.chooseSeries(series),
+          throwsA(isA<BetaEngineError>()),
+          reason: series,
+        );
+      }
+    });
+
+    test('engineVersionForSeries names retired and unknown series', () {
+      expect(engineVersionForSeries('v1.74'), 'v1.74.4');
+      expect(engineVersionForSeries('v1.73'), 'v1.73.5');
+      expect(engineVersionForSeries('v1.75'), 'v1.75.2');
+      expect(engineVersionForSeries('v1.70'), 'v1.70');
+    });
+
     test('--version names an older choice and its fallback', () async {
-      final pin = older1EngineVersion;
+      final pin = olderEngineVersion;
       await betas.chooseSeries(pin.series);
       expect(await BetaEngines.inUse(), contains('using current stable'));
       final program = File(betas.stableProgramPath(pin));
@@ -356,8 +399,19 @@ void main() {
       );
     });
 
+    test('--version names a retired 1.5.0 choice as not included', () async {
+      File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"v1.74"}');
+      expect(
+        await BetaEngines.inUse(),
+        '${currentEngineVersion.version} (chosen v1.74.4 is not included; '
+        'using current stable)',
+      );
+    });
+
     test('--version names an older library when no program is there', () async {
-      final pin = older1EngineVersion;
+      final pin = olderEngineVersion;
       final original = BetaEngines.platformSource;
       addTearDown(() => BetaEngines.platformSource = original);
       final library = File('${support.path}/librclone-1.75.2')

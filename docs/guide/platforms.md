@@ -34,8 +34,8 @@ builds with different limits:
   the Releases page. Both columns cover **x86_64 and ARM64** (from v0.24.0): the ARM64 builds are
   the same app, built natively, and every row below applies to them unchanged.
 - **Android** is the same app whether it comes from **Google Play** or the **APK** on the Releases
-  page. Only updates and delivery of the older rclone versions differ: Play updates itself and
-  downloads an older rclone version when you choose it, while the APK carries all four and tells
+  page. Only updates and delivery of the older rclone version differ: Play updates itself and
+  downloads the older one when you choose it, while the APK carries the two newest and tells
   you when a new version is out. **Android TV** is that same build on a television.
 - **iPhone / iPad** comes from the App Store, the free TestFlight beta, or (from v0.24.1) the unsigned
   `airclone-ios-unsigned.ipa` on the Releases page, which a sideloading tool such as AltStore, SideStore
@@ -255,14 +255,14 @@ Both are for computers: Windows (installer, portable zip and Microsoft Store), t
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | rclone engine included, nothing to download | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Update the rclone engine from Settings | ✅ | ❌ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Choose an earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ 1.75.2 only |
+| Choose an earlier rclone series | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Try a beta of rclone | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Use an rclone program of your own | ✅ | ✅ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ❌ | ❌ |
 | Choose the engine (separate process or in-app) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | The app updates itself | ⏳ | ✅ Store | ⏳ | ✅ Store | ⏳ | ⏳ | ⚠️ Play only | ⚠️ Play only | ✅ Store |
 | Buttons for this guide and the website, in Settings → About | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ⚠️ APK only | ⚠️ APK only | ❌ |
 
-- **Which rclone runs.** Windows, macOS, Linux and Android offer the current version and three earlier series; iPhone and iPad offer 1.76.1 and 1.75.2 only. Choose in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads an older one when you choose it. Older versions have known security holes. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
+- **Which rclone runs.** Every platform offers the two newest rclone versions, 1.76.1 and 1.75.2. Choose in Settings. On the Mac App Store and iPhone and iPad a different version takes effect after Airclone restarts; Google Play downloads the older one when you choose it. Older versions have known security holes. If a saved choice names a version this build no longer includes, Airclone starts with 1.76.1 and says why once. See [Choose the rclone engine version](engine-versions.md). Another rclone on your computer is used only when you name it there.
 - **Engine updates.** Every store build gets the current engine with the app, through the store.
   Google Play downloads an older one when you choose it. The Flatpak from the Releases page can
   update its engine in Settings; the Flathub Flatpak cannot. iPhone, iPad and the F-Droid version

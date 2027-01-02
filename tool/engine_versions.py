@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Validate the one rclone pin list and generate its Dart reader.
 
-The JSON also owns the `platforms` map: which of the four pinned engines each
-platform carries (iOS two, the rest four). The release/build scripts retain
-their existing defaults, but CI checks every default against this list. Run
-``generate`` after changing the JSON pin.
+The JSON pins ``current`` and one ``older`` version: the two newest rclone
+versions every platform carries. Run ``generate`` after changing the JSON pin.
 """
 
 import argparse
@@ -20,7 +18,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 PIN = ROOT / "dev/rclone-versions.json"
 DART = ROOT / "app/lib/src/rclone/engine_versions.dart"
-PLATFORMS = ("windows", "macos", "linux", "android", "ios")
 TRIPLES = (
     "windows-amd64", "windows-arm64", "osx-amd64", "osx-arm64",
     "linux-amd64", "linux-arm64",
@@ -62,10 +59,13 @@ def program_hashes(item):
 
 
 def validate(data, programs=True):
-    versions = [data["current"], *data["older"]]
-    assert len(versions) == 4, "pin the current and three earlier series"
-    assert len({v["version"] for v in versions}) == 4, "duplicate version"
-    assert len({".".join(v["version"].split(".")[:2]) for v in versions}) == 4, "duplicate series"
+    assert set(data) == {"current", "older"}, \
+        "the pin file has exactly current and one older"
+    assert isinstance(data["older"], dict), "older must be one version object"
+    versions = [data["current"], data["older"]]
+    assert len({v["version"] for v in versions}) == 2, "duplicate version"
+    assert len({".".join(v["version"].split(".")[:2])
+                for v in versions}) == 2, "pin two different series"
     for item in versions:
         assert re.fullmatch(r"v\d+\.\d+\.\d+", item["version"]), item
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", item["released"]), item
@@ -76,35 +76,11 @@ def validate(data, programs=True):
             own = item.get("program_sha256", {})
             assert set(own) == set(TRIPLES), f"{item['version']}: run `programs`"
             assert all(re.fullmatch(r"[0-9a-f]{64}", d) for d in own.values()), item
-    platforms = data.get("platforms")
-    assert isinstance(platforms, dict) and set(platforms) == set(PLATFORMS), \
-        f"platforms must name exactly {', '.join(PLATFORMS)}"
-    known = pin_items(data)
-    for platform, refs in platforms.items():
-        assert isinstance(refs, list) and refs, f"{platform}: no engine versions"
-        assert len(set(refs)) == len(refs), f"{platform}: duplicate version"
-        assert all(ref in known for ref in refs), \
-            f"{platform}: unknown version {refs}"
-        assert "current" in refs, f"{platform}: current version is required"
     return data
 
 
 def read(programs=True):
     return validate(json.loads(PIN.read_text()), programs=programs)
-
-
-def pin_items(data):
-    """The four pin roles, by name: current and older1..older3."""
-    return {
-        "current": data["current"],
-        **{f"older{i}": item for i, item in enumerate(data["older"], 1)},
-    }
-
-
-def versions_for(data, platform):
-    """The pinned engine versions a platform carries, in version order."""
-    items = pin_items(data)
-    return [items[ref] for ref in data["platforms"][platform]]
 
 
 def dart_source(data):
@@ -122,8 +98,7 @@ def dart_source(data):
         "  String get series => version.substring(0, version.lastIndexOf('.'));",
         "  String? checksumFor(String triple) => sha256[triple];", "}", "",
     ]
-    for name, item in [("current", data["current"]),
-                       *[(f"older{i}", v) for i, v in enumerate(data["older"], 1)]]:
+    for name, item in [("current", data["current"]), ("older", data["older"])]:
         lines.extend([
             f"const {name}EngineVersion = PinnedEngineVersion(",
             f"  '{item['version']}',", f"  '{item['released']}',", "  {"])
@@ -137,25 +112,7 @@ def dart_source(data):
         lines.extend(["  },", ");", ""])
     lines.extend([
         "const pinnedEngineVersions = <PinnedEngineVersion>[",
-        "  currentEngineVersion,", "  older1EngineVersion,",
-        "  older2EngineVersion,", "  older3EngineVersion,", "];", "",
-    ])
-    names = {"current": "currentEngineVersion"}
-    names.update({f"older{i}": f"older{i}EngineVersion"
-                  for i in range(1, len(data["older"]) + 1)})
-    all_refs = list(names)
-    lines.extend([
-        "const engineVersionsByPlatform = <String, List<PinnedEngineVersion>>{",
-    ])
-    for platform in PLATFORMS:
-        refs = data["platforms"][platform]
-        value = ("pinnedEngineVersions" if refs == all_refs
-                 else "[" + ", ".join(names[r] for r in refs) + "]")
-        lines.append(f"  '{platform}': {value},")
-    lines.extend([
-        "};", "",
-        "List<PinnedEngineVersion> engineVersionsForPlatform(String platform) =>",
-        "    engineVersionsByPlatform[platform] ?? pinnedEngineVersions;", "",
+        "  currentEngineVersion,", "  olderEngineVersion,", "];", "",
         "PinnedEngineVersion? pinnedEngineForSeries(String series) {",
         "  for (final item in pinnedEngineVersions) {",
         "    if (item.series == series) return item;",
@@ -170,11 +127,11 @@ def check(data):
         matches = re.findall(pattern, (ROOT / filename).read_text())
         assert matches == [expected], f"{filename}: {matches}, expected {expected}"
     assert DART.read_text() == dart_source(data), "generated Dart pin is stale"
-    print(f"rclone pins: {expected} + 3 older series; {len(SITES)} build sites agree")
+    print(f"rclone pins: {expected} + 1 older series; {len(SITES)} build sites agree")
 
 
 def refresh(data):
-    """Use the latest patch in each of the newest four upstream series."""
+    """Use the latest patch in the newest upstream series and the one before it."""
     def get(url):
         return subprocess.check_output(
             ["curl", "--fail", "--silent", "--show-error", "--retry", "3",
@@ -191,9 +148,9 @@ def refresh(data):
         series = parts[:2]
         if series not in by_series or parts > by_series[series][0]:
             by_series[series] = (parts, version, date)
-    selected = sorted(by_series.values(), reverse=True)[:4]
-    assert len(selected) == 4, "upstream has fewer than four series"
-    old = {v["version"]: v for v in [data["current"], *data["older"]]}
+    selected = sorted(by_series.values(), reverse=True)[:2]
+    assert len(selected) == 2, "upstream has fewer than two series"
+    old = {v["version"]: v for v in [data["current"], data["older"]]}
     updated = []
     for _, version, date in selected:
         if version in old:
@@ -209,8 +166,7 @@ def refresh(data):
         item = {"version": version, "released": date, "sha256": hashes}
         item["program_sha256"] = program_hashes(item)
         updated.append(item)
-    new = {"current": updated[0], "older": updated[1:],
-           "platforms": data["platforms"]}
+    new = {"current": updated[0], "older": updated[1]}
     PIN.write_text(json.dumps(new, indent=2) + "\n")
     current = new["current"]["version"]
     for filename, pattern in SITES.items():
@@ -227,22 +183,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=("current", "check", "generate", "programs", "refresh",
-                 "versions"))
-    parser.add_argument("--platform", choices=PLATFORMS)
+        choices=("current", "check", "generate", "programs", "refresh"))
     args = parser.parse_args()
     data = read(programs=args.command != "programs")
     if args.command == "current":
         print(data["current"]["version"])
-    elif args.command == "versions":
-        if args.platform is None:
-            raise ValueError("versions needs --platform")
-        for item in versions_for(data, args.platform):
-            print(item["version"])
     elif args.command == "generate":
         DART.write_text(dart_source(data))
     elif args.command == "programs":
-        for item in [data["current"], *data["older"]]:
+        for item in [data["current"], data["older"]]:
             item["program_sha256"] = program_hashes(item)
         PIN.write_text(json.dumps(data, indent=2) + "\n")
         DART.write_text(dart_source(data))

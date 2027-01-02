@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The packaging rules for the four rclone engines, checked in the repo.
+"""The packaging rules for the two rclone engines, checked in the repo.
 
 Run from the repo root: python tool/test_packaging.py
 """
@@ -28,10 +28,20 @@ class Windows(unittest.TestCase):
                          r'[^)]*/engines', re.S)
         self.assertNotRegex(text, r'install\(DIRECTORY[^)]*engines')
 
-    def test_installer_includes_sweeps_and_kills_the_new_files(self):
+    def test_installer_removes_only_the_two_dropped_engines_by_name(self):
         text = read("app/windows/installer/airclone.iss")
-        self.assertIn("[InstallDelete]", text)
-        self.assertRegex(text, r'\[InstallDelete\][^\[]*engines')
+        section = text.split("[InstallDelete]", 1)[1].split("[Files]", 1)[0]
+        for name in (
+            r"{app}\engines\rclone-v1.74.4.exe",
+            r"{app}\engines\rclone-v1.73.5.exe",
+            r"{app}\engines\librclone-v1.74.4.dll",
+            r"{app}\engines\librclone-v1.73.5.dll",
+            r"{app}\engines\licenses\rclone-v1.74.4.txt",
+            r"{app}\engines\licenses\rclone-v1.73.5.txt",
+        ):
+            self.assertIn(f'Type: files; Name: "{name}"', section)
+        self.assertNotIn("filesandordirs", section)
+        self.assertNotIn("*", section)
         self.assertRegex(text, r'Source: "\{#SourceDir\}\\?\*"[^\n]*recursesubdirs')
         self.assertIn('Type: filesandordirs; Name: "{app}"', text)
         self.assertIn("TerminateProcessesInAppDir", text)
@@ -60,7 +70,7 @@ class Release(unittest.TestCase):
     def setUp(self):
         self.text = read(".github/workflows/release.yml")
 
-    def test_librclone_builds_four_versions_and_caches_by_go_and_script(self):
+    def test_librclone_builds_both_versions_and_caches_by_go_and_script(self):
         text = self.text
         self.assertIn("tool/build_desktop_libraries.py --platform", text)
         self.assertIn("--reuse", text)
@@ -148,7 +158,7 @@ class Release(unittest.TestCase):
         self.assertIn("Keep a test beta out of the Flatpak", text)
         self.assertIn("rm -f \"$BUNDLE/rclone-beta.json\"", text)
 
-    def test_librclone_standalone_gate_covers_all_four(self):
+    def test_librclone_standalone_gate_covers_both(self):
         text = read(".github/workflows/librclone.yml")
         self.assertIn("tool/build_desktop_libraries.py", text)
         self.assertIn("tool/desktop_engines.py check-libraries", text)
@@ -160,7 +170,7 @@ class Release(unittest.TestCase):
         text = read(".github/workflows/ci.yml")
         self.assertIn("python tool/test_desktop_engines.py", text)
         self.assertIn("python tool/test_packaging.py", text)
-        self.assertIn("The four pinned Windows engines fetch", text)
+        self.assertIn("The two pinned Windows engines fetch", text)
 
     def test_ci_checks_the_source_flatpak_recipe_cheaply(self):
         text = read(".github/workflows/ci.yml")
@@ -177,48 +187,51 @@ class Release(unittest.TestCase):
                       read("tool/fdroid_recipe.py"))
 
 
-class IosEngines(unittest.TestCase):
+class PinnedEngines(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, os.path.join(ROOT, "tool"))
         import engine_versions
         self.ev = engine_versions
         self.data = engine_versions.read()
-        self.older = [v["version"] for v in self.data["older"]]
 
-    def test_platform_lists_come_from_the_one_pin_file(self):
-        current = self.data["current"]["version"]
-        self.assertEqual(
-            [v["version"] for v in self.ev.versions_for(self.data, "ios")],
-            [current, self.older[0]])
-        for platform in ("windows", "macos", "linux", "android"):
-            self.assertEqual(
-                [v["version"] for v in self.ev.versions_for(self.data, platform)],
-                [current, *self.older])
+    def test_the_one_pin_file_has_exactly_two_versions(self):
+        self.assertEqual(set(self.data), {"current", "older"})
+        self.assertEqual(self.data["current"]["version"], "v1.76.1")
+        self.assertEqual(self.data["older"]["version"], "v1.75.2")
+        self.assertNotIn("platforms", self.data)
 
-    def test_a_wrong_or_missing_engine_in_a_platform_list_is_refused(self):
-        wrong = json.loads(json.dumps(self.data))
-        wrong["platforms"]["ios"].append("older9")
-        with self.assertRaises(AssertionError):
-            self.ev.validate(wrong)
-        empty = json.loads(json.dumps(self.data))
-        empty["platforms"]["ios"] = []
-        with self.assertRaises(AssertionError):
-            self.ev.validate(empty)
-        no_current = json.loads(json.dumps(self.data))
-        no_current["platforms"]["ios"] = ["older1"]
-        with self.assertRaises(AssertionError):
-            self.ev.validate(no_current)
+    def test_the_tool_refuses_any_count_other_than_two(self):
+        for change in (
+            lambda d: d.update(older=[d["older"], d["older"]]),
+            lambda d: d.pop("older"),
+            lambda d: d.update(platforms={}),
+            lambda d: d["older"].update(version=d["current"]["version"]),
+        ):
+            wrong = json.loads(json.dumps(self.data))
+            change(wrong)
+            with self.assertRaises(AssertionError):
+                self.ev.validate(wrong)
 
-    def test_the_ios_build_and_check_use_the_platform_list_and_size_guard(self):
+    def test_the_ios_build_and_check_use_the_one_list_and_size_guard(self):
         build = read("dev/ios/build-librclone-ios.sh")
         check = read("dev/ios/check-engines.sh")
-        self.assertIn("engine_versions.py", build)
-        self.assertIn("--platform ios", build)
-        self.assertIn('versions_for(data, "ios")', check)
-        self.assertIn("is not part of this platform's engines", check)
+        self.assertIn("engine_versions", build)
+        self.assertIn('ev.read()["older"]["version"]', build)
+        self.assertNotIn("--platform", build)
+        self.assertIn('data["older"]["version"]', check)
+        self.assertNotIn("versions_for", check)
+        self.assertIn("is not one of the app's engines", check)
         self.assertIn("IOS_APP_RAW_LIMIT=220000000", check)
         self.assertIn("200 / 0.906 = 220.7 MB", check)
 
+    def test_flutter_engine_list_has_no_platform_table(self):
+        dart = read("app/lib/src/rclone/engine_versions.dart")
+        self.assertNotIn("engineVersionsByPlatform", dart)
+        self.assertNotIn("engineVersionsForPlatform", dart)
+        self.assertIn("olderEngineVersion", dart)
+        self.assertNotIn("older1EngineVersion", dart)
+        self.assertNotIn("older2EngineVersion", dart)
+        self.assertNotIn("older3EngineVersion", dart)
 
 if __name__ == "__main__":
     unittest.main()

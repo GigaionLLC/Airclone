@@ -71,24 +71,23 @@ String? appleEngineLibraryPath({
   return join(['Frameworks', name]);
 }
 
-/// The libraries of a signed Apple bundle: every version the platform carries
-/// (two on iPhone and iPad, four on the Mac App Store), each at its own path,
-/// with no byte hash.
+/// The libraries of a signed Apple bundle: the two versions the app carries,
+/// each at its own path, with no byte hash.
 ///
-/// The list comes from [engineVersionsForPlatform] compiled into the app
-/// (generated from `dev/rclone-versions.json`), never from a writable file, so
-/// it cannot be extended or pointed elsewhere. No SHA256 of the shipped Mach-O
-/// is kept: Apple re-signs embedded frameworks and dylibs on upload, which
-/// changes their bytes. The system checks the code signature of the app and of
-/// everything nested in it; a modified or replaced library fails that check,
-/// and the app checks the engine's reported version when it starts.
+/// The list comes from [pinnedEngineVersions] compiled into the app (generated
+/// from `dev/rclone-versions.json`), never from a writable file, so it cannot
+/// be extended or pointed elsewhere. No SHA256 of the shipped Mach-O is kept:
+/// Apple re-signs embedded frameworks and dylibs on upload, which changes their
+/// bytes. The system checks the code signature of the app and of everything
+/// nested in it; a modified or replaced library fails that check, and the app
+/// checks the engine's reported version when it starts.
 Map<String, ({String path, String? sha256})> appleEngineLibraries({
   required bool isIOS,
   required bool macAppStore,
   required String executable,
   required String separator,
 }) => {
-  for (final pin in engineVersionsForPlatform(isIOS ? 'ios' : 'macos'))
+  for (final pin in pinnedEngineVersions)
     if (appleEngineLibraryPath(
           isIOS: isIOS,
           macAppStore: macAppStore,
@@ -125,7 +124,7 @@ EngineVersionSource? libraryListEngineSource() {
 }
 
 /// The source of this platform when it is not the download that
-/// `BetaEngines` does itself: Android, where the older engines come inside the
+/// `BetaEngines` does itself: Android, where the older engine comes inside the
 /// APK or from the store, a build that lists its own libraries, and a computer
 /// build that has them beside or inside the app. Null for none. A function,
 /// because the headless and background entry points must find it too, without

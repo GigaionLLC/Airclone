@@ -42,8 +42,8 @@ const bool kIosAppStoreBuild = bool.fromEnvironment('AIRCLONE_IOS_STORE');
 /// for a download. The APKs on the Releases page must not carry this mark.
 const bool kPlayBuild = bool.fromEnvironment('AIRCLONE_PLAY');
 
-/// An Android build that comes with the older rclone engines, inside the APK or
-/// as Google Play modules: the release builds and the F-Droid recipe, both after
+/// An Android build that comes with the older rclone engine, inside the APK or
+/// as a Google Play module: the release builds and the F-Droid recipe, both after
 /// tool/build_android_engines.py. A plain build from source without that script
 /// has the current engine only and offers no choice.
 const bool kOlderEnginesBuild = bool.fromEnvironment('AIRCLONE_OLDER_ENGINES');

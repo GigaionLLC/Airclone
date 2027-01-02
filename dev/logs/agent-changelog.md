@@ -13,6 +13,21 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 05:54] - Every platform carries the two newest rclone engines
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `dev/rclone-versions.json`, `tool/engine_versions.py`, `app/lib/src/rclone/engine_versions.dart`, `tool/desktop_engines.py`, `tool/release_engine.py`, `tool/build_desktop_libraries.py`, `tool/build_android_engines.py`, `tool/check_engine_version.py`, `tool/flathub_recipe.py`, `tool/fdroid_recipe.py`, `tool/fdroid_hooks.py`
+- `app/lib/src/rclone/{beta_engine,engine_version_source,android_engine_source}.dart`, `app/lib/src/state/{engine_controller,host_platform,s3_pager,build_flavor}.dart`, `app/lib/src/ui/{beta_engine_section,add_remote/sign_in_step}.dart`
+- `app/windows/installer/airclone.iss`, `dev/ios/*`, `dev/desktop/build-librclone-older.sh`, `dev/macos/check-engines.sh`, `dev/fdroid/com.gigaionllc.airclone.yml`, `app/linux/flathub/*` (dropped the two old Go module lists), `.github/workflows/{ci,librclone,release,rclone-bump,engine-versions-proof}.yml`, `dev/apple-engines/check-proof.py`
+- Docs/store/wiki: `README.md`, `docs/guide/*`, `docs/store/{apple,play,windows,store-release-notes-*}` , `fastlane/metadata/android/en-US/full_description.txt`, `wiki/core/{08-core-architecture,10-external-integrations}.md`, `dev/README.md`, `dev/apple-engines/README.md`, `dev/windows-signing-and-store.md`, `dev/store-release-playbook.md`, `app/linux/packaging/com.gigaionllc.airclone.{metainfo.xml,yml}`
+- Tests: `app/test/{engine_choice_library,bundled_engine_source,beta_engine_section,beta_engine,engine_texts,startup_heal}_test.dart`, `tool/test_{packaging,desktop_engines,release_engine,flathub_recipe,fdroid_recipe,check_engine_version}.py`
+
+**Database/API Changes:** none
+
+**Summary:** One pin list now defines the two newest rclone versions (`v1.76.1` and `v1.75.2`) for every platform; the `platforms` map, generated platform list, `HostPlatform.enginePlatform` and `versions --platform` are gone, and the tool requires exactly two pins. `refresh` selects the newest upstream series and the series before it. Builds, libraries, Android APKs/AAB, Apple frameworks, Flatpak/F-Droid recipes, Docker/Web UI, checks, proofs and workflows carry those two. A saved 1.5.0 choice of 1.74.4 or 1.73.5, or a choice file from another device naming an unavailable series, starts 1.76.1 in both engine modes and in background/scheduled runs, leaves settings and remotes untouched, and says why once; desktop runs also fall back when the saved program path is gone. The Windows installer removes the six exact files of the two dropped engines by full name (build tools clean those same names from reused build folders); AppImage replaces its single file atomically and the portable zip has no self-updater over a folder. The iOS raw-size guard stays. Docs and store listings now say "the two newest rclone versions"; `dev/releases/v1.5.0.md` and older release notes stay history.
+
 ## [2027-01-02 05:35] - iPhone and iPad carry two rclone engines
 
 **Agent:** DeepSeek (V4.1 Flash)

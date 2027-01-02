@@ -5,7 +5,7 @@ The recipe lives in dev/fdroid/com.gigaionllc.airclone.yml (and a working copy
 for the fdroiddata fork in the shared scratch folder). It deliberately names no
 rclone version: every build entry calls tool/build_android_engines.py, which
 reads dev/rclone-versions.json, and passes AIRCLONE_OLDER_ENGINES=true so the
-APK carries the same four-version switch as the direct APK.
+APK carries the same two-version switch as the direct APK.
 
     python3 tool/fdroid_recipe.py check [--recipe PATH]
     python3 tool/fdroid_recipe.py check --recipe ...
@@ -67,10 +67,10 @@ def check_recipe(recipe_path: Path = RECIPE, root: Path = ROOT) -> list[str]:
         pins = engine_versions.read()
     except (AssertionError, KeyError, ValueError) as exc:
         return [f"dev/rclone-versions.json: {exc}"]
-    versions = [pins["current"]["version"], *[x["version"] for x in pins["older"]]]
+    versions = [pins["current"]["version"], pins["older"]["version"]]
     series = [v.rsplit(".", 1)[0] for v in versions]
-    if len(versions) != 4 or len(set(versions)) != 4:
-        problems.append(f"dev/rclone-versions.json does not pin four versions: {versions}")
+    if len(versions) != 2 or len(set(versions)) != 2:
+        problems.append(f"dev/rclone-versions.json does not pin two versions: {versions}")
     places = build_android_engines.places(pins, list(ABIS))
     for abi in ABIS:
         built = sorted(v for v, a, _ in places if a == abi)
@@ -113,7 +113,7 @@ def check_recipe(recipe_path: Path = RECIPE, root: Path = ROOT) -> list[str]:
         if f"--abi {HOOK_ABI[abi]}" not in prebuild:
             problems.append(f"{abi}: fdroid_hooks.py is not given --abi {HOOK_ABI[abi]}")
 
-        # All four engines come from the one script, which reads the pin file.
+        # Both engines come from the one script, which reads the pin file.
         if "python3 ../tool/build_android_engines.py" not in build_cmds:
             problems.append(f"{abi}: build does not run tool/build_android_engines.py")
         engine_cmds = [c for c in (build.get("build") or [])

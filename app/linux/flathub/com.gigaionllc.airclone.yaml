@@ -117,46 +117,6 @@ modules:
         tag: v1.75.2
         commit: be8d6044eacb843b74d335db0c5fbe09222031fe
       - rclone-v1.75.2.go.mod.yml
-  - name: rclone-v1.74.4
-    buildsystem: simple
-    build-options:
-      append-path: /usr/lib/sdk/golang/bin
-      env:
-        GOEXPERIMENT: nodwarf5
-    build-commands:
-      - install -d /app/airclone/engines
-      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4"
-        -o /app/airclone/engines/rclone-v1.74.4 .
-      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
-        -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.74.4" -o /app/airclone/engines/librclone-v1.74.4.so
-        ./librclone
-      - rm -f /app/airclone/engines/librclone-v1.74.4.h
-    sources:
-      - type: git
-        url: https://github.com/rclone/rclone.git
-        tag: v1.74.4
-        commit: 5bc93a2a7ab0ebd0a11352bc4968eabeffb18027
-      - rclone-v1.74.4.go.mod.yml
-  - name: rclone-v1.73.5
-    buildsystem: simple
-    build-options:
-      append-path: /usr/lib/sdk/golang/bin
-      env:
-        GOEXPERIMENT: nodwarf5
-    build-commands:
-      - install -d /app/airclone/engines
-      - go build -mod=vendor -trimpath -tags noselfupdate -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5"
-        -o /app/airclone/engines/rclone-v1.73.5 .
-      - CGO_ENABLED=1 go build -mod=vendor -trimpath -tags noselfupdate --buildmode=c-shared
-        -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v1.73.5" -o /app/airclone/engines/librclone-v1.73.5.so
-        ./librclone
-      - rm -f /app/airclone/engines/librclone-v1.73.5.h
-    sources:
-      - type: git
-        url: https://github.com/rclone/rclone.git
-        tag: v1.73.5
-        commit: 2c12ca64d451d79252982fcf96b09dff1d55b55e
-      - rclone-v1.73.5.go.mod.yml
   - name: airclone
     buildsystem: simple
     subdir: app

@@ -121,7 +121,7 @@ GOOD TO KNOW ABOUT GOOGLE DRIVE
 From April 2027, Google Drive and Google Photos will work well only with a sign-in of your own. Making one takes about ten minutes on a computer, and the guide on our support page shows every step.
 
 BUILT ON RCLONE
-The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between four included versions of it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
+The copying is done by rclone, a well-known open-source program that is normally used by typing commands. It is built into the app, so there is nothing else to install, and you don't need to know any commands. You can choose between the two newest rclone versions included in it. Airclone is an independent companion to rclone and is not affiliated with, sponsored by, or endorsed by the rclone project.
 
 ABOUT THIS VERSION
 This is the Mac App Store edition, which runs inside Apple's App Sandbox. Using a cloud as a disk, and packing or unpacking archives such as .zip, are not available here, because the sandbox does not allow what they need.
@@ -219,12 +219,12 @@ NEW IN 1.5.0
 - "Clean up old versions": 500 at a time, a Stop button, and a "Delete these too" box.
 - "Edit" on a saved task keeps its folders and says "Save".
 - "Copy / Move / Sync selection…" works with single files.
-- Settings, Engine: choose one of four included rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
+- Settings, Engine: choose between the two newest rclone versions; a change works after Airclone restarts. Older ones have known security holes, so Airclone warns.
 - Very large S3 folders load in parts.
 
 The Console button runs a fixed list of rclone commands inside the app. It is no shell and starts no other program.
 
-On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. Four versions of the rclone engine are compiled into the app and run in-process; the user's choice selects one, and nothing is downloaded or executed. Older ones have known security holes, so Airclone warns first. Mounting a cloud as a disk and archive create/extract are absent from this edition.
+On code execution (guidelines 2.5.2 / 4.7): this build spawns no processes and downloads no code. The two newest rclone versions are compiled into the app and run in-process; the user's choice selects one, and nothing is downloaded or executed. Older ones have known security holes, so Airclone warns first. Mounting a cloud as a disk and archive create/extract are absent from this edition.
 
 On the com.apple.security.network.server entitlement (guideline 2.4.5): it is used for an internal loopback bridge, for signing in to a cloud, and for one optional feature. The bridge: the embedded rclone library exposes a JSON-RPC interface and cannot hand raw file bytes to the app, so image previews, media playback and the PDF viewer stream through a small HTTP endpoint inside the app's own process. It binds 127.0.0.1 on an ephemeral port, and each request carries a per-session Authorization token. App Sandbox requires this entitlement to call listen() at all, loopback included. rclone's own "serve" feature, a real network server, is deliberately disabled in this build and unreachable. Signing in: while the user signs in to a provider in the browser, the engine listens on 127.0.0.1:53682 for the provider's redirect, and stops afterwards. The optional feature is the Web UI (Settings, Remote access), off by default: it lets the user open Airclone in a browser with a password, on this Mac only unless they allow other devices on their network.
 ```

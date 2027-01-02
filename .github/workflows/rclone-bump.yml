@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Refresh the four pinned series and generated reader
+      - name: Refresh the two pinned versions and generated reader
         id: check
         run: |
           set -euo pipefail
@@ -48,7 +48,7 @@ jobs:
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
           if git diff --quiet; then
             echo "up-to-date=true" >> "$GITHUB_OUTPUT"
-            echo "All four series are up to date."
+            echo "Both pinned series are up to date."
           else
             echo "up-to-date=false" >> "$GITHUB_OUTPUT"
             git diff --stat

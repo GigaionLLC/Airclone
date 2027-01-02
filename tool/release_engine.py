@@ -3,14 +3,14 @@
 
     python tool/release_engine.py airclone-windows-x64.zip airclone-macos.zip ...
 
-EVERY desktop file must carry all four pinned versions, each as a program and
-as librclone: the current one beside the app, the three older ones in engines/
+EVERY desktop file must carry both pinned versions, each as a program and as
+librclone: the current one beside the app, the older one in engines/
 (Contents/Resources/engines inside a Mac app) plus engines.json listing the
-SHA-256 of the bytes as shipped, and the licences of all four. The hashes in
+SHA-256 of the bytes as shipped, and the licences of both. The hashes in
 engines.json are checked against the files inside the archive; a missing, extra
 or changed engine is a failure. A store file may not carry a beta of rclone.
 
-The Android files also carry the older engines (dev/rclone-versions.json): the
+The Android files also carry the older engine (dev/rclone-versions.json): the
 APKs inside, the Play bundle each as a module of its own.
 
 A build without its engine finishes, starts, and is as good as useless. It has
@@ -57,13 +57,13 @@ ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 
 def pin_versions() -> tuple[str, list[str]]:
     data = engine_versions.read()
-    return data["current"]["version"], [v["version"] for v in data["older"]]
+    return data["current"]["version"], [data["older"]["version"]]
 
 
 CURRENT, OLDER = pin_versions()
 
-ANDROID_OLDER = tuple(build_android_engines.series_digits(v["version"])
-                      for v in engine_versions.read()["older"])
+ANDROID_OLDER = (build_android_engines.series_digits(
+    engine_versions.read()["older"]["version"]),)
 
 
 def apk_engines(abi: str) -> tuple[str, ...]:
@@ -197,7 +197,7 @@ def desktop_problems(path: str, name: str,
     files, current, prefix = desktop_files(platform)
     list_name = f"{prefix}/engines.json"
     data = engine_versions.read()
-    versions = [data["current"]["version"], *[v["version"] for v in data["older"]]]
+    versions = [data["current"]["version"], data["older"]["version"]]
     licenses = [f"{prefix}/licenses/rclone-{v}.txt" for v in versions]
     expected_small = [list_name, *licenses]
     # Exact contents of engines/: no stale file of an earlier pin may remain.

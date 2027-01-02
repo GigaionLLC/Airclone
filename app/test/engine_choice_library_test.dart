@@ -18,6 +18,7 @@ import 'package:airclone/src/rclone/startup_probe_memory.dart';
 import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/engine_mode.dart';
+import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/ui/beta_engine_section.dart';
 import 'package:airclone_rc/airclone_rc.dart';
 import 'package:crypto/crypto.dart';
@@ -39,6 +40,7 @@ class _World {
   final probes = <String>[];
   final starts = <String>[];
   final programs = <String>[];
+  final rpcs = <(String, String, String)>[];
   final failStarts = <String>{};
   final failProbes = <String>{};
   String? expectedPassword;
@@ -91,7 +93,10 @@ class _FakeClient implements RcloneClient {
   Future<Map<String, dynamic>> rpc(
     String method, [
     Map<String, dynamic>? params,
-  ]) async => {};
+  ]) async {
+    world.rpcs.add((kind, path, method));
+    return {};
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -431,8 +436,8 @@ void main() {
     'a chosen library with the wrong hash is reported once, is never opened, '
     'and 1.76.1 runs',
     () async {
-      final pin = pinnedEngineVersions[2];
-      final old = writeLib('librclone-1744', pin.version);
+      final pin = pinnedEngineVersions[1];
+      final old = writeLib('librclone-1752', pin.version);
       world.source = BundledEngineSource.libraries({
         currentEngineVersion.version: (
           path: world.currentPath,
@@ -1012,98 +1017,192 @@ void main() {
   );
 
   test(
-    'an iPhone choice from 1.5.0 that this build lacks falls back and says why',
+    'a 1.5.0 choice of 1.74.4 falls back in program mode and says why once',
     () async {
-      final unavailable = older2EngineVersion;
-      final old = writeLib('librclone-1752', older1EngineVersion.version);
-      world.source = libraryList(extra: {older1EngineVersion.version: old});
+      final current = currentEngineVersion.version;
       final config = File('${support.path}/rclone.conf')
         ..writeAsStringSync('[cloud]\ntype = local\n');
       SharedPreferences.setMockInitialValues({
-        'engineMode': 'inProcess',
+        'engineMode': 'binary',
         'themeMode': 'dark',
         'configPath': config.path,
       });
+      world.source = libraryList();
       final choiceFile = File('${support.path}/engine-beta/choice.json')
         ..createSync(recursive: true)
-        ..writeAsStringSync('{"series":"${unavailable.series}","agreed":true}');
+        ..writeAsStringSync('{"series":"v1.74","agreed":true}');
 
-      final c = open(
-        7001,
-        171,
-        overrides: [
-          offeredEngineVersionsProvider.overrideWithValue(
-            engineVersionsForPlatform('ios'),
-          ),
-        ],
-      );
+      final c = open(7001, 171);
+      attachGlobalDiagnostics(c.read(diagnosticsProvider.notifier));
       await engine(c).bootstrap();
       expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
-      expect(ui(c).version, currentEngineVersion.version);
-      expect(ui(c).mode, EngineMode.inProcess);
-      expect(world.starts, [world.currentPath]);
+      expect(ui(c).version, current);
+      expect(ui(c).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram]);
+      expect(world.starts, isEmpty);
       final after = await choice();
-      expect((after.series, after.left), (null, unavailable.version));
+      expect((after.series, after.left), (null, 'v1.74.4'));
       expect(after.why, contains(kEngineNotIncludedInBuild));
       expect(
         after.why,
-        contains('rclone ${currentEngineVersion.version} runs instead'),
+        'rclone v1.74.4 $kEngineNotIncludedInBuild, so rclone $current runs '
+        'instead.',
       );
       expect(after.told, isFalse);
       expect(betaGivenUpText(after), after.why);
       expect(betaGivenUpMessage(after), after.why);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('engineMode'), 'inProcess');
+      expect(prefs.getString('engineMode'), 'binary');
       expect(prefs.getString('themeMode'), 'dark');
       expect(prefs.getString('configPath'), config.path);
       expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+      final warnings = c
+          .read(diagnosticsProvider)
+          .where((e) => e.area == 'engine' && e.level == DiagLevel.warning)
+          .toList();
+      expect(warnings, hasLength(1));
+
+      final c2 = open(7002, 172);
+      await engine(c2).bootstrap();
+      expect(ui(c2).version, current);
+      expect(ui(c2).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram, stableProgram]);
+      expect((await choice()).left, 'v1.74.4');
+      expect(
+        c2
+            .read(diagnosticsProvider)
+            .where((e) => e.area == 'engine' && e.level == DiagLevel.warning),
+        isEmpty,
+        reason: 'reported once, not every start',
+      );
       expect(choiceFile.existsSync(), isTrue);
-      final saved = jsonDecode(choiceFile.readAsStringSync()) as Map;
-      expect(saved['left'], unavailable.version);
-      expect(saved['series'], isNull);
     },
   );
 
   test(
-    'a settings file from another device naming a missing series falls back',
+    'a desktop background run or schedule with a removed program choice uses '
+    'the running version',
     () async {
-      final unavailable = older3EngineVersion;
-      final old = writeLib('librclone-1752', older1EngineVersion.version);
-      world.source = libraryList(extra: {older1EngineVersion.version: old});
-      SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
+      final current = currentEngineVersion.version;
+      final config = File('${support.path}/rclone.conf')
+        ..writeAsStringSync('[cloud]\ntype = local\n');
+      world.source = libraryList();
+      SharedPreferences.setMockInitialValues({
+        'engineMode': 'binary',
+        'themeMode': 'dark',
+        'configPath': config.path,
+      });
+      // 1.5.0 saved the removed bundled program as the chosen series. A
+      // background wake or OS schedule starts without a window and must not
+      // try the deleted engines/rclone-v1.74.4 file.
       File('${support.path}/engine-beta/choice.json')
         ..createSync(recursive: true)
-        ..writeAsStringSync('{"series":"${unavailable.series}"}');
+        ..writeAsStringSync('{"series":"v1.74","agreed":true}');
+      EngineController.backgroundTask = true;
 
-      final c = open(
-        7002,
-        172,
-        overrides: [
-          offeredEngineVersionsProvider.overrideWithValue(
-            engineVersionsForPlatform('ios'),
-          ),
-        ],
-      );
-      await engine(c).bootstrap();
+      final c = open(7006, 176);
+      expect(await startEngineUnattended(c), isNull);
       expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
-      expect(ui(c).version, currentEngineVersion.version);
+      expect(ui(c).version, current);
+      expect(ui(c).mode, EngineMode.binary);
+      expect(world.programs, [stableProgram]);
+      expect(await engine(c).program(), stableProgram);
+      // A mounted drive started from here uses the engine that is running,
+      // not the removed program file the choice named.
+      await c
+          .read(mountControllerProvider.notifier)
+          .mount(fs: 'cloud:', mountPoint: 'X:');
+      expect(world.rpcs.where((r) => r.$3 == 'mount/mount'), [
+        ('program', stableProgram, 'mount/mount'),
+      ]);
       final after = await choice();
-      expect((after.series, after.left), (null, unavailable.version));
+      expect((after.series, after.left), (null, 'v1.74.4'));
       expect(after.why, contains(kEngineNotIncludedInBuild));
+      expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
       expect(
-        after.why,
-        contains('rclone ${currentEngineVersion.version} runs instead'),
+        (await SharedPreferences.getInstance()).getString('themeMode'),
+        'dark',
       );
-      expect(after.told, isFalse);
     },
   );
 
-  test('other platforms keep a choice this build still carries', () async {
-    final pin = older2EngineVersion;
-    final old = writeLib('librclone-1744', pin.version);
+  test('a 1.5.0 choice of 1.73.5 falls back in-process and says why', () async {
+    final current = currentEngineVersion.version;
+    final old = writeLib('librclone-1752', olderEngineVersion.version);
+    world.source = libraryList(extra: {olderEngineVersion.version: old});
+    // Rewrite the choice file as 1.5.0 left it for the version this build no
+    // longer carries.
+    final choiceFile = File('${support.path}/engine-beta/choice.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"series":"v1.73","agreed":true}');
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'inProcess',
+      'themeMode': 'dark',
+      'configPath': config.path,
+    });
+
+    final c = open(7003, 173);
+    await engine(c).bootstrap();
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(ui(c).version, current);
+    expect(ui(c).mode, EngineMode.inProcess);
+    expect(world.starts, [world.currentPath]);
+    final after = await choice();
+    expect((after.series, after.left), (null, 'v1.73.5'));
+    expect(
+      after.why,
+      'rclone v1.73.5 $kEngineNotIncludedInBuild, so rclone $current runs '
+      'instead.',
+    );
+    expect(after.told, isFalse);
+    expect(betaGivenUpText(after), after.why);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('engineMode'), 'inProcess');
+    expect(prefs.getString('themeMode'), 'dark');
+    expect(prefs.getString('configPath'), config.path);
+    expect(config.readAsStringSync(), '[cloud]\ntype = local\n');
+    final saved = jsonDecode(choiceFile.readAsStringSync()) as Map;
+    expect(saved['left'], 'v1.73.5');
+    expect(saved['series'], isNull);
+  });
+
+  test(
+    'a choice file from another device naming an unavailable series falls back',
+    () async {
+      final current = currentEngineVersion.version;
+      world.source = libraryList();
+      SharedPreferences.setMockInitialValues({'engineMode': 'inProcess'});
+      File('${support.path}/engine-beta/choice.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"series":"v1.70"}');
+
+      final c = open(7004, 174);
+      await engine(c).bootstrap();
+      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+      expect(ui(c).version, current);
+      final after = await choice();
+      expect((after.series, after.left), (null, 'v1.70'));
+      expect(
+        after.why,
+        'rclone v1.70 $kEngineNotIncludedInBuild, so rclone $current runs '
+        'instead.',
+      );
+      expect(after.told, isFalse);
+      expect(
+        (await SharedPreferences.getInstance()).getString('engineMode'),
+        'inProcess',
+      );
+    },
+  );
+
+  test('every platform keeps a choice this build still carries', () async {
+    final pin = olderEngineVersion;
+    final old = writeLib('librclone-1752', pin.version);
     world.source = libraryList(extra: {pin.version: old});
     await setChoiceSeries(pin);
-    final c = open(7003, 173);
+    final c = open(7005, 175);
     await engine(c).bootstrap();
     expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
     expect(ui(c).version, pin.version);

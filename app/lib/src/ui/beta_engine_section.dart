@@ -75,7 +75,7 @@ String betaGivenUpMessage(BetaChoice choice) {
 String olderEngineBrowserSignInLimit(PinnedEngineVersion pin) =>
     'With the in-process engine, rclone ${shortRcloneVersion(pin.version)} '
     'cannot open a sign-in page inside Airclone; rclone '
-    '${shortRcloneVersion(older1EngineVersion.version)} or newer can.';
+    '${shortRcloneVersion(olderEngineVersion.version)} or newer can.';
 
 Future<bool> confirmOlderEngine(
   BuildContext context,
@@ -353,9 +353,8 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
         ref.watch(betaChoiceProvider).valueOrNull ?? const BetaChoice();
     final using = choice.version;
     final series = choice.series;
-    final offered = ref.watch(offeredEngineVersionsProvider);
     final seriesOffered =
-        series != null && offered.any((pin) => pin.series == series);
+        series != null && pinnedEngineForSeries(series) != null;
     final betas = ref.watch(betaEngineAllowedProvider);
     final settings = ref.watch(settingsControllerProvider);
     final engine = ref.watch(engineControllerProvider);
@@ -395,9 +394,7 @@ class _BetaEngineSectionState extends ConsumerState<BetaEngineSection> {
               value: currentEngineVersion.series,
               child: Text('${currentEngineVersion.version} (recommended)'),
             ),
-            for (final pin in offered.where(
-              (pin) => pin.version != currentEngineVersion.version,
-            ))
+            for (final pin in pinnedEngineVersions.skip(1))
               DropdownMenuItem(
                 value: pin.series,
                 child: Text('${pin.version} (older)'),

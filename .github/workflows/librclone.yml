@@ -12,7 +12,7 @@ name: librclone (in-process engine)
 # says its pinned version, run the live FFI integration test
 # (test/librclone_integration_test.dart) AGAINST each freshly-built lib, and
 # upload them for inspection. A green run means the whole build+bundle+FFI
-# pipeline works on that OS for all four versions.
+# pipeline works on that OS for both versions.
 
 on:
   workflow_dispatch:
@@ -103,12 +103,12 @@ jobs:
             (clang --version || gcc --version) | head -1
           fi
 
-      - name: Build librclone for all four pinned versions (Windows)
+      - name: Build librclone for both pinned versions (Windows)
         if: runner.os == 'Windows'
         working-directory: .
         shell: pwsh
         run: python tool/build_desktop_libraries.py --platform windows --out ${{ matrix.dir }} --reuse
-      - name: Build librclone for all four pinned versions (macOS/Linux)
+      - name: Build librclone for both pinned versions (macOS/Linux)
         if: runner.os != 'Windows'
         working-directory: .
         run: python3 tool/build_desktop_libraries.py --platform ${{ matrix.platform }} --out ${{ matrix.dir }} --reuse

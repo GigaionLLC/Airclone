@@ -433,14 +433,12 @@ Everything else that crosses into native code does so through a **pub plugin's o
 | **A Rust crate** (via cargokit, for `super_drag_and_drop` / `super_native_extensions`) | Real OS drag payloads in and out. Desktop **and** Android builds therefore need a Rust toolchain on `PATH`. | pub package, compiled at build time |
 | **MSVC runtime** (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) | App-local so the build is self-contained. Microsoft Store certification failed on 2026-07-29 under policy 10.2.4.1 for the undisclosed dependency, and a clean device cannot start the app without them. CI **hard-gates** on their presence in the artifact. | `windows/CMakeLists.txt` via `InstallRequiredSystemLibraries`, verified in [`release.yml`](../../.github/workflows/release.yml) |
 
-**The rclone version is pinned once**, as `RCLONE_VERSION` in
-[`release.yml`](../../.github/workflows/release.yml) — the value bundled on Windows, built into
-librclone, and built as the Android jniLib. The versions each platform carries are in the `platforms`
-map of [`dev/rclone-versions.json`](../../dev/rclone-versions.json) (iOS two, the other platforms
-four). [`ci.yml`](../../.github/workflows/ci.yml) greps that line
-and warns when any of the three build scripts drift from it, or when the pin falls behind the latest
-upstream release (rclone ships security fixes in patch releases). A test release can carry a beta, from a pin of
-its own that is empty otherwise: [dev/beta-engine.md](../../dev/beta-engine.md).
+**The rclone versions are pinned once**, as `current` and `older` in
+[`dev/rclone-versions.json`](../../dev/rclone-versions.json): the two newest rclone versions
+(`v1.76.1` and `v1.75.2`) that every platform carries. [`ci.yml`](../../.github/workflows/ci.yml)
+checks the build sites against that pin and warns when the pin falls behind the latest upstream
+release (rclone ships security fixes in patch releases). A test release can carry a beta, from a
+pin of its own that is empty otherwise: [dev/beta-engine.md](../../dev/beta-engine.md).
 
 Release/packaging mechanics — signing, notarization, Store submission — belong to
 [dev/README.md](../../dev/README.md), not here.

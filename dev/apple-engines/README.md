@@ -1,7 +1,8 @@
 # Apple engines: the measured proof
 
-> **After 1.5.0:** iPhone and iPad carry two rclone engine libraries (1.76.1 and 1.75.2); the Mac
-> App Store keeps all four. The measurements below are from 1.5.0, when both carried four.
+> **After 1.5.0:** every platform, including iPhone, iPad and the Mac App Store, carries the two
+> newest rclone versions (1.76.1 and 1.75.2). The measurements below are from 1.5.0, when both
+> Apple builds carried four.
 
 The Mac App Store, iPhone and iPad apps carried four rclone engine libraries (1.76.1, 1.75.2,
 1.74.4 and 1.73.5) in that run; only the chosen one is opened at start. These are the numbers from

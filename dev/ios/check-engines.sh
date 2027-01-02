@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# What a built iPhone/iPad app must hold: one framework for each engine version
-# of the `ios` platform in dev/rclone-versions.json, each exporting the four
+# What a built iPhone/iPad app must hold: one framework for each of the two
+# pinned engine versions in dev/rclone-versions.json, each exporting the four
 # engine symbols, no other engine framework, and NO engine in the app itself
 # (two Go runtimes in one process are not supported). It also checks the raw
 # size of the device app against the limit below.
@@ -21,9 +21,9 @@ import engine_versions as ev
 data = ev.read()
 current = data["current"]["version"]
 print(" ".join(
-    "RcloneEngine" if item["version"] == current
-    else "RcloneEngine_" + item["version"][1:].replace(".", "_")
-    for item in ev.versions_for(data, "ios")
+    "RcloneEngine" if version == current
+    else "RcloneEngine_" + version[1:].replace(".", "_")
+    for version in (current, data["older"]["version"])
 ))
 PY
 )"
@@ -49,7 +49,7 @@ for fw in "$APP/Frameworks"/RcloneEngine*.framework; do
   base="$(basename "$fw" .framework)"
   case " $WANT " in
     *" $base "*) ;;
-    *) fail "$base.framework is not part of this platform's engines" ;;
+    *) fail "$base.framework is not one of the app's engines" ;;
   esac
 done
 

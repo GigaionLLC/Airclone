@@ -282,12 +282,12 @@ jobs:
       - name: Set up mingw-w64 (cgo compiler)
         if: runner.os == 'Windows'
         uses: ./.github/actions/ensure-mingw
-      - name: Build librclone for all four pinned rclone versions (Windows)
+      - name: Build librclone for both pinned rclone versions (Windows)
         if: runner.os == 'Windows'
         working-directory: .
         shell: pwsh
         run: python tool/build_desktop_libraries.py --platform windows --out "${{ matrix.dir }}" --reuse
-      - name: Build librclone for all four pinned rclone versions (macOS/Linux)
+      - name: Build librclone for both pinned rclone versions (macOS/Linux)
         if: runner.os != 'Windows'
         working-directory: .
         run: python3 tool/build_desktop_libraries.py --platform ${{ matrix.platform }} --out "${{ matrix.dir }}" --reuse
@@ -420,13 +420,13 @@ jobs:
             }
           }
           Get-ChildItem $rel -Filter '*140*.dll' | ForEach-Object { Write-Output "bundled MSVC runtime: $($_.Name) ($($_.Length) bytes)" }
-      # Bundle ALL FOUR pinned rclone programs (the current rclone.exe beside the
-      # app and the three older ones in engines\), each checked against the
-      # archive SHA-256 AND the program SHA-256 in dev/rclone-versions.json.
+      # Bundle BOTH pinned rclone programs (the current rclone.exe beside the
+      # app and the older one in engines\), each checked against the archive
+      # SHA-256 AND the program SHA-256 in dev/rclone-versions.json.
       # Done HERE — before signing and packaging — so rclone.exe is signed too
       # and every Windows file (portable zip, Inno installer, Store MSIX) is
       # self-contained. Fatally stops on any mismatch or missing file.
-      - name: Bundle all four rclone programs into the Windows build (pinned)
+      - name: Bundle both rclone programs into the Windows build (pinned)
         working-directory: .
         shell: pwsh
         run: python tool/desktop_engines.py programs --triple windows-amd64 --dest app/build/windows/x64/runner/Release
@@ -485,7 +485,7 @@ jobs:
           }
           Write-Output "airclone-cli.exe lies beside airclone.exe in the zip and prints help"
           # The finished zip is asked, not the build folder: hashes in
-          # engines.json must match the bytes inside, and all four versions of
+          # engines.json must match the bytes inside, and both versions of
           # both kinds are really started from it.
           python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
           if ($LASTEXITCODE -ne 0) { throw "the finished Windows zip does not have or start every engine" }
@@ -540,19 +540,30 @@ jobs:
             Write-Output "installer placed airclone-cli.exe beside airclone.exe and --help works"
             python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
             if ($LASTEXITCODE -ne 0) { throw "the installed copy does not have or start every engine" }
-            # A reinstall is the in-app updater's path: a file of a former
-            # engine version left in engines\ must be swept by [InstallDelete],
-            # never stay beside the new set.
-            $stale = Join-Path $dir 'engines\rclone-v1.60.0.exe'
-            Set-Content -Path $stale -Value 'stale'
+            # A reinstall is the in-app updater's path: the exact files of the
+            # two engines dropped after 1.5.0 left in engines\ must be removed
+            # by [InstallDelete], never stay beside the new set.
+            $stale = @(
+              'engines\rclone-v1.74.4.exe', 'engines\librclone-v1.74.4.dll',
+              'engines\rclone-v1.73.5.exe', 'engines\librclone-v1.73.5.dll',
+              'engines\licenses\rclone-v1.74.4.txt',
+              'engines\licenses\rclone-v1.73.5.txt'
+            )
+            foreach ($name in $stale) {
+              $path = Join-Path $dir $name
+              New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+              Set-Content -Path $path -Value 'stale'
+            }
             $p2 = Start-Process -FilePath $setup `
               -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$dir" `
               -Wait -PassThru
             if ($p2.ExitCode -ne 0) { throw "second installer run exited $($p2.ExitCode)" }
-            if (Test-Path $stale) { throw "installer left a stale file in engines\ on reinstall" }
+            foreach ($name in $stale) {
+              if (Test-Path (Join-Path $dir $name)) { throw "installer left $name behind in engines\ on reinstall" }
+            }
             python ../tool/desktop_engines.py verify --platform windows --root "$dir" --run
             if ($LASTEXITCODE -ne 0) { throw "the reinstalled copy does not have or start every engine" }
-            Write-Output "installer upgrade sweeps engines\ and installs the new set"
+            Write-Output "installer upgrade removes the two dropped engines and installs the new set"
           } finally {
             $un = Join-Path $dir 'unins000.exe'
             if (Test-Path $un) {
@@ -823,10 +834,10 @@ jobs:
       # Checksum-verified against upstream's SHA256SUMS, and FATAL on any
       # failure. Shipping an unverified engine is worse than shipping none, and
       # a soft failure here would put us straight back to a silent download.
-      # All FOUR pinned versions: the current program in the bundle root and
-      # the three older ones in engines/, each checked against both pinned
-      # hashes (archive and program) in dev/rclone-versions.json.
-      - name: Bundle all four rclone programs into the Linux build (pinned)
+      # Both pinned versions: the current program in the bundle root and the
+      # older one in engines/, each checked against both pinned hashes
+      # (archive and program) in dev/rclone-versions.json.
+      - name: Bundle both rclone programs into the Linux build (pinned)
         run: python3 ../tool/desktop_engines.py programs --triple "linux-${{ matrix.rclone_arch }}" --dest "$BUNDLE"
       # Kept for the Flatpak: a test release's beta may go in the direct files
       # (tar.gz, AppImage) but never in the Flatpak (a store build).
@@ -945,7 +956,7 @@ jobs:
           esac
           echo "airclone-cli is in the AppImage and answers --help through AppRun"
           # The finished AppImage's engines: hashes against engines.json, then
-          # all four versions of both kinds started from the extracted image.
+          # both versions of both kinds started from the extracted image.
           python3 ../tool/desktop_engines.py verify --platform linux --root squashfs-root/usr/bin --run
           # Assert the libraries a user's distro may not have are actually INSIDE
           # the artifact. Running it here proves nothing about this: the runner
@@ -1033,7 +1044,7 @@ jobs:
             'test -f /app/airclone/engines/engines.json && test -x /app/airclone/engines/rclone-v1.75.2 && test ! -f /app/airclone/rclone-beta.json' \
             || { echo "::error::the Flatpak does not carry the engines or carries a beta"; exit 1; }
           # Re-read the hashes from the installed deployment (not the build
-          # folder) and start all four versions of both kinds from it.
+          # folder) and start both versions of both kinds from it.
           root="$(find -L "$HOME/.local/share/flatpak/app/com.gigaionllc.airclone" -path '*/files/airclone' -type d | head -1)"
           test -n "$root" || { echo "::error::installed Flatpak files not found"; exit 1; }
           python3 ../tool/desktop_engines.py verify --platform linux --root "$root" --store --run
@@ -1438,10 +1449,11 @@ jobs:
             done
           done
       # The rclone PROGRAMS, as in the Windows, Linux and Android files: the
-      # current universal one beside the app and the three older universal ones
-      # in Contents/Resources/engines, all four pinned in dev/rclone-versions.json (archive and
-      # program SHA-256 checked before lipo joins each pair of Mac slices).
-      - name: Bundle all four rclone programs into the app (universal, pinned, before codesign)
+      # current universal one beside the app and the older universal one in
+      # Contents/Resources/engines, both pinned in dev/rclone-versions.json
+      # (archive and program SHA-256 checked before lipo joins each pair of
+      # Mac slices).
+      - name: Bundle both rclone programs into the app (universal, pinned, before codesign)
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Airclone.app"
@@ -1570,7 +1582,7 @@ jobs:
           codesign --force --timestamp --options runtime \
             --entitlements "$GITHUB_WORKSPACE/dev/macos/rclone.entitlements" \
             --sign "$CODESIGN_IDENTITY" "$APP/Contents/MacOS/rclone"
-          # The older engines in Contents/Resources/engines: code belongs in
+          # The older engine in Contents/Resources/engines: code belongs in
           # MacOS/Frameworks, so they live with the resources and are signed
           # one by one BEFORE the outer app seals them by hash. The rclone
           # programs get the mount entitlement; the dylibs are libraries.
@@ -1666,7 +1678,7 @@ jobs:
                 || { echo "::error::$(basename "$f") is not signed with the hardened runtime"; exit 1; }
             done
           fi
-          echo "rclone in Airclone.app and the older engines start and are signed as they should be"
+          echo "rclone in Airclone.app and the older engine start and are signed as they should be"
       - name: Package (zip)
         # ditto (not zip) preserves symlinks/metadata the way notarization expects.
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/Airclone.app airclone-macos.zip
@@ -1688,7 +1700,7 @@ jobs:
           esac
           echo "the zip holds Airclone.app/Contents/MacOS/airclone-cli and --help works"
           # The finished zip, not the build folder: hashes in engines.json match
-          # the bytes inside and all four versions of both kinds start from it.
+          # the bytes inside and both versions of both kinds start from it.
           python3 ../tool/desktop_engines.py verify --platform macos --root "$tmp/Airclone.app/Contents/MacOS" --run
       - uses: actions/upload-artifact@v7
         with:
@@ -1756,8 +1768,8 @@ jobs:
             || { echo "::error::airclone-cli is not in the app staged for the DMG"; exit 1; }
           ln -s /Applications "$STAGING/Applications"
           # ULMO is the LZMA-compressed UDIF (macOS 10.15+; our minimum is
-          # 13.0). Measured on Linux: xz/LZMA2 of the eight engines saves 36.6%
-          # solid against single files, so the solid-capable format is used.
+          # 13.0). Measured on Linux: solid xz/LZMA2 saves on the engine files;
+          # the solid-capable format is used.
           hdiutil create -volname "Airclone" -srcfolder "$STAGING" -ov -format ULMO airclone-macos.dmg
           codesign --force --timestamp --sign "$CODESIGN_IDENTITY" airclone-macos.dmg
       - name: airclone-cli is in the DMG and answers --help
@@ -1856,7 +1868,7 @@ jobs:
       # "release" carries an ephemeral/unknown key and can't update in place over
       # a previously release-signed install (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
       # Untagged/dispatch runs and forks are unaffected (they debug-sign by design).
-      # Four engines for three ABIs, and three builds that each carry them, need
+      # Two engines for three ABIs, and three builds that each carry them, need
       # more than the runner may have: it promises 14 GB. None of what goes here
       # is used by this job.
       - name: Make room on the disk
@@ -1884,7 +1896,7 @@ jobs:
         # warn on every run and cache nothing.
         with: { go-version: stable, cache: false }
       # The Android engines: rclone cross-compiled per ABI as (fake) shared
-      # libraries. The current one is librclone.so in jniLibs and each older
+      # libraries. The current one is librclone.so in jniLibs and the older
       # one librclone_<series>.so in app/android/engines, all from
       # dev/rclone-versions.json. useLegacyPackaging in build.gradle.kts
       # extracts them to nativeLibraryDir at install, the one location Android
@@ -1944,8 +1956,8 @@ jobs:
       # ALSO build a single UNIVERSAL APK (every ABI in one file) for catalogues
       # and stores that take one APK rather than per-ABI splits — e.g. F-Droid,
       # Obtainium, or a plain sideload where the user shouldn't have to pick an
-      # ABI. It's ~3x the size of a per-ABI APK (bundling all three rclone
-      # engines), so the per-ABI files above stay the recommended download; this
+      # ABI. It's ~3x the size of a per-ABI APK (bundling both rclone engines),
+      # so the per-ABI files above stay the recommended download; this
       # is the convenience artifact for single-APK channels. Runs after the split
       # build (both reuse the compiled native libs); its output is app-release.apk,
       # which doesn't collide with the already-renamed per-ABI files.
@@ -1959,8 +1971,8 @@ jobs:
       # it is for the Play Console, not for end users (they get the APKs).
       # AIRCLONE_PLAY marks it as the copy from Google Play, which must not link
       # to a download elsewhere (state/build_flavor.dart). Never on the APKs.
-      # AIRCLONE_PLAY_BUNDLE (read by Gradle): the older engines become
-      # on-demand modules, and only this build has the Play library.
+      # AIRCLONE_PLAY_BUNDLE (read by Gradle): the older engine becomes an
+      # on-demand module, and only this build has the Play library.
       - run: flutter build appbundle --release --dart-define=AIRCLONE_PLAY=true --dart-define=AIRCLONE_OLDER_ENGINES=true
         env:
           AIRCLONE_PLAY_BUNDLE: 'true'

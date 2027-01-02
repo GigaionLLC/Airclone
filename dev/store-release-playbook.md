@@ -204,7 +204,7 @@ The tag push starts it. It creates the GitHub Release **as a pre-release** and a
 ### 3b. Our own source Flatpak recipe (not a store submission)
 
 The offline source recipe lives in [`app/linux/flathub/`](../app/linux/flathub/README.md), separate from
-the direct-download `.flatpak` built by phase 2. It builds Airclone for x86_64 and aarch64 with all four
+the direct-download `.flatpak` built by phase 2. It builds Airclone for x86_64 and aarch64 with the two newest
 pinned rclone versions as program and in-process engine. **It is not submitted while Flathub does not accept AI-assisted packaging.**
 Never contact Flathub, its forks or its reviewers about it.
 

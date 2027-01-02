@@ -19,7 +19,7 @@ your first cloud connection.
 | **[What works on each platform](platforms.md)** | A checklist of every feature on every build (Windows, Microsoft Store, macOS, Mac App Store, Linux, Flatpak, Android, Android TV, iPhone and iPad), and why some are missing. |
 | [Which download to pick](installing.md) | Store or direct download, the three Linux files, the systems Airclone is known to work on, and what the version numbers mean. |
 | [Getting started](getting-started.md) | Installing Airclone on each platform, the first-launch engine setup, what a remote is, adding and testing your first one, and where the features for more experienced users are. |
-| [Choose the rclone version](engine-versions.md) | The rclone versions inside Airclone, what older ones cannot do, which builds carry which, and how a fallback works. |
+| [Choose the rclone version](engine-versions.md) | The two newest rclone versions inside Airclone, what the older one cannot do, and how a fallback works. |
 | [Your own Google sign-in](google-drive.md) | Why Google Drive and Google Photos get slow from April 1, 2027, and how to avoid it. |
 | [Browsing your files](browsing.md) | Panes, tabs, view modes, sorting, filter versus search, selection, the details panel, Quick Look, thumbnails and drag-and-drop. |
 | [Copying, moving and syncing](transferring.md) | The four transfer modes and why only Sync can lose data, dry runs and the preview, the conflict prompt, and the transfers list — including what pause really does. |

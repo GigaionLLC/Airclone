@@ -1,18 +1,18 @@
 # Choose the rclone engine version
 
-Airclone offers rclone 1.76.1 and the last three earlier series on Windows, macOS, Linux and Android: 1.75.2 (October 9, 2026), 1.74.4 (July 8, 2026) and 1.73.5 (April 19, 2026). iPhone and iPad offer the current 1.76.1 and 1.75.2 only, to keep the app smaller. Open **Settings → Engine → rclone engine version** to choose one. Choose an earlier version only when it helps with a specific cloud or workflow. The choice is remembered by series. A direct Windows, macOS or Linux download also offers a beta.
+Airclone offers the two newest rclone versions, 1.76.1 (December 9, 2026) and 1.75.2 (October 9, 2026), on every platform. Open **Settings → Engine → rclone engine version** to choose one. Choose the older one only when it helps with a specific cloud or workflow. The choice is remembered by series. A direct Windows, macOS or Linux download also offers a beta.
 
 Where the engines are:
 
-- **Direct Windows, macOS and Linux downloads, and the Microsoft Store build:** all four programs and libraries are inside the app and the choice takes effect at once.
-- **Flatpak:** all four programs and libraries are inside the app, in both the Flatpak from the Releases page and the Flathub build, and the choice takes effect at once. A beta is not offered in a Flatpak.
-- **Mac App Store:** all four libraries are inside the app. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app. The app is 259.6 MB zipped with all four instead of 100.6 MB (about 159 MB larger).
-- **iPhone and iPad:** the two engine libraries for 1.76.1 and 1.75.2 are inside the app. A different version takes effect after Airclone restarts. Apple processed the four-engine 1.5.0 app at 298.5 MB; with two engines the estimate is 184 to 196 MB. If an update no longer includes the earlier version chosen before, Airclone starts with 1.76.1 and says why once.
-- **Android:** the APKs from the Releases page and the F-Droid build carry all four versions (the arm64 APK is about 133 MB). Google Play delivers an older one when you pick it (about 25 to 35 MB). There is no beta on Android.
+- **Direct Windows, macOS and Linux downloads, and the Microsoft Store build:** both programs and both libraries are inside the app and the choice takes effect at once.
+- **Flatpak:** both programs and both libraries are inside the app, in both the Flatpak from the Releases page and the Flathub build, and the choice takes effect at once. A beta is not offered in a Flatpak.
+- **Mac App Store:** the two newest rclone versions are inside the app, as two libraries. A different version takes effect after Airclone restarts, because one engine library runs for each start of the app.
+- **iPhone and iPad:** the two newest rclone versions are inside the app, as two libraries. A different version takes effect after Airclone restarts. Apple processed the four-engine 1.5.0 app at 298.5 MB; with the two newest engines the estimate is 184 to 196 MB.
+- **Android:** the APKs from the Releases page and the F-Droid build carry the two newest rclone versions. Google Play delivers the older one when you pick it (about 25 to 35 MB). There is no beta on Android.
 
-If the chosen engine is missing or cannot start, Airclone goes back to the current stable engine and shows a message. A scheduled or background run uses the same chosen engine.
+If the chosen engine is missing or cannot start, Airclone goes back to the current stable engine and shows a message. If a saved choice names a version this build no longer includes, such as 1.74.4 or 1.73.5 chosen in 1.5.0, Airclone starts with 1.76.1, leaves settings and remotes untouched, and says why once. A scheduled or background run uses the same chosen engine.
 
-**Older rclone versions have known security holes fixed in later releases.** Airclone warns you before the switch and keeps a note in Settings while an older version runs. Extracting an archive is off below 1.76.1: older versions stop a good archive at Airclone's size limit, and the oldest ones could write outside the destination folder. Airclone saves a config backup before changing engines.
+**Older rclone versions have known security holes fixed in later releases.** Airclone warns you before the switch and keeps a note in Settings while an older version runs. Extracting an archive is off below 1.76.1: older versions stop a good archive at Airclone's size limit. Airclone saves a config backup before changing engines.
 
 ### Links and two-way sync on an older version
 
@@ -39,4 +39,4 @@ On a computer, the files in the app's `engines` folder are checked against the S
 
 On the Mac App Store, iPhone and iPad the engines are part of the signed app bundle. Apple checks the signature of the app and of every framework in it, so Airclone does not store a hash of their bytes: Apple re-signs the frameworks when the app is uploaded, which changes them. Airclone checks that the listed library is there and that the engine reports the chosen version when it starts. The engines inside the Android app are protected by the package signature in the same way.
 
-A cloud set up with a newer backend may not open in an older rclone. Airclone names configured clouds it knows the chosen version cannot open before the switch: KDrive and Dosya on all three older versions, and Huawei Drive on 1.73.5. Other newer options may be missing from older versions. Switch back to the current version to use them.
+A cloud set up with a newer backend may not open in an older rclone. Airclone names configured clouds it knows the chosen version cannot open before the switch: KDrive and Dosya on 1.75.2. Other newer options may be missing from older versions. Switch back to the current version to use them.

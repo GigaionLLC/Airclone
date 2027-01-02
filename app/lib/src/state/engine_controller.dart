@@ -398,13 +398,11 @@ class EngineController extends Notifier<EngineUi> {
     ref.read(engineRestartNoteProvider.notifier).state = note;
   }
 
+  String _notIncludedWhy(String version) =>
+      'rclone $version $kEngineNotIncludedInBuild, so rclone '
+      '${currentEngineVersion.version} runs instead.';
+
   String _missingWhy(PinnedEngineVersion pin, {bool saysRuns = false}) {
-    if (!ref
-        .read(offeredEngineVersionsProvider)
-        .any((p) => p.version == pin.version)) {
-      return 'rclone ${pin.version} $kEngineNotIncludedInBuild, so rclone '
-          '${currentEngineVersion.version} runs instead.';
-    }
     final instead = saysRuns
         ? ', so rclone ${currentEngineVersion.version} runs instead'
         : '';
@@ -436,6 +434,13 @@ class EngineController extends Notifier<EngineUi> {
         return _ProgramPick(path: await betas.installedProgram(pin), pin: pin);
       }
       if (settle) await _noteBetaGivenUp(pin.version, _missingWhy(pin));
+    } else if (betas != null) {
+      if (choice.series case final series?) {
+        if (settle) {
+          final version = engineVersionForSeries(series);
+          await _noteBetaGivenUp(version, _notIncludedWhy(version));
+        }
+      }
     }
     return _ProgramPick(path: await _findStable());
   }
@@ -521,6 +526,18 @@ class EngineController extends Notifier<EngineUi> {
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
     var choice = await _readChoice(betas);
+    // A choice of a series this build no longer carries (1.74 or 1.73 from
+    // 1.5.0, or a choice file from another device) falls back to the current
+    // version and says why once, in either engine mode.
+    if (betas != null) {
+      if (choice.series case final series?) {
+        if (pinnedEngineForSeries(series) == null) {
+          final version = engineVersionForSeries(series);
+          await _noteBetaGivenUp(version, _notIncludedWhy(version));
+          choice = await _readChoice(betas);
+        }
+      }
+    }
 
     final memory = backgroundTask ? null : await _attemptMemory();
     final dead = <({String key, StartupAttempt attempt})>[];
@@ -2169,12 +2186,6 @@ final engineChoiceAllowedProvider = Provider<bool>(
 
 final betaEngineAllowedProvider = Provider<bool>(
   (_) => BetaEngines.allowedHere,
-);
-
-/// The pinned engine versions this platform offers in Settings and accepts
-/// from a saved choice.
-final offeredEngineVersionsProvider = Provider<List<PinnedEngineVersion>>(
-  (_) => engineVersionsForPlatform(HostPlatform.enginePlatform),
 );
 
 /// Which beta was chosen, or given up. [EngineController] says when to look
