@@ -6,7 +6,7 @@
 # (F-Droid may mark KnownVulnerabilities for the APK). All four engine versions are
 # built from source and ship inside the APK; the app downloads no program code.
 # No Google Play library.
-# PLACEHOLDERS: "commit:" (three times) until v1.5.0 is tagged; the version codes are
+# Pinned to the v1.5.0 tag commit; the version codes are
 # 2000/1000/4000 + build number 189. Draft only until the AI statement and the
 # signing key are decided (recipe/README.md). Path packages are scanignored
 # because app/pubspec.lock locks their versions.
@@ -27,7 +27,7 @@ Repo: https://github.com/GigaionLLC/Airclone
 Builds:
   - versionName: 1.5.0
     versionCode: 1189
-    commit: '0'
+    commit: 098e1767882519d92a14ecac16a0757f2de24f3a
     subdir: app
     sudo:
       - apt-get update
@@ -94,7 +94,7 @@ Builds:
 
   - versionName: 1.5.0
     versionCode: 2189
-    commit: '0'
+    commit: 098e1767882519d92a14ecac16a0757f2de24f3a
     subdir: app
     sudo:
       - apt-get update
@@ -161,7 +161,7 @@ Builds:
 
   - versionName: 1.5.0
     versionCode: 4189
-    commit: '0'
+    commit: 098e1767882519d92a14ecac16a0757f2de24f3a
     subdir: app
     sudo:
       - apt-get update

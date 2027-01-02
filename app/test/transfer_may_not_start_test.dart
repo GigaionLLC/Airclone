@@ -22,6 +22,8 @@ const _reason =
 class _FakeClient implements RcloneClient {
   final calls = <String>[];
   final holdUser = Completer<void>();
+  final userChecking = Completer<void>();
+  final userStarted = Completer<void>();
 
   @override
   Future<Map<String, dynamic>> rpc(
@@ -30,12 +32,18 @@ class _FakeClient implements RcloneClient {
   ]) async {
     calls.add(method);
     if (method == 'operations/stat') {
-      if (params?['remote'] == 'user.txt') await holdUser.future;
+      if (params?['remote'] == 'user.txt') {
+        if (!userChecking.isCompleted) userChecking.complete();
+        await holdUser.future;
+      }
       return const {
         'item': {'IsDir': false},
       };
     }
-    if (method == 'operations/copyfile') return const {'jobid': 42};
+    if (method == 'operations/copyfile') {
+      if (!userStarted.isCompleted) userStarted.complete();
+      return const {'jobid': 42};
+    }
     if (method == 'operations/fsinfo') return const {'Features': {}};
     return const {};
   }
@@ -51,8 +59,19 @@ class _FakeEngine extends EngineController {
   EngineUi build() => EngineUi(phase: EnginePhase.ready, client: _client);
 }
 
-Future<void> _settle() =>
-    Future<void>.delayed(const Duration(milliseconds: 20));
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String what,
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!condition()) {
+    if (stopwatch.elapsed > limit) {
+      fail('Timed out waiting for $what');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
 
 const _a = Remote(name: 'a', type: 'local', fs: 'a:');
 const _b = Remote(name: 'b', type: 's3', fs: 'b:');
@@ -104,7 +123,7 @@ void main() {
       expect(assistant.error, _reason);
       expect(userJob, isNotNull);
 
-      await _settle();
+      await client.userChecking.future.timeout(const Duration(seconds: 30));
       final jobs = c.read(jobsControllerProvider);
       final user = jobs.firstWhere((j) => j.id == userJob);
       expect(user.status, isNot(JobStatus.failed));
@@ -115,7 +134,13 @@ void main() {
       ]);
 
       client.holdUser.complete();
-      await _settle();
+      await client.userStarted.future.timeout(const Duration(seconds: 30));
+      await _waitFor(
+        () => c
+            .read(jobsControllerProvider)
+            .any((j) => j.id == userJob && j.jobid == 42),
+        what: 'the user transfer to start',
+      );
       final after = c
           .read(jobsControllerProvider)
           .firstWhere((j) => j.id == userJob);
@@ -141,7 +166,12 @@ void main() {
       options: const TransferOptions(dryRun: true),
       mayStart: () async => throw const MayNotStart(_reason),
     );
-    await _settle();
+    await _waitFor(
+      () => c
+          .read(jobsControllerProvider)
+          .any((j) => j.id == job && j.status == JobStatus.failed),
+      what: 'the refused transfer to end',
+    );
     final row = c.read(jobsControllerProvider).firstWhere((j) => j.id == job);
     expect(row.status, JobStatus.failed);
     expect(row.error, _reason);

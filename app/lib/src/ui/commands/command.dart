@@ -15,12 +15,15 @@ import '../../state/arranged_layout.dart';
 import '../../state/cloud_placeholder.dart';
 import '../../state/bookmarks_controller.dart';
 import '../../state/browser_controller.dart';
+import '../../state/bucket_folders.dart'
+    show kBucketBasedTypes, kRemoteWrapperTypes;
 import '../../state/clipboard_controller.dart';
 import '../../state/explorer_view.dart';
 import '../../state/engine_controller.dart';
 import '../../state/file_undo.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
+import '../../state/name_conflict.dart' show placeOf;
 import '../../state/pane_layout.dart';
 import '../../state/recycle_bin.dart';
 import '../../state/remote_features.dart';
@@ -195,6 +198,27 @@ class CommandScope {
     return known == null || known.isEmpty ? null : known;
   }
 
+  /// Whether [path] on [r] is known to be the top of a storage that keeps only
+  /// buckets, so files cannot be copied or moved there without choosing one.
+  /// Never starts an engine call: an unknown destination is checked once by
+  /// the transfer itself.
+  bool holdsOnlyBuckets(Remote r, String path) {
+    if (path.isNotEmpty) return false;
+    final provider = bucketsOnlyAtProvider((fs: r.fs, path: path));
+    if (ref.exists(provider)) {
+      final checked = ref.read(provider).valueOrNull;
+      if (checked != null) return checked;
+    }
+    // A path behind the remote's name is inside a bucket, not at its top.
+    if (placeOf(r.fs).length > 1) return false;
+    // A wrapper may point at a bucket or inside one, so its type says nothing.
+    if (kRemoteWrapperTypes.contains(r.type)) return false;
+    final featureProvider = remoteFeaturesProvider(r.fs);
+    final features = ref.exists(featureProvider) ? featuresOf(r) : null;
+    if (features != null) return features['BucketBased'] == true;
+    return kBucketBasedTypes.contains(r.type);
+  }
+
   /// Whether a move to [to] stays on the server: nothing is downloaded or
   /// uploaded.
   bool movesOnServer(Remote to) =>
@@ -235,7 +259,10 @@ void watchCommands(WidgetRef ref) {
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
-    if (remote != null) ref.watch(remoteFeaturesProvider(remote.fs));
+    if (remote != null) {
+      ref.watch(remoteFeaturesProvider(remote.fs));
+      ref.watch(bucketsOnlyAtProvider((fs: remote.fs, path: state.openFolder)));
+    }
     if (remote != null && usesBin(remote)) {
       final groups = selectionGroups(state);
       for (final folder in {

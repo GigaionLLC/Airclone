@@ -169,12 +169,108 @@ void main() {
     },
   );
 
-  testWidgets('an ordinary folder notice still shows the date note', (
-    tester,
-  ) async {
+  testWidgets('complete listing says all items are loaded, with formatted '
+      'number and upload dates', (tester) async {
     final state = BrowserState(remote: _s3, path: 'b', entries: _rows(1001));
     await tester.pumpWidget(_app(state));
-    expect(find.textContaining('Showing upload dates'), findsOneWidget);
+    expect(
+      find.text(
+        'All 1,001 items are loaded. Showing upload dates: exact file dates '
+        'are not loaded in folders with more than 1,000 items.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the example number is formatted like everywhere else', (
+    tester,
+  ) async {
+    final state = BrowserState(remote: _s3, path: 'b', entries: _rows(100445));
+    await tester.pumpWidget(_app(state));
+    expect(
+      find.text(
+        'All 100,445 items are loaded. Showing upload dates: exact file dates '
+        'are not loaded in folders with more than 1,000 items.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the complete notice waits for a complete, fresh listing', (
+    tester,
+  ) async {
+    for (final (name, state) in [
+      (
+        'loading with count',
+        BrowserState(
+          remote: _s3,
+          path: 'b',
+          entries: _rows(1001),
+          loading: true,
+          listingCount: 1001,
+        ),
+      ),
+      (
+        'loading without count',
+        BrowserState(
+          remote: _s3,
+          path: 'b',
+          entries: _rows(1001),
+          loading: true,
+        ),
+      ),
+      (
+        'still counting',
+        BrowserState(
+          remote: _s3,
+          path: 'b',
+          entries: _rows(1001),
+          listingCount: 1001,
+        ),
+      ),
+      (
+        'failed refresh',
+        BrowserState(
+          remote: _s3,
+          path: 'b',
+          entries: _rows(1001),
+          error: 'Could not refresh.',
+        ),
+      ),
+      (
+        'partial listing',
+        BrowserState(
+          remote: _s3,
+          path: 'b',
+          entries: _rows(1001),
+          bigFolder: const BigFolderState(stopped: true),
+        ),
+      ),
+      (
+        'at the limit',
+        BrowserState(remote: _s3, path: 'b', entries: _rows(1000)),
+      ),
+      (
+        'server dates not used',
+        BrowserState(
+          remote: const Remote(name: 'F', type: 'drive', fs: 'F:'),
+          path: 'b',
+          entries: _rows(1001),
+        ),
+      ),
+    ]) {
+      await tester.pumpWidget(_app(state, key: ValueKey(name)));
+      expect(
+        find.textContaining('items are loaded'),
+        findsNothing,
+        reason: name,
+      );
+      expect(
+        find.textContaining('Showing upload dates'),
+        findsNothing,
+        reason: name,
+      );
+    }
   });
 
   testWidgets('a load-more error and a refused name say so', (tester) async {

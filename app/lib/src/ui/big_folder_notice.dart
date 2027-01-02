@@ -13,6 +13,7 @@ import '../state/big_folder_paging.dart';
 import '../state/browse_listing.dart';
 import '../state/browser_controller.dart';
 import 'column_header.dart' show SortKey;
+import 'layout_kit/facts.dart' show groupDigits;
 import 'theme/tokens.dart';
 
 class BigFolderNotice extends ConsumerStatefulWidget {
@@ -34,16 +35,6 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
     _starts.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  static String _fmt(int n) {
-    final s = n.toString();
-    final b = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-      b.write(s[i]);
-    }
-    return b.toString();
   }
 
   static String _sortLabel(SortKey k) => switch (k) {
@@ -90,6 +81,8 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
         );
       }
       if (!s.loading &&
+          s.listingCount == null &&
+          s.error == null &&
           usesServerDates(remote) &&
           s.entries.length > kRealDateFolderLimit) {
         return _bar(
@@ -97,7 +90,8 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
           icon: Icons.info_outline,
           color: c.info,
           text:
-              'Showing upload dates. Exact file dates are not loaded in folders '
+              'All ${groupDigits(s.entries.length)} items are loaded. '
+              'Showing upload dates: exact file dates are not loaded in folders '
               'with more than 1,000 items.',
         );
       }
@@ -111,7 +105,7 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
     } else if (_starts.text != wanted && !_focus.hasFocus) {
       _starts.text = wanted;
     }
-    final n = _fmt(s.entries.length);
+    final n = groupDigits(s.entries.length);
     var text = switch (bf) {
       BigFolderState(unsupportedName: true) =>
         'Very large folder. Showing $n files.',
@@ -150,7 +144,7 @@ class _BigFolderNoticeState extends ConsumerState<BigFolderNotice> {
       text += ' Search only checks the loaded files.';
     }
     final selectionText = s.allOnScreenSelected
-        ? '${_fmt(s.selectionCount)} loaded files selected, not the whole folder'
+        ? '${groupDigits(s.selectionCount)} loaded files selected, not the whole folder'
         : null;
 
     final actions = <Widget>[
