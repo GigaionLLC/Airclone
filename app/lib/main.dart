@@ -52,6 +52,7 @@ Future<void> main(List<String> args) async {
     await runUpdateCliAndExit(args);
   }
   if (isHeadlessInvocation(args)) {
+    EngineController.unattended = true;
     return runHeadless(args);
   }
   // Web UI host (`--webui`): boot the engine and serve this app's web build to
@@ -62,6 +63,7 @@ Future<void> main(List<String> args) async {
   // the browser build this branch and the server behind it are eliminated
   // entirely: the page you are looking at cannot also be the thing serving it.
   if (!HostPlatform.isWeb && isWebUiInvocation(args)) {
+    EngineController.unattended = true;
     return runWebUi(args);
   }
   // Started by a program that wants to ask Airclone something: the ordinary app

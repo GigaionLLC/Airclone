@@ -39,6 +39,9 @@ const int kWebUiExitCannotStart = 2;
 
 /// Runs the Web UI until the process is terminated. Never returns normally.
 Future<void> runWebUi(List<String> args) async {
+  // The Web UI server is unattended for its whole life, including later engine
+  // restarts; it must never wait on a question or start a download.
+  EngineController.unattended = true;
   final code = await _run(args);
   // Only reached on a startup failure; a successful run parks forever below.
   exit(code);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:airclone/src/headless/headless_runner.dart';
+import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/scheduler_pause.dart';
 import 'package:airclone/src/state/task_schedule.dart';
 import 'package:airclone/src/state/transfer_options.dart';
@@ -38,6 +39,7 @@ Map<String, dynamic> _taskJson(String id) => {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  tearDown(() => EngineController.unattended = false);
 
   test('A PAUSED SCHEDULER STOPS A HEADLESS RUN, and says why', () async {
     final pause = SchedulerPause(

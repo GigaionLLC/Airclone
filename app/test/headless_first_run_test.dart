@@ -55,6 +55,7 @@ const _made = TransferOptions(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  tearDown(() => EngineController.unattended = false);
 
   late Directory disk;
   setUp(() {

@@ -242,8 +242,11 @@ class EngineController extends Notifier<EngineUi> {
   String? _rclonePath;
 
   final Map<String, Future<void>> _backgroundFetches = {};
-  final Set<String> _backgroundFetchFinished = {};
-  Completer<void>? _resolveSettled;
+
+  /// The older program a background download just installed, so the restart
+  /// note is only shown for that download (not for a listed program that
+  /// failed to start and fell back to its library).
+  String? _downloadedForRestart;
 
   /// The beta that [_rclonePath] is; null when it is a stable engine.
   String? _beta;
@@ -306,7 +309,7 @@ class EngineController extends Notifier<EngineUi> {
     if (HostPlatform.isWeb) return _adoptHostEngine();
 
     state = const EngineUi(phase: EnginePhase.locating);
-    await _resolveEngine(scheduleFetch: true);
+    await _resolveEngine();
 
     // In-process engine: the bundled library stands in for the binary, so skip
     // the "binary not found" branch entirely and go straight to the gate.
@@ -323,6 +326,7 @@ class EngineController extends Notifier<EngineUi> {
       }
       await _proceedWith(null);
       await _refreshRestartNote();
+      await _maybeStartBackgroundFetch();
       return;
     }
 
@@ -343,10 +347,12 @@ class EngineController extends Notifier<EngineUi> {
               mode: EngineMode.binary,
             );
       await _refreshRestartNote();
+      await _maybeStartBackgroundFetch();
       return;
     }
     await _proceedWith(_rclonePath);
     await _refreshRestartNote();
+    await _maybeStartBackgroundFetch();
   }
 
   Future<BetaChoice> _readChoice([BetaEngines? betas]) async =>
@@ -403,6 +409,19 @@ class EngineController extends Notifier<EngineUi> {
           'rclone $version will be used after Airclone restarts. The engine '
           'running now is unchanged.';
     }
+    if (older == null ||
+        (_resolvedMode == EngineMode.binary &&
+            _selectedStable == older.version)) {
+      _downloadedForRestart = null;
+    } else if (note == null &&
+        _downloadedForRestart == older.version &&
+        subprocessAllowedHere &&
+        setting != EngineMode.inProcess &&
+        await betas?.installedProgram(older) != null) {
+      note =
+          'rclone ${older.version} will be used after Airclone restarts. The '
+          'engine running now is unchanged.';
+    }
     ref.read(engineRestartNoteProvider.notifier).state = note;
   }
 
@@ -453,10 +472,6 @@ class EngineController extends Notifier<EngineUi> {
     logDiagnostic(DiagLevel.warning, 'engine', why);
   }
 
-  bool _olderFetchRunning(PinnedEngineVersion pin) =>
-      _backgroundFetches.containsKey(pin.version) &&
-      !_backgroundFetchFinished.contains(pin.version);
-
   @visibleForTesting
   Future<void>? olderProgramFetchForTest(String version) =>
       _backgroundFetches[version];
@@ -466,67 +481,28 @@ class EngineController extends Notifier<EngineUi> {
     PinnedEngineVersion pin,
   ) async => (await betas.choice()).series == pin.series;
 
-  Future<bool> _engineIdleForSwitch() async {
-    if (ref.read(activeJobCountProvider) > 0) return false;
-    final client = state.client;
-    if (client == null) return true;
-    try {
-      final mounts = await client
-          .rpc('mount/listmounts')
-          .timeout(const Duration(seconds: 2));
-      if (mounts['mountPoints'] case final List<Object?> list
-          when list.isNotEmpty) {
-        return false;
-      }
-      final serves = await client
-          .rpc('serve/list')
-          .timeout(const Duration(seconds: 2));
-      if (serves['list'] case final List<Object?> list when list.isNotEmpty) {
-        return false;
-      }
-      final stats = await client
-          .rpc('core/stats')
-          .timeout(const Duration(seconds: 2));
-      for (final key in const [
-        'transferring',
-        'checking',
-        'deleting',
-        'renaming',
-      ]) {
-        if (stats[key] case final List<Object?> list when list.isNotEmpty) {
-          return false;
-        }
-      }
-    } catch (_) {
-      return false;
+  /// Starts the background download of a chosen older program after a
+  /// foreground start has its engine running. The running engine is never
+  /// restarted: the program is ready for the next start (or for an engine
+  /// restart that resolves the choice again).
+  Future<void> _maybeStartBackgroundFetch() async {
+    if (HostPlatform.isWeb || backgroundTask || unattended) return;
+    await ref.read(settingsControllerProvider.notifier).ensureLoaded();
+    final setting = ref.read(settingsControllerProvider).engineMode;
+    if (setting == EngineMode.inProcess) return;
+    final betas = await BetaEngines.here();
+    if (betas == null) return;
+    final choice = await _readChoice(betas);
+    final fetchPin = pinnedEngineForSeries(choice.series ?? '');
+    if (fetchPin == null ||
+        fetchPin.version == currentEngineVersion.version ||
+        !await betas.missingProgramIsDownloadable(fetchPin) ||
+        await betas.installedProgram(fetchPin) != null) {
+      return;
     }
-    return true;
+    _startOlderProgramFetch(fetchPin, betas);
   }
 
-  Future<void> _waitForResolve() async {
-    while (true) {
-      final pending = _resolveSettled;
-      if (pending == null) return;
-      await pending.future;
-    }
-  }
-
-  Future<void> _waitForStartSettled() async {
-    while (true) {
-      final phase = state.phase;
-      if (phase != EnginePhase.idle &&
-          phase != EnginePhase.locating &&
-          phase != EnginePhase.provisioning &&
-          phase != EnginePhase.starting) {
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-  }
-
-  /// Fetches the chosen older program in the background of a foreground GUI
-  /// start, then switches to it when the running engine is idle. Headless,
-  /// schedules, CLI and Web UI never call this.
   void _startOlderProgramFetch(PinnedEngineVersion pin, BetaEngines betas) {
     if (_backgroundFetches.containsKey(pin.version)) return;
     final future = () async {
@@ -534,46 +510,26 @@ class EngineController extends Notifier<EngineUi> {
         await betas.installStable(pin);
       } on BetaEngineError catch (e) {
         if (e.cancelled) return;
-        await _waitForResolve();
-        await _waitForStartSettled();
         if (await _stillChosenSeries(betas, pin)) {
           await _deferOlderProgram(pin, e.message, betas);
         }
         return;
       } catch (e) {
-        await _waitForResolve();
-        await _waitForStartSettled();
         if (await _stillChosenSeries(betas, pin)) {
           await _deferOlderProgram(pin, '$e', betas);
         }
         return;
-      } finally {
-        _backgroundFetchFinished.add(pin.version);
       }
-      await _waitForResolve();
-      await _waitForStartSettled();
       if (!await _stillChosenSeries(betas, pin)) return;
       await betas.clearDeferred(pin);
       ref.invalidate(betaChoiceProvider);
+      _downloadedForRestart = pin.version;
       logDiagnostic(
         DiagLevel.notice,
         'engine',
         'rclone ${pin.version} program downloaded',
       );
-      // In Auto the older library may already be running (same version).
-      // In Binary the current fallback is running: move to the chosen program
-      // now when nothing would be interrupted; otherwise the next start uses it.
-      if (_resolvedMode == EngineMode.binary &&
-          _selectedStable != pin.version &&
-          !_changing &&
-          await _engineIdleForSwitch()) {
-        _changing = true;
-        try {
-          await _changeEngine();
-        } finally {
-          _changing = false;
-        }
-      }
+      await _refreshRestartNote();
     }();
     _backgroundFetches[pin.version] = future;
   }
@@ -703,18 +659,9 @@ class EngineController extends Notifier<EngineUi> {
   /// Resolve the kind, the program and the library once, honouring an old
   /// choice in either kind and falling back to 1.76.1 with a message when the
   /// chosen version is missing, damaged or has not started.
-  Future<void> _resolveEngine({bool scheduleFetch = false}) async {
-    final settled = Completer<void>();
-    _resolveSettled = settled;
-    try {
-      await _resolveEngineBody(scheduleFetch: scheduleFetch);
-    } finally {
-      _resolveSettled = null;
-      settled.complete();
-    }
-  }
+  Future<void> _resolveEngine() => _resolveEngineBody();
 
-  Future<void> _resolveEngineBody({bool scheduleFetch = false}) async {
+  Future<void> _resolveEngineBody() async {
     await ref.read(settingsControllerProvider.notifier).ensureLoaded();
     final setting = ref.read(settingsControllerProvider).engineMode;
     final betas = await BetaEngines.here();
@@ -731,23 +678,6 @@ class EngineController extends Notifier<EngineUi> {
         }
       }
     }
-    // A foreground GUI start fetches a missing older program in the
-    // background; headless/CLI/Web UI/schedules never wait on it.
-    if (scheduleFetch &&
-        !HostPlatform.isWeb &&
-        !backgroundTask &&
-        !unattended &&
-        betas != null) {
-      final fetchPin = pinnedEngineForSeries(choice.series ?? '');
-      if (setting != EngineMode.inProcess &&
-          fetchPin != null &&
-          fetchPin.version != currentEngineVersion.version &&
-          await betas.missingProgramIsDownloadable(fetchPin) &&
-          await betas.installedProgram(fetchPin) == null) {
-        _startOlderProgramFetch(fetchPin, betas);
-      }
-    }
-
     final memory = backgroundTask ? null : await _attemptMemory();
     final dead = <({String key, StartupAttempt attempt})>[];
     if (memory != null) {
@@ -869,10 +799,6 @@ class EngineController extends Notifier<EngineUi> {
             HostPlatform.isWeb ||
             setting == EngineMode.inProcess) {
           await _deferOlderProgram(pin, '', betas!);
-        } else if (!_olderFetchRunning(pin) &&
-            !_backgroundFetches.containsKey(pin.version)) {
-          // No fetch was started (for example the source changed): try now.
-          _startOlderProgramFetch(pin, betas!);
         }
       }
       _resolvedMode = EngineMode.binary;

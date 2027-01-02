@@ -13,13 +13,11 @@ import 'package:airclone/src/rclone/beta_engine.dart';
 import 'package:airclone/src/rclone/bundled_engine_source.dart';
 import 'package:airclone/src/rclone/engine_version_source.dart';
 import 'package:airclone/src/rclone/engine_versions.dart';
-import 'package:airclone/src/rclone/models/job.dart';
 import 'package:airclone/src/rclone/program_hash.dart';
 import 'package:airclone/src/rclone/startup_probe_memory.dart';
 import 'package:airclone/src/state/diagnostics.dart';
 import 'package:airclone/src/state/engine_controller.dart';
 import 'package:airclone/src/state/engine_mode.dart';
-import 'package:airclone/src/state/jobs_controller.dart';
 import 'package:airclone/src/state/mount_controller.dart';
 import 'package:airclone/src/ui/beta_engine_section.dart';
 import 'package:airclone_rc/airclone_rc.dart';
@@ -160,6 +158,18 @@ class _TestController extends EngineController {
   }
 }
 
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String what,
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!condition()) {
+    if (stopwatch.elapsed > limit) fail('Timed out waiting for $what');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final originalHashOf = BetaEngines.hashOf;
@@ -244,6 +254,7 @@ void main() {
     BetaEngines.platformSource = originalSource;
     StartupProbeMemory.processAliveCheck = null;
     EngineController.backgroundTask = false;
+    EngineController.unattended = false;
     // ignore: invalid_use_of_visible_for_testing_member
     ProgramHashes.forget();
   });
@@ -1225,94 +1236,60 @@ void main() {
     },
   );
 
-  test(
-    'a saved older choice on a direct build fetches the program in the '
-    'background of a start and then runs it, also offline on the next start',
-    () async {
-      final pin = pinnedEngineVersions[1];
-      final server = OlderProgramServer()..install();
-      world.source = directSource(pin);
-      final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
-      world.versions[downloaded] = pin.version;
-      await setChoiceSeries(pin);
-      final config = File('${support.path}/rclone.conf')
-        ..writeAsStringSync('[cloud]\ntype = local\n');
-      SharedPreferences.setMockInitialValues({
-        'engineMode': 'binary',
-        'configPath': config.path,
-      });
+  test('a saved older choice on a direct build downloads in the background, '
+      'keeps the running engine, and runs it on the next start', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    world.source = directSource(pin);
+    final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
+    world.versions[downloaded] = pin.version;
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': config.path,
+    });
 
-      final c = open(7101, 181);
-      await engine(c).bootstrap();
-      final fetch = engine(c).olderProgramFetchForTest(pin.version);
-      expect(fetch, isNotNull);
-      await fetch;
-      await Future<void>.delayed(Duration.zero);
-      expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
-      expect((ui(c).version, ui(c).mode), (pin.version, EngineMode.binary));
-      expect(world.programs.last, downloaded);
-      expect(File(downloaded).readAsStringSync(), 'rclone ${pin.version}');
-      expect(server.asked, hasLength(1));
-      final after = await choice();
-      expect((after.series, after.left), (pin.series, null));
+    final c = open(7101, 181);
+    await engine(c).bootstrap();
+    final running = ui(c).client;
+    expect(running, isNotNull);
+    final fetch = engine(c).olderProgramFetchForTest(pin.version);
+    expect(fetch, isNotNull);
+    await fetch;
+    await Future<void>.delayed(Duration.zero);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    // The download runs beside the current engine; nothing restarts here.
+    expect(
+      (ui(c).version, ui(c).mode),
+      (currentEngineVersion.version, EngineMode.binary),
+    );
+    expect(ui(c).client, same(running));
+    expect(world.programs, [stableProgram]);
+    expect(File(downloaded).readAsStringSync(), 'rclone ${pin.version}');
+    expect(server.asked, hasLength(1));
+    expect(
+      c.read(engineRestartNoteProvider),
+      'rclone ${pin.version} will be used after Airclone restarts. The '
+      'engine running now is unchanged.',
+    );
+    var after = await choice();
+    expect((after.series, after.left, after.why), (pin.series, null, null));
 
-      // The next start uses it with no internet and asks the server nothing.
-      server.offline = true;
-      final before = server.asked.length;
-      final c2 = open(7102, 182);
-      await engine(c2).bootstrap();
-      expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
-      expect((ui(c2).version, ui(c2).mode), (pin.version, EngineMode.binary));
-      expect(world.programs.last, downloaded);
-      expect(server.asked, hasLength(before));
-    },
-  );
-
-  test(
-    'a background fetch installs the program but does not cut a running job',
-    () async {
-      final pin = pinnedEngineVersions[1];
-      final server = OlderProgramServer()..install();
-      world.source = directSource(pin);
-      final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
-      world.versions[downloaded] = pin.version;
-      await setChoiceSeries(pin);
-      final config = File('${support.path}/rclone.conf')
-        ..writeAsStringSync('[cloud]\ntype = local\n');
-      SharedPreferences.setMockInitialValues({
-        'engineMode': 'binary',
-        'configPath': config.path,
-      });
-
-      final c = open(7103, 183);
-      final job = c
-          .read(jobsControllerProvider.notifier)
-          .add(type: JobType.copy, source: 'a', dest: 'b');
-      expect(c.read(activeJobCountProvider), 1);
-      await engine(c).bootstrap();
-      await engine(c).olderProgramFetchForTest(pin.version);
-      await Future<void>.delayed(Duration.zero);
-      expect(File(downloaded).existsSync(), isTrue);
-      // Still the running current program: the job is not interrupted.
-      expect(
-        (ui(c).version, ui(c).mode),
-        (currentEngineVersion.version, EngineMode.binary),
-      );
-      expect(c.read(activeJobCountProvider), 1);
-      c
-          .read(jobsControllerProvider.notifier)
-          .markDone(job.id, JobStatus.success);
-      expect(c.read(activeJobCountProvider), 0);
-
-      // The next start, even offline, uses the downloaded program.
-      server.offline = true;
-      final c2 = open(7104, 184);
-      await engine(c2).bootstrap();
-      expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
-      expect((ui(c2).version, ui(c2).mode), (pin.version, EngineMode.binary));
-      expect(world.programs.last, downloaded);
-    },
-  );
+    // The next start uses it with no internet and asks the server nothing.
+    server.offline = true;
+    final before = server.asked.length;
+    final c2 = open(7102, 182);
+    await engine(c2).bootstrap();
+    expect(ui(c2).phase, EnginePhase.ready, reason: ui(c2).message);
+    expect((ui(c2).version, ui(c2).mode), (pin.version, EngineMode.binary));
+    expect(world.programs.last, downloaded);
+    expect(server.asked, hasLength(before));
+    expect(c2.read(engineRestartNoteProvider), isNull);
+    after = await choice();
+    expect((after.series, after.left, after.why), (pin.series, null, null));
+  });
 
   test(
     'a binary start offline keeps the choice, says why once and downloads it '
@@ -1364,16 +1341,39 @@ void main() {
       it = await choice();
       expect((it.series, it.left, it.told), (pin.series, pin.version, true));
 
-      // Internet returns: the next start fetches it and ends on 1.75.2.
+      // Internet returns: the next start downloads it in the background,
+      // keeping the running engine until the start after that.
       server.offline = false;
       final downloaded = (await BetaEngines.here())!.stableProgramPath(pin);
       world.versions[downloaded] = pin.version;
       final c3 = open(7203, 193);
       await engine(c3).bootstrap();
+      final running = ui(c3).client;
       await engine(c3).olderProgramFetchForTest(pin.version);
       await Future<void>.delayed(Duration.zero);
       expect(ui(c3).phase, EnginePhase.ready, reason: ui(c3).message);
-      expect((ui(c3).version, ui(c3).mode), (pin.version, EngineMode.binary));
+      expect(
+        (ui(c3).version, ui(c3).mode),
+        (currentEngineVersion.version, EngineMode.binary),
+      );
+      expect(ui(c3).client, same(running));
+      expect(
+        c3.read(engineRestartNoteProvider),
+        contains('rclone ${pin.version} will be used after Airclone restarts'),
+      );
+      it = await choice();
+      expect((it.series, it.left, it.why), (pin.series, null, null));
+
+      // The following start runs the downloaded program, even offline.
+      server.offline = true;
+      final before = server.asked.length;
+      final c4 = open(7204, 194);
+      await engine(c4).bootstrap();
+      expect(ui(c4).phase, EnginePhase.ready, reason: ui(c4).message);
+      expect((ui(c4).version, ui(c4).mode), (pin.version, EngineMode.binary));
+      expect(world.programs.last, downloaded);
+      expect(server.asked, hasLength(before));
+      expect(c4.read(engineRestartNoteProvider), isNull);
       it = await choice();
       expect((it.series, it.left, it.why), (pin.series, null, null));
     },
@@ -1614,6 +1614,47 @@ void main() {
       expect(it.why, contains('Settings > Engine'));
     },
   );
+
+  test('a Web UI or headless process stays unattended when its engine dies and '
+      'restarts, and makes no download request', () async {
+    final pin = pinnedEngineVersions[1];
+    final server = OlderProgramServer()..install();
+    world.source = directSource(pin);
+    await setChoiceSeries(pin);
+    final config = File('${support.path}/rclone.conf')
+      ..writeAsStringSync('[cloud]\ntype = local\n');
+    SharedPreferences.setMockInitialValues({
+      'engineMode': 'binary',
+      'configPath': config.path,
+    });
+
+    final c = open(7701, 241);
+    expect(await startEngineUnattended(c), isNull);
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(EngineController.unattended, isTrue);
+    expect(server.asked, isEmpty);
+
+    // The engine dies and restarts by itself.
+    final first = ui(c).client!;
+    engine(c).engineDied(first);
+    await _waitFor(
+      () =>
+          ui(c).phase == EnginePhase.ready &&
+          ui(c).client != null &&
+          !identical(ui(c).client, first),
+      what: 'the unattended engine restart',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(server.asked, isEmpty);
+
+    // A later restart/switch resolves the engine again (bootstrap): the
+    // process-wide flag is still set, so no background download starts.
+    await engine(c).switchEngineAndStart();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ui(c).phase, EnginePhase.ready, reason: ui(c).message);
+    expect(server.asked, isEmpty);
+    expect(EngineController.unattended, isTrue);
+  });
 
   test('every platform keeps a choice this build still carries', () async {
     final pin = olderEngineVersion;

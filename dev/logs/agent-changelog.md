@@ -13,6 +13,19 @@ happened": nothing was logged between 2026-07-02 and 2026-07-15, or between 2026
      it is: it used to say ABOVE, which pushed it further down the file with every entry until
      it sat hundreds of lines under the newest one and pointed writers at the wrong place. -->
 
+## [2027-01-02 10:05] - Repair unattended engine restarts and background-download restart note
+
+**Agent:** DeepSeek (V4.1 Flash)
+
+**Files Modified:**
+- `app/lib/main.dart`, `app/lib/src/headless/headless_runner.dart`, `app/lib/src/webui/webui_runner.dart`, `app/lib/src/state/{engine_controller,jobs_controller}.dart`
+- `app/test/{engine_choice_library,headless_breaker,headless_first_run,settings_copy,windows_task_lease}_test.dart`
+- `docs/guide/{engine-versions,getting-started,platforms}.md`, `wiki/core/10-external-integrations.md`
+
+**Database/API Changes:** none; removes `activeJobCountProvider`.
+
+**Summary:** `EngineController.unattended` is now set once at each unattended process entry (main for assistant host, `--webui` and headless, plus `runHeadlessInProcess`, `runWebUi` and `startEngineUnattended`) and never reset, so a long headless/Web UI process that later restarts its engine cannot start a download; tests reset the static in tearDown and check an engine death/restart/bootstrap makes no download request. The automatic engine switch after a background older-program download is gone: the running engine stays untouched, `clearDeferred` removes the deferred reason, the existing `engineRestartNoteProvider` says `rclone v1.75.2 will be used after Airclone restarts` for the next start, and the next start uses the downloaded program. Removed `_engineIdleForSwitch`, `_waitForResolve`, `_waitForStartSettled`, `_resolveSettled`, `activeJobCountProvider` and its job-controller hook, and moved background fetch scheduling to after the bootstrap engine has started. Updated guide and wiki wording.
+
 ## [2027-01-02 09:37] - Older rclone program downloads on direct desktop builds
 
 **Agent:** DeepSeek (V4.1 Flash)
