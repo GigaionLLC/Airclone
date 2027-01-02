@@ -21,7 +21,9 @@ import '../../state/engine_controller.dart';
 import '../../state/file_undo.dart';
 import '../../state/layout_options.dart';
 import '../../state/linux_options.dart';
+import '../../state/local_locations.dart';
 import '../../state/pane_layout.dart';
+import '../../state/remotes_provider.dart';
 import '../../state/recycle_bin.dart';
 import '../../state/remote_features.dart';
 import '../../state/shell_layout.dart';
@@ -195,6 +197,17 @@ class CommandScope {
     return known == null || known.isEmpty ? null : known;
   }
 
+  /// Whether [path] on [r] is the top of a storage that keeps only buckets, so
+  /// files cannot be copied or moved there without choosing one.
+  bool holdsOnlyBuckets(Remote r, String path) {
+    final checked = ref
+        .read(bucketsOnlyAtProvider((fs: r.fs, path: path)))
+        .valueOrNull;
+    if (checked != null) return checked;
+    // Until the deeper check answers, the backend's own feature says it.
+    return path.isEmpty && featuresOf(r)?['BucketBased'] == true;
+  }
+
   /// Whether a move to [to] stays on the server: nothing is downloaded or
   /// uploaded.
   bool movesOnServer(Remote to) =>
@@ -232,10 +245,17 @@ const _mostBinFolders = 8;
 void watchCommands(WidgetRef ref) {
   watchConsoles(ref);
   ref.watch(engineControllerProvider.select((e) => e.phase));
+  void watchBuckets(Remote remote, String path) {
+    ref.watch(bucketsOnlyAtProvider((fs: remote.fs, path: path)));
+  }
+
   for (final pane in const [0, 1]) {
     final state = ref.watch(paneProvider(pane));
     final remote = state.remote;
-    if (remote != null) ref.watch(remoteFeaturesProvider(remote.fs));
+    if (remote != null) {
+      ref.watch(remoteFeaturesProvider(remote.fs));
+      watchBuckets(remote, state.openFolder);
+    }
     if (remote != null && usesBin(remote)) {
       final groups = selectionGroups(state);
       for (final folder in {
@@ -246,6 +266,22 @@ void watchCommands(WidgetRef ref) {
         ref.watch(binNameProvider((fs: remote.fs, folder: folder)));
       }
     }
+  }
+  final bookmarks = ref.watch(bookmarksProvider);
+  final locations = ref.watch(userLocationsProvider);
+  final drives = ref.watch(drivesProvider);
+  final remotes = ref.watch(remotesProvider).valueOrNull ?? const <Remote>[];
+  for (final b in bookmarks) {
+    watchBuckets(b.remote, b.path);
+  }
+  for (final l in locations) {
+    watchBuckets(l.remote, '');
+  }
+  for (final d in drives) {
+    watchBuckets(d.remote, '');
+  }
+  for (final r in remotes) {
+    watchBuckets(r, '');
   }
   ref
     ..watch(activePaneProvider)
@@ -259,7 +295,6 @@ void watchCommands(WidgetRef ref) {
     ..watch(undoHistoryProvider)
     ..watch(undoRunningProvider)
     ..watch(syncSourceProvider)
-    ..watch(bookmarksProvider)
     ..watch(advancedModeProvider)
     ..watch(layoutOptionsProvider)
     ..watch(thumbRuleProvider)

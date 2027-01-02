@@ -24,6 +24,10 @@ const kFolderKeeperNote =
     "This storage can't keep empty folders, so a small $kFolderKeeper file is "
     'added.';
 
+/// Said where a copy or move would land at the top of a storage that keeps
+/// only buckets: a bucket has to be chosen first.
+const kChooseBucketFirst = 'Choose a bucket first.';
+
 /// Leaves [kFolderKeeper] out of what the engine counts. For counting only: a
 /// transfer takes it along.
 const Map<String, Object?> kNoFolderKeepers = {
